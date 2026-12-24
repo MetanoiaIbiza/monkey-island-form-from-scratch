@@ -1,0 +1,67 @@
+# The goat, the Keeper and the cats
+
+| In the game | Made by | Used by |
+|---|---|---|
+| `goat.gltf.json`, `goat_0.webp`, `goat_1.webp` | `creatures/`, completely from code | `game/gfx/creatures.js` |
+| `keeper.gltf.json`, `keeper_0.webp` … `keeper_3.webp` | `creatures/`, completely from code | `game/gfx/creatures.js` |
+| `gx_cats_cat.json` | `cats/mk_cat.mjs` out of `cats/cat.json` | `game/gfx/cats.js` |
+
+The Keeper is the giant lizard in the cave. He and the goat were not modelled by hand, and nothing is downloaded for them: their shapes are formulas in Python, and fur and scales are painted by code. The movements of all animals are not here, they are written in `creatures.js` and `cats.js`.
+
+## What you need
+
+- Python 3.13 with the packages of `requirements.txt`. `bpy` is Blender 5.3 as a Python module (GPL-3.0, 430 MB) and is only used to lay out the textures
+- Node.js 22.15 or newer, gcc
+- the packers in `sources/npmtools`: meshoptimizer (MIT), sharp (Apache-2.0)
+
+```
+sources/setup.sh                        # once: makes /tmp/vedra point to this repository
+(cd /tmp/vedra/npmtools && npm ci)
+cd /tmp/vedra/models
+python3.13 -m venv venv && venv/bin/pip install -r requirements.txt
+```
+
+## Goat and Keeper
+
+```
+PY=$PWD/venv/bin/python creatures/build.sh          # both, 2 to 3 minutes. Or only one: creatures/build.sh goat
+cp creatures/tmp/packed/* /tmp/vedra/game/assets/   # when you like the result
+```
+
+Everything that is made lands in `creatures/tmp/`. The game is only changed by the last line.
+
+`tmp/goat/goat_low.jpg` and `tmp/keeper/keeper_low.jpg` show the result from six sides, `*_wire.jpg` its triangles. The eyes are white there and the Keeper's body is smooth: the game itself paints the eyes and the scales of the body.
+
+What happens for each animal:
+
+1. `goat_shape.py`, `keeper_shape.py`: the body as a distance field. Capsules, ellipsoids and curves melt into each other on a grid. `kit.py` and `../sdf.py` hold the tools for that
+2. The field becomes a fine model (200,000 triangles for the goat), `simplify.mjs` reduces it
+3. `unwrap.py` lays out the texture in Blender
+4. `goat_paint.py` paints overlapping tufts of hair, `keeper_skin.py` shields and scales. Colour and fine relief of the fine model are written into the textures of the small one. `rast.c` does the counting and also draws the check pictures. It is compiled when it is first needed
+5. `goat_make.py`, `keeper_make.py` run steps 1 to 4, add hair, moss, eyes, chart and bones, and write a plain glTF
+6. `enc.mjs` packs it: numbers in few bits, meshopt compression, webp textures
+
+Sizes can be given: `goat_make.py [grid step .0055] [triangles of the body 3700] [texture 512]` and `keeper_make.py [half a head 1900] [body 6200] [texture 512]`. A bigger grid step is faster, good for trying out shapes. The quality of the textures stands in `build.sh`.
+
+### Good to know when you change something
+
+- The finished distance fields are kept in `tmp/` and made again when `goat_shape.py` or `keeper_shape.py` changes. After a change in `kit.py` or `sdf.py`, delete `tmp/`.
+- The second texture coordinates are not places in a picture. They tell the game what a point is: eye, lock of hair, moss, ear, twig. The first lines of each animal in `creatures.js` list the numbers. `enc.mjs` stores them as (v + 8) / 16.
+- The transparency of the vertex colours says how much a point shines: alpha = 1 - gloss.
+- The Keeper has four pictures: 0 colour, 1 relief, 2 one tile of the scales, 3 the pattern with one pixel for each scale. The number of rows of scales travels in the model (`extras.rows`).
+- Only one half of the skin of the Keeper's head is in the file, marked with 8 in the second texture coordinates. The game adds the other half as its mirror picture.
+- The names `keeper_head`, `keeper_body`, `keeper_chart` and the names of the bones are used by the game.
+
+## Cats
+
+```
+mkdir -p cats/tmp && node cats/mk_cat.mjs cats/cat.json cats/tmp/gx_cats_cat.json      # one second
+```
+
+One set of points with two lists of triangles, 3000 for near and 1100 for far. Other numbers can be given at the end of the line. All three cats of the game are this one model, `cats.js` paints a different coat on each.
+
+`cat.json` is the cat of an earlier version of the game, which was made elsewhere. How it was modelled is not known here, so this file is the source.
+
+## Checked
+
+Built from an empty `tmp/`, all files came out byte for byte the same as those in the game. That was on Linux with an x86 processor and the versions above. `rast.c` is compiled for the processor it runs on, so on another one the last digits can differ.

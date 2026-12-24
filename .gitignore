@@ -6,9 +6,9 @@
 *.p12
 
 # installed packages and caches
-node_modules/
-venv/
-.venv/
+node_modules
+venv
+.venv
 __pycache__/
 *.pyc
 

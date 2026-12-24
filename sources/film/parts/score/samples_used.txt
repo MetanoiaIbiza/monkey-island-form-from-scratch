@@ -1,0 +1,121 @@
+guitar/samples/A#3.flac
+guitar/samples/A#4.flac
+guitar/samples/A2.flac
+guitar/samples/A3.flac
+guitar/samples/A4.flac
+guitar/samples/B2.flac
+guitar/samples/B3.flac
+guitar/samples/B4.flac
+guitar/samples/C#4.flac
+guitar/samples/C#5.flac
+guitar/samples/C3.flac
+guitar/samples/C4.flac
+guitar/samples/C5.flac
+guitar/samples/D#4.flac
+guitar/samples/D3.flac
+guitar/samples/D4.flac
+guitar/samples/D5.flac
+guitar/samples/E2.flac
+guitar/samples/E3.flac
+guitar/samples/E4.flac
+guitar/samples/F2.flac
+guitar/samples/F3.flac
+guitar/samples/F4.flac
+guitar/samples/G2.flac
+guitar/samples/G4.flac
+vcsl/Aerophones/Edge-blown Aerophones/Baroque Alto Recorder/SusVib/AltRecorder_SusVib_A#4_rr1_Main.wav
+vcsl/Aerophones/Edge-blown Aerophones/Baroque Alto Recorder/SusVib/AltRecorder_SusVib_D5_rr1_Main.wav
+vcsl/Chordophones/Composite Chordophones/Concert Harp/KSHarp_A4_mf1.wav
+vcsl/Chordophones/Composite Chordophones/Concert Harp/KSHarp_A6_f1.wav
+vcsl/Chordophones/Composite Chordophones/Concert Harp/KSHarp_B3_mf1.wav
+vcsl/Chordophones/Composite Chordophones/Concert Harp/KSHarp_B5_f1.wav
+vcsl/Chordophones/Composite Chordophones/Concert Harp/KSHarp_B5_mf1.wav
+vcsl/Chordophones/Composite Chordophones/Concert Harp/KSHarp_C3_mf3.wav
+vcsl/Chordophones/Composite Chordophones/Concert Harp/KSHarp_C5_f1.wav
+vcsl/Chordophones/Composite Chordophones/Concert Harp/KSHarp_C5_mf1.wav
+vcsl/Chordophones/Composite Chordophones/Concert Harp/KSHarp_D4_mf1.wav
+vcsl/Chordophones/Composite Chordophones/Concert Harp/KSHarp_D6_f1.wav
+vcsl/Chordophones/Composite Chordophones/Concert Harp/KSHarp_E3_mf1.wav
+vcsl/Chordophones/Composite Chordophones/Concert Harp/KSHarp_E5_f1.wav
+vcsl/Chordophones/Composite Chordophones/Concert Harp/KSHarp_E5_mf1.wav
+vcsl/Chordophones/Composite Chordophones/Concert Harp/KSHarp_F4_mf1.wav
+vcsl/Chordophones/Composite Chordophones/Concert Harp/KSHarp_F6_f1.wav
+vcsl/Chordophones/Composite Chordophones/Concert Harp/KSHarp_G3_mf1.wav
+vcsl/Chordophones/Composite Chordophones/Concert Harp/KSHarp_G5_mf1.wav
+vcsl/Idiophones/Struck Idiophones/Glockenspiel/glock_medium_C6_01.wav
+vcsl/Idiophones/Struck Idiophones/Glockenspiel/glock_medium_G5_01.wav
+vcsl/Idiophones/Struck Idiophones/Glockenspiel/glock_soft_C6_01.wav
+vcsl/Idiophones/Struck Idiophones/Glockenspiel/glock_soft_G5_01.wav
+vcsl/Idiophones/Struck Idiophones/Glockenspiel/glock_soft_G6_01.wav
+vcsl/Idiophones/Struck Idiophones/Mark Trees/Legacy/windchimes_fastAsc1.wav
+vcsl/Idiophones/Struck Idiophones/Suspended Cymbal 1/susCymb1_cresc_2s.wav
+vcsl/Idiophones/Struck Idiophones/Woodblock/wood_click_mp.wav
+vcsl/Idiophones/Struck Idiophones/Woodblock/wood_click_pp_rr1.wav
+vcsl/Idiophones/Struck Idiophones/Woodblock/wood_click_pp_rr2.wav
+vcsl/Membranophones/Struck Membranophones/Bass Drum 1/BDrumNew_hit_v3_rr1_Sum.wav
+vcsl/Membranophones/Struck Membranophones/Bass Drum 1/BDrumNew_hit_v3_rr2_Sum.wav
+vcsl/Membranophones/Struck Membranophones/Frame Drum/HDrumL_Hit_v2_rr1_Sum.wav
+vcsl/Membranophones/Struck Membranophones/Frame Drum/HDrumL_Hit_v2_rr2_Sum.wav
+vcsl/Membranophones/Struck Membranophones/Frame Drum/HDrumL_Hit_v3_rr1_Sum.wav
+vcsl/Membranophones/Struck Membranophones/Frame Drum/HDrumL_Hit_v3_rr2_Sum.wav
+vsco/Brass/F Horn/sus/MOHorn_sus_A2_v1_1.wav
+vsco/Brass/F Horn/sus/MOHorn_sus_A2_v2_1.wav
+vsco/Brass/F Horn/sus/MOHorn_sus_C3_v1_1.wav
+vsco/Brass/F Horn/sus/MOHorn_sus_C3_v2_1.wav
+vsco/Strings/Cello Section/pizzT/pizzT_B1_v1_RR1.wav
+vsco/Strings/Cello Section/susvib/susvib_A2_v3_1.wav
+vsco/Strings/Cello Section/susvib/susvib_B1_v1_1.wav
+vsco/Strings/Cello Section/susvib/susvib_B1_v3_1.wav
+vsco/Strings/Cello Section/susvib/susvib_C3_v3_1.wav
+vsco/Strings/Cello Section/susvib/susvib_D2_v1_1.wav
+vsco/Strings/Cello Section/susvib/susvib_D2_v3_1.wav
+vsco/Strings/Cello Section/susvib/susvib_E1_v1_1.wav
+vsco/Strings/Cello Section/susvib/susvib_E1_v3_1.wav
+vsco/Strings/Cello Section/susvib/susvib_F2_v1_1.wav
+vsco/Strings/Cello Section/susvib/susvib_F2_v3_1.wav
+vsco/Strings/Cello Section/susvib/susvib_G1_v1_1.wav
+vsco/Strings/Cello Section/susvib/susvib_G1_v3_1.wav
+vsco/Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_A#0_v1_rr1.wav
+vsco/Strings/Solo Contrabass/SusVib/BKCtbss_SusVib_A#0_v1_rr1.wav
+vsco/Strings/Solo Contrabass/SusVib/BKCtbss_SusVib_A#0_v3_rr1.wav
+vsco/Strings/Solo Contrabass/SusVib/BKCtbss_SusVib_D1_v3_rr1.wav
+vsco/Strings/Solo Contrabass/SusVib/BKCtbss_SusVib_E1_v3_rr1.wav
+vsco/Strings/Solo Contrabass/SusVib/BKCtbss_SusVib_F#0_v1_rr1.wav
+vsco/Strings/Solo Contrabass/SusVib/BKCtbss_SusVib_F#0_v3_rr1.wav
+vsco/Strings/Solo Contrabass/SusVib/BKCtbss_SusVib_G0_v1_rr1.wav
+vsco/Strings/Solo Contrabass/SusVib/BKCtbss_SusVib_G0_v3_rr1.wav
+vsco/Strings/Viola Section/susvib/ViolaEns_susvib_A3_v1_1.wav
+vsco/Strings/Viola Section/susvib/ViolaEns_susvib_A3_v2_1.wav
+vsco/Strings/Viola Section/susvib/ViolaEns_susvib_B2_v1_1.wav
+vsco/Strings/Viola Section/susvib/ViolaEns_susvib_B2_v2_1.wav
+vsco/Strings/Viola Section/susvib/ViolaEns_susvib_D3_v1_1.wav
+vsco/Strings/Viola Section/susvib/ViolaEns_susvib_D3_v2_1.wav
+vsco/Strings/Viola Section/susvib/ViolaEns_susvib_F3_v1_1.wav
+vsco/Strings/Viola Section/susvib/ViolaEns_susvib_F3_v2_1.wav
+vsco/Strings/Viola Section/susvib/ViolaEns_susvib_G2_v1_1.wav
+vsco/Strings/Viola Section/susvib/ViolaEns_susvib_G2_v2_1.wav
+vsco/Strings/Viola Section/trem/Violas_trem_A3_v1_rr1.wav
+vsco/Strings/Viola Section/trem/Violas_trem_A3_v2_rr1.wav
+vsco/Strings/Viola Section/trem/Violas_trem_C4_v1_rr1.wav
+vsco/Strings/Viola Section/trem/Violas_trem_C4_v2_rr1.wav
+vsco/Strings/Violin Section/Trem/VlnEns_Trem_B4_v1.wav
+vsco/Strings/Violin Section/Trem/VlnEns_Trem_B4_v2.wav
+vsco/Strings/Violin Section/Trem/VlnEns_Trem_C4_v1.wav
+vsco/Strings/Violin Section/Trem/VlnEns_Trem_C4_v2.wav
+vsco/Strings/Violin Section/susVib/VlnEns_susVib_A3_v1.wav
+vsco/Strings/Violin Section/susVib/VlnEns_susVib_A3_v2.wav
+vsco/Strings/Violin Section/susVib/VlnEns_susVib_B4_v1.wav
+vsco/Strings/Violin Section/susVib/VlnEns_susVib_B4_v2.wav
+vsco/Strings/Violin Section/susVib/VlnEns_susVib_C4_v1.wav
+vsco/Strings/Violin Section/susVib/VlnEns_susVib_C4_v2.wav
+vsco/Strings/Violin Section/susVib/VlnEns_susVib_D3_v1.wav
+vsco/Strings/Violin Section/susVib/VlnEns_susVib_D3_v2.wav
+vsco/Strings/Violin Section/susVib/VlnEns_susVib_E4_v1.wav
+vsco/Strings/Violin Section/susVib/VlnEns_susVib_E4_v2.wav
+vsco/Strings/Violin Section/susVib/VlnEns_susVib_F#3_v1.wav
+vsco/Strings/Violin Section/susVib/VlnEns_susVib_F#3_v2.wav
+vsco/Strings/Violin Section/susVib/VlnEns_susVib_G4_v2.wav
+vsco/Woodwinds/Flute/expvib/LDFlute_expvib_A4_v1_1.wav
+vsco/Woodwinds/Flute/expvib/LDFlute_expvib_C5_v1_1.wav
+vsco/Woodwinds/Flute/expvib/LDFlute_expvib_E5_v1_1.wav
+vsco/Woodwinds/Flute/susvib/LDFlute_susvib_C5_v1_1.wav

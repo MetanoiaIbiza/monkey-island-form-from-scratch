@@ -1,0 +1,106 @@
+# Clouds, cave, leaves and the versions for phones
+
+Pictures of the game that are calculated by scripts, and the lighter files for phones. Nothing here was drawn by hand or taken from the web.
+
+| In `game/assets` | Folder | What it is | Takes |
+|---|---|---|---|
+| `gx_sky_*.webp` | `sky/` | Clouds that can be lit from any side | 1.5 minutes |
+| `gx_cave_*.webp` | `cave/` | Rock, net of light on the water, stone door and paving of the cave, and its light | 1.5 minutes |
+| `gx_flora_leaves.webp` | `flora/` | Leaves and bark of all plants | 15 seconds |
+| `tomeu_m`, `pepa_m`, `bruno_m`, `tower_m`, `vedra_m` (`.gltf.json`), `hero_A_24_m`, `hero_A_35_m`, `dog_2_m`, `tomeu_8_m`, `bruno_0_m`, `pepa_4_m` (`.webp`) | `phone/` | Smaller models and textures, `main.js` loads them on phones | 5 seconds |
+| `icon_ball.webp` | `ball/` | The leather ball in the bag | 10 seconds |
+| (colours in `game/gfx/looks.js`) | `colours/` | Helper: which colour has to be written there to get a wanted one on the screen | – |
+
+## What you need
+
+- Python 3.12 or 3.13 with numpy 2.5.5 and Pillow 13.0.0. The environment of `sources/models` has both
+- `cave/`: gcc, and Node.js 22.15 or newer. `build.sh` loads three.js 0.170.0 (MIT) from registry.npmjs.org
+- `phone/`: Node.js with the packers in `sources/npmtools`, installed there with `npm ci`: gltfpack (MIT), glTF Transform (MIT), sharp (Apache-2.0)
+- `ball/`: Playwright with its Chromium, as for the tests (`tests/README.md`)
+
+```
+sources/setup.sh                                    # once: makes /tmp/vedra point to this repository
+cd /tmp/vedra/scenery
+python3 -m venv venv && venv/bin/pip install numpy==2.5.5 Pillow==13.0.0
+export PY=$PWD/venv/bin/python
+sky/build.sh                                        # or only some: sky/build.sh fair high
+cave/build.sh
+flora/build.sh
+phone/build.sh
+```
+
+Every `build.sh` writes into `tmp/` in its own folder, or into another one if `OUT` is set. The game stays as it is until you copy the finished `.webp` and `.gltf.json` files to `game/assets`.
+
+## Clouds: `sky/`
+
+No picture of a cloud with fixed light, but numbers from which the shader in `game/gfx/sky.js` works out the light of any time of the day. The table at the top of that shader says what red, green and blue mean in each picture.
+
+1. `tower.py`, `fair.py` pile up soft balls in a box and send light through it from the left and from the right (`vox.py`). `high.py`, `deck.py`, `torn.py` do the same with flat layers seen from below, as tiles (`slab.py`)
+2. The results are exact numbers, `*_raw.npz`. `pack.py` turns them into the pictures of the game and prints how much is lost
+3. `fine.py` works finer bulges into `fair` and into the towers. The towers become four pictures, because they need twice the resolution
+
+**The towers.** `vox.py` was improved after the towers of the game had been calculated, so `tower.py` now makes towers that are alike but not the same. That is why their numbers are kept here as `tower_raw.npz`, and `build.sh` uses them. `NEW=1 sky/build.sh tower` calculates new ones.
+
+## Cave: `cave/`
+
+| File | What it does |
+|---|---|
+| `detail.py` | `gx_cave_rock`: wet limestone, a tile |
+| `net.py` | `gx_cave_net`: the net of light that small waves throw on the rock, two patterns |
+| `door.py` | `gx_cave_door`: relief of the stone door with its four sockets |
+| `slabs.py` | `gx_cave_slabs`: old paving, a tile of 4 x 4 m |
+| `shape.mjs` | Asks `game/gfx/cave.js` for the shape of the cave and writes it as numbers |
+| `trace.c` | Follows light rays: how much of the sea, the beam from the ceiling, the lamp and the passage arrives at every corner of the rock, with shadows and reflections between the walls |
+| `pack.py` | Puts this light into `gx_cave_light_*.webp`, without loss |
+
+The light picture belongs to one exact shape. When `caveShape()` or `LIGHTS` in `cave.js` has changed:
+
+1. give the picture a new name in `LIGHT_PICTURE` in `cave.js`, so that nobody gets the old one out of a cache
+2. run `cave/build.sh`, it reads that name
+3. copy the new picture to `game/assets` and delete the old one
+
+If the picture does not fit, the game leaves it out and says so in the console: "the light picture does not fit the shape any more, run bake/bake.sh". That means `cave/build.sh` here.
+
+For a quick look: `cave/build.sh 24` takes 24 rays for each corner instead of 128.
+
+## Leaves: `flora/`
+
+One picture for all plants: pine, juniper, mastic, rosemary stems and bark. Red is brightness, green flowers and twigs, blue the light that shines through, transparency the shape. The colours of each plant stand in `game/gfx/flora.js`. `flora/tmp/leaves_look.png` shows the leaves for a check.
+
+## Versions for phones: `phone/`
+
+`build.sh` holds the list: how many triangles stay and how large the error may be. `pictures.py` halves the six largest textures of the figures. Run it again after every change of the full files. It also makes the lighter textures of the player and the dog.
+
+## Ball: `ball/`
+
+Draws the ball of the game (`makeBall()` in `game/duo.js`) in a browser without a window. From the main folder, after Playwright was installed for the tests:
+
+```
+NODE_PATH=tests/node_modules THREE=tests/node_modules/three node sources/scenery/ball/icon.js icon_ball.webp
+```
+
+The dirt on the leather is random, so every picture is a little different.
+
+## Colours: `colours/`
+
+```
+$PY colours/pal.py '#ffcf90' sh=.94,.99,1.07        # wanted on the screen -> to be written in looks.js, with the factor for bright light
+$PY colours/film.py '#ffbd7a'                       # the other way round
+```
+
+Both use the formulas of `game/gfx/grade.js`. If those change, change `film.py` too.
+
+## Not made here
+
+These files came finished out of an earlier version of the game, which was made elsewhere. There are no sources for them in this repository:
+
+- all `icon_*.webp` except the ball: the things in the bag
+- `vedra`, `tower`, `rocks`, `finds` and `happy` (`.gltf.json`), and `happy_0.webp`. The game does not load them any more, nor `tower_m` and `vedra_m`: its islands, rocks, tower and finds are built by code in `game/gfx` (`land.js`, `props.js`, `finds.js`), and the dog is `dog.gltf.json`
+- the three islanders, see `sources/hero/islanders`
+- the shape of the cats, see `sources/models`
+
+`gx_sky_tower.webp`, the small version of the towers, is not loaded any more either. The game uses `gx_sky_tower1` to `gx_sky_tower4`.
+
+## Checked
+
+Clouds, cave, leaves and phone versions were built with these scripts from an empty `tmp/` (the towers from `tower_raw.npz`), and all 26 files came out byte for byte the same as those in the game. The ball looks the same except for its dirt. That was on Linux with an x86 processor. `trace.c` is compiled for the processor it runs on, so on another one the last digits can differ.

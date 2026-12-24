@@ -1,0 +1,7 @@
+# downloaded or made by the scripts
+smp/
+stems/
+tmp/
+check/
+*.wav
+*.mp3
