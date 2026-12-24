@@ -6,12 +6,14 @@ A build from freshly fetched recordings gives exactly the files of the game, byt
 
 ## Build
 
-`sources/setup.sh` must have been run once. Needs ffmpeg and Python 3.12 with numpy 2.5.5, scipy 1.18.1, soundfile 0.14.0, numba 0.68.1 and matplotlib 3.11.2.
+`sources/setup.sh` must have been run once. Needs ffmpeg and the environment `fit/venv` of the film (Python 3.12 with numpy, scipy, soundfile, numba and matplotlib), made by `../../src/envs.sh`.
 
 ```
+P=/tmp/vedra/fit/venv/bin/python
 python3 -I fetch_samples.py        # 121 recordings, 186 MB, checked by sha256
-python3 -I src/mix.py              # about half a minute; writes score.wav, score.mp3, score_end.*, stems/ and tmp/parts.npz
+$P -I src/mix.py                   # about half a minute; writes score.wav, score.mp3, score_end.*, stems/ and tmp/parts.npz
 cp score.mp3 score_end.mp3 /tmp/vedra/game/media/
+for f in score score_end; do ffmpeg -y -i $f.wav $f.flac; done      # the versions without loss that are kept here
 ```
 
 ## Files

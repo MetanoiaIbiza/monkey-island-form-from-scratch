@@ -77,9 +77,9 @@ T,Z=S+'/film/parts/title',S+'/film/parts/score'
 if os.path.exists(T+'/title.js'):
     js=open(T+'/title.js',encoding='utf-8').read(); css=open(T+'/title.css',encoding='utf-8').read(); assert re.search(r"el\('p', 'f?cap', root\)",js),'title.js has changed: look for the class of the captions'
     open(M+'/title.js','w',encoding='utf-8').write(js.replace("el('p', 'cap', root)","el('p', 'fcap', root)")); open(M+'/title.css','w',encoding='utf-8').write(re.sub(r'\.cap\b','.fcap',css))
-    copy_if(T+'/vedra-text.woff2',M+'/vedra-text.woff2'); copy_if(T+'/vedra-text-OFL.txt',M+'/vedra-text-OFL.txt')
-    for l in ('en','es'):
-        for k in ('','_lit','_w','_w_lit'): copy_if(f'{T}/title_{l}{k}.webp',f'{M}/title_{l}{k}.webp')
+copy_if(T+'/vedra-text.woff2',M+'/vedra-text.woff2')
+for l in ('en','es'):
+    for k in ('','_lit','_w','_w_lit'): copy_if(f'{T}/title_{l}{k}.webp',f'{M}/title_{l}{k}.webp')
 wide=all(os.path.exists(f'{M}/title_{l}_w.webp') for l in ('en','es'))      # broad windows get a title of their own, if there is one
 for f in ('score.mp3','score_end.mp3'): print(f,'copied' if copy_if(f'{Z}/{f}',f'{M}/{f}') else 'not there yet')
 j=open(GAME+'/intro.js',encoding='utf-8').read(); j=re.sub(r"/\*WIDE\*/.*?/\*END\*/",lambda m:"/*WIDE*/'%s'/*END*/"%('_w' if wide else ''),j)

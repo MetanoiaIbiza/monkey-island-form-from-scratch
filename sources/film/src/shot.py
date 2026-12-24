@@ -51,7 +51,9 @@ def set_cam(ctx,t):
     p=cam_at(t); c=ctx.cam; loc=Vector((p[1],p[2],TOP+p[3])); pi,ya=math.radians(p[4]),math.radians(p[5]); d=Vector((math.sin(ya)*math.cos(pi),math.cos(ya)*math.cos(pi),math.sin(pi))); aim(c,loc,loc+d); c.data.sensor_fit='HORIZONTAL'; c.data.angle=2*math.atan(math.tan(math.radians(p[6])/2)*OW/PW); c.data.dof.focus_distance=float(p[7]); c.data.dof.aperture_fstop=float(p[8]); return loc,d,c.data.angle
 # ---------------- stand-ins
 def bring(n,loc,rot=0,scale=1.,res=None):
-    r,m=gltf(glob.glob(f'{F}/models/{n}/*.gltf')[0],n); r.location=loc; r.rotation_mode='XYZ'; r.rotation_euler=(0,0,math.radians(rot)); r.scale=(scale,)*3; return r
+    f=glob.glob(f'{F}/models/{n}/*.gltf')
+    if not f: return      # only the finished parts are in the repository, some models of the stand-ins are not
+    r,m=gltf(f[0],n); r.location=loc; r.rotation_mode='XYZ'; r.rotation_euler=(0,0,math.radians(rot)); r.scale=(scale,)*3; return r
 def p_sky(ctx,az=SUN_AZ,k=.42):
     p=F+'/hdri/fire_2k_c.npy'; a=np.load(p); h,w,_=a.shape; hz=h//2; a[hz:]=a[hz-6:hz-2].mean(0)[None]*.35; im=bpy.data.images.new('sky',w,h,float_buffer=True); im.colorspace_settings.name='Non-Color'; B=np.ones((h,w,4),np.float32); B[...,:3]=a[::-1]; im.pixels.foreach_set(B.ravel()); im.pack()
     wd=bpy.data.worlds.new('w'); ctx.sc.world=wd; wd.use_nodes=True; nt=wd.node_tree; bg=[n for n in nt.nodes if n.type=='BACKGROUND'][0]; e=nt.nodes.new('ShaderNodeTexEnvironment'); e.image=im; tc=nt.nodes.new('ShaderNodeTexCoord'); mp=nt.nodes.new('ShaderNodeMapping'); mp.inputs['Rotation'].default_value=(0,0,-math.radians(90-az)); nt.links.new(tc.outputs['Generated'],mp.inputs[0]); nt.links.new(mp.outputs[0],e.inputs[0]); nt.links.new(e.outputs[0],bg.inputs[0]); bg.inputs[1].default_value=k; sun(SUN_AZ,SUN_EL,5.,(1,.50,.20),1.2)
@@ -72,7 +74,9 @@ def load_pose(blend,rig,act,frame,loc,rot,drop=()):
     r=bpy.data.objects[rig]; r.animation_data_create(); r.animation_data.action=d.actions[0]
     if d.actions[0].slots: r.animation_data.action_slot=d.actions[0].slots[0]
     r.rotation_mode='XYZ'; r.location=loc; r.rotation_euler=(0,0,math.radians(rot)); return r
-def p_pair(ctx): load_pose(F+'/pair/hero.blend','hero_rig','idle',20,(*HERO,LED),180); load_pose(S+'/hero/dog/A/dog.blend','dog_rig','sit',60,(*DOG,LED),172,('dog_bow',)); ctx.sc.frame_set(60)
+def p_pair(ctx):
+    if not all(os.path.exists(f) for f in (F+'/pair/hero.blend',S+'/hero/out/dog.blend')): return      # made by hero_blend.py and hero/dog/A/make.sh
+    load_pose(F+'/pair/hero.blend','hero_rig','idle',20,(*HERO,LED),180); load_pose(S+'/hero/out/dog.blend','dog_rig','sit',60,(*DOG,LED),172,('dog_bow',)); ctx.sc.frame_set(60)
 def p_air(ctx): pass
 PROXY=dict(sky=p_sky,rock=p_rock,sea=p_sea,ledge=p_ledge,chart=p_chart,pair=p_pair,air=p_air)
 def build(parts=ALL,draft=False,skip=()):

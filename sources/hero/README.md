@@ -70,6 +70,8 @@ cp ../scenery/phone/tmp/*_m.webp ../game/assets/
 
 The parts lie here finished, so only the changed one has to be made again. `./fetch.sh clothes dog` gets the extra packages (0.8 GB). Every script says in its first lines what it does.
 
+A part that is made again is never exactly the one in the game: a few of the 39 pictures differ slightly, and most points lie within 1 mm (up to 15 mm in the folds of the trousers). `build.sh` then says "not the same as in the game", which is fine.
+
 | Part | Command | Time | Result |
 |---|---|---|---|
 | shape of the head | `heads/A/src/save_face.py` after changing `heads/A/face.blend` in Blender | seconds | `heads/A/head_shape.npz` |
@@ -79,8 +81,8 @@ The parts lie here finished, so only the changed one has to be made again. `./fe
 | white jacket, black shirt, pendant, watch, rings | `clothes_gala/build_all.sh` | 2 min | `clothes.blend`, `hide.json`, `mats.json` |
 | glasses, cap, hat | `clothes_gala/build_all.sh acc` | 20 s | `accessories.blend` |
 | dog | `dog/A/make.sh`, then `dog/A/make.sh keep` | 5 min | `dog/A/final`, `dog/A/tex` |
-| movements of the player | `poses/poses.py`, then `poses/publish.sh` | 1 min | `palm`, `sole`, `stroke` and `throw.json` in `poses` |
-| movements of the dog | `dog/clips.py`, then `./build.sh dog` | seconds | |
+| movements of the player | change `poses/poses.py`, then `poses/publish.sh` | 1 min | `palm`, `sole`, `stroke` and `throw.json` in `poses` |
+| movements of the dog | change `dog/clips.py`, then `./build.sh dog` | seconds | |
 
 The Python scripts run with `/tmp/vedra/bl/venv/bin/python`; the shell scripts find it themselves.
 

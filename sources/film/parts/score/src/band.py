@@ -3,12 +3,13 @@ from engine import *
 import hashlib,functools,inspect
 from scipy.ndimage import uniform_filter1d
 _CD=S+'/tmp/cache'; os.makedirs(_CD,exist_ok=True)
+_BASE=hashlib.md5(b''.join(open(S+f,'rb').read() for f in ('/src/engine.py','/trim.json'))).hexdigest()
 def keep(f):
-    """remembers rendered notes on disk; the key holds the source of the player and all values"""
+    """remembers rendered notes on disk; the key holds the source of the player, all values, the sampler and the last cents, so a change of any of them makes the notes again"""
     src=inspect.getsource(f)
     @functools.wraps(f)
     def w(*a,**k):
-        h=hashlib.md5((src+repr(a)+repr(sorted(k.items()))).encode()).hexdigest(); q=f'{_CD}/{h}.npz'
+        h=hashlib.md5((_BASE+src+repr(a)+repr(sorted(k.items()))).encode()).hexdigest(); q=f'{_CD}/{h}.npz'
         if os.path.exists(q):
             try: z=np.load(q); return z['y'],float(z['o'])
             except Exception: pass

@@ -28,7 +28,9 @@ Each folder says at the top of its description which programs it needs. Nothing 
 
 ## How a change gets into the game
 
-The scripts write into folders called `tmp`, `out` or `work`, which git ignores. The game changes only when you copy the finished files to `game/assets` or `game/media`; every description says how. Afterwards run the tests, see [tests/README.md](../tests/README.md).
+Most scripts write into folders called `tmp`, `out` or `work`, which git ignores. Some replace finished parts that are kept here: models (`.blend`), numbers (`.npz`, `.json`) and pictures in `hero` and `film/parts`. `git status` shows them, and `git checkout -- <file>` brings the old one back.
+
+The game changes only when you copy the finished files to `game/assets` or `game/media`; every description says how. One script does it by itself: `film/parts/page/install.py` writes the film, its music and its lettering straight into the game. Afterwards run the tests, see [tests/README.md](../tests/README.md).
 
 ## What is not here
 

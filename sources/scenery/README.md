@@ -76,7 +76,9 @@ One picture for all plants: pine, juniper, mastic, rosemary stems and bark. Red 
 Draws the ball of the game (`makeBall()` in `game/duo.js`) in a browser without a window. From the main folder, after Playwright was installed for the tests:
 
 ```
-NODE_PATH=tests/node_modules THREE=tests/node_modules/three node sources/scenery/ball/icon.js icon_ball.webp
+mkdir -p sources/scenery/ball/tmp
+NODE_PATH="tests/node_modules:$NODE_PATH" THREE=tests/node_modules/three node sources/scenery/ball/icon.js sources/scenery/ball/tmp/icon_ball.webp
+cp sources/scenery/ball/tmp/icon_ball.webp game/assets/          # when you like it
 ```
 
 The dirt on the leather is random, so every picture is a little different.

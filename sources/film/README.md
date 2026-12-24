@@ -28,12 +28,12 @@ Every part has a `SOURCES.md` with the origin and licence of what it uses. The f
 - What happens: 0 to 4 s over the chart, the ink line runs from Cala d'Hort to an empty place in the sea; 4 to 5.3 s the focus moves to the real rock; 5.3 to 6.2 s rock and sun; 6.2 to 10 s the camera glides back past lantern, compass and stone to the dog and the traveller, who look at each other between 9.6 and 11 s; 10 to 12 s it comes to rest; in the loop it stands exactly still.
 - Metres, z up. The view goes along +Y from the ledge to the rock, +X is right. Sea z = 0, ledge 6.0, top of the flat stone 6.62. Traveller at (-.50, -.30), dog at (.07, -.12), middle of the chart at (.62, .86), rock 1350 m away at 2.5° to the right. Sun at 11.4° to the right, 3.3° high.
 - The wind blows from the rock to the viewer, `gust(t,x,y,seed)` in `shot.py`, and repeats every 8 s. Everything that moves in the loop has to repeat after 8 s: the waves have frequencies of n/8 Hz for that reason.
-- A part is `parts/<name>/<name>.py` with `build(ctx)` (once) and `animate(ctx,t)` (for every picture). The same t must give the same picture in any order and in any process, because several processes share the work. If a part is missing, a plain stand-in is used.
+- A part is `parts/<name>/<name>.py` with `build(ctx)` (once) and `animate(ctx,t)` (for every picture). The same t must give the same picture in any order and in any process, because several processes share the work. If a part is missing, a plain stand-in is used (without the stones, the traveller and the dog, their models are not here).
 - The master picture is a square of 1920 x 1920. Upright (1080 x 1920) and wide (1920 x 1080) are cut out of it in `encode.py`; the title stands in the upper part, over the sky.
 
 ## Programs
 
-Linux, 4 cores, 16 GB of memory (one render process with all parts needs 5 to 8 GB), about 13 GB of free disk for a full film (3 GB of it for the Python environments). ffmpeg 6.1 with libx264 and libvpx-vp9, gcc, and three Python environments, made with [uv](https://docs.astral.sh/uv/) by `src/envs.sh`:
+Linux, 4 cores, 16 GB of memory (one render process with all parts needs 5 to 8 GB), about 12 GB of free disk for a full film (2 GB of it for the Python environments). ffmpeg 6.1 with libx264 and libvpx-vp9, gcc, and three Python environments, made with [uv](https://docs.astral.sh/uv/) by `src/envs.sh`:
 
 | Environment | Python | Used for |
 |---|---|---|
@@ -120,7 +120,7 @@ src/enc_queue.sh m1                                # out/mid/*.mkv without loss 
 Then cut the files into four pieces each, make the small first pictures and put all into the game, see [parts/page](parts/page/README.md):
 
 ```
-python3 -I parts/page/install.py out/film_final
+$P parts/page/install.py out/film_final
 ```
 
 ## 5. The title
@@ -133,6 +133,7 @@ parts/title/passes.sh "en big" "en small" "es small"   # every lamp on its own, 
 $P parts/title/leftlight.py                        # light from the left for wide windows
 $P parts/title/compose.py                          # the eight title_*.webp
 $P parts/title/mkfont.py                           # vedra-text.woff2, the letters used by the captions
+$P parts/page/install.py -                      # puts the new lettering into the game; the - means: leave the film as it is
 ```
 
 `title.css` and `title.js` are written by hand and live only in `game/media`.
@@ -146,7 +147,7 @@ $P parts/title/mkfont.py                           # vedra-text.woff2, the lette
 
 Both are in the repository, together with the garments they start from (`clothes/`), because a new run gives folds that differ by some millimetres. If you change the pose of the figure in `pair_act.py`, run them again and then `parts/pair/make.sh`.
 
-`data/base.npz`, `data/hair.npz` and `tex/` come from the figures of the game and are stored, so the film needs nothing from `sources/hero`. How they were made: `src/hero_blend.py` puts the traveller of `sources/hero` into `pair/hero.blend`; `dev/export.py` reads that file and `hero/dog/A/dog.blend` (made by `sources/hero/dog/A/make.sh`); `dev/mkhair.py` lays the hair. These three scripts are here to read: the first two were not run again, and `mkhair.py` needs two working files of the head that are not in the repository. The skin textures are filled with one plain colour where clothes cover the figure.
+`data/base.npz`, `data/hair.npz` and `tex/` come from the figures of the game and are stored, so the film needs nothing from `sources/hero`. How they were made: `src/hero_blend.py` puts the traveller of `sources/hero` into `pair/hero.blend`; `dev/export.py` reads that file and `hero/out/dog.blend` (made by `sources/hero/dog/A/make.sh`); `dev/mkhair.py` lays the hair. The first two run again and give the same numbers; `export.py` also replaces the pictures in `tex/` and adds ten that the film does not need (`git status` shows them). `mkhair.py` is only here to read, it needs two working files of the head that are not in the repository. The skin textures are filled with one plain colour where clothes cover the figure.
 
 ## Checking a change
 
@@ -163,7 +164,7 @@ Both are in the repository, together with the garments they start from (`clothes
 
 ## What to expect from a new run
 
-Steps 1 and 5 were run again completely from this folder, steps 2 to 4 on samples, and the results were compared with the files of the film (same machine, same programs; of `src/envs.sh` only the package lists were tried, nothing was installed):
+Steps 1 and 5 were run again completely from this folder, steps 2 to 4 on samples, and the results were compared with the files of the film (same machine, same programs). The whole way was also gone once at a small size (160 pixels), from an empty folder to the film playing in the game:
 
 - Exactly the same: everything in step 1 (camera, sky, sea, ledge, chart, folds of the clothes, trouser textures) and the rock; the eight title pictures; eight finished pictures made from the original renderings (40, 41, 150, 151, 240, 241, 420, 421); all 621 pictures of the square film without loss.
 - Nearly the same: the dog's fur (the colour of one strand in a thousand differs by less than 0.003) and the caption font (same letters, only the date inside the file differs).

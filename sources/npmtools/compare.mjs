@@ -1,11 +1,13 @@
 // node compare.mjs <a.gltf.json> <b.gltf.json> : is a rebuilt model the same as the one in the game? Compares meshes, joints, clips, textures and the largest differences of all numbers
 import { NodeIO } from '@gltf-transform/core'; import { ALL_EXTENSIONS } from '@gltf-transform/extensions'; import { dequantize } from '@gltf-transform/functions'; import { MeshoptDecoder } from 'meshoptimizer'; import fs from 'fs'; import path from 'path';
 await MeshoptDecoder.ready; const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder }); let bad = 0;
+const unit = new Map();      // packed positions are whole numbers: how many metres is one step? The size is in the first inverse bind matrix, for things without bones in the node
+function metres(n) { const I = n.getSkin()?.getInverseBindMatrices(); if (!I) return Math.max(...n.getWorldScale().map(Math.abs)); const e = I.getElement(0, []); return Math.hypot(e[0], e[1], e[2]); }
 async function load(f) {
   const json = JSON.parse(fs.readFileSync(f, 'utf8')), dir = path.dirname(f), resources = {}; for (const x of [...(json.images || []), ...(json.buffers || [])]) if (x.uri && !x.uri.startsWith('data:')) resources[x.uri] = new Uint8Array(fs.readFileSync(path.join(dir, x.uri)));
   for (const b of json.buffers || []) if (b.uri && b.uri.startsWith('data:')) { resources[b.uri = 'embedded.bin'] = new Uint8Array(Buffer.from(fs.readFileSync(f, 'utf8').match(/"uri":\s*"data:[^,]*,([^"]*)"/)[1], 'base64')); }
   const doc = await io.readJSON({ json, resources }); await doc.transform(dequantize()); const r = doc.getRoot(), m = new Map();
-  for (const n of r.listNodes()) if (n.getMesh()) n.getMesh().listPrimitives().forEach((p, i) => { let k = n.getName() + ' / ' + (p.getMaterial() ? p.getMaterial().getName() : '-') + (i ? ' ' + i : ''); while (m.has(k)) k += '+'; m.set(k, p); });
+  for (const n of r.listNodes()) if (n.getMesh()) n.getMesh().listPrimitives().forEach((p, i) => { let k = n.getName() + ' / ' + (p.getMaterial() ? p.getMaterial().getName() : '-') + (i ? ' ' + i : ''); while (m.has(k)) k += '+'; m.set(k, p); unit.set(p, metres(n)); });
   return { r, m, joints: r.listSkins().map(s => s.listJoints().map(j => j.getName())), clips: new Map(r.listAnimations().map(a => [a.getName(), a])), tex: r.listTextures().map(t => Buffer.from(t.getImage())) };
 }
 const diff = (a, b) => { if (!a && !b) return 0; if (!a || !b || a.length !== b.length) return NaN; let d = 0; for (let i = 0; i < a.length; i++) d = Math.max(d, Math.abs(a[i] - b[i])); return d; };
@@ -18,6 +20,7 @@ for (const [k, p] of A.m) {
   const q = B.m.get(k); const n = x => x.getAttribute('POSITION').getCount(), t = x => x.getIndices() ? x.getIndices().getCount() / 3 : 0; va += n(p); ta += t(p); if (!q) continue; vb += n(q); tb += t(q);
   if (n(p) !== n(q) || t(p) !== t(q)) { say(false, `${k}: vertices ${n(p)} / ${n(q)}, triangles ${t(p)} / ${t(q)}`); continue; }
   const D = { INDEX: diff(p.getIndices()?.getArray(), q.getIndices()?.getArray()) }; for (const s of new Set([...p.listSemantics(), ...q.listSemantics()])) D[s] = diff(p.getAttribute(s)?.getArray(), q.getAttribute(s)?.getArray());
+  D.POSITION *= unit.get(p);
   for (const [s, d] of Object.entries(D)) if (!(d <= (worst[s] ?? 0))) worst[s] = d; if (process.argv[4]) console.log('   ', k, Object.entries(D).map(([s, d]) => s + ' ' + e(d)).join('  '));
 }
 say(va === vb && ta === tb, `vertices ${va} / ${vb}, triangles ${ta} / ${tb}`); console.log('largest differences of the meshes (POSITION in metres):', Object.entries(worst).map(([s, d]) => s + ' ' + e(d)).join('  ') || 'none');
