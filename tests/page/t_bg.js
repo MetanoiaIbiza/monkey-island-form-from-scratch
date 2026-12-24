@@ -1,0 +1,3 @@
+// the bare 3D title (no words) as pictures for the quick stand-in of the island: node t_bg.js <w> <h>
+const { open, sleep, log, OUT } = require('./lib.js');
+(async () => { const [w, h] = process.argv.slice(2).map(Number); const x = await open({ w, h, touch: w < 1000, fast: false, query: 'test=nointro', settings: { q: 'med' } }); await x.done(400000); await x.p.waitForFunction(() => __g.frames > 6, null, { timeout: 200000 }); await x.p.addStyleTag({ content: '#title{visibility:hidden!important}#title [data-view]{visibility:visible!important}#labels{display:none}' }); await sleep(500); await x.p.screenshot({ path: `${OUT}bg_${w}x${h}.jpg`, type: 'jpeg', quality: 90, timeout: 120000 }); log('ok', w, h, x.at(), await x.p.evaluate(() => __g.frames)); await x.close(); })();

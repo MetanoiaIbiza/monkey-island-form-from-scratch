@@ -20,3 +20,6 @@ tests/out/
 # system files
 .DS_Store
 Thumbs.db
+
+# made by sources/setup.sh
+/sources/game

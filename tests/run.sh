@@ -1,0 +1,26 @@
+#!/bin/bash
+# Runs the tests of the game. Lanes can run at the same time, each one starts its own small web server.
+#   tests/run.sh <lane> [<lane> ...]      story-en  story-es  parts  screens  ground  film  film-sizes      (no lane: all of them, one after the other)
+#   tests/run.sh job <job> [<job> ...]    single jobs, for example: tests/run.sh job p:en:1 t:names n:n_cats:es f:t_ways:skip
+# Kinds of jobs:  p:<en|es>:<1..5>  a chapter of the story      q:<part>:<en|es>  a side quest      t:<part>  a part of the game      n:<file>:<arguments>  another script in game/      f:<file>:<arguments>  a script in page/
+# Results: tests/out/<lane>.log, the full text of every job in tests/out/jobs/. The last line says how many jobs passed.
+cd "$(dirname "$0")"; mkdir -p out/jobs; LIMIT=${LIMIT:-150}; export LIMIT
+jobs() { case $1 in
+  story-en) echo p:en:1 p:en:2 p:en:3 p:en:4 p:en:5 q:herbs:en q:paint:en q:fire:en q:race:en q:log:en q:live:en n:n_trip:play,en n:n_trip:touch,en n:n_trip:idle,en n:n_voices:en n:n_saves:en,story n:n_saves:en,end;;
+  story-es) echo p:es:1 p:es:2 p:es:3 p:es:4 p:es:5 q:herbs:es q:paint:es q:fire:es q:race:es q:log:es q:live:es n:n_trip:skip,es n:n_trip:pause,es n:n_trip:again,es n:n_voices:es n:n_saves:es,walls n:n_light:en,rows n:n_light:es,old;;
+  parts) echo t:sheet t:names t:paw t:goatA t:goatB t:chest t:saves t:savesLive t:lang t:reset t:storage t:cover:0 t:cover:1 t:cover:2 t:cover:3 t:cover:4 t:keys t:thumbs t:calm t:parts t:missing t:gait n:n_perf n:n_cats:en n:n_cats:es n:cove_keys;;
+  screens) echo n:n_screens:360,640,en n:n_screens:360,640,es n:n_screens:390,844,en n:n_screens:390,844,es n:n_screens:430,932,es n:n_screens:844,390,en n:n_screens:844,390,es n:n_screens:1280,720,en;;
+  ground) echo n:n_walls:decks,en n:n_walls:taps,en,0,16 n:n_walls:camera,en,0,30 n:cove_walk n:n_edge n:n_pockets n:n_traps;;
+  film) echo f:t_ways:skip,tap f:t_ways:keys,seen f:t_ways:first,slow f:t_ways:norange f:t_ways:nomse f:t_ways:refused,broken f:t_ways:storage,calm,quick,fail f:t_ways:lost,turn f:t_sound:tap f:t_sound:early f:t_sound:off f:t_sound:allowed f:t_sound:game f:t_pieces:webm f:t_pieces:mp4 f:t_seam:stream f:t_replay:en f:t_replay:es;;
+  film-sizes) for l in en es; do for i in 0 1 2 3 4 5 6 7 8; do echo f:t_sizes:$i,$i,$l; done; done;;
+  *) return 1;; esac; }
+lane() { local name=$1; shift; local L=out/$name.log ok=0 all=0; : > "$L"
+  local port=$((8110 + RANDOM % 800)); node ../tools/serve.js ../game $port > /dev/null & local srv=$!; trap "kill $srv 2>/dev/null" EXIT; export GAME=http://localhost:$port
+  for t in "$@"; do IFS=: read -r k a b c <<< "$t"; local f x
+    case $k in p) f=game/g_play.js; x="$a $b";; q) f=game/g_quests.js; x="$a $b";; t) f=game/g_tests.js; x="$a $b";; n) f=game/$a.js; x="${b//,/ }";; f) f=page/$a.js; [ "$a" = t_ways ] && x="$b" || x="${b//,/ }";; *) echo "unknown job $t"; continue;; esac
+    local o="out/jobs/${t//[:,]/_}.txt"; ./slot timeout -k 5 $((LIMIT + 5)) node $f $x > "$o" 2>&1; local e=$?; all=$((all + 1))
+    if [ $e = 0 ] && grep -q PASSED "$o" && ! grep -q FAILED "$o"; then ok=$((ok + 1)); else echo "FAILED $t (exit $e)" >> "$L"; fi; { echo "--- $t"; grep -E "FAIL|PASSED|BROWSER|NOT RUN|Error" "$o" | cut -c1-900; } >> "$L"
+  done; kill $srv 2>/dev/null; echo "$name: $ok of $all jobs passed" | tee -a "$L"; [ $ok = $all ]; }
+if [ "$1" = job ]; then shift; lane single "$@"; exit $?; fi
+[ $# = 0 ] && set -- story-en story-es parts screens ground film film-sizes; r=0
+for l in "$@"; do list=$(jobs "$l") || { echo "unknown lane: $l"; r=1; continue; }; lane "$l" $list || r=1; done; exit $r

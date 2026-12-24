@@ -21,6 +21,7 @@ Then open http://localhost:8080. Without Node.js, `python3 -m http.server 8080 -
 | Folder | Contents |
 |---|---|
 | `game/` | The game. `index.html` is the page, `main.js` the game itself, `story.js` and `story_quests.js` all texts, `duo.js` the player and the dog, `intro.js` the intro film's player, `gfx/` the sky, sea, land, plants, weather, cave and places, `assets/` figures, sounds and voices, `media/` the intro film |
+| `tests/` | Tests that play the whole game in a browser, see [tests/README.md](tests/README.md) |
 | `tools/` | The small web server |
 | `pictures/` | Pictures and videos from the making |
 | `archive/first-2d-version/` | The first version of the game, drawn in 2D |

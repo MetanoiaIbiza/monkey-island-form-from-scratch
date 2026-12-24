@@ -1,0 +1,472 @@
+{
+ "beach": {
+  "save": {
+   "v": 1,
+   "lang": "en",
+   "scene": "world",
+   "p": [
+    24,
+    6
+   ],
+   "yaw": 0,
+   "inv": [
+    "driftwood",
+    "shell"
+   ],
+   "f": {
+    "metTomeu": 1,
+    "drift": 1,
+    "shell": 1,
+    "pg_beach": 1
+   },
+   "seq": [],
+   "disc": {
+    "beach": 1
+   },
+   "q": {
+    "main": {
+     "st": "active",
+     "at": 1798052900389,
+     "step": 1
+    },
+    "pages": {
+     "st": "active",
+     "at": 1798052900396,
+     "step": 0
+    },
+    "happy": {
+     "st": "active",
+     "at": 1798052900397,
+     "step": 0
+    },
+    "miradors": {
+     "st": "active",
+     "at": 1798052900397,
+     "step": 0
+    },
+    "cowries": {
+     "st": "active",
+     "at": 1798052901619,
+     "step": 0
+    }
+   },
+   "col": {
+    "cowrie0": 1,
+    "cowrie1": 1
+   },
+   "xp": 0,
+   "track": "main",
+   "lastSide": "cowries"
+  },
+  "settings": null,
+  "pos": [
+   24,
+   6
+  ],
+  "duo": null
+ },
+ "tower": {
+  "save": {
+   "v": 1,
+   "lang": "en",
+   "scene": "world",
+   "p": [
+    -139,
+    6
+   ],
+   "yaw": 0,
+   "inv": [
+    "shell",
+    "biscuit",
+    "ropeball",
+    "oar",
+    "rosemary"
+   ],
+   "f": {
+    "metTomeu": 1,
+    "drift": 1,
+    "shell": 1,
+    "pg_beach": 1,
+    "askedDog": 1,
+    "gotKey": 1,
+    "bisc": 1,
+    "pg_bar": 1,
+    "free": 1,
+    "door": 1,
+    "oar": 1,
+    "goat": 1,
+    "rose": 1,
+    "pg_tower": 1
+   },
+   "seq": [],
+   "disc": {
+    "beach": 1,
+    "bar": 1,
+    "path": 1,
+    "tower": 1
+   },
+   "q": {
+    "main": {
+     "st": "active",
+     "at": 1798052900389,
+     "step": 1
+    },
+    "pages": {
+     "st": "active",
+     "at": 1798052900396,
+     "step": 0
+    },
+    "happy": {
+     "st": "done",
+     "at": 1798052900397,
+     "step": 3,
+     "doneAt": 1798052904101
+    },
+    "miradors": {
+     "st": "active",
+     "at": 1798052900397,
+     "step": 0
+    },
+    "cowries": {
+     "st": "active",
+     "at": 1798052901619,
+     "step": 0
+    },
+    "fetch": {
+     "st": "active",
+     "at": 1798052904091,
+     "step": 1
+    }
+   },
+   "col": {
+    "cowrie0": 1,
+    "cowrie1": 1,
+    "ropeball": 1,
+    "cairn0": 1
+   },
+   "xp": 180,
+   "track": "main",
+   "lastSide": "fetch",
+   "fetchN": 2
+  },
+  "settings": null,
+  "pos": [
+   -139,
+   6
+  ],
+  "duo": null
+ },
+ "quarry": {
+  "save": {
+   "v": 1,
+   "lang": "en",
+   "scene": "world",
+   "p": [
+    -256,
+    4
+   ],
+   "yaw": 0,
+   "inv": [
+    "biscuit",
+    "ropeball",
+    "mussel",
+    "lantern"
+   ],
+   "f": {
+    "metTomeu": 1,
+    "drift": 1,
+    "shell": 1,
+    "pg_beach": 1,
+    "askedDog": 1,
+    "gotKey": 1,
+    "bisc": 1,
+    "pg_bar": 1,
+    "free": 1,
+    "door": 1,
+    "oar": 1,
+    "goat": 1,
+    "rose": 1,
+    "pg_tower": 1,
+    "oarGiven": 1,
+    "gaveRose": 1,
+    "line": 1,
+    "pg_quarry": 1,
+    "caught": 1,
+    "gaveFish": 1,
+    "gotLantern": 1
+   },
+   "seq": [],
+   "disc": {
+    "beach": 1,
+    "bar": 1,
+    "path": 1,
+    "tower": 1
+   },
+   "q": {
+    "main": {
+     "st": "active",
+     "at": 1798052900389,
+     "step": 2
+    },
+    "pages": {
+     "st": "active",
+     "at": 1798052900396,
+     "step": 0
+    },
+    "happy": {
+     "st": "done",
+     "at": 1798052900397,
+     "step": 3,
+     "doneAt": 1798052904101
+    },
+    "miradors": {
+     "st": "active",
+     "at": 1798052900397,
+     "step": 0
+    },
+    "cowries": {
+     "st": "active",
+     "at": 1798052901619,
+     "step": 0
+    },
+    "fetch": {
+     "st": "active",
+     "at": 1798052904091,
+     "step": 1
+    }
+   },
+   "col": {
+    "cowrie0": 1,
+    "cowrie1": 1,
+    "ropeball": 1,
+    "cairn0": 1
+   },
+   "xp": 275,
+   "track": "main",
+   "lastSide": "fetch",
+   "fetchN": 2,
+   "fishN": 1,
+   "raceBest": 41.3,
+   "raceMedal": 1
+  },
+  "settings": null,
+  "pos": [
+   -256,
+   4
+  ],
+  "duo": null
+ },
+ "cave": {
+  "save": {
+   "v": 1,
+   "lang": "en",
+   "scene": "cave",
+   "p": [
+    3,
+    0
+   ],
+   "yaw": 0.2,
+   "inv": [
+    "biscuit",
+    "ropeball",
+    "mussel",
+    "lantern"
+   ],
+   "f": {
+    "metTomeu": 1,
+    "drift": 1,
+    "shell": 1,
+    "pg_beach": 1,
+    "askedDog": 1,
+    "gotKey": 1,
+    "bisc": 1,
+    "pg_bar": 1,
+    "free": 1,
+    "door": 1,
+    "oar": 1,
+    "goat": 1,
+    "rose": 1,
+    "pg_tower": 1,
+    "oarGiven": 1,
+    "gaveRose": 1,
+    "line": 1,
+    "pg_quarry": 1,
+    "caught": 1,
+    "gaveFish": 1,
+    "gotLantern": 1,
+    "lanternGiven": 1,
+    "atSea": 1,
+    "lit": 1
+   },
+   "seq": [
+    "sun"
+   ],
+   "disc": {
+    "beach": 1,
+    "bar": 1,
+    "path": 1,
+    "tower": 1,
+    "cave": 1
+   },
+   "q": {
+    "main": {
+     "st": "active",
+     "at": 1798052900389,
+     "step": 4
+    },
+    "pages": {
+     "st": "active",
+     "at": 1798052900396,
+     "step": 0
+    },
+    "happy": {
+     "st": "done",
+     "at": 1798052900397,
+     "step": 3,
+     "doneAt": 1798052904101
+    },
+    "miradors": {
+     "st": "active",
+     "at": 1798052900397,
+     "step": 0
+    },
+    "cowries": {
+     "st": "active",
+     "at": 1798052901619,
+     "step": 0
+    },
+    "fetch": {
+     "st": "active",
+     "at": 1798052904091,
+     "step": 1
+    }
+   },
+   "col": {
+    "cowrie0": 1,
+    "cowrie1": 1,
+    "ropeball": 1,
+    "cairn0": 1
+   },
+   "xp": 395,
+   "track": "main",
+   "lastSide": "fetch",
+   "fetchN": 2,
+   "fishN": 1,
+   "raceBest": 41.3,
+   "raceMedal": 1
+  },
+  "settings": null,
+  "pos": [
+   3,
+   0
+  ],
+  "duo": null
+ },
+ "open": {
+  "save": {
+   "v": 1,
+   "lang": "en",
+   "scene": "cave",
+   "p": [
+    1,
+    2
+   ],
+   "yaw": 0.151808499255866,
+   "inv": [
+    "biscuit",
+    "ropeball",
+    "mussel",
+    "lantern"
+   ],
+   "f": {
+    "metTomeu": 1,
+    "drift": 1,
+    "shell": 1,
+    "pg_beach": 1,
+    "askedDog": 1,
+    "gotKey": 1,
+    "bisc": 1,
+    "pg_bar": 1,
+    "free": 1,
+    "door": 1,
+    "oar": 1,
+    "goat": 1,
+    "rose": 1,
+    "pg_tower": 1,
+    "oarGiven": 1,
+    "gaveRose": 1,
+    "line": 1,
+    "pg_quarry": 1,
+    "caught": 1,
+    "gaveFish": 1,
+    "gotLantern": 1,
+    "lanternGiven": 1,
+    "atSea": 1,
+    "lit": 1,
+    "open": 1,
+    "pg_cave": 1
+   },
+   "seq": [],
+   "disc": {
+    "beach": 1,
+    "bar": 1,
+    "path": 1,
+    "tower": 1,
+    "cave": 1
+   },
+   "q": {
+    "main": {
+     "st": "active",
+     "at": 1798052900389,
+     "step": 4
+    },
+    "pages": {
+     "st": "done",
+     "at": 1798052900396,
+     "step": 1,
+     "doneAt": 1798052911443
+    },
+    "happy": {
+     "st": "done",
+     "at": 1798052900397,
+     "step": 3,
+     "doneAt": 1798052904101
+    },
+    "miradors": {
+     "st": "active",
+     "at": 1798052900397,
+     "step": 0
+    },
+    "cowries": {
+     "st": "active",
+     "at": 1798052901619,
+     "step": 0
+    },
+    "fetch": {
+     "st": "active",
+     "at": 1798052904091,
+     "step": 1
+    }
+   },
+   "col": {
+    "cowrie0": 1,
+    "cowrie1": 1,
+    "ropeball": 1,
+    "cairn0": 1
+   },
+   "xp": 545,
+   "track": "main",
+   "lastSide": "fetch",
+   "fetchN": 2,
+   "fishN": 1,
+   "raceBest": 41.3,
+   "raceMedal": 1
+  },
+  "settings": null,
+  "pos": [
+   1,
+   2
+  ],
+  "duo": null
+ }
+}
