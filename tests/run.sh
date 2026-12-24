@@ -10,7 +10,7 @@ jobs() { case $1 in
   story-es) echo p:es:1 p:es:2 p:es:3 p:es:4 p:es:5 q:herbs:es q:paint:es q:fire:es q:race:es q:log:es q:live:es n:n_trip:skip,es n:n_trip:pause,es n:n_trip:again,es n:n_voices:es n:n_saves:es,walls n:n_light:en,rows n:n_light:es,old;;
   parts) echo t:sheet t:names t:paw t:goatA t:goatB t:chest t:saves t:savesLive t:lang t:reset t:storage t:cover:0 t:cover:1 t:cover:2 t:cover:3 t:cover:4 t:keys t:thumbs t:calm t:parts t:missing t:gait n:n_perf n:n_cats:en n:n_cats:es n:cove_keys;;
   screens) echo n:n_screens:360,640,en n:n_screens:360,640,es n:n_screens:390,844,en n:n_screens:390,844,es n:n_screens:430,932,es n:n_screens:844,390,en n:n_screens:844,390,es n:n_screens:1280,720,en;;
-  ground) echo n:n_walls:decks,en n:n_walls:taps,en,0,16 n:n_walls:camera,en,0,30 n:cove_walk n:n_edge n:n_pockets n:n_traps;;
+  ground) echo n:n_walls:decks,en n:n_walls:taps,en,0,16 n:n_walls:camera,en,0,30 n:cove_walk n:n_edge:walk,0,2 n:n_edge:walk,1,2 n:n_edge:saves,0,2 n:n_edge:saves,1,2 n:n_cliffs:stick,0,2 n:n_cliffs:stick,1,2 n:n_cliffs:tap,0,3 n:n_cliffs:tap,1,3 n:n_cliffs:tap,2,3 n:n_pockets n:n_traps;;
   film) echo f:t_ways:skip,tap f:t_ways:keys,seen f:t_ways:first,slow f:t_ways:norange f:t_ways:nomse f:t_ways:refused,broken f:t_ways:storage,calm,quick,fail f:t_ways:lost,turn f:t_sound:tap f:t_sound:early f:t_sound:off f:t_sound:allowed f:t_sound:game f:t_pieces:webm f:t_pieces:mp4 f:t_seam:stream f:t_replay:en f:t_replay:es;;
   film-sizes) for l in en es; do for i in 0 1 2 3 4 5 6 7 8; do echo f:t_sizes:$i,$i,$l; done; done;;
   *) return 1;; esac; }

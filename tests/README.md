@@ -18,12 +18,12 @@ cd ..
 From the main folder:
 
 ```
-tests/run.sh                         # everything: 112 jobs, about 40 minutes on 4 cores without a graphics chip
+tests/run.sh                         # everything: 120 jobs, about 40 minutes on 4 cores without a graphics chip
 tests/run.sh story-en parts          # single lanes
 tests/run.sh job p:en:1 t:names      # single jobs
 ```
 
-Lanes can run at the same time in several windows. At most three jobs draw at once, whatever is started. A job that takes longer than 150 seconds counts as failed; set `LIMIT=300` on a slow computer.
+Lanes can run at the same time in several windows. At most three jobs draw at once, whatever is started. A job that takes longer than 150 seconds counts as failed; set `LIMIT=300` on a slow computer. The lanes `film` and `film-sizes` compare picture and music in real time: run them while the computer has nothing else to do, otherwise the picture stutters, the music starts again in step with it, and tests fail that are fine.
 
 | Lane | What it checks |
 |---|---|
@@ -35,14 +35,6 @@ Lanes can run at the same time in several windows. At most three jobs draw at on
 | `film-sizes` | The film and the title in nine window sizes, in both languages |
 
 Results are written to `tests/out/`, which is not saved in the repository.
-
-## One known failure
-
-The job `n:n_edge` (lane `ground`) finds one real fault. Whoever runs diagonally along the edge of the eastern cliff, near x 138 and z -10, slips down 14 m to the shallow water. From there one can walk on. Every step is checked against the edge, but a plant or a wall may push the player over it afterwards. This line after `hitWalls(...)` in `updatePlayer` in `game/main.js` cures it; it is not in the game yet:
-
-```js
-if (speed && overEdge(ox0, oz0, p.x, p.z)) { p.x = ox0; p.z = oz0; }
-```
 
 ## Files
 

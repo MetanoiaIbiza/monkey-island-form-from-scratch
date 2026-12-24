@@ -590,7 +590,7 @@ const again = () => (moveTarget.tries = (moveTarget.tries || 0) + 1) < 4;      /
 // walls: you slide along them. Whoever is on the way to something and gets no further is as good as there
 let stuck = 0;
 function hitWalls(p, x0, z0, step, dt) {
-  pushOut(p); if (!walkable(p.x, p.z)) { p.x = x0; p.z = z0; }
+  pushOut(p); if (!walkable(p.x, p.z) || overEdge(x0, z0, p.x, p.z)) { p.x = x0; p.z = z0; }      // a wall or a plant must not push the player into the water or over the edge of a cliff
   if (!moveTarget) { stuck = 0; return; } stuck = Math.hypot(p.x - x0, p.z - z0) < step * .3 ? stuck + dt : 0; if (stuck < .7) return;
   stuck = 0; if (again()) { wayTo = null; return; } const s = pendingSpot; pendingSpot = null; moveTarget = null; marker.visible = false; if (s) arrive(s, true);
 }
