@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0c2a3d">
+<title>The Rock of Es Vedrà</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pirata+One&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful, sun-baked pirate yarn told on a pocket screen
+   IDEA: a hand-held adventure "cartridge": painted scene up top, parchment log below, sea-chest inventory
+   PICTURE: layered sunset scenes of Cala d'Hort, Pepa's chiringuito, the Savinar watchtower and the sea cave of Es Vedrà
+   COLOUR and TYPE: deep Mediterranean blue housing, ochre limestone, coral sunset accent; Pirata One + Nunito
+   LAYOUT: one column, phone first: title bar, scene, log, inventory */
+:root{color-scheme:light dark;--bg:light-dark(#e9dcc0,#071a26);--sea:#0c2a3d;--wood:#123a52;--parch:#f4e7c9;--ink:#2a1d12;--coral:#ff6b4a;--gold:#f2c46d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+.app{max-width:520px;margin:0 auto;min-height:100dvh;background:var(--sea);display:flex;flex-direction:column;gap:10px;
+ padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+header{display:flex;align-items:center;gap:8px;color:#f4e7c9}
+h1{font:400 clamp(23px,7vw,30px)/1.05 "Pirata One",serif;margin:0;flex:1;letter-spacing:.5px}
+h1 span{color:var(--gold)}
+button{font:700 15px Nunito,sans-serif;border:0;border-radius:12px;min-height:44px;padding:0 14px;cursor:pointer;color:var(--ink);background:var(--parch)}
+button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+header button{background:#1d4d6a;color:#f4e7c9}
+.stage{position:relative;border-radius:16px;overflow:hidden;box-shadow:0 0 0 3px #e2b46b,0 8px 0 #071a26}
+.stage svg{display:block;width:100%;height:auto;aspect-ratio:400/260;transition:opacity .25s;touch-action:manipulation}
+.where{position:absolute;left:10px;top:8px;font:400 19px "Pirata One",serif;color:#fff;text-shadow:0 1px 3px #0009;pointer-events:none}
+.panel{flex:1;background:var(--parch);border-radius:16px;padding:14px 16px;min-height:150px;box-shadow:inset 0 0 0 2px #d8c08f}
+.panel p{margin:0 0 10px}
+.who{font:400 20px "Pirata One",serif;color:#8a2f1c;display:block;margin-bottom:2px}
+.verbs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:6px}
+.verbs button,.opts button{background:var(--wood);color:#f4e7c9}
+.opts{display:grid;gap:8px}
+.opts button{text-align:left;padding:10px 14px}
+.cont{background:var(--coral);color:#fff}
+.inv{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;background:#3b2414;padding:8px;border-radius:14px;box-shadow:inset 0 0 0 2px #5a3a20}
+.slot{aspect-ratio:1;border-radius:10px;background:#2a190d;display:grid;place-items:center;padding:4px;min-height:44px;cursor:pointer;border:2px solid transparent}
+.slot.on{border-color:var(--coral);background:#4a2a14}
+.slot svg{width:100%;height:100%}
+.ov{position:fixed;inset:0;background:#071a26e6;display:grid;place-items:center;padding:20px;z-index:5}
+.ov[hidden]{display:none}
+.card{background:var(--parch);max-width:440px;border-radius:18px;padding:22px;box-shadow:0 0 0 3px #e2b46b}
+.card h2{font:400 36px/1.05 "Pirata One",serif;margin:0 0 10px;color:#8a2f1c;text-wrap:balance}
+.card .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.small{font-size:13px;opacity:.75;margin-top:10px}
+.hs{cursor:pointer;fill:transparent}
+.tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.tools button{background:#1d4d6a;color:#f4e7c9}
+.track{position:relative;height:30px;background:#d8c08f;border-radius:15px;margin:4px 0 12px;overflow:hidden}
+.zone{position:absolute;top:0;bottom:0;background:#f2c46d;border-inline:2px solid #c8963a}#reel{width:100%;min-height:52px;font-size:18px}.needle{position:absolute;top:0;bottom:0;width:5px;margin-left:-2px;background:#8a2f1c;border-radius:3px}
+.jl{list-style:none;padding:0;margin:0;display:grid;gap:10px;max-height:55vh;overflow:auto}.jl li{background:#fbf3df;border-radius:10px;padding:10px 12px}.jl b{font:400 18px "Pirata One",serif;color:#8a2f1c;display:block}.jl .miss{opacity:.6;font-style:italic}
+.wv{animation:wv 3.5s ease-in-out infinite alternate}
+.steam{animation:st 2.4s ease-in-out infinite}
+@keyframes wv{to{transform:translateX(-10px)}}
+@keyframes st{0%{opacity:0;transform:translateY(4px)}50%{opacity:.7}100%{opacity:0;transform:translateY(-10px)}}
+@media(prefers-reduced-motion:reduce){.wv,.steam{animation:none}.stage svg,#pl{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+ <header><h1>The Rock of <span>Es Vedrà</span></h1><button id="menu">Menu</button></header>
+ <div class="stage"><svg id="sv" viewBox="0 0 400 260" role="img" aria-label="Game scene"></svg><div class="where" id="where"></div></div>
+ <div class="panel" id="msg" aria-live="polite"><p>Loading the tide…</p></div>
+ <div class="tools"><button id="hint">Hint</button><button id="jbtn">Journal 0/5</button></div>
+ <div class="inv" id="inv" aria-label="Inventory"></div>
+</div>
+<div class="ov" id="intro"><div class="card">
+ <h2>The Rock of Es Vedrà</h2>
+ <p>Ibiza, 1712. Your grandfather, a cartographer, mapped every cove in the Pitiusas but one. His last chart ends at the rock of Es Vedrà with four words: <i>“The keeper is waiting.”</i></p>
+ <p>You are Nella Ferrer. You have no ship, no crew and no plan, but you do have very good shoes.</p>
+ <p class="small">Tap the scene to walk. Tap things to Look, Take, Talk or Use. Tap an item in your chest, then tap something to use it on. Five pages of your grandfather's journal are hidden along the coast. Can you find them all?</p>
+ <div class="row"><button class="cont" id="start">New voyage</button><button id="resume" hidden>Continue</button></div>
+</div></div>
+<div class="ov" id="end" hidden><div class="card">
+ <h2>Keeper of the Rock</h2>
+ <p>The chart unrolls in your hands: the hidden coves, the cave and the stair inside the rock, all of it drawn in your grandfather's careful hand. The last corner is blank, waiting for your name.</p>
+ <p>Tomeu rows you home under the stars, complaining happily about his back the whole way.</p>
+ <p id="pages"></p>
+ <p class="small">The end. Thank you for playing.</p>
+ <div class="row"><button class="cont" id="again">Sail again</button></div>
+</div></div>
+<div class="ov" id="jr" hidden><div class="card">
+ <h2>Grandfather's journal</h2><ul class="jl" id="jl"></ul>
+ <div class="row"><button class="cont" id="jclose">Close</button></div>
+</div></div>
+<script>
+{
+const KEY='esvedra-save-v1';
+const $=s=>document.querySelector(s);
+const sv=$('#sv'),msg=$('#msg'),inv=$('#inv');
+const fresh=()=>({scene:'beach',px:200,dir:1,inv:[],f:{},seq:[]});
+let S=null,sel=null;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+const hadSave=!!(S&&S.f);if(!hadSave)S=fresh();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const F=S.f;
+const has=i=>S.inv.includes(i);
+const add=i=>{if(!has(i))S.inv.push(i);renderInv()};
+const drop=i=>{S.inv=S.inv.filter(x=>x!==i);if(sel===i)sel=null;renderInv()};
+
+/* ---------- art helpers ---------- */
+const person=(x,y,o)=>`<g transform="translate(${x} ${y})"><ellipse cy="1" rx="12" ry="3" fill="#000" opacity=".2"/>
+<rect x="-6" y="-20" width="5" height="20" rx="2" fill="${o.pants}"/><rect x="1" y="-20" width="5" height="20" rx="2" fill="${o.pants}"/>
+<rect x="-13" y="-37" width="5" height="17" rx="2.5" fill="${o.shirt}"/><rect x="8" y="-37" width="5" height="17" rx="2.5" fill="${o.shirt}"/>
+<path d="M-9 -19 L-9 -36 Q0 -41 9 -36 L9 -19Z" fill="${o.shirt}"/><path d="M2 -19 L2 -38 Q7 -38 9 -36 L9 -19Z" fill="#000" opacity=".12"/>
+<circle cy="-46" r="8" fill="${o.skin}"/><circle cx="3" cy="-47" r="1.1" fill="#2a1d12"/>${o.extra||''}</g>`;
+const NELLA={skin:'#e8b48a',shirt:'#1f8a8a',pants:'#3b2a4a',extra:'<path d="M-8 -49 Q0 -58 8 -49 L8 -47 L-8 -47Z" fill="#d9412b"/><path d="M-8 -48 L-14 -44 L-12 -42 L-7 -46Z" fill="#d9412b"/><path d="M-8 -47 Q-10 -40 -7 -38" stroke="#5a2e1a" stroke-width="3" fill="none"/>'};
+const TOMEU={skin:'#c98d62',shirt:'#3d5a80',pants:'#6b4f3a',extra:'<path d="M-7 -45 Q0 -30 7 -45 Q0 -41 -7 -45Z" fill="#e6e1d6"/><path d="M-9 -50 Q0 -60 9 -50 L12 -49 L-9 -49Z" fill="#2c3e50"/>'};
+const PEPA={skin:'#d9a07a',shirt:'#b5384a',pants:'#5a3a2a',extra:'<circle cy="-56" r="5" fill="#3a2418"/><path d="M-8 -47 Q0 -58 8 -47 Q0 -52 -8 -47Z" fill="#3a2418"/><rect x="-7" y="-34" width="14" height="15" fill="#f4efe2"/>'};
+const goat=(x,y)=>`<g transform="translate(${x} ${y})"><ellipse cy="1" rx="18" ry="3" fill="#000" opacity=".2"/>
+<rect x="-14" y="-12" width="3.5" height="13" fill="#d8cdb6"/><rect x="-7" y="-12" width="3.5" height="13" fill="#d8cdb6"/><rect x="5" y="-12" width="3.5" height="13" fill="#d8cdb6"/><rect x="11" y="-12" width="3.5" height="13" fill="#d8cdb6"/>
+<ellipse cy="-16" rx="18" ry="9" fill="#f1ead8"/><path d="M14 -20 L22 -30 L30 -24 L26 -16Z" fill="#f1ead8"/><path d="M22 -30 Q18 -40 12 -38" stroke="#8a7a5e" stroke-width="2.5" fill="none"/>
+<path d="M27 -17 L28 -10 L25 -15Z" fill="#cfc4ab"/><circle cx="25" cy="-25" r="1.2" fill="#2a1d12"/><path d="M-18 -18 l-5 -4" stroke="#f1ead8" stroke-width="3"/></g>`;
+const vedra=(cx,base,s)=>`<g transform="translate(${cx} ${base}) scale(${s})"><path d="M-58 0 L-36 -30 L-22 -54 L-10 -82 L0 -92 L8 -78 L22 -54 L36 -28 L60 0Z" fill="url(#rock)"/>
+<path d="M0 -92 L8 -78 L22 -54 L36 -28 L60 0 L42 0 L26 -30 L12 -58Z" fill="#fff" opacity=".1"/><path d="M-30 -20 L-18 -40 M-6 -60 L2 -75" stroke="#000" opacity=".15" stroke-width="2"/>
+<path d="M66 0 L82 -14 L104 0Z" fill="url(#rock)"/></g>`;
+const waves=(y1,y2,n)=>{let s='';for(let i=0;i<n;i++){const x=(i*53)%400,y=y1+((i*17)%(y2-y1));s+=`<path d="M${x} ${y} q6 -3 12 0" stroke="#fff" stroke-opacity=".35" stroke-width="1.5" fill="none"/>`}return `<g class="wv">${s}</g>`};
+const sky=h=>`<rect width="400" height="${h}" fill="url(#sky)"/><circle cx="345" cy="${h-24}" r="22" fill="#ffe6b0" opacity=".9"/>`;
+const DEFS=`<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2d5f8f"/><stop offset=".62" stop-color="#f29e64"/><stop offset="1" stop-color="#ffd9a0"/></linearGradient>
+<linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b7ca3"/><stop offset="1" stop-color="#0f4766"/></linearGradient>
+<linearGradient id="rock" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8a6474"/><stop offset="1" stop-color="#3e2c3c"/></linearGradient>
+<radialGradient id="glow"><stop offset="0" stop-color="#ffcf7a" stop-opacity=".75"/><stop offset="1" stop-color="#ffcf7a" stop-opacity="0"/></radialGradient></defs>`;
+
+/* ---------- items ---------- */
+const IT={
+ driftwood:['Driftwood','A gnarled branch of sabina wood, bleached by salt. Sturdy enough to pry something open.','<path d="M6 30 L34 12" stroke="#a0784f" stroke-width="6" stroke-linecap="round"/><path d="M22 20 L26 8" stroke="#a0784f" stroke-width="4" stroke-linecap="round"/>'],
+ biscuit:['Stale biscuit','A ship biscuit hard enough to anchor a small boat. Goats consider it a delicacy.','<circle cx="20" cy="20" r="13" fill="#d9a35b"/><circle cx="20" cy="20" r="13" fill="none" stroke="#a8742f" stroke-width="2"/><g fill="#a8742f"><circle cx="15" cy="16" r="1.6"/><circle cx="24" cy="15" r="1.6"/><circle cx="20" cy="22" r="1.6"/><circle cx="14" cy="25" r="1.6"/><circle cx="26" cy="25" r="1.6"/></g>'],
+ rosemary:['Rosemary','A fragrant sprig of wild rosemary, only slightly goat-flavoured.','<path d="M20 36 Q18 20 22 4" stroke="#5c7a3a" stroke-width="2" fill="none"/><g fill="#6f9a45"><ellipse cx="15" cy="12" rx="5" ry="2" transform="rotate(-30 15 12)"/><ellipse cx="26" cy="15" rx="5" ry="2" transform="rotate(30 26 15)"/><ellipse cx="14" cy="22" rx="5" ry="2" transform="rotate(-30 14 22)"/><ellipse cx="25" cy="25" rx="5" ry="2" transform="rotate(30 25 25)"/></g><circle cx="22" cy="5" r="2" fill="#9b7fd1"/>'],
+ oar:['Spare oar','An old oar, a little wormy, carved with the initials of someone who clearly loved rowing.','<path d="M8 34 L28 10" stroke="#b07a45" stroke-width="3.5" stroke-linecap="round"/><ellipse cx="30" cy="8" rx="4.5" ry="8" fill="#c48a52" transform="rotate(40 30 8)"/>'],
+ lantern:['Lantern','Pepa\'s lantern, filled with oil and glowing warm. It smells faintly of fish stew.','<circle cx="20" cy="22" r="15" fill="#ffcf7a" opacity=".35"/><rect x="13" y="12" width="14" height="20" rx="3" fill="#ffd27a" stroke="#6b4426" stroke-width="2.5"/><path d="M15 12 Q20 4 25 12" stroke="#6b4426" stroke-width="2" fill="none"/><path d="M20 26 q-3 -4 0 -9 q3 5 0 9" fill="#ff8a3d"/>'],
+ shell:['Pink shell','A pink seashell, pretty as a sunset. Somebody on this coast must have a use for it.','<path d="M20 8 L34 30 Q20 36 6 30Z" fill="#f6c1b0" stroke="#d98a78" stroke-width="2"/><path d="M20 8 L14 32 M20 8 L20 34 M20 8 L27 32" stroke="#d98a78" stroke-width="1.5"/>'],
+ line:['Fishing line','Bruno\'s old fishing line, hook and all. A hook alone catches nothing but your thumb.','<circle cx="14" cy="14" r="8" fill="none" stroke="#d8cdb6" stroke-width="3"/><path d="M22 14 L28 14 L28 30 q0 5 -5 4" stroke="#c0c6cc" stroke-width="2" fill="none"/>'],
+ mussel:['Mussel','A fat mussel from the tide pool. Irresistible, if you are a fish.','<ellipse cx="20" cy="20" rx="14" ry="7" fill="#26324a" transform="rotate(-25 20 20)"/><path d="M9 25 Q20 16 31 14" stroke="#4a5a7a" stroke-width="1.5" fill="none"/>'],
+ fish:['Fresh fish','A shining scorpionfish, the king of any fish stew. It looks offended to be here.','<path d="M6 20 Q18 8 30 20 Q18 32 6 20Z" fill="#e0603a"/><path d="M30 20 L37 13 L37 27Z" fill="#c24a28"/><circle cx="12" cy="18" r="1.8" fill="#2a1d12"/><path d="M14 11 l3 -4 l3 4 l3 -4 l3 4" stroke="#c24a28" stroke-width="1.5" fill="none"/>'],
+ chart:['The last chart','Your grandfather\'s chart of Es Vedrà, finally complete.','<rect x="6" y="10" width="28" height="20" rx="2" fill="#f4e7c9" stroke="#8a5a34" stroke-width="2"/><path d="M12 24 L18 16 L22 20 L28 14" stroke="#8a2f1c" stroke-width="2" fill="none"/><path d="M26 22 l4 4 m0 -4 l-4 4" stroke="#8a2f1c" stroke-width="2"/>']
+};
+const icon=k=>`<svg viewBox="0 0 40 40" aria-hidden="true">${IT[k][2]}</svg>`;
+const FALL={look:'Nothing remarkable. Even by Ibiza standards.',take:'You can\'t take that. Not without a cart and a better excuse.',talk:'It says nothing. You respect its silence.',use:'You poke it thoughtfully. Nothing happens.'};
+
+/* ---------- dialogue ---------- */
+function say(who,txt,next){
+ msg.innerHTML=(who?`<b class="who">${who}</b>`:'')+`<p>${txt}</p>`+(next?'<button class="cont">Continue</button>':'');
+ if(next)msg.querySelector('.cont').onclick=()=>{next();save();render()};
+}
+function dialog(who,opts,q){
+ msg.innerHTML=`<b class="who">${who}</b>${q?`<p>${q}</p>`:''}<div class="opts">${opts.map((o,i)=>`<button data-i="${i}">${o.t}</button>`).join('')}</div>`;
+ msg.querySelectorAll('.opts button').forEach(b=>b.onclick=()=>{opts[+b.dataset.i].a();save();render()});
+}
+const tomeuTalk=()=>dialog('Talk to Tomeu',[
+ {t:'Can you row me to Es Vedrà?',a:()=>{F.metTomeu=1;if(F.oarGiven&&F.lanternGiven)return depart();
+   say('Tomeu',`In this haze? My oar snapped in two and I've got no light for the cave. Bring me <b>an oar</b> and <b>a lit lantern</b>, and I'll row you anywhere short of Africa.`,tomeuTalk)}},
+ {t:'What happened to your oar?',a:()=>say('Tomeu','Broke it on a rock, chasing a very rude sardine. There\'s a spare in the old watchtower up the cliff path. Mind you, that door has been stuck since before you were born.',tomeuTalk)},
+ {t:'Tell me about the rock.',a:()=>say('Tomeu','Es Vedrà? My grandmother swore there\'s a door in its sea cave that only opens for those who know the sky. Sun first, always. Then… something wet? I was seven. I mostly remember the figs.',tomeuTalk)},
+ {t:'See you later.',a:()=>say('Tomeu','Mind the goat. The goat does not mind you.')}
+]);
+function giveTomeu(k){
+ if(k==='oar'){F.oarGiven=1;drop('oar');}else{F.lanternGiven=1;drop('lantern');}
+ if(F.oarGiven&&F.lanternGiven)say('Tomeu','An oar AND a light! Well, a promise is a promise. Climb in, little cartographer.',depart);
+ else say('Tomeu',k==='oar'?'Ha! The tower oar. My cousin carved those initials. Now I just need a lit lantern for the cave.':'Pepa\'s lantern! Lovely. Now if only I had something to row with.');
+}
+function depart(){
+ say(null,'Tomeu pushes off. The haze closes behind you, and Es Vedrà grows until it fills the whole sky…',()=>{F.atSea=1;go('cave');add('lantern')});
+}
+
+/* ---------- journal pages ---------- */
+const PAGES={beach:['Cala d\'Hort','“Day 1. Bought a boat. It leaks. Named her Optimism. The fisherman\'s boy, Tomeu, laughed so hard he fell in.”'],
+ bar:['Pepa\'s chiringuito','“Pepa\'s mother makes a stew that could raise the dead. I asked for the recipe. She threw a spoon at me. Worth it.”'],
+ tower:['Torre des Savinar','“The tower guards hum an old song about the rock: the sun rises, the sea answers, the moon closes the door. Nobody remembers why.”'],
+ quarry:['Sa Pedrera','“The ancients cut stone here and left square holes in the cliff like empty windows. Spent all day drawing Es Vedrà. It refuses to hold still.”'],
+ cave:['The sea cave','“I found the door, and I found the Keeper. I am too old to finish the chart. Someone of my blood will. I hope she brings biscuits.”']};
+const nPages=()=>Object.keys(PAGES).filter(k=>F['pg_'+k]).length;
+const updJ=()=>{$('#jbtn').textContent=`Journal ${nPages()}/5`};
+const pgArt=(k,x,y)=>F['pg_'+k]?'':`<g transform="translate(${x} ${y}) rotate(-10)"><rect x="-8" y="-6" width="16" height="12" fill="#fbf3df" stroke="#8a5a34"/><path d="M-5 -2 h10 M-5 1.5 h7" stroke="#8a5a34" stroke-width=".9"/></g>`;
+const pgSpot=(k,x,y)=>!F['pg_'+k]&&{id:'page',l:'Torn page',x:x-14,y:y-12,w:28,h:24,look:'A torn scrap of paper, covered in familiar handwriting. Your grandfather\'s!',
+ take:()=>{F['pg_'+k]=1;updJ();say('Journal page '+nPages()+' of 5',PAGES[k][1])}};
+const BRUNO={skin:'#e3b591',shirt:'#e0d4b8',pants:'#4a4a5a',extra:'<ellipse cy="-53" cx="-1" rx="10" ry="4" fill="#7a2e3a"/><circle cx="-1" cy="-57" r="1.6" fill="#7a2e3a"/><path d="M-4 -40 q4 3 8 0" stroke="#7a4a2a" stroke-width="2" fill="none"/>'};
+const brunoTalk=()=>dialog('Talk to Bruno',[
+ {t:'What are you painting?',a:()=>say('Bruno','Es Vedrà, for the forty-first time. The rock changes colour every hour and I have run out of pink. Crushed pink seashells make the loveliest pink, you know.',brunoTalk)},
+ {t:'Do you fish?',a:()=>say('Bruno',F.line?'Not any more. My line is yours now. Catch something magnificent and don\'t tell me about it.':'I gave it up. Fewer fish judging my work. I still have my old line. Bring me a <b>pink shell</b> and it\'s yours.',brunoTalk)},
+ {t:'Any tips for catching a fish?',a:()=>say('Bruno','Bait first: the mussels in that tide pool. Then cast from the beach, wait for the tug and reel only when the line is just right. Patience. Like painting, but wetter.',brunoTalk)},
+ {t:'Goodbye.',a:()=>say('Bruno','Mind you don\'t stand in my light.')}
+]);
+function pepaGive(k){
+ drop(k);if(k==='rosemary')F.gaveRose=1;else F.gaveFish=1;
+ if(F.gaveRose&&F.gaveFish){F.gotLantern=1;add('lantern');say('Pepa','Rosemary AND a scorpionfish! Now that is a bullit. Here, my lantern, filled and lit. Bring it back with all its glass, or bring yourself back with none of your hair.')}
+ else say('Pepa',k==='rosemary'?'Rosemary! From the tower bush? You brave thing. Now the stew only needs a <b>fresh fish</b>. No fish, no bullit, no lantern.':'What a beauty! Straight in the pot. Now if only I had some <b>rosemary</b>…');
+}
+/* ---------- fishing mini-game ---------- */
+function fishing(){
+ let hits=0,miss=0,t0=performance.now(),speed=1,z0=Math.random()*.55+.1,zw=.28,pos=0,done=false;
+ msg.innerHTML=`<b class="who">Fishing</b><p id="fp">Something tugs the line! Tap <b>Reel</b> when the needle is inside the gold zone. Reels: <b id="fh">0</b>/3 · Slips: <b id="fm">0</b>/3</p><div class="track"><div class="zone" id="fz"></div><div class="needle" id="fn"></div></div><button class="cont" id="reel">Reel!</button>`;
+ const fz=$('#fz'),fn=$('#fn');
+ const setZone=()=>{fz.style.left=z0*100+'%';fz.style.width=zw*100+'%'};setZone();
+ const tick=now=>{if(done||!document.body.contains(fn))return;pos=(Math.sin((now-t0)/1000*speed*Math.PI)+1)/2;fn.style.left=pos*100+'%';requestAnimationFrame(tick)};
+ requestAnimationFrame(tick);
+ $('#reel').onpointerdown=e=>{e.preventDefault();reel()};$('#reel').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();reel()}};
+ const reel=()=>{
+  if(done)return;
+  if(pos>=z0&&pos<=z0+zw){hits++;speed+=.3;zw=Math.max(.18,zw-.04);z0=Math.random()*(1-zw)}else miss++;
+  setZone();$('#fh').textContent=hits;$('#fm').textContent=miss;
+  if(hits>=3){done=true;drop('mussel');add('fish');F.caught=1;say(null,'With a final heave you land a big red scorpionfish! It glares at you with all its spines. Pepa is going to be thrilled.');save();render()}
+  else if(miss>=3){done=true;drop('mussel');say(null,'The line goes slack. The fish has eaten your mussel and left you a polite ripple. You\'ll need fresh bait from the tide pool.');save();render()}
+ };
+}
+const keeperRiddle=()=>dialog('The Keeper asks',[
+ {t:'A portrait',a:()=>say('The Keeper','“A portrait is painted, child. Bruno would weep.” The lizard waits, patient as stone.',keeperRiddle)},
+ {t:'A chart',a:()=>say('The Keeper','“A chart. Just as he said you would answer.” It nudges a rolled chart toward you with its snout.',()=>{add('chart');save();showEnd()})},
+ {t:'A fishing net',a:()=>say('The Keeper','“A net holds plenty of water, just never for long.” It blinks. Try again.',keeperRiddle)}
+],'“I hold every coast but not one drop of water. I am drawn but never painted. I am finished when your name is written on me. What am I?”');
+function showEnd(){
+ const n=nPages();
+ $('#pages').innerHTML=n===5?'<b>All five journal pages found.</b> Looking closer, you notice a tiny drawing in the chart\'s corner: a girl in a red bandana, standing on the rock. He knew all along.':`Journal pages found: <b>${n} of 5</b>. Sail again to find the rest, and to see what your grandfather left for you.`;
+ $('#end').hidden=false;
+}
+
+/* ---------- scenes ---------- */
+const SC={
+beach:{name:'Cala d\'Hort',g:246,start:200,
+ enter:()=>F.atSea?'Back on the beach.':'The beach of Cala d\'Hort. Across the water, Es Vedrà rises out of the haze like a broken tooth. Your grandfather\'s chart ends right there.',
+ draw:()=>`${sky(150)}${vedra(250,150,1)}<rect y="148" width="400" height="52" fill="url(#sea)"/><rect y="140" width="400" height="12" fill="#fff" opacity=".22"/>${waves(156,192,14)}
+ <path d="M0 192 Q200 176 400 194 L400 260 L0 260Z" fill="#e8c48a"/><path d="M0 222 Q200 210 400 228" stroke="#d4ab6c" stroke-width="2" fill="none"/>
+ <path d="M0 40 L30 60 L48 120 L70 170 L92 204 L0 214Z" fill="#b5743f"/><path d="M0 40 L30 60 L48 120 L28 150 L0 158Z" fill="#cf8f55"/>
+ <path d="M6 42 l10 -22 l10 22z M22 52 l8 -18 l8 18z" fill="#2f5a3a"/><path d="M50 196 l10 -8 m-6 14 l10 -8" stroke="#8a5a34" stroke-width="2"/>
+ <text x="12" y="186" font-family="Pirata One" font-size="13" fill="#fff">↖ tower</text>
+ <path d="M228 194 L334 194 L320 216 L242 216Z" fill="#8a4b2a"/><path d="M231 198 L331 198" stroke="#f2e3c6" stroke-width="3"/><path d="M280 194 L280 150" stroke="#6b4426" stroke-width="3"/>
+ <path d="M284 154 L284 186 L312 186Z" fill="#f4efe2" opacity=".85"/><path d="M300 210 L318 230" stroke="#6b4426" stroke-width="3"/><path d="M314 226 l8 8" stroke="#6b4426" stroke-width="5"/>
+ ${person(352,226,TOMEU)}
+ ${F.drift?'':'<g transform="rotate(-12 132 234)"><rect x="106" y="230" width="56" height="7" rx="3" fill="#a0784f"/><rect x="136" y="222" width="18" height="4" rx="2" fill="#a0784f" transform="rotate(-30 140 224)"/></g>'}
+ ${F.shell?'':'<circle cx="70" cy="244" r="4" fill="#f6d5c3"/><path d="M66 244 q4 -6 8 0" fill="#e9a68a"/>'}${pgArt('beach',196,240)}
+ <text x="352" y="252" font-family="Pirata One" font-size="13" fill="#5a3a20">Pepa's →</text>`,
+ spots:()=>[
+  {id:'vedra',l:'Es Vedrà',x:195,y:55,w:120,h:92,look:'Es Vedrà: four hundred metres of limestone rising straight out of the sea. Fishermen say it hums on calm nights. Seagulls say nothing, but look smug about it.',take:'You try to pick up the island. It is heavier than it looks, and it looks very heavy.'},
+  {id:'tomeu',l:'Tomeu',x:336,y:166,w:34,h:62,look:'Tomeu the fisherman. Seventy per cent beard, thirty per cent opinions.',talk:tomeuTalk,take:'Tomeu is not luggage.',use:{oar:()=>giveTomeu('oar'),lantern:()=>giveTomeu('lantern'),biscuit:()=>say('Tomeu','I have teeth for one more year. I won\'t waste them on that.'),driftwood:()=>say('Tomeu','Row with that? It has more knots than my nets.')}},
+  {id:'boat',l:'Tomeu\'s boat',x:226,y:150,w:110,h:68,look:'A small llaüt with a lateen sail, painted the colour of an old sunburn. One oar is missing; the other is in two pieces.',take:'It\'s Tomeu\'s boat. And it\'s a boat.',use:{oar:()=>giveTomeu('oar'),lantern:()=>giveTomeu('lantern')}},
+  !F.drift&&{id:'drift',l:'Driftwood',x:100,y:214,w:66,h:30,look:'A twisted branch of sabina, washed up by the tide. Ibizans built whole roofs with this wood.',take:()=>{F.drift=1;add('driftwood');say(null,'You take the driftwood. It is pleasantly heavy, like a decision.')}},
+  !F.shell&&{id:'shell',l:'Pink shell',x:58,y:232,w:26,h:20,look:'A pink shell, empty. Something used to live in there. Now it\'s a rental.',take:()=>{F.shell=1;add('shell');say(null,'You pocket the pink shell. The hermit crabs will have to find another rental.')}},
+  {id:'sea',l:'The sea',x:0,y:150,w:224,h:40,look:'The sea is calm and clear. Fish flicker in the shallows, looking well fed and smug.',take:'You scoop up some sea. It runs through your fingers, as seas do.',talk:'You shout at the sea. The sea, being the sea, takes no notice.',
+   use:{line:()=>has('mussel')?fishing():say(null,'You dangle a bare hook in the water. The fish laugh at you, which is the worst thing a fish can do. You need bait.'),mussel:()=>say(null,'Throwing bait into the sea is just feeding the fish. Put it on a hook first.'),fish:()=>say(null,'You consider setting it free. It would only tell the others.')}},
+  pgSpot('beach',196,240),
+  {id:'toTower',l:'Path to the watchtower',x:0,y:162,w:60,h:46,go:'tower'},
+  {id:'toBar',l:'Pepa\'s chiringuito',x:340,y:234,w:60,h:26,go:'bar'}
+ ]},
+bar:{name:'Pepa\'s chiringuito',g:246,start:90,
+ enter:()=>'A beach shack with a thatched roof of sabina branches. Something is simmering. Something else is buzzing. You hope they are unrelated.',
+ draw:()=>`${sky(132)}${vedra(300,132,.5)}<rect y="130" width="400" height="44" fill="url(#sea)"/>${waves(136,168,8)}
+ <rect y="170" width="400" height="90" fill="#d9b98a"/><g stroke="#c4a173" stroke-width="1.5">${[0,1,2,3,4,5,6,7].map(i=>`<path d="M${i*55} 172 L${i*60-60} 260"/>`).join('')}<path d="M0 214 L400 214"/></g>
+ <rect x="20" y="36" width="10" height="176" fill="#7a5230"/><rect x="370" y="36" width="10" height="176" fill="#7a5230"/>
+ <path d="M-10 0 L410 0 L410 38 Q200 66 -10 38Z" fill="#c9a15a"/><g stroke="#a8823f" stroke-width="2">${[...Array(20)].map((_,i)=>`<path d="M${i*21} 2 L${i*21+6} 42"/>`).join('')}</g>
+ <rect x="150" y="12" width="100" height="26" rx="4" fill="#5a3a20"/><text x="200" y="31" text-anchor="middle" font-family="Pirata One" font-size="18" fill="#f2c46d">Pepa's</text>
+ ${person(262,200,PEPA)}
+ <rect x="160" y="166" width="200" height="46" fill="#8a5a34"/><rect x="154" y="160" width="212" height="9" rx="3" fill="#a8703f"/><path d="M200 172 L200 210 M260 172 L260 210 M320 172 L320 210" stroke="#6b4426" stroke-width="2"/>
+ <rect x="182" y="138" width="22" height="22" rx="4" fill="#cfe8ef" opacity=".7" stroke="#8fb5c0"/><g fill="#d9a35b"><circle cx="189" cy="152" r="4"/><circle cx="197" cy="154" r="4"/><circle cx="193" cy="146" r="4"/></g>
+ <path d="M306 140 L340 140 L336 160 L310 160Z" fill="#3a2a22"/><rect x="302" y="136" width="42" height="6" rx="3" fill="#4a3a30"/>
+ <path class="steam" d="M316 132 q-4 -6 0 -12 q4 -6 0 -12" stroke="#fff" stroke-width="2" fill="none" opacity=".6"/><path class="steam" style="animation-delay:1.2s" d="M330 132 q4 -6 0 -12 q-4 -6 0 -12" stroke="#fff" stroke-width="2" fill="none" opacity=".6"/>
+ ${F.gotLantern?'<path d="M100 44 L100 60" stroke="#5a3a20" stroke-width="2"/>':'<path d="M100 44 L100 76" stroke="#5a3a20" stroke-width="2"/><rect x="92" y="76" width="16" height="22" rx="3" fill="#e9dcc0" stroke="#5a3a20" stroke-width="2"/><path d="M94 76 Q100 68 106 76" stroke="#5a3a20" stroke-width="2" fill="none"/>'}
+ <rect x="56" y="196" width="50" height="6" rx="2" fill="#7a5230"/><rect x="62" y="202" width="5" height="22" fill="#7a5230"/><rect x="95" y="202" width="5" height="22" fill="#7a5230"/>
+ <text x="8" y="252" font-family="Pirata One" font-size="13" fill="#5a3a20">← beach</text>${pgArt('bar',82,232)}`,
+ spots:()=>[
+  pgSpot('bar',82,232),
+  {id:'pepa',l:'Pepa',x:244,y:104,w:38,h:58,look:'Pepa runs the chiringuito. She has the forearms of someone who has stirred stew through three wars and a wedding.',talk:pepaTalk,take:'Pepa would take YOU, if she needed an extra ladle.',
+   use:{rosemary:()=>pepaGive('rosemary'),fish:()=>pepaGive('fish'),mussel:()=>say('Pepa','Mussels are for the fish, cariño, not for my stew.'),biscuit:()=>say('Pepa','Giving me back my own biscuit? That\'s not a gift, cariño, that\'s a boomerang.'),driftwood:()=>say('Pepa','Firewood? I have plenty. Unless you plan to cook the goat. Don\'t cook the goat.')}},
+  {id:'jar',l:'Biscuit jar',x:178,y:134,w:30,h:28,look:'A jar of ship biscuits, older than some of the customers.',take:()=>{if(F.bisc)return say(null,'You already have one. Your teeth are grateful for the restraint.');F.bisc=1;add('biscuit');say('Pepa','Take one, take one. They\'re stale. I only keep them to scare the tourists.')}},
+  !F.gotLantern&&{id:'lamp',l:'Lantern',x:86,y:66,w:28,h:36,look:'A tin lantern hanging from the beam. Exactly the kind of light a cave would appreciate.',take:()=>say('Pepa','Hands off my lantern! I might lend it to a person who did me a favour. My stew needs rosemary and a fresh fish, hint hint.')},
+  {id:'pot',l:'Stew pot',x:300,y:120,w:46,h:42,look:'Bullit de peix, the island\'s fish stew. It smells wonderful, but something is missing.',take:'The pot is hot, heavy and guarded by Pepa. Three good reasons.',talk:'You compliment the stew. It bubbles shyly.'},
+  {id:'toBeach',l:'Back to the beach',x:0,y:226,w:60,h:34,go:'beach'}
+ ]},
+tower:{name:'Torre des Savinar',g:248,start:300,
+ enter:()=>'The old watchtower on the cliff. From up here, Es Vedrà looks close enough to touch, and a goat looks close enough to headbutt you.',
+ draw:()=>`${sky(150)}${vedra(310,150,1.45)}<rect x="160" y="148" width="240" height="60" fill="url(#sea)"/>${waves(156,200,9)}
+ <path d="M0 140 L170 152 L250 196 L400 206 L400 260 L0 260Z" fill="#b98b55"/><path d="M0 140 L170 152 L200 170 L0 168Z" fill="#c99a62"/>
+ <g fill="#6f8a45" opacity=".85"><ellipse cx="160" cy="232" rx="22" ry="6"/><ellipse cx="320" cy="240" rx="26" ry="6"/><ellipse cx="40" cy="236" rx="20" ry="5"/></g>
+ <path d="M166 152 L178 104 L190 152Z M170 130 L190 120 M186 116 L166 108" fill="#2f5a3a" stroke="#2f5a3a" stroke-width="3"/>
+ <rect x="50" y="58" width="90" height="148" fill="#c8a77a"/><rect x="95" y="58" width="45" height="148" fill="#b08f62"/>
+ <path d="M46 50 h98 v10 h-98z" fill="#b8966a"/><path d="M46 42 h14 v10 h-14z M70 42 h14 v10 h-14z M94 42 h14 v10 h-14z M118 42 h14 v10 h-14z" fill="#b8966a"/>
+ <g stroke="#9b7b50" stroke-width="1.2">${[80,104,128,152,176].map(y=>`<path d="M50 ${y} H140"/>`).join('')}</g><rect x="88" y="84" width="12" height="18" rx="6" fill="#3a2a22"/>
+ ${F.door?`<path d="M82 206 V172 Q96 158 110 172 V206Z" fill="#1d1410"/>${F.oar?'':'<path d="M90 202 L104 168" stroke="#b07a45" stroke-width="3"/><ellipse cx="105" cy="166" rx="3" ry="6" fill="#c48a52" transform="rotate(22 105 166)"/>'}<path d="M110 206 V176 L118 172 V206Z" fill="#6b4426"/>`
+   :'<path d="M82 206 V172 Q96 158 110 172 V206Z" fill="#6b4426"/><path d="M89 168 V206 M96 164 V206 M103 166 V206" stroke="#4a2e18" stroke-width="1.5"/><circle cx="105" cy="190" r="2" fill="#2a1d12"/>'}
+ <rect x="116" y="164" width="20" height="24" fill="#d6bb90" stroke="#9b7b50"/><circle cx="121" cy="170" r="2.5" fill="none" stroke="#5a3a20"/><path d="M118 177 q2 -2 4 0 t4 0" stroke="#5a3a20" fill="none"/><path d="M130 181 a3 3 0 1 0 2 4 a2.4 2.4 0 1 1 -2 -4" fill="#5a3a20"/>
+ ${F.rose?'':'<g transform="translate(232 222)"><g stroke="#5c7a3a" stroke-width="2.5" stroke-linecap="round">'+[-14,-8,-2,4,10,16].map((a,i)=>`<path d="M0 0 L${a} ${-18-i%3*6}"/>`).join('')+'</g><g fill="#9b7fd1">'+[-12,-2,8,15].map((a,i)=>`<circle cx="${a}" cy="${-20-i%2*6}" r="2"/>`).join('')+'</g></g>'}
+ ${F.goat?goat(360,214):goat(262,226)}
+ <text x="330" y="254" font-family="Pirata One" font-size="13" fill="#5a3a20">beach ↓</text><text x="6" y="254" font-family="Pirata One" font-size="13" fill="#5a3a20">← Sa Pedrera</text>${pgArt('tower',186,160)}`,
+ spots:()=>[
+  {id:'vedra',l:'Es Vedrà',x:240,y:18,w:150,h:128,look:'Up close, the rock is all cliffs and shadows. Near the waterline you can make out the black mouth of a sea cave.'},
+  {id:'tower',l:'Watchtower',x:50,y:42,w:90,h:110,look:'Torre des Savinar, built to watch for pirate ships. Ironically, you look a little like one.',take:'You hug the tower. It does not hug back. Towers rarely do.'},
+  F.door&&!F.oar?{id:'oar',l:'Spare oar',x:82,y:160,w:30,h:46,look:'An oar, leaning in the dark of the tower. Tomeu\'s spare, waiting patiently since 1690.',take:()=>{F.oar=1;add('oar');say(null,'You take the oar. You now look 40% more nautical.')}}
+   :{id:'door',l:'Tower door',x:80,y:158,w:32,h:48,look:F.door?'The door hangs open. Inside: dust, a few lizards and the ghost of a smell.':'A heavy wooden door, swollen shut by years of sea air. You\'d need a lever to shift it.',take:'You pull. The door wins.',use:F.door?{}:{driftwood:()=>{F.door=1;drop('driftwood');say(null,'You wedge the driftwood into the gap and heave. CRACK! The branch snaps, but so does the door. Something long and wooden leans inside.')},oar:()=>say(null,'Nice idea, but the oar is already on the right side of the door.')}},
+  {id:'carve',l:'Carved stone',x:114,y:160,w:26,h:30,look:'Three signs are cut into the stone: <b>a sun</b>, then <b>a wave</b>, then <b>a crescent moon</b>. Underneath someone has scratched: <i>“so the rock remembers.”</i>'},
+  !F.rose&&{id:'rose',l:'Rosemary bush',x:206,y:194,w:50,h:32,look:'Wild rosemary, all purple flowers and perfume. The goat considers it a private buffet.',take:()=>{if(!F.goat)return say(null,'You reach for the rosemary. The goat lowers its horns and makes a noise like a creaky door. You reconsider.');F.rose=1;add('rosemary');say(null,'You pick a generous sprig of rosemary. Your hands will smell like a fancy roast for days.')}},
+  {id:'goat',l:'Goat',x:F.goat?336:236,y:F.goat?190:200,w:60,h:34,look:F.goat?'The goat is busy with its biscuit, crunching like a small landslide.':'A goat with the eyes of a tax collector. It is guarding the rosemary with its entire face.',talk:'“Meeeh.” It\'s either a greeting or an invoice.',take:'You try to lift the goat. The goat tries to lift you. Nobody wins.',
+   use:{biscuit:()=>{F.goat=1;drop('biscuit');say(null,'You toss the biscuit. The goat trots after it, delighted, and settles down to crunch in peace. The rosemary is unguarded!')},rosemary:()=>say(null,'Give the goat back its rosemary? You\'re kind, but not that kind.'),driftwood:()=>say(null,'You wave the stick at the goat. The goat eats a bit of the stick. You put the stick away.')}},
+  {id:'toBeach',l:'Down to the beach',x:320,y:236,w:80,h:24,go:'beach'},
+  {id:'toQuarry',l:'Path to Sa Pedrera',x:0,y:236,w:80,h:24,go:'quarry'},
+  pgSpot('tower',186,160)
+ ]},
+quarry:{name:'Sa Pedrera',g:248,start:220,
+ enter:()=>'An ancient stone quarry at the water\'s edge. The cliffs are cut into squares like a giant\'s chessboard. A painter is muttering at an easel.',
+ draw:()=>`${sky(150)}${vedra(125,150,.9)}<rect y="148" width="400" height="52" fill="url(#sea)"/>${waves(156,192,10)}
+ <path d="M0 200 L400 186 L400 260 L0 260Z" fill="#c99a62"/><g stroke="#ad7f4c" stroke-width="1.5">${[60,130,200,270,340].map(x=>`<path d="M${x} 196 L${x-20} 260"/>`).join('')}<path d="M0 228 L400 222"/></g>
+ <path d="M186 197 V150 H300 V187Z" fill="#b98b55"/><path d="M186 150 H300 V158 H186Z" fill="#d1a56d"/>
+ <g fill="#7a5636">${[200,228,256].map(x=>`<rect x="${x}" y="164" width="20" height="16"/>`).join('')}</g>
+ <ellipse cx="130" cy="236" rx="40" ry="10" fill="#2b7ca3" stroke="#8a6440" stroke-width="3"/><ellipse cx="124" cy="234" rx="12" ry="2" fill="#fff" opacity=".35"/>
+ <g fill="#26324a"><ellipse cx="108" cy="240" rx="4" ry="2" transform="rotate(-20 108 240)"/><ellipse cx="150" cy="238" rx="4" ry="2" transform="rotate(20 150 238)"/><ellipse cx="140" cy="242" rx="4" ry="2"/></g>
+ ${person(300,228,BRUNO)}
+ <path d="M334 228 L344 180 L354 228 M344 180 L344 228" stroke="#6b4426" stroke-width="2.5" fill="none"/><rect x="330" y="176" width="30" height="24" fill="#f8f1e0" stroke="#6b4426" stroke-width="2"/>
+ <path d="M334 196 L345 182 L356 196Z" fill="#8a6474"/><path d="M334 196 H356" stroke="#2b7ca3" stroke-width="3"/>
+ ${pgArt('quarry',250,186)}
+ <text x="340" y="254" font-family="Pirata One" font-size="13" fill="#5a3a20">tower →</text>`,
+ spots:()=>[
+  {id:'vedra',l:'Es Vedrà',x:70,y:62,w:150,h:86,look:'From here the rock looks like a sleeping beast with its back to the island. You decide not to wake it rudely.'},
+  {id:'cuts',l:'Quarry cuts',x:186,y:150,w:114,h:34,look:'Square holes cut into the cliff by stonemasons long ago. Their blocks built walls all over the island. Some people say the holes are windows into another age.',take:'You would need a very large pocket.'},
+  {id:'bruno',l:'Bruno the painter',x:282,y:166,w:36,h:62,look:'Bruno, a painter with a beret, a smock and the gaze of a man arguing with a mountain.',talk:brunoTalk,take:'Bruno is not for sale. His paintings are, at very reasonable prices.',
+   use:{shell:()=>{F.line=1;drop('shell');add('line');say('Bruno','A pink shell! The exact sunset pink. Bless you. Here, take my old fishing line, hook and all. I swore never to fish again; my paintings suffered.')},biscuit:()=>say('Bruno','I am an artist. I live on light and coffee.'),fish:()=>say('Bruno','Magnificent! Please take it away before it starts posing.')}},
+  {id:'easel',l:'Easel',x:328,y:172,w:34,h:56,look:'A half-finished painting of Es Vedrà. The rock is perfect. The sky is perfect. The sunset is missing all its pink.',take:'Bruno grabs the easel protectively. “Not until it\'s finished!”'},
+  {id:'pool',l:'Tide pool',x:88,y:224,w:84,h:24,look:'A clear rock pool, full of anemones and fat blue-black mussels.',take:()=>{if(has('mussel'))return say(null,'One mussel is plenty. You\'re a fisher, not a monster.');add('mussel');say(null,'You prise a mussel off the rock. Perfect bait.')}},
+  pgSpot('quarry',250,186),
+  {id:'toTower',l:'Back to the watchtower',x:320,y:236,w:80,h:24,go:'tower'}
+ ]},
+cave:{name:'Sea cave of Es Vedrà',g:246,start:230,
+ enter:()=>'Tomeu steers through a crack in the cliff into a dark sea cave. “Take the lantern,” he whispers. “I\'ll wait here. I\'m excellent at waiting.”',
+ draw:()=>`<rect width="400" height="260" fill="#081620"/><path d="M0 0 H400 V60 Q330 30 260 46 Q200 20 140 50 Q70 30 0 70Z" fill="#13293a"/><path d="M0 70 Q40 120 20 210 L0 210Z M400 60 Q360 130 384 220 L400 220Z" fill="#13293a"/>
+ <rect y="206" width="400" height="54" fill="#0e3a52"/>${waves(212,250,10)}
+ <path d="M140 234 L400 222 L400 260 L130 260Z" fill="#24394a"/><path d="M140 234 L400 222" stroke="#3a5468" stroke-width="2"/>
+ <path d="M24 212 L118 212 L106 228 L36 228Z" fill="#8a4b2a"/>${person(76,214,TOMEU)}${F.lit?pgArt('cave',160,238):''}
+ ${F.lit?`<circle cx="265" cy="150" r="150" fill="url(#glow)"/>`:''}
+ ${F.open?`<path d="M205 192 V112 Q265 60 325 112 V192Z" fill="#ffcf7a" opacity=".85"/><path d="M215 192 V118 Q265 76 315 118 V192Z" fill="#fff1c9"/>
+   <g transform="translate(265 188)"><path d="M-46 0 Q-20 -14 0 -10 Q22 -8 36 -16 L48 -14 L38 -6 Q20 4 0 2 Q-30 4 -46 0Z" fill="#2f8f7a"/><path d="M-46 0 Q-70 -4 -66 -20 Q-62 -30 -54 -24" stroke="#2f8f7a" stroke-width="4" fill="none"/>
+   <circle cx="40" cy="-14" r="2" fill="#081620"/><g fill="#1d6b5a"><circle cx="-20" cy="-6" r="3"/><circle cx="-4" cy="-6" r="3"/><circle cx="14" cy="-8" r="3"/></g><path d="M-26 0 l-6 8 M10 0 l6 8" stroke="#2f8f7a" stroke-width="4"/></g>
+   ${has('chart')?'':'<rect x="290" y="176" width="20" height="12" rx="3" fill="#f4e7c9" stroke="#8a5a34"/>'}`
+  :`<path d="M205 192 V112 Q265 60 325 112 V192Z" fill="${F.lit?'#6a5444':'#0f2230'}" stroke="${F.lit?'#8a7060':'#1e3a4e'}" stroke-width="3"/>
+   ${F.lit?STONES.map((s,i)=>stone(s,220+i*30,148,S.seq.includes(s))).join(''):''}`}`,
+ spots:()=>[
+  F.lit&&pgSpot('cave',160,238),
+  {id:'tomeu',l:'Tomeu',x:58,y:160,w:40,h:56,look:'Tomeu, sitting in his boat, pretending not to be nervous.',talk:()=>say('Tomeu',F.lit?'The sun, then… a wave? My grandmother hummed it while gutting fish. I\'m nearly sure about the sun.':'Light the way, little cartographer. The rock doesn\'t like being stared at in the dark.')},
+  !F.open&&{id:'niche',l:F.lit?'Carved wall':'Dark wall',x:203,y:64,w:124,h:128,look:F.lit?'The lantern light shows a smooth stone wall with four round stones set in it: a moon, a star, a sun and a wave. They look like they can be pressed.':'Too dark to see anything but wet rock and the faint shape of an arch.',use:{lantern:()=>{F.lit=1;say(null,'You lift the lantern. Warm light spills across a carved arch with four round stones set into it. Moon, star, sun, wave.')}},take:'The wall is attached to the rest of the island.'},
+  ...(F.lit&&!F.open?STONES.map((s,i)=>({id:s,l:s,x:207+i*30,y:135,w:26,h:26,direct:()=>press(s)})):[]),
+  F.open&&{id:'keeper',l:'The Keeper',x:200,y:150,w:120,h:50,look:'A wall lizard the size of a rowing boat, blue-green and ancient, with a scroll tucked beside it.',talk:keeperTalk,take:'You try to pick up the ancient lizard. It looks at you with deep, patient disappointment.'}
+ ]}
+};
+const STONES=['moon','star','sun','wave'],ORDER=['sun','wave','moon'];
+function stone(s,x,y,on){
+ const g={sun:'<circle r="4.5" fill="#5a3a20"/>'+[0,45,90,135,180,225,270,315].map(a=>`<path d="M0 -6 V-9" stroke="#5a3a20" stroke-width="1.6" transform="rotate(${a})"/>`).join(''),
+  wave:'<path d="M-8 1 q4 -6 8 0 t8 0" stroke="#5a3a20" stroke-width="2" fill="none"/>',
+  moon:`<circle r="7" fill="#5a3a20"/><circle cx="3.5" cy="-1.5" r="6" fill="${on?'#f2c46d':'#b39a7c'}"/>`,
+  star:'<path d="M0 -8 L2.4 -2.4 L8 -2.4 L3.6 1.2 L5 7 L0 3.6 L-5 7 L-3.6 1.2 L-8 -2.4 L-2.4 -2.4Z" fill="#5a3a20"/>'}[s];
+ return `<g transform="translate(${x} ${y})"><circle r="12" fill="${on?'#f2c46d':'#b39a7c'}" stroke="#3e2c22" stroke-width="2"/>${g}</g>`;
+}
+function press(s){
+ S.seq.push(s);
+ const ok=S.seq.every((v,i)=>v===ORDER[i]);
+ if(!ok){S.seq=[];say(null,`You press the ${s}. The stones grind back into place with a disapproving rumble. Wrong order.`)}
+ else if(S.seq.length===ORDER.length){F.open=1;S.seq=[];say(null,'The moon stone sinks in. The whole rock seems to breathe out… and the arch slides open, flooding the cave with golden light. Something large and scaly stirs inside.')}
+ else say(null,`The ${s} stone sinks in with a satisfying clunk and stays down.`);
+ save();render();
+}
+const keeperTalk=()=>say('The Keeper','“Ferrer\'s granddaughter. You have his nose, and his stubbornness.” The great lizard blinks slowly. “He charted every coast but mine, and promised someone of his blood would finish it. First, answer my riddle, as he did.”',keeperRiddle);
+const pepaTalk=()=>dialog('Talk to Pepa',[
+ {t:'That smells amazing.',a:()=>say('Pepa','Bullit de peix. Or it would be, if I had rosemary and a decent fish. The goat by the watchtower eats every sprig on this coast, and the fishermen sell the good fish to the city.',pepaTalk)},
+ {t:'Could I borrow your lantern?',a:()=>say('Pepa',F.gotLantern?'You already have it! Don\'t make me regret it.':`Bring me a sprig of <b>rosemary</b>${F.gaveRose?' (got it, thank you)':''} and a <b>fresh fish</b>${F.gaveFish?' (in the pot already)':''}, and the lantern is yours, filled and lit.`,pepaTalk)},
+ {t:'What do you know about Es Vedrà?',a:()=>say('Pepa','That old Ferrer, your grandfather, sat right where you\'re standing and stared at it every evening. Never ate his stew while it was hot. Rude man. Lovely man.',pepaTalk)},
+ {t:'Goodbye.',a:()=>say('Pepa','Come back hungry!')}
+]);
+
+/* ---------- engine ---------- */
+let busy=false;
+function render(){
+ const sc=SC[S.scene];
+ $('#where').textContent=sc.name;
+ const spots=sc.spots().filter(Boolean);
+ sv.innerHTML=DEFS+sc.draw()+`<g id="pl" style="transform:translate(${S.px}px,${sc.g}px);transition:transform .5s ease"><g id="plf" style="transform:scaleX(${S.dir})">${person(0,0,NELLA)}${has('lantern')&&S.scene==='cave'?'<circle cx="14" cy="-26" r="22" fill="url(#glow)"/><rect x="10" y="-32" width="8" height="11" rx="2" fill="#ffd27a" stroke="#6b4426"/>':''}</g></g>`
+  +spots.map(s=>`<rect class="hs" data-s="${s.id}" x="${s.x}" y="${s.y}" width="${s.w}" height="${s.h}" tabindex="0" role="button" aria-label="${s.l}"/>`).join('');
+ sv._spots=spots;
+}
+function renderInv(){
+ let h='';const n=Math.max(6,Math.ceil(S.inv.length/6)*6);for(let i=0;i<n;i++){const k=S.inv[i];h+=`<div class="slot${k&&k===sel?' on':''}" ${k?`data-k="${k}" tabindex="0" role="button" aria-label="${IT[k][0]}"`:''}>${k?icon(k):''}</div>`}
+ inv.innerHTML=h;
+}
+function walk(x){
+ x=Math.max(24,Math.min(376,x));S.dir=x<S.px?-1:1;S.px=x;
+ const pl=$('#pl'),pf=$('#plf');if(pl){pl.style.transform=`translate(${x}px,${SC[S.scene].g}px)`;pf.style.transform=`scaleX(${S.dir})`}
+}
+function go(scene){
+ sv.style.opacity=0;busy=true;
+ setTimeout(()=>{S.scene=scene;S.px=SC[scene].start;S.seq=[];render();sv.style.opacity=1;busy=false;say(null,SC[scene].enter());save()},260);
+}
+function act(sp,verb){
+ const h=sp[verb];
+ if(typeof h==='function')h();else if(typeof h==='string')say(null,h);else say(null,FALL[verb]);
+ save();render();
+}
+function sheet(sp){
+ msg.innerHTML=`<b class="who">${sp.l}</b><div class="verbs">${['look','take','talk','use'].map(v=>`<button data-v="${v}">${v[0].toUpperCase()+v.slice(1)}</button>`).join('')}</div>`;
+ msg.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{const v=b.dataset.v;if(v==='use'&&sp.use&&!sp.use.self)return say(null,`Use what on the ${sp.l.toLowerCase()}? Pick an item from your chest first, then tap the ${sp.l.toLowerCase()}.`);act(sp,v)});
+}
+function tapSpot(sp){
+ if(busy)return;
+ walk(sp.x+sp.w/2);
+ if(sp.go)return setTimeout(()=>go(sp.go),380);
+ if(sp.direct)return sp.direct();
+ if(sel){const k=sel;sel=null;renderInv();
+  const fn=sp.use&&sp.use[k];
+  if(fn)fn();else say(null,`You try the ${IT[k][0].toLowerCase()} on the ${sp.l.toLowerCase()}. A passing seagull watches, unimpressed. Nothing happens.`);
+  save();render();return}
+ sheet(sp);
+}
+sv.addEventListener('click',e=>{
+ const t=e.target.closest('[data-s]');
+ if(t){const sp=sv._spots.find(s=>s.id===t.dataset.s);if(sp)tapSpot(sp);return}
+ if(busy)return;const r=sv.getBoundingClientRect();walk((e.clientX-r.left)/r.width*400);save();
+});
+sv.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const t=e.target.closest('[data-s]');if(t){e.preventDefault();const sp=sv._spots.find(s=>s.id===t.dataset.s);if(sp)tapSpot(sp)}}});
+const pick=k=>{if(!k)return;sel=sel===k?null:k;renderInv();say(null,sel?`<b>${IT[k][0]}.</b> ${IT[k][1]}<br><i>Now tap something to use it on.</i>`:`You put the ${IT[k][0].toLowerCase()} back in your chest.`)};
+inv.addEventListener('click',e=>{const t=e.target.closest('[data-k]');if(t)pick(t.dataset.k)});
+inv.addEventListener('keydown',e=>{if(e.key==='Enter'){const t=e.target.closest('[data-k]');if(t)pick(t.dataset.k)}});
+function hint(){
+ if(S.scene==='cave'){if(!F.lit)return'It\'s dark in here, and you\'re carrying a light. Use the lantern on the wall.';if(!F.open)return'The carving on the watchtower showed three signs in order.';return'Someone large is waiting to talk to you.'}
+ if(!F.metTomeu)return'Talk to Tomeu, the fisherman by the boat.';
+ if(!F.oarGiven){if(!F.door)return has('driftwood')?'The watchtower door is stuck. Use the driftwood on it as a lever.':'The tide left a sturdy branch on the beach.';if(!F.oar)return'The spare oar is inside the open tower.';return'Give the oar to Tomeu.'}
+  if(!F.lanternGiven){if(!F.gotLantern){
+  if(!F.gaveRose&&!F.gotLantern){if(has('rosemary'))return'Give the rosemary to Pepa.';if(!F.goat)return has('biscuit')?'Use the biscuit on the goat.':'Goats love stale biscuits. Pepa keeps a jar on her counter.';return'Pick the rosemary by the tower.'}
+  if(has('fish'))return'Give the fish to Pepa.';
+  if(!F.line)return has('shell')?'Give the pink shell to Bruno, the painter at Sa Pedrera.':'Bruno the painter, past the watchtower at Sa Pedrera, wants something pink. Look closely at the beach.';
+  if(!has('mussel'))return'Fish need bait. Try the tide pool at Sa Pedrera.';
+  return'Use the fishing line on the sea at the beach, then reel when the needle is in the gold zone.'}
+  return'Give the lantern to Tomeu.'}
+ return'Ask Tomeu to row you out.';
+}
+$('#hint').onclick=()=>say('Hint',hint());
+$('#jbtn').onclick=()=>{$('#jl').innerHTML=Object.keys(PAGES).map(k=>F['pg_'+k]?`<li><b>${PAGES[k][0]}</b>${PAGES[k][1]}</li>`:`<li class="miss"><b>Missing page</b>Somewhere around ${PAGES[k][0]}.</li>`).join('');$('#jr').hidden=false};
+$('#jclose').onclick=()=>{$('#jr').hidden=true};
+$('#menu').onclick=()=>{$('#resume').hidden=false;$('#intro').hidden=false};
+const newGame=()=>{const n=fresh();Object.keys(F).forEach(k=>delete F[k]);S.scene=n.scene;S.px=n.px;S.dir=1;S.inv=[];S.seq=[];sel=null;save();render();renderInv();updJ();say(null,SC.beach.enter())};
+$('#start').onclick=()=>{$('#intro').hidden=true;newGame()};
+$('#resume').onclick=()=>{$('#intro').hidden=true;say(null,SC[S.scene].enter())};
+$('#again').onclick=()=>{$('#end').hidden=true;newGame()};
+if(hadSave&&S.inv.length+Object.keys(F).length)$('#resume').hidden=false;
+render();renderInv();updJ();say(null,SC[S.scene].enter());
+}
+</script>
+</body>
+</html>

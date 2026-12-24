@@ -1,0 +1,22 @@
+# secrets
+.env
+.env.*
+*.pem
+*.key
+*.p12
+
+# installed packages and caches
+node_modules/
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+# results of tests and renders
+tests/out/
+*.log
+*.blend1
+
+# system files
+.DS_Store
+Thumbs.db

@@ -1,1 +1,30 @@
-# monkey-island-form-from-scratch
+# The Rock of Es Vedrà
+
+A 3D adventure for phones, set on Ibiza in 1712. You and your dog finish your grandfather's last map, which ends at the rock of Es Vedrà. English and Spanish.
+
+![The end of the intro film: the player and the dog in front of Es Vedrà](pictures/16_intro_schlussbild.jpg)
+
+This is an original game in the spirit of the classic point-and-click adventures. Its story, characters, places and puzzles were made for it, and nothing was taken from another game.
+
+## Play it on your computer
+
+The game is a plain web page, there is nothing to build. Browsers do not load its parts from a double-clicked file, so it needs a small web server on your computer:
+
+```
+node tools/serve.js
+```
+
+Then open http://localhost:8080. Without Node.js, `python3 -m http.server 8080 --directory game` does the same job. You need to be online: the 3D engine (three.js) and two fonts come from the web.
+
+## What is where
+
+| Folder | Contents |
+|---|---|
+| `game/` | The game. `index.html` is the page, `main.js` the game itself, `story.js` and `story_quests.js` all texts, `duo.js` the player and the dog, `intro.js` the intro film's player, `gfx/` the sky, sea, land, plants, weather, cave and places, `assets/` figures, sounds and voices, `media/` the intro film |
+| `tools/` | The small web server |
+| `pictures/` | Pictures and videos from the making |
+| `archive/first-2d-version/` | The first version of the game, drawn in 2D |
+
+## Credits
+
+Third-party parts and their licences are listed in [game/CREDITS.txt](game/CREDITS.txt).
