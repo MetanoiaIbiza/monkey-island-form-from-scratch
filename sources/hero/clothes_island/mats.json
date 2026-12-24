@@ -1,0 +1,29 @@
+{
+ "hero_shirt": {
+  "doubleSided": true,
+  "maxTex": 2048,
+  "maxNormal": 1024,
+  "q": 86
+ },
+ "hero_tee": {
+  "doubleSided": true,
+  "maxTex": 1024,
+  "maxNormal": 512
+ },
+ "hero_straps": {
+  "maxTex": 512,
+  "maxNormal": 512
+ },
+ "hero_chain": {
+  "maxTex": 512,
+  "maxNormal": 512
+ },
+ "hero_trousers": {
+  "maxTex": 1024,
+  "maxNormal": 1024
+ },
+ "hero_boots": {
+  "maxTex": 1024,
+  "maxNormal": 1024
+ }
+}

@@ -1,0 +1,19 @@
+# downloads and packages, see fetch.sh
+/ext/
+/pylib/
+/dog/A/site/
+/blender_user/
+
+# made by the scripts
+/out/
+/src_happy/
+/heads/A/tex/
+/clothes_island/tmp/
+/clothes_island/tex/
+/clothes_gala/tmp/
+/clothes_gala/textures/
+/dog/A/cache/
+/dog/clips_work/pt*
+/poses/work/rig.blend
+/poses/work/rig.json
+/poses/work/hands.blend

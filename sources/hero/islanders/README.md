@@ -2,7 +2,7 @@
 
 The people the player talks to: `tomeu`, `pepa` and `bruno` in `game/assets`, each with a model (`.gltf.json`) and its textures (`_0.webp`, `_1.webp` …). The files with `_m` are the lighter versions for phones, see `sources/scenery`. `makeChar()` in `game/main.js` puts them on stage.
 
-**There are no sources for these three.** They came finished out of an earlier version of the game, which was made elsewhere. The names inside the files show how they were made: with MPFB for Blender on the free MakeHuman body. All parts are CC0:
+**There are no sources for these three.** They came finished out of an earlier version of this game, and the files they were made from were not kept. The names inside show how it was done: with MPFB for Blender on the free MakeHuman body. All of these parts are CC0:
 
 | Part | From |
 |---|---|
@@ -13,13 +13,15 @@ The people the player talks to: `tomeu`, `pepa` and `bruno` in `game/assets`, ea
 
 The asset packs and their licences are listed on static.makehumancommunity.org, under Assets, Asset packs.
 
+The clips `idle`, `walk` and `run` are those of `sources/hero/src_bruno`. Walking and running follow captured steps from the CMU Graphics Lab Motion Capture Database, http://mocap.cs.cmu.edu. It is free to use, also in products, but the data itself may not be resold.
+
 So the packed models of the game are the originals. `edit.py` unpacks them for Blender and packs them again.
 
 ## What you need
 
 - Python 3.13 with Blender 5.3 as a module (`bpy`, GPL-3.0). The environment of `sources/models` has it
 - Blender 5.3 to work in, from blender.org
-- Node.js 22 with the packers in `sources/npmtools`, installed there with `npm ci`
+- Node.js 22.15 or newer with the packers in `sources/npmtools`, installed there with `npm ci`
 
 ## Changing one of them
 
@@ -31,7 +33,8 @@ $PY edit.py open tomeu                           # makes tmp/tomeu/tomeu.blend, 
 #   change it in Blender and save it
 $PY edit.py pack tomeu                           # packs it into tmp/packed/, 4 seconds
 cp tmp/packed/tomeu* /tmp/vedra/game/assets/     # when you like the result
-/tmp/vedra/scenery/phone/build.sh                # the lighter versions for phones, then copy these too
+PY=$PY /tmp/vedra/scenery/phone/build.sh         # the lighter versions for phones, needs Pillow
+cp /tmp/vedra/scenery/phone/tmp/{tomeu,pepa,bruno}*_m.* /tmp/vedra/game/assets/
 ```
 
 ## What the game expects

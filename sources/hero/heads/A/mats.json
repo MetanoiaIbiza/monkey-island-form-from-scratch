@@ -1,0 +1,55 @@
+{
+ "hero_skin": {
+  "maxTex": 2048,
+  "q": 88,
+  "rough": 0.66
+ },
+ "hero_skin_island": {
+  "maxTex": 2048,
+  "q": 88,
+  "rough": 0.66
+ },
+ "hero_skin_gala": {
+  "maxTex": 2048,
+  "q": 88,
+  "rough": 0.66
+ },
+ "hero_eyes": {
+  "rough": 0.16,
+  "maxTex": 1024,
+  "q": 90
+ },
+ "hero_hair_top": {
+  "doubleSided": false,
+  "rough": 0.92,
+  "maxTex": 1024,
+  "q": 88
+ },
+ "hero_beard": {
+  "alphaMode": "BLEND",
+  "doubleSided": false,
+  "rough": 0.88,
+  "maxTex": 1024,
+  "q": 90
+ },
+ "hero_brows": {
+  "alphaMode": "BLEND",
+  "doubleSided": false,
+  "rough": 0.89,
+  "maxTex": 1024,
+  "q": 90
+ },
+ "hero_lashes": {
+  "doubleSided": true,
+  "rough": 0.95,
+  "maxTex": 256,
+  "q": 88
+ },
+ "hero_hair_top_soft": {
+  "alphaMode": "BLEND",
+  "doubleSided": false,
+  "rough": 0.9,
+  "maxTex": 1024,
+  "q": 90
+ }
+}

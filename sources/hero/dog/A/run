@@ -1,0 +1,3 @@
+#!/bin/bash
+# ./run script.py args : Python with the packages in site/ (see requirements.txt). PY = Python 3.13, SLOT = optional command in front of it (for example "nice -n 10")
+cd /tmp/vedra/hero/dog/A && PYTHONDONTWRITEBYTECODE=1 exec ${SLOT:-} ${PY:-/tmp/vedra/bl/venv/bin/python} "$@"

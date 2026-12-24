@@ -1,0 +1,3 @@
+#!/bin/bash
+# ./run_bl script.py args : Python with bpy, without the packages in site/
+cd /tmp/vedra && PYTHONDONTWRITEBYTECODE=1 exec ${SLOT:-} ${PY:-/tmp/vedra/bl/venv/bin/python} hero/dog/A/"$@"

@@ -3,7 +3,6 @@
   "version": "1.0.0",
   "private": true,
   "description": "Packers for the glTF models of the game",
-  "license": "ISC",
   "dependencies": {
     "@gltf-transform/core": "^4.5.1",
     "@gltf-transform/extensions": "^4.5.1",

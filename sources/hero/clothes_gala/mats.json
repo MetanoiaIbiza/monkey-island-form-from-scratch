@@ -1,0 +1,68 @@
+{
+ "hero_jacket": {
+  "maxTex": 1024,
+  "maxNormal": 1024,
+  "q": 88
+ },
+ "hero_shirt_black": {
+  "maxTex": 1024,
+  "maxNormal": 1024,
+  "q": 86
+ },
+ "hero_pendant": {
+  "maxTex": 512,
+  "maxNormal": 512,
+  "q": 86,
+  "rough": 1.0
+ },
+ "hero_watch": {
+  "maxTex": 512,
+  "maxNormal": 512,
+  "q": 86,
+  "rough": 0.99
+ },
+ "hero_rings": {
+  "maxTex": 512,
+  "maxNormal": 512,
+  "q": 86,
+  "rough": 0.98
+ },
+ "hero_skin_island": {
+  "maxTex": 2048,
+  "q": 88,
+  "rough": 0.663
+ },
+ "hero_skin_gala": {
+  "maxTex": 2048,
+  "q": 88,
+  "rough": 0.657
+ },
+ "hero_glasses_frame": {
+  "maxTex": 64,
+  "q": 92,
+  "rough": 0.97,
+  "metal": 1.0
+ },
+ "hero_glasses_lens": {
+  "alphaMode": "BLEND",
+  "doubleSided": true,
+  "rough": 0.05,
+  "metal": 0.0,
+  "maxTex": 256,
+  "q": 90
+ },
+ "hero_cap": {
+  "maxTex": 1024,
+  "maxNormal": 1024,
+  "q": 80,
+  "rough": 0.93,
+  "metal": 0
+ },
+ "hero_hat": {
+  "maxTex": 1024,
+  "maxNormal": 1024,
+  "q": 78,
+  "rough": 1.0,
+  "metal": 1.0
+ }
+}
