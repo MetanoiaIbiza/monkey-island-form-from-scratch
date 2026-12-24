@@ -1,0 +1,2 @@
+# Sources of the pair
+No downloads in this part. The traveller's body, bones and skin weights come from MakeHuman through MPFB (CC0), see sources/hero/README.md; everything else was made for the game. The meshes, rigs and painted textures were taken once from the game's own figures (dev/export.py, needs the Blender files of the figures) and are stored here in data/base.npz and tex/. Hair, fur, cloth folds and the trouser textures are made by the scripts in dev/.

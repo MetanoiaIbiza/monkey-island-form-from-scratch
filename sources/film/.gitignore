@@ -1,0 +1,36 @@
+# downloads (src/fetch.py)
+/dem/
+/hdri/
+/models/
+/parts/sky/src16/
+/parts/ledge/models/
+/parts/ledge/tex/
+/parts/ledge/dl/
+/parts/chart/fonts/
+/parts/title/fonts/
+# made by the scripts, see README.md
+/out/
+/test/
+/pair/
+/parts/rock/work/
+/parts/rock/libsculpt.so
+/parts/sky/*.npy
+/parts/sea/*.npy
+/parts/sea/mesh2.npz
+/parts/sea/waves2.json
+/parts/ledge/data/
+/parts/chart/land.npz
+/parts/chart/pic/
+/parts/title/work/
+/parts/title/title_*.webp
+/parts/title/vedra-text.woff2
+/parts/pair/data/dog.npz
+/parts/pair/data/fur.npz
+/parts/pair/data/shirt.npz
+/parts/pair/data/trousers.npz
+/parts/pair/tex/f_trousers_*.png
+/parts/pair/dev/_*
+/parts/pair/dev/nbcache/
+# environments and locks
+/post/venv/
+/.slots/

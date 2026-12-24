@@ -1,3 +1,4 @@
+# joins the two results of analyse.py (tmp/an0.json, tmp/an1.json) to samples.json, sorted by pitch
 import json
 S='/tmp/vedra/film/parts/score'
 a=json.load(open(S+'/tmp/an0.json'))+json.load(open(S+'/tmp/an1.json'))

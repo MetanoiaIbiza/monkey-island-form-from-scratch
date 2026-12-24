@@ -9,6 +9,7 @@ python3 -I install.py <folder with the six files> [game folder]        # the gam
 - cuts each file at its key pictures into four pieces (0, 4, 8 and 12 s) without computing anything anew, so the page can start after the first piece
 - makes the title pictures `intro_*.webp` and the two tiny pictures inside `index.html`
 - writes the list of the pieces with their sizes into `intro.js` (mark `FILM`)
+- sets two more marks: `PREF` in `index.html` (the smaller kind of file comes first) and `WIDE` in `intro.js` (whether there is a lettering lit from the left for wide screens)
 - copies the lettering from `../title` and the music from `../score`, if they have just been built there
 - says what is wrong with the files, for example a missing key picture
 
