@@ -1,0 +1,8 @@
+<!-- Cut out of an older state of game/index.html: styles and elements of this draft. Texts are filled in by data-t (text) and data-a (aria-label; the game calls it data-t-aria now). -->
+<style>
+.track{position:relative;height:34px;background:#d8c08f;border-radius:17px;margin:4px 0 10px;overflow:hidden}
+.zone{position:absolute;top:0;bottom:0;background:#f2c46d;border-inline:2px solid #b07a24}#reel{width:100%;min-height:56px;font-size:18px;margin-top:0}.needle{position:absolute;left:0;top:0;bottom:0;width:6px;margin-left:-3px;background:var(--rust);border-radius:3px}
+.fishn{display:flex;justify-content:space-between;font-weight:800;margin:0 0 6px}.fishn i{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid var(--rust);margin:0 0 -2px 5px}.fishn i.f{background:var(--rust)}
+/* while fishing the rest of the screen steps back */
+body.fishing #joy,body.fishing #prompt,body.fishing #bag,body.fishing #paw,body.fishing .goals,body.fishing .hotbar{display:none!important}body.touch.fishing .bottom{bottom:calc(12px + var(--sb))}
+</style>

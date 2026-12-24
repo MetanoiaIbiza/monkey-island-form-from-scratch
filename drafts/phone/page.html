@@ -1,0 +1,118 @@
+<!-- Cut out of an older state of game/index.html: styles and elements of this draft. Texts are filled in by data-t (text) and data-a (aria-label; the game calls it data-t-aria now). -->
+<style>
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lb{position:absolute;left:0;top:0;font:700 13px/1.35 Nunito,sans-serif;color:#fff6df;background:rgba(10,20,28,.74);padding:2px 10px;border-radius:999px;white-space:nowrap;border:1px solid rgba(242,196,109,.35)}
+.lb[hidden]{display:none}.lb.on{background:var(--coral);border-color:#fff}
+#hud{position:absolute;inset:0;pointer-events:none;transition:opacity .35s}
+#hud button{pointer-events:auto}
+body.menu #hud,body.film #hud{opacity:0}body.menu #hud *,body.film #hud *{pointer-events:none!important}
+/* top: compass map + goal, and three buttons */
+.tl{position:absolute;left:calc(12px + var(--sl));top:calc(12px + var(--st));display:flex;gap:10px;align-items:flex-start;max-width:min(440px,calc(100% - 82px - var(--sl) - var(--sr)))}
+.mm{flex:none;width:96px;height:96px;border-radius:50%;padding:0;position:relative;box-shadow:0 0 0 2px #1a2a36,0 0 0 4px rgba(242,196,109,.85),0 6px 16px rgba(0,0,0,.45)}
+.mm canvas{width:100%;height:100%;display:block;border-radius:50%}
+.mm .kb{position:absolute;right:-4px;bottom:0;font:800 13px/20px Nunito;background:var(--gold);color:var(--ink);min-width:22px;border-radius:7px}
+.goals{display:grid;gap:8px;min-width:0;padding-top:4px}
+.obj{border-radius:16px;display:flex;align-items:center;gap:6px;padding:5px 6px 5px 4px}
+.obj[hidden]{display:none}
+.obj .tx{flex:1;text-align:left;padding:4px 4px 4px 10px;border-radius:12px;min-height:44px;display:grid;align-content:center;font:700 15px/1.25 Nunito,sans-serif}
+.obj .od{font-size:13px;font-weight:700;color:var(--gold)}
+.obj .od:empty{display:none}
+.go{flex:none;width:44px;height:44px;border-radius:50%;background:var(--gold);color:var(--ink);display:grid;place-items:center}
+.go svg{width:26px;height:26px}.go[hidden]{display:none}
+.obj.side .go{background:#9fd3e6}.obj.side .tx{font-size:14px}
+.obj.new{animation:newgoal 1.6s ease}
+@keyframes newgoal{0%,60%{box-shadow:0 0 0 3px var(--gold)}100%{box-shadow:0 0 0 3px transparent}}
+.tr{position:absolute;right:calc(12px + var(--sr));top:calc(12px + var(--st));display:flex;gap:8px;flex-direction:row-reverse}
+.ib{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;position:relative}
+.ib svg{width:23px;height:23px}
+.badge{position:absolute;right:-7px;bottom:-9px;background:var(--gold);color:var(--ink);font:800 13px/19px Nunito;border-radius:8px;padding:0 6px}
+.badge:empty{display:none}
+#where{position:absolute;left:0;right:0;top:24%;text-align:center;font:400 clamp(34px,8vw,56px)/1 "Pirata One",serif;color:#fff;text-shadow:0 2px 14px rgba(0,0,0,.75);opacity:0;pointer-events:none;padding:0 16px}
+#where.on{animation:place 3.4s ease}
+@keyframes place{0%{opacity:0;transform:translateY(8px)}14%,72%{opacity:1;transform:none}100%{opacity:0}}
+#wp{position:absolute;left:0;top:0;width:40px;height:40px;margin:-20px;display:none}
+#wp svg{width:100%;height:100%}
+#wpd{position:absolute;left:0;top:0;font:800 13px Nunito;color:var(--gold);text-shadow:0 1px 3px #000,0 0 6px #000;display:none;white-space:nowrap}
+.hotbar{justify-self:center;display:flex;gap:6px;padding:6px;border-radius:16px;pointer-events:auto}
+.slot{width:58px;height:58px;border-radius:12px;background:radial-gradient(circle at 50% 35%,rgba(255,255,255,.1),rgba(0,0,0,.25));display:grid;place-items:center;padding:4px;cursor:pointer;border:2px solid transparent;position:relative}
+.slot.on{border-color:var(--coral);background:radial-gradient(circle at 50% 35%,rgba(255,107,74,.4),rgba(0,0,0,.2))}
+.slot img{width:46px;height:46px;object-fit:contain}
+.slot span{display:none}.slot.empty{opacity:.45;cursor:default}
+.none{padding:8px 14px;font-weight:700;display:none}
+/* the action button */
+#prompt{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(98px + var(--sb));display:flex;flex-direction:row-reverse;align-items:center;gap:10px;font-weight:800;font-size:15px;padding:0}
+#prompt[hidden],#paw[hidden]{display:none}
+#prompt .pt{padding:9px 16px;border-radius:999px;line-height:1.2;text-align:right}
+#prompt .pi{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:12px;background:var(--gold);color:var(--ink);font:800 16px Nunito}
+#prompt .pi svg{width:22px;height:22px;display:none}
+body.sheet-on #prompt{display:none}
+#bag{display:none}
+#paw{position:absolute;right:calc(20px + var(--sr));bottom:calc(20px + var(--sb));width:54px;height:54px;border-radius:50%;display:grid;place-items:center}
+#paw svg{width:26px;height:26px}#paw.on{background:#9fd3e6!important;color:var(--ink)}
+/* thumb stick: the whole lower left listens, the ring shows where */
+#joy{position:absolute;left:0;bottom:0;width:46%;height:36%;display:none;touch-action:none;pointer-events:auto}
+#joy .ring{position:absolute;left:calc(20px + var(--sl));bottom:calc(22px + var(--sb));width:116px;height:116px;border-radius:50%;background:rgba(9,24,35,.42);border:2px solid rgba(242,196,109,.4)}
+#joy .knob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:rgba(242,196,109,.9);box-shadow:0 2px 8px rgba(0,0,0,.4)}
+#joy.run .ring{border-color:var(--coral)}
+/* ---- phones ---- */
+body.touch #joy{display:block}
+body.touch .mm{width:72px;height:72px}body.touch .kb{display:none}
+body.touch .tr{flex-direction:column}
+body.touch #prompt{left:auto;transform:none;right:calc(20px + var(--sr));bottom:calc(22px + var(--sb));flex-direction:column;align-items:flex-end;gap:9px}
+body.touch #prompt .pt{max-width:62vw}
+body.touch #prompt .pi{width:78px;height:78px;border-radius:50%;box-shadow:0 0 0 4px rgba(9,24,35,.55),0 6px 16px rgba(0,0,0,.4);font-size:0}
+body.touch #prompt .pi svg{display:block;width:36px;height:36px}
+body.touch #prompt:active .pi{transform:scale(.93)}
+body.touch #bag{position:absolute;right:calc(112px + var(--sr));bottom:calc(28px + var(--sb));width:56px;height:56px;border-radius:50%;display:grid;place-items:center;padding:0}
+body.touch #bag svg{width:27px;height:27px}body.touch #bag img{width:40px;height:40px;object-fit:contain}
+body.touch #bag.on{border-color:var(--coral);box-shadow:0 0 0 3px var(--coral)}
+body.touch #paw{right:calc(178px + var(--sr));bottom:calc(29px + var(--sb))}
+body.touch .bottom{bottom:calc(152px + var(--sb))}
+body.touch.sheet-on #bag,body.touch.sheet-on #paw{display:none}
+body.touch .hotbar{display:none;flex-wrap:wrap;justify-content:center;justify-self:stretch}
+body.touch.bagopen .hotbar{display:flex}
+body.touch .slot{width:78px;height:auto;min-height:80px;align-content:center;gap:2px}
+body.touch .slot span{display:block;font-size:13px;font-weight:700;line-height:1.1;text-align:center}
+body.touch .slot.empty{display:none}body.touch .slot img{width:44px;height:44px}
+body.touch .hotbar.bare .none{display:block}
+/* conversations own the lower part of the screen */
+body.fishing #joy,body.fishing #prompt,body.fishing #bag,body.fishing #paw,body.fishing .goals,body.fishing .hotbar{display:none!important}body.touch.fishing .bottom{bottom:calc(12px + var(--sb))}
+body.talk #joy,body.talk #prompt,body.talk #bag,body.talk #paw,body.talk .goals,body.talk .mm,body.talk .hotbar,body.talk #wp,body.talk #wpd{display:none!important}
+body.touch.talk .bottom{bottom:calc(12px + var(--sb))}
+@media (orientation:portrait){body.talk .sheet{max-height:54vh}}@media (orientation:portrait) and (max-height:700px){body.talk .sheet{max-height:62vh}.opts{gap:6px}.opts button{min-height:44px;padding:6px 13px}}
+@media (max-width:374px){#joy .ring{width:104px;height:104px;left:calc(12px + var(--sl))}body.touch #paw{right:calc(172px + var(--sr))}.obj .tx{font-size:14px}}
+@media (max-height:480px){
+ body.touch .tr{flex-direction:row-reverse}body.touch .tl{max-width:min(400px,calc(100% - 200px))}body.touch .mm{width:64px;height:64px}
+ body.touch .bottom{bottom:calc(12px + var(--sb));width:min(520px,calc(100% - 430px))}
+ body.touch.talk .bottom{width:min(640px,calc(100% - 24px))}
+ .sheet{max-height:58vh;padding:10px 14px}.sheet .who{font-size:21px}
+ .opts{grid-template-columns:1fr 1fr}.opts button{padding:6px 12px;font-size:14px}
+ #where{top:30%}
+}
+</style>
+ <div id="labels"></div>
+ <div id="hud">
+  <div id="where" aria-live="polite"></div>
+  <div class="tl">
+   <button class="mm" id="mapbtn" aria-label="Map" data-a="U.map"><canvas id="map" width="192" height="192"></canvas><span class="kb">M</span></button>
+   <div class="goals">
+    <div class="obj glass" id="obj"><button class="tx" id="objbtn"><span id="objT"></span><span class="od" id="objD"></span></button><button class="go" id="objgo" aria-label="Walk there" data-a="U.walk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13" cy="4.2" r="1.7" fill="currentColor" stroke="none"/><path d="M12.5 8.5l-2 5 3 2.5 1 5M10.5 13.5L8 17.5 6 21M12.5 8.5L9 10l-1.5 3M12.5 8.5l2.5 2.8 3 .7"/></svg></button></div>
+    <div class="obj side glass" id="side" hidden><button class="tx" id="sidebtn"><span id="sideT"></span></button><button class="go" id="sidego" aria-label="Walk there" data-a="U.walk"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4.5 11a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5zm15 0a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5zM9 7a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5zm6 0a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5zm-3 3c3 0 6 4 6 7 0 2-1.5 3-3 3-1.2 0-2-.6-3-.6s-1.8.6-3 .6c-1.5 0-3-1-3-3 0-3 3-7 6-7z"/></svg></button></div>
+   </div>
+  </div>
+  <div class="tr">
+   <button class="ib glass" id="menubtn" aria-label="Menu" data-a="menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+   <button class="ib glass" id="jbtn" aria-label="Journal" data-a="U.journal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5zM4 21.5V4.5M20 19v3H6.5"/></svg><span class="badge" id="jcount">0/5</span></button>
+   <button class="ib glass" id="hintbtn" aria-label="Hint" data-a="hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg></button>
+  </div>
+  <div id="wp"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="rgba(9,24,35,.82)" stroke="#f2c46d" stroke-width="2"/><path d="M20 9l8 14h-16z" fill="#f2c46d"/></svg></div>
+  <div id="wpd"></div>
+  <div id="joy"><div class="ring"><div class="knob"></div></div></div>
+  <button id="paw" class="glass" hidden aria-label="The dog" data-a="U.seek"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4.5 11a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5zm15 0a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5zM9 7a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5zm6 0a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5zm-3 3c3 0 6 4 6 7 0 2-1.5 3-3 3-1.2 0-2-.6-3-.6s-1.8.6-3 .6c-1.5 0-3-1-3-3 0-3 3-7 6-7z"/></svg></button>
+  <button id="bag" class="glass" aria-label="Chest" data-a="U.chest"><span id="bagI"></span><span class="badge" id="bagN"></span></button>
+  <button id="prompt" hidden><span class="pt glass" id="promptT"></span><span class="pi"><i id="promptI" style="display:contents"></i>E</span></button>
+  <div class="bottom">
+   <div class="sheet" id="sheet" hidden role="dialog" aria-live="polite"><button class="x" id="sheetX" aria-label="Close" data-a="U.close">×</button><div id="msg"></div></div>
+   <div class="hotbar glass" id="inv" aria-label="Chest" data-a="U.chest"></div>
+  </div>
+ </div>

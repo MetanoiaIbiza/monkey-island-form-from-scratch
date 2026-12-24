@@ -1,0 +1,16 @@
+<!-- Cut out of an older state of game/index.html: styles and elements of this draft. Texts are filled in by data-t (text) and data-a (aria-label; the game calls it data-t-aria now). -->
+<style>
+/* films: bars, one line at a time, skip */
+#film{position:absolute;inset:0;z-index:8;pointer-events:none;visibility:hidden}
+body.film #film{visibility:visible;pointer-events:auto}
+#film i{position:absolute;left:0;right:0;height:9%;background:#000;transition:transform .7s ease}
+#film i:first-child{top:0;transform:translateY(-100%)}#film i:nth-child(2){bottom:0;transform:translateY(100%)}
+body.film #film i{transform:none}
+#filmc{position:absolute;left:50%;top:46%;width:min(86vw,118vh,900px);aspect-ratio:3/2;transform:translate(-50%,-50%) rotate(-1.5deg);border-radius:4px;box-shadow:0 20px 60px rgba(0,0,0,.6);animation:unroll 1.1s cubic-bezier(.2,.8,.3,1)}#filmc[hidden]{display:none}
+@keyframes unroll{from{transform:translate(-50%,-50%) rotate(-1.5deg) scaleX(.04)}}
+#line{position:absolute;left:0;right:0;bottom:calc(12% + var(--sb));text-align:center;padding:0 24px;font-size:18px;font-weight:700;line-height:1.4;color:#fff;text-shadow:0 1px 3px #000,0 0 14px rgba(0,0,0,.9)}
+#line b{display:block;font:400 24px/1.1 "Pirata One",serif;color:var(--gold)}
+#line span{display:inline-block;max-width:34em}
+#skip{position:absolute;right:calc(14px + var(--sr));top:calc(14px + var(--st));min-height:44px;padding:0 18px;border-radius:999px}
+</style>
+ <div id="film"><i></i><i></i><canvas id="filmc" hidden></canvas><div id="line" aria-live="polite"></div><button id="skip" class="glass" data-t="U.skip">Skip</button></div>

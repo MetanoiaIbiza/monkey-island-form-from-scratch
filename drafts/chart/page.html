@@ -1,0 +1,39 @@
+<!-- Cut out of an older state of game/index.html: styles and elements of this draft. Texts are filled in by data-t (text) and data-a (aria-label; the game calls it data-t-aria now). -->
+<style>
+/* compass map in the corner */
+.mm{flex:none;width:96px;height:96px;border-radius:50%;padding:0;position:relative;box-shadow:0 0 0 2px #1a2a36,0 0 0 4px rgba(242,196,109,.85),0 6px 16px rgba(0,0,0,.45)}
+.mm canvas{width:100%;height:100%;display:block;border-radius:50%}
+/* big map: lies on wide screens, stands on phones */
+.mapwrap{position:relative;width:min(1060px,96vw);aspect-ratio:474/214;max-height:calc(100vh - 150px);border-radius:18px;overflow:hidden;box-shadow:0 0 0 2px var(--gold)}
+.mapwrap.tall{width:auto;height:min(76vh,calc(100vh - 200px));aspect-ratio:214/474;max-width:92vw}
+#bigmap{width:100%;height:100%;display:block}
+.me,.goal{position:absolute;width:18px;height:18px;margin:-9px;border-radius:50%;pointer-events:none}.me{background:#8a2f1c;border:3px solid #fff3d2;box-shadow:0 0 0 2px #2a1d12}.goal{background:none;border:4px solid #c8401f;box-shadow:0 0 0 2px #fff3d2}
+.pin{position:absolute;transform:translate(-50%,-50%);display:grid;justify-items:center;align-content:center;gap:2px;font-weight:800;font-size:13px;color:#fff;padding:4px;min-width:48px;min-height:48px}
+.pin i{display:none}.pin.locked{cursor:default}.pin.locked span{background:none;color:#6b4a2a;font-style:italic}
+.pin span{background:#7a2c17;color:#fff3d2;padding:4px 10px;border-radius:9px;white-space:nowrap;margin-top:46px;box-shadow:0 1px 4px rgba(42,29,18,.5)}.pin.here span{background:#123a52}
+/* last page and end card */
+.card{width:min(480px,100%);max-height:88vh;overflow:auto;border-radius:22px;padding:22px;background:linear-gradient(#f6ebd1,#eadbb8);color:var(--ink);animation:up .3s ease;user-select:text}
+.card h2{font:400 36px/1.05 "Pirata One",serif;margin:0 0 10px;color:#8a2f1c}
+.lastc{width:100%;aspect-ratio:3/2;display:block;border-radius:10px;margin:0 0 14px;box-shadow:0 2px 12px rgba(42,29,18,.35)}#signC{touch-action:none;cursor:crosshair}
+.card.wide{width:min(720px,100%)}.card .mb.ghost{background:none;color:var(--rust);border:2px solid rgba(138,47,28,.45)}.card .mb:disabled{opacity:.45;cursor:default;transform:none}
+</style>
+   <button class="mm" id="mapbtn" aria-label="Map" data-a="U.map"><canvas id="map" width="192" height="192"></canvas><span class="kb">M</span></button>
+<div class="screen" id="mapscreen" hidden style="background:rgba(4,14,22,.78)">
+ <div class="mapov">
+  <div class="mapwrap" id="mapwrap"><canvas id="bigmap" width="1200" height="542"></canvas><div id="pins"></div></div>
+  <p class="small" data-t="U.travel" style="margin:0;color:var(--cream)"></p>
+  <button class="mb primary" data-back style="min-width:200px;justify-content:center"><span data-t="U.close"></span></button>
+ </div>
+</div>
+<div class="screen" id="sign" hidden style="background:rgba(4,14,22,.72)">
+ <div class="card wide"><h2 data-t="U.signTitle"></h2><p data-t="endP1" style="margin:0 0 12px"></p>
+  <canvas class="lastc" id="signC" width="1080" height="720" aria-label="Chart"></canvas>
+  <div class="prow"><button class="mb" id="signOk"><span data-t="U.signBtn"></span></button><button class="mb ghost" id="signNo"><span data-t="U.signClear"></span></button></div></div>
+</div>
+<div class="screen" id="end" hidden style="background:rgba(4,14,22,.7)">
+ <div class="card wide">
+  <canvas class="lastc" id="endC" width="1080" height="720" role="img" aria-label="The finished chart"></canvas>
+  <h2 id="endTitle"></h2><p id="endP1"></p><p id="pages"></p><p class="small" id="theEnd"></p>
+  <div class="prow"><button class="mb" id="stay"><span data-t="U.stay"></span></button><button class="mb ghost" id="again"><span data-t="sailAgain"></span></button></div>
+ </div>
+</div>

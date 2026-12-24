@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<!-- See the drawings of this draft with the present island. From the repository root: node tools/serve.js . 8080   then open
+     http://localhost:8080/drafts/chart/look.html            (?found=beach,bar = only these places are finished) -->
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Draft chart</title>
+<link href="https://fonts.googleapis.com/css2?family=Pirata+One&family=Nunito:wght@600&display=swap" rel="stylesheet">
+<style>body{font:16px/1.5 system-ui,sans-serif;margin:24px auto;max-width:1100px;padding:0 16px;background:#2b2f33;color:#eee}canvas{display:block;max-width:100%;margin:0 0 24px;box-shadow:0 2px 12px #000}#sign{touch-action:none;cursor:crosshair}h2{margin:0 0 6px;font-size:18px}</style>
+<h2>Big map, wide screen</h2><canvas id="wide" width="1060" height="479"></canvas>
+<h2>Big map, phone</h2><canvas id="tall" width="380" height="842"></canvas>
+<h2>Small copy for the compass map (2.4 pixels per metre)</h2><canvas id="small"></canvas>
+<h2>The chart grandfather left behind</h2><canvas id="note" width="900" height="600"></canvas>
+<h2>The last page: draw a signature into the box</h2><canvas id="sign" width="1080" height="720"></canvas>
+<h2>The same page with a written name</h2><canvas id="name" width="1080" height="720"></canvas>
+<script type="module">
+import { H, distPath } from '../../game/gfx/terrain.js';
+import { TXT } from '../../game/story.js';
+import { makeChart, drawNote, drawLast, SIGBOX } from './chart.js';
+import T from './texts.js';
+const $ = s => document.querySelector(s), q = new URLSearchParams(location.search).get('found'), known = q ? q.split(',') : ['beach', 'bar', 'path', 'tower'], sig = [];
+const chart = makeChart({ H, distPath, t: k => k.split('.').reduce((o, x) => o[x], TXT.en), found: k => known.includes(k), done: () => false });
+function draw() {
+  for (const id of ['wide', 'tall']) chart.draw($('#' + id).getContext('2d'), $('#' + id).width, $('#' + id).height, id === 'tall', 1);
+  const b = chart.base().cv; $('#small').width = b.width; $('#small').height = b.height; $('#small').getContext('2d').drawImage(b, 0, 0);
+  drawNote($('#note').getContext('2d'), 900, 600, T.en.introNote); page(); drawLast($('#name').getContext('2d'), 1080, 720, { person: true, dog: true, name: 'Ferrer' });
+}
+const page = () => drawLast($('#sign').getContext('2d'), 1080, 720, { sig, label: T.en.U.signHere });
+let line = null; const c = $('#sign'), at = e => { const r = c.getBoundingClientRect(), [x, y, w, h] = SIGBOX; return [((e.clientX - r.left) / r.width - x) / w, ((e.clientY - r.top) / r.height - y) / h].map(v => +Math.max(.01, Math.min(.99, v)).toFixed(3)); };
+c.onpointerdown = e => { c.setPointerCapture(e.pointerId); sig.push(line = [at(e)]); page(); }; c.onpointermove = e => { if (line) { line.push(at(e)); page(); } }; c.onpointerup = () => { line = null; };
+await Promise.all([document.fonts.load('40px "Pirata One"'), document.fonts.load('600 27px Nunito')]).catch(() => {}); draw(); document.title += ' ready';
+</script></html>

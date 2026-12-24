@@ -1,0 +1,7 @@
+<!-- Cut out of an older state of game/index.html: styles and elements of this draft. Texts are filled in by data-t (text) and data-a (aria-label; the game calls it data-t-aria now). -->
+<style>
+#paw{position:absolute;right:calc(20px + var(--sr));bottom:calc(20px + var(--sb));width:54px;height:54px;border-radius:50%;display:grid;place-items:center}
+#paw svg{width:26px;height:26px}#paw.on{background:#9fd3e6!important;color:var(--ink)}
+body.touch #paw{right:calc(178px + var(--sr));bottom:calc(29px + var(--sb))}
+</style>
+  <button id="paw" class="glass" hidden aria-label="The dog" data-a="U.seek"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4.5 11a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5zm15 0a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5zM9 7a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5zm6 0a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5zm-3 3c3 0 6 4 6 7 0 2-1.5 3-3 3-1.2 0-2-.6-3-.6s-1.8.6-3 .6c-1.5 0-3-1-3-3 0-3 3-7 6-7z"/></svg></button>

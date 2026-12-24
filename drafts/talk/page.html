@@ -1,0 +1,42 @@
+<!-- Cut out of an older state of game/index.html: styles and elements of this draft. Texts are filled in by data-t (text) and data-a (aria-label; the game calls it data-t-aria now). -->
+<style>
+/* the sheet with the words, answers, verbs, things to give */
+.bottom{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(12px + var(--sb));width:min(720px,calc(100% - 24px));display:grid;gap:10px}
+.sheet{pointer-events:auto;border-radius:18px;padding:14px 16px;position:relative;max-height:46vh;overflow:auto;background:linear-gradient(#f6ebd1,#eee0c1);color:var(--ink);border:1px solid #d8c08f;box-shadow:0 10px 30px rgba(0,0,0,.45);animation:up .22s ease;user-select:text;-webkit-user-select:text}
+.sheet[hidden]{display:none}
+@keyframes up{from{transform:translateY(12px);opacity:0}}
+.sheet .x{position:absolute;right:4px;top:4px;width:44px;height:44px;border-radius:50%;color:var(--ink);font-size:24px;line-height:1}
+.sheet p{margin:0 0 8px;padding-right:32px}.sheet p:last-child{margin-bottom:0}
+.sheet p .w{opacity:0;animation:word .18s ease forwards}.sheet.all p .w{animation:none;opacity:1}
+@keyframes word{to{opacity:1}}
+.who{font:400 24px/1.1 "Pirata One",serif;color:var(--rust);display:block;margin:0 0 4px;padding-right:40px}
+.verbs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:6px}
+.verbs.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.verbs button,.opts button,.pickr button{background:#123a52;color:#f4e7c9;border-radius:13px}
+.opts button.old{background:#3f5666}
+.verbs button{min-height:60px;display:grid;justify-items:center;align-content:center;gap:2px;font-size:14px}
+.verbs svg{width:23px;height:23px}
+.opts{display:grid;gap:8px;margin-top:4px}
+.dhead{display:flex;align-items:center;gap:6px;margin:-6px 38px 6px 0}.dhead .who{flex:1;margin:0}.dhead+p{padding-right:0}
+.dhead button{min-width:44px;height:44px;border-radius:12px;background:rgba(18,58,82,.12);color:#123a52;display:flex;align-items:center;justify-content:center;gap:7px;font-weight:800;font-size:15px;padding:0 10px}.dhead svg{width:22px;height:22px}.dhead .gv{padding:0 13px;background:#123a52;color:#f4e7c9}.dhead .gv.hot{background:#c8401f;color:#fff}
+.opts button{text-align:left;padding:9px 14px;min-height:46px;line-height:1.3;display:flex;align-items:center;gap:10px}
+.opts button img{width:34px;height:34px;object-fit:contain;margin:-4px 0;flex:none}
+.opts button.give{background:#7a3a17}
+.pickr{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px;margin-top:4px}
+.pickr button{display:grid;justify-items:center;gap:2px;padding:6px 4px;font-size:13px;line-height:1.15;min-height:76px}
+.pickr img{width:42px;height:42px;object-fit:contain}
+@media (hover:hover){.opts button:hover,.verbs button:hover,.pickr button:hover{background:#1d4d6a}.opts button.give:hover{background:#944a20}}
+.cont{background:#c8401f!important;color:#fff!important;border-radius:13px;min-height:46px;padding:0 20px;margin-top:8px}
+/* conversations own the lower part of the screen */
+body.talk #joy,body.talk #prompt,body.talk #bag,body.talk #paw,body.talk .goals,body.talk .mm,body.talk .hotbar,body.talk #wp,body.talk #wpd{display:none!important}
+body.touch.talk .bottom{bottom:calc(12px + var(--sb))}
+@media (orientation:portrait){body.talk .sheet{max-height:54vh}}@media (orientation:portrait) and (max-height:700px){body.talk .sheet{max-height:62vh}.opts{gap:6px}.opts button{min-height:44px;padding:6px 13px}}
+@media (max-height:480px){
+ .sheet{max-height:58vh;padding:10px 14px}.sheet .who{font-size:21px}
+ .opts{grid-template-columns:1fr 1fr}.opts button{padding:6px 12px;font-size:14px}
+}
+</style>
+  <div class="bottom">
+   <div class="sheet" id="sheet" hidden role="dialog" aria-live="polite"><button class="x" id="sheetX" aria-label="Close" data-a="U.close">×</button><div id="msg"></div></div>
+   <div class="hotbar glass" id="inv" aria-label="Chest" data-a="U.chest"></div>
+  </div>

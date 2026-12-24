@@ -1,0 +1,238 @@
+# How the picture is made
+
+Light, weather, the way from the scene to the screen, and what a phone can bear. How the code is organised is in [code.md](code.md).
+
+- [What it should look like](#what-it-should-look-like)
+- [One light for everything](#one-light-for-everything)
+- [Hours and weather](#hours-and-weather)
+- [From the scene to the screen](#from-the-scene-to-the-screen)
+- [Quality and speed](#quality-and-speed)
+- [Phones](#phones)
+- [Rules](#rules)
+- [Adding something to the picture](#adding-something-to-the-picture)
+- [Looking at the result](#looking-at-the-result)
+
+## What it should look like
+
+A golden evening: warm light against blue-violet shadows. What is near is warm and rich in contrast, what is far is pale and cool, so that the eye sees the distance. No grey soup, no neon colours. In rain and storm the player and the dog must stay easy to see.
+
+## One light for everything
+
+`gfx/core.js` is the base of all graphics files. It holds `ENV`, one list of 22 × 4 numbers with everything that light and weather consist of: direction and colour of the sun, colours of the sky, mist, wind, rain, clouds, where the player and the dog stand. Every shader gets this list as `uEnv` and reads it with names such as `E_SUNDIR`, `E_RAIN` or `E_NIGHT`. When the weather turns, only numbers change. No shader is built again and no material has to be touched.
+
+At the start `core.js` also changes parts of three.js itself, so that every ordinary three.js material does the following without any work:
+
+- distant things fade into the air of the hour and the weather
+- shadows of the clouds run over it
+- rain makes it darker and shinier
+- the player and the dog throw a soft shadow where they touch it
+- its colours go through the same film curve
+
+This is why the version of three.js is fixed. With another version a warning such as "gfx: three.js changed, not found in …" can appear in the console. Then the part of `core.js` that it names has to be adapted.
+
+## Hours and weather
+
+**The colours** of light and sky stand in one file, `gfx/looks.js`:
+
+| Table | What it holds |
+|---|---|
+| `TIMES` | A clear day at five times: `day`, `late`, `dusk`, `blue`, `night` |
+| `GOLD` | Every weather in the golden evening: `clear`, `windy`, `mist`, `rain`, `storm`, `after` (just after the rain) |
+| `CHANGE` | Which colour a weather takes on at any other time. The rest is worked out from the two tables above |
+| `FIX` | Corrections of single looks by hand |
+| `CAVE` | Inside the rock |
+
+Colours are written as on a web page. `['#ffbd7a', 1.8]` is that colour, 1.8 times as bright.
+
+**The hour** is a number from 0 to 1:
+
+| 0 – .38 | .54 | .68 | .84 | .9 | 1 |
+|---|---|---|---|---|---|
+| day | late afternoon | golden hour | dusk | blue hour | night |
+
+It follows the story (`storyTime()` in `main.js`): .05 at the start, .34 once Tomeu has the oar, .58 once he has the lantern, .70 to .94 during the boat trip, .88 in the cave and 1 when the chart is found. Every finished side quest moves it on by .025, but not past the next chapter. In the settings the player can choose a fixed hour. Title and ending always play in the golden hour.
+
+**The weather** (`gfx/weather.js`) changes by itself in the order of the list `DAY`: clear, windy, rain, storm, after the rain, clear, mist and so on, 35 to 95 seconds each. A change takes about half a minute. First comes the wind, then the clouds, then the rain, and they leave the other way round. The ground gets wet within seconds and dries within minutes. The settings can fix the weather too.
+
+**The sky** (`gfx/sky.js`) is a dome with one shader. The clouds are pictures that hold numbers instead of colours, so that they can be lit from any side; [sources/scenery](../sources/scenery/README.md) makes them. Four lights come from it: the sun or the moon with a shadow, the light of the sky from all around, a soft light from behind, and a small picture of the sky for reflections. That picture is only made again when the look has changed, and not twice within two seconds, except when the light jumps from one frame to the next.
+
+## From the scene to the screen
+
+1. **Shadows.** One shadow map. It covers a field 60 m wide in front of the camera and moves in whole shadow pixels, otherwise the edges would swim.
+2. **Mirror of the sea.** The world is drawn once more, seen from below, but only the things that are marked for it. Left out at low quality, and when no sea is in the picture.
+3. **The world**, with its real brightness (half float) and its depth. Solid things come first, then the sky, only where nothing covers it.
+4. **Up to five small passes** (`gfx/post.js`):
+
+| Pass | Size | What it does |
+|---|---|---|
+| `soft` | half | Shadow in corners and under things, shafts of light |
+| `lens` | half | Blur, only when something is out of focus, for example in a conversation |
+| `join` | full | Joins the picture with the ones before. Every frame is shifted by a part of a point, so edges, grass and leaves become smooth |
+| `glow`, `wide` | quarter | Light that spreads from bright places |
+| `last` | full | Sharpens, adds the glow, develops the colours (`gfx/grade.js`), adds a little grain |
+
+`soft` and the glow take turns while something is out of focus, so there are never more than five.
+
+At low quality, or if the graphics chip cannot draw half-float pictures, step 4 falls away. The materials then draw straight to the screen and develop the colours themselves. Both ways use the same code for this, so the colours are the same.
+
+Behind a menu only every third picture is drawn.
+
+## Quality and speed
+
+The player can choose three levels. A phone starts with medium, a computer with high. `GFX.level` is 0, 1 or 2.
+
+| | Low | Medium | High |
+|---|---|---|---|
+| Points per CSS pixel, at most | 1 | 1.6 | 2 |
+| Shadow map | 1024 | 1024 | 2048, on phones 1024 |
+| Sea mirrors | only the sky | also the land | also the land, sharper |
+| Passes of step 4 | none | yes | yes, with more samples |
+| Drops of rain | 2400 | 4600 | 5800 |
+| Tufts of grass near the player, per square | 40 | 74 | 96 |
+| Bushes and pines become simple shapes from | 30 and 45 m | 45 and 70 m | 70 and 110 m |
+
+Underneath works an automatic control (`speedControl()` in `gfx/post.js`). It measures the real time per frame and moves along this ladder:
+
+| Step | 0 | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|---|
+| Points per side | 1 | .88 | .77 | .77 | .68 | .58 |
+| Corner shadows and light shafts | full | full | full | half | none | none |
+| Distance up to which plants and rocks are drawn | 1 | 1 | .9 | .8 | .7 | .6 |
+
+More than 23 ms per frame is too slow: one step down, or two if it is much too slow. Less than 18.4 ms for about ten seconds: one step up. If a step up turns out too heavy it is taken back, and the next try waits longer. If going down does not help at all, the display itself is slow, for example because the phone saves power, and the full picture comes back.
+
+## Phones
+
+A device counts as a phone if a finger is its main pointer or if the window is narrower than 700 points (`MOBILE`, `LITE` in `gfx/core.js`). `?full=1` in the address gives it the models, textures and shapes of a computer; the quality stays as it is in the settings. On a phone:
+
+- the shadow and the mirror are drawn in turns, each in every second picture
+- a shadow is softened with 4 samples instead of 17
+- the islanders have lighter models, and some textures of the figures come in half the size. Their file names end in `_m`, [sources/scenery](../sources/scenery/README.md) makes them
+- textures of the figures are at most 1024 points wide (512 at low quality), the player's skin twice that, boots and trousers half of it
+- skin and cloth use a simpler material
+- the land and the rocks are built from fewer triangles
+- islanders are drawn up to 75 m away instead of 160 m
+
+What a whole picture costs, with shadow, mirror and all passes, on a phone at medium and on a computer at high quality:
+
+| Place | Phone: draw calls | Phone: triangles | Computer: draw calls | Computer: triangles |
+|---|---|---|---|---|
+| Beach | 80 | 231,000 | 124 | 498,000 |
+| Beach, looking along the sea | 167 | 346,000 | 213 | 717,000 |
+| Bar | 100 | 302,000 | 127 | 547,000 |
+| Village | 138 | 437,000 | 214 | 922,000 |
+| Pine path | 132 | 378,000 | 207 | 861,000 |
+| Watchtower | 87 | 316,000 | 120 | 613,000 |
+| Quarry | 80 | 252,000 | 102 | 448,000 |
+| Cove | 95 | 299,000 | 119 | 455,000 |
+
+Whoever adds something can compare with these numbers. In the tests `__g.renderer.info.render` holds them after each picture.
+
+## Rules
+
+- **No new shaders during play.** Building one stops the picture for a moment. `warmUp()` builds all shaders of the world behind the loading picture, and those of the cave after twelve seconds of play. So put everything into the scene at the start and switch it with `visible` or with numbers. Lights are the exception: a different number of lights builds every material again, so a lamp that goes out keeps its place and gets `intensity = 0`.
+- **At most 16 textures in one shader.** More do not work on every phone. The shadow map, the reflections and the noise count too. Today no shader uses more than nine.
+- **At most 15 varyings.**
+- **Nothing new per frame:** no new objects, arrays or materials, no large buffers sent to the graphics chip. Rain, leaves, waves and cloth move in the vertex shader.
+- **Many equal things are one draw call.** Use instances, or `Batch` in `gfx/props.js`, which joins the parts of a thing into one mesh.
+- **Large transparent surfaces cost most** on a phone, more than triangles.
+- **Time is wrapped before it goes into `sin`:** `sin( fract( E_WINDT * .21 ) * 6.2831853 + phase )`. Phones calculate with less precision, and the movement would start to jitter after some minutes.
+- **No undefined numbers.** Write numbers with a point, no `pow` of something negative, no division by zero, no `normalize` of a vector without length, no `isnan`. One such point spreads into a black or white patch, because later passes make smaller copies of the picture.
+- **Transparent things have a fixed order** (`renderOrder`): sea 1, foam 2, boat trip 2 – 5, small water and glass 6, curtains of rain, wind and lightning 7 – 9, marks over heads 10, flames, finds, mist and leaves 11 – 14, sparks 20, dust in the air 30, halos of the lamps 32, goal sign 52, splashes and rain 940 – 950. Solid things need no number, only the sky has 900: it is the last of them.
+
+## Adding something to the picture
+
+**Where.** Every graphics file has a function that `boot()` in `main.js` calls once. Add yours there, after `flattenPlaces()`, because only then `H(x, z)` gives the final height, and before `sortLayers(world)`.
+
+**Tools**, all from `gfx/core.js` except one:
+
+| Name | What it does |
+|---|---|
+| `mirrored(o)` | The sea shall mirror this thing. Only large things near the coast need it |
+| `addTile(world, o, far)` | Puts a thing into the world that is not drawn when it is further away than `far` metres |
+| `inTiles(list, size)` | Divides points into squares, so that each square can be one draw call |
+| `seeded(n)` (`gfx/terrain.js`) | Makes a source of random numbers that are the same on every start: `const rnd = seeded(7)`, then `rnd()`. Use it for everything that is placed, not `Math.random` |
+| `every((dt, time) => …)` | Runs once per frame |
+| `pickQ(low, medium, high)` | One of three values, by quality |
+| `GFX.on(level => …)` | Runs now and whenever the quality changes |
+
+`sortLayers(world)` runs once: layer 0 is what the sea mirrors, layer 1 is the rest. A thing that is added later has to set its layer itself, `o.layers.set(1)`.
+
+**A solid thing** takes an ordinary three.js material. If it moves, change the vertex shader and give the material its own key. three.js uses this key to decide which materials may share a shader:
+
+```js
+// gfx/flag.js, a new file
+import * as THREE from 'three';
+import { envUniforms, mirrored } from './core.js';
+import { H } from './terrain.js';
+
+// a cloth that hangs from its left edge and moves in the wind of the game
+export function buildFlag(world, x, z) {
+  const cloth = new THREE.MeshStandardMaterial({ color: '#b8402c', roughness: .9, side: THREE.DoubleSide });
+  cloth.onBeforeCompile = s => {
+    s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      transformed.z += sin( fract( E_WINDT * .21 ) * 6.2831853 - position.x * 5. ) * .1 * position.x;`);
+  };
+  cloth.customProgramCacheKey = () => 'flag';
+  const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.2, .8, 16, 4).translate(.6, 0, 0), cloth);
+  flag.position.set(x, H(x, z) + 2, z); flag.castShadow = flag.receiveShadow = true; world.add(mirrored(flag));
+}
+```
+
+**Light, water, smoke** need an own shader. This is the frame it needs. `envUniforms()` hands over the values of the game, `fog: true` and the includes switch on the air and the film curve. `ENV_GLOW` says that the shader adds light; without it the glow would turn into haze in the distance. Colours in a shader are linear: `new THREE.Color('#ffb070')` converts them.
+
+```js
+// gfx/flag.js, at the end
+// a soft light that always faces the camera and is brighter at night
+export function buildGlow(world, x, y, z) {
+  const glow = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: true, defines: { ENV_GLOW: '' },
+    uniforms: envUniforms({ uColour: { value: new THREE.Color('#ffb070') } }),
+    vertexShader: `
+#include <common>
+#include <fog_pars_vertex>
+varying vec2 vAt;
+void main() {
+  vAt = position.xy * 2.;
+  vec4 mvPosition = modelViewMatrix * vec4( 0., 0., 0., 1. ); mvPosition.xy += position.xy * 1.6;
+  gl_Position = projectionMatrix * mvPosition;
+  #include <fog_vertex>
+}`,
+    fragmentShader: `
+#include <common>
+#include <fog_pars_fragment>
+uniform vec3 uColour;
+varying vec2 vAt;
+void main() {
+  float near = max( 0., 1. - length( vAt ) );
+  gl_FragColor = vec4( uColour * near * near * ( .3 + 1.7 * E_NIGHT ), 1. );
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}` });
+  const o = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), glow);
+  o.position.set(x, y, z); o.renderOrder = 12; world.add(o);
+}
+```
+
+Useful functions in own shaders: `envSky( direction )` is the colour of the sky there, `envCloud( vWpos )` the shadow of the clouds, `uNoise` a tile with soft clouds (r), billows (g), fine grain (b) and white noise (a).
+
+**In front of the player.** Plants, roofs and cloth between the camera and the player dissolve. A material takes part if its shader asks `hides( 1. )` and discards the point, see `GLSL_SEE` in `gfx/core.js` and its use in `gfx/flora.js`.
+
+**The light of the cave** is calculated once and lies in a picture. It fits exactly one shape. After a change of `caveShape()` or `LIGHTS` in `gfx/cave.js` it has to be calculated again, see [sources/scenery](../sources/scenery/README.md).
+
+## Looking at the result
+
+Add these to the address of the game:
+
+| Switch | What it does |
+|---|---|
+| `?wx=rain` | Starts in this weather and keeps it: `clear`, `windy`, `mist`, `rain`, `storm`, `after` |
+| `?full=1` | A phone gets the models, textures and shapes of a computer |
+| `?adapt=0` | The automatic control stays off |
+| `?nohalf` | As if the graphics chip had no half-float pictures |
+| `?test=nointro` | No film |
+| `#preview` | Straight into the game. Together with `?at=x,z,yaw` at a certain place, with `?look=hero`, `dog`, `tomeu`, `pepa` or `bruno` close to a figure |
+
+For example `http://localhost:8080/?wx=storm&at=-140,0,-.7#preview`. The hour is chosen in the settings of the game.
+
+`tests/game/g_shot.js` and `tests/game/n_look.js` take pictures without a screen while the small web server runs, see [tests](../tests/README.md#pictures-and-loading-times). Look at every change in the golden hour, at night and in a storm, on a wide and on an upright screen.

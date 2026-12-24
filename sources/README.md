@@ -4,13 +4,15 @@ The scripts, models, textures and recordings behind the film, the music, the fig
 
 | Folder | What it makes |
 |---|---|
+| [film/](film/README.md) | The intro film: island, sea, chart, cliff, the pair, title, sky, and how the pictures become a film |
 | [film/parts/score/](film/parts/score/README.md) | The film music |
 | [film/parts/page/](film/parts/page/README.md) | Puts a new film into the game |
+| [hero/](hero/README.md) | The player and the dog: heads, clothes, coat, movements |
 | [hero/islanders/](hero/islanders/README.md) | Tomeu, Pepa and Bruno |
 | [models/](models/README.md) | The goat, the Keeper and the cats |
 | [scenery/](scenery/README.md) | Clouds, cave, leaves, the ball, and the lighter files for phones |
 | [voice/](voice/README.md) | The spoken lines |
-| `npmtools/` | The programs that pack models and pictures. The other folders use them |
+| [npmtools/](npmtools/README.md) | The programs that pack models and pictures. The other folders use them |
 
 The sounds of the sea, the wind and the animals are finished recordings in `game/assets`, see [game/CREDITS.txt](../game/CREDITS.txt). The guitar music during play is not a recording: `game/audio.js` makes it up in the browser.
 
@@ -31,3 +33,4 @@ The scripts write into folders called `tmp`, `out` or `work`, which git ignores.
 ## What is not here
 
 - Installed packages and downloads. Every folder has a list or a script that fetches the same versions again.
+- The individual frames of the film (more than 7 GB, too large for GitHub). [film/README.md](film/README.md) says how to calculate them again; that takes some hours.
