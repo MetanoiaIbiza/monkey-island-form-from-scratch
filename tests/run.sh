@@ -17,7 +17,7 @@ jobs() { case $1 in
 lane() { local name=$1; shift; local L=out/$name.log ok=0 all=0; : > "$L"
   local port=$((8110 + RANDOM % 800)); node ../tools/serve.js ../game $port > /dev/null & local srv=$!; trap "kill $srv 2>/dev/null" EXIT; export GAME=http://localhost:$port
   for t in "$@"; do IFS=: read -r k a b c <<< "$t"; local f x
-    case $k in p) f=game/g_play.js; x="$a $b";; q) f=game/g_quests.js; x="$a $b";; t) f=game/g_tests.js; x="$a $b";; n) f=game/$a.js; x="${b//,/ }";; f) f=page/$a.js; [ "$a" = t_ways ] && x="$b" || x="${b//,/ }";; *) echo "unknown job $t"; continue;; esac
+    case $k in p) f=game/g_play.js; x="$a $b";; q) f=game/g_quests.js; x="$a $b";; t) f=game/g_tests.js; x="$a $b";; n) f=game/$a.js; x="${b//,/ }";; f) f=page/$a.js; [ "$a" = t_ways ] && x="$b" || x="${b//,/ }";; *) echo "unknown job $t"; all=$((all + 1)); continue;; esac
     local o="out/jobs/${t//[:,]/_}.txt"; ./slot timeout -k 5 $((LIMIT + 5)) node $f $x > "$o" 2>&1; local e=$?; all=$((all + 1))
     if [ $e = 0 ] && grep -q PASSED "$o" && ! grep -q FAILED "$o"; then ok=$((ok + 1)); else echo "FAILED $t (exit $e)" >> "$L"; fi; { echo "--- $t"; grep -E "FAIL|PASSED|BROWSER|NOT RUN|Error" "$o" | cut -c1-900; } >> "$L"
   done; kill $srv 2>/dev/null; echo "$name: $ok of $all jobs passed" | tee -a "$L"; [ $ok = $all ]; }

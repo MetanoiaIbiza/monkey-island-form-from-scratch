@@ -1,4 +1,5 @@
 // node g_shot.js <scene> [w] [h] [lang] [key=value ...]     real drawing of one scene into tests/out/pictures/<scene>_<w>x<h>[_lang].png
+// needs the game from a server: node tools/serve.js, then GAME=http://localhost:8080 node tests/game/g_shot.js pet 390 844 en
 // scenes: title titlepet sheet how first menu pet chest goat end cave map settings journal pause
 const { open, log, outDir } = require('./g_lib.js'), fs = require('fs'); const [scene = 'title', w = 390, h = 844, lang = 'en', ...kv] = process.argv.slice(2), opt = Object.fromEntries(kv.map(x => x.split(/=(.*)/s)));
 const dir = outDir('pictures') + '/';

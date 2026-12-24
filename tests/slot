@@ -1,4 +1,5 @@
 #!/bin/bash
 # slot <command...>: starts a heavy job in one of three places, so that tests running at the same time do not overload the computer
+command -v flock > /dev/null || { echo "FAILED flock is missing, see tests/README.md"; exit 1; }
 D=${SLOTS:-$(dirname "$0")/out/slots}; mkdir -p "$D"
 while :; do for i in 1 2 3; do exec 9>"$D/$i"; if flock -n 9; then "$@"; exit $?; fi; done; sleep 0.4; done

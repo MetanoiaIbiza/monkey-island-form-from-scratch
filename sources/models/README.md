@@ -37,7 +37,7 @@ What happens for each animal:
 1. `goat_shape.py`, `keeper_shape.py`: the body as a distance field. Capsules, ellipsoids and curves melt into each other on a grid. `kit.py` and `../sdf.py` hold the tools for that
 2. The field becomes a fine model (200,000 triangles for the goat), `simplify.mjs` reduces it
 3. `unwrap.py` lays out the texture in Blender
-4. `goat_paint.py` paints overlapping tufts of hair, `keeper_skin.py` shields and scales. Colour and fine relief of the fine model are written into the textures of the small one. `rast.c` does the counting and also draws the check pictures. It is compiled when it is first needed
+4. `goat_paint.py` paints overlapping tufts of hair, `keeper_skin.py` shields and scales. Colour and fine relief of the fine model are written into the textures of the small one. `rast.c` does the heavy calculation and also draws the check pictures. It is compiled when it is first needed
 5. `goat_make.py`, `keeper_make.py` run steps 1 to 4, add hair, moss, eyes, chart and bones, and write a plain glTF
 6. `enc.mjs` packs it: numbers in few bits, meshopt compression, webp textures
 
@@ -60,7 +60,7 @@ mkdir -p cats/tmp && node cats/mk_cat.mjs cats/cat.json cats/tmp/gx_cats_cat.jso
 
 One set of points with two lists of triangles, 3000 for near and 1100 for far. Other numbers can be given at the end of the line. All three cats of the game are this one model, `cats.js` paints a different coat on each.
 
-`cat.json` is the cat of an earlier version of the game, which was made elsewhere. How it was modelled is not known here, so this file is the source.
+`cat.json` is the cat of an earlier version of this game. The files it was modelled with were not kept, so this file is the source.
 
 ## Checked
 

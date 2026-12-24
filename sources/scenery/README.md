@@ -7,7 +7,7 @@ Pictures of the game that are calculated by scripts, and the lighter files for p
 | `gx_sky_*.webp` | `sky/` | Clouds that can be lit from any side | 1.5 minutes |
 | `gx_cave_*.webp` | `cave/` | Rock, net of light on the water, stone door and paving of the cave, and its light | 1.5 minutes |
 | `gx_flora_leaves.webp` | `flora/` | Leaves and bark of all plants | 15 seconds |
-| `tomeu_m`, `pepa_m`, `bruno_m`, `tower_m`, `vedra_m` (`.gltf.json`), `hero_A_24_m`, `hero_A_35_m`, `dog_2_m`, `tomeu_8_m`, `bruno_0_m`, `pepa_4_m` (`.webp`) | `phone/` | Smaller models and textures, `main.js` loads them on phones | 5 seconds |
+| `tomeu_m`, `pepa_m`, `bruno_m`, `tower_m`, `vedra_m` (`.gltf.json`), `hero_A_24_m`, `hero_A_35_m`, `dog_2_m`, `tomeu_8_m`, `bruno_0_m`, `pepa_4_m` (`.webp`) | `phone/` | Smaller models and textures. `main.js` and `duo.js` load them on phones, except `tower_m` and `vedra_m`, see below | 5 seconds |
 | `icon_ball.webp` | `ball/` | The leather ball in the bag | 10 seconds |
 | (colours in `game/gfx/looks.js`) | `colours/` | Helper: which colour has to be written there to get a wanted one on the screen | – |
 
@@ -69,7 +69,7 @@ One picture for all plants: pine, juniper, mastic, rosemary stems and bark. Red 
 
 ## Versions for phones: `phone/`
 
-`build.sh` holds the list: how many triangles stay and how large the error may be. `pictures.py` halves the six largest textures of the figures. Run it again after every change of the full files. It also makes the lighter textures of the player and the dog.
+`build.sh` holds the list: how many triangles stay and how large the error may be. `pictures.py` halves six large textures of the figures. Run it again after every change of the full files. It also makes the lighter textures of the player and the dog.
 
 ## Ball: `ball/`
 
@@ -92,7 +92,7 @@ Both use the formulas of `game/gfx/grade.js`. If those change, change `film.py` 
 
 ## Not made here
 
-These files came finished out of an earlier version of the game, which was made elsewhere. There are no sources for them in this repository:
+These files came finished out of an earlier version of this game. What they were made with was not kept, so there are no sources for them:
 
 - all `icon_*.webp` except the ball: the things in the bag
 - `vedra`, `tower`, `rocks`, `finds` and `happy` (`.gltf.json`), and `happy_0.webp`. The game does not load them any more, nor `tower_m` and `vedra_m`: its islands, rocks, tower and finds are built by code in `game/gfx` (`land.js`, `props.js`, `finds.js`), and the dog is `dog.gltf.json`

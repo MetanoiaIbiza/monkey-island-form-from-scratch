@@ -5,7 +5,7 @@ if (!fs.existsSync(THREE)) { console.log('FAILED three.js is missing: please run
 const TEXTS = exports.OUT + 'texts.js'; if (!fs.existsSync(TEXTS) || fs.statSync(TEXTS).mtimeMs < fs.statSync(GAME_DIR + '/story.js').mtimeMs) require('child_process').execFileSync(process.execPath, [__dirname + '/mktexts.mjs', TEXTS]);
 const T0 = Date.now(); exports.log = (...a) => console.log(((Date.now() - T0) / 1000).toFixed(1).padStart(6) + 's', ...a); exports.sleep = ms => new Promise(r => setTimeout(r, ms));
 const LIMIT = +(process.env.LIMIT || 170); setTimeout(() => { exports.log('FAILED not finished after', LIMIT, 's'); process.exit(1); }, LIMIT * 1000).unref();
-// logic only: what WebGL would have to compute is left out (this machine draws without a graphics chip), so the times are those of the code and the line
+// logic only: what WebGL would have to compute is left out (a computer without a graphics chip draws far too slowly for it), so the times are those of the code and the line
 const FAST = `;renderer.render = (s, c) => { if (s && s.isScene) s.updateMatrixWorld(); if (c && c.isCamera && !c.parent) c.updateMatrixWorld(); };`;
 exports.HOOK = `
 ;window.__g = { THREE, world, renderer, camera, SET, clock, keys, AUDIO, get duo() { return duo; }, get stage() { return duo && duo.stage; }, get S() { return S; }, get STATE() { return STATE; }, get frames() { return frames; }, get LANG() { return LANG; }, startGame, showTitle, openScreen, openPause, resume, player: () => player };`;
