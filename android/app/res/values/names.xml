@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="name" translatable="false">The Rock of Es Vedrà</string>
+    <string name="short_name" translatable="false">Es Vedrà</string>
+    <color name="night">#ff06131c</color>
+</resources>

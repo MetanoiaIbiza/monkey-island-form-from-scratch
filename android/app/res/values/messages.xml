@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="no_web_view">The game needs “Android System WebView”, a part of Android. It is switched off on this phone or is being updated right now. Switch it on or wait a moment, then try again.</string>
+    <string name="old_web_view">“Android System WebView” on this phone is too old for the game. Please update it in the Play Store (on Android 7 to 9 update Chrome as well), then try again.</string>
+    <string name="crashed">The game was closed several times in a row. The phone may be short of memory: close other apps and try again. Your saved game is still there.</string>
+    <string name="again">Try again</string>
+    <string name="close">Close</string>
+    <string name="store">Play Store</string>
+</resources>

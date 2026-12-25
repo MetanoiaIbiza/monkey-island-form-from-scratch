@@ -16,11 +16,16 @@ node tools/serve.js
 
 Then open http://localhost:8080. Without Node.js, `python3 -m http.server 8080 --directory game` is enough for playing. Only the first one sends the security rules of the real page, see [docs/page.md](docs/page.md). You need to be online: the 3D engine (three.js) and two fonts come from the web.
 
+## Play it on an Android phone
+
+`python3 android/build.py` makes an app out of the game that runs without internet, see [android/README.md](android/README.md).
+
 ## What is where
 
 | Folder | Contents |
 |---|---|
 | `game/` | The game. `index.html` is the page, `main.js` the game itself, `story.js` and `story_quests.js` its texts, `duo.js` the player and the dog, `intro.js` the intro film's player, `gfx/` the sky, sea, land, plants, weather, cave and places, `assets/` figures, sounds and voices, `media/` the intro film |
+| `android/` | Makes the Android app out of `game/`, see [android/README.md](android/README.md) |
 | `tests/` | Tests that play the whole game in a browser, see [tests/README.md](tests/README.md) |
 | `docs/` | [How the code is organised](docs/code.md), [how the picture is made](docs/picture.md) and [the rules the page has to keep](docs/page.md) |
 | `sources/` | What the intro film, the music, the figures, the textures and the voices were made with, see [sources/README.md](sources/README.md). The game does not need this folder |

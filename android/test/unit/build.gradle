@@ -1,0 +1,49 @@
+// The Java part of the app on a simulated Android (Robolectric): android/test/unit.sh
+plugins { id 'java' }
+
+def android = file('../..'), out = new File(android, 'out'), monitor = findProperty('monitor'), jars = findProperty('jars'), raw = findProperty('raw')
+layout.buildDirectory = new File(out, 'unit/' + (raw ? 'raw' : 'build'))
+repositories {
+  mavenCentral()
+  if (!monitor) google()
+}
+configurations.configureEach {
+  if (monitor) { exclude group: 'androidx.test'; exclude group: 'androidx.test.espresso' }      // where Google's packages cannot be reached: -Pmonitor=<jars made from github.com/android/android-test>
+  if (jars) exclude module: 'nativeruntime-dist-compat'
+}
+sourceSets { main { java { srcDirs = [new File(android, 'app/java'), new File(out, 'work/gen')] } } }
+dependencies {
+  def sdk = files(new File(out, 'downloads/android-34.jar'))
+  compileOnly sdk
+  testCompileOnly sdk
+  testImplementation 'org.robolectric:robolectric:4.18.1', 'junit:junit:4.13.2'
+  if (monitor) testImplementation files(monitor.split(','))
+  testRuntimeOnly sdk
+}
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8'; options.compilerArgs += ['-nowarn', '-Xlint:none'] }
+
+def config = tasks.register('config') {      // the resources and the files of the game come out of the finished app
+  def to = layout.buildDirectory.dir('config')
+  outputs.dir(to)
+  doLast {
+    def f = new File(to.get().asFile, 'com/android/tools/test_config.properties')
+    f.parentFile.mkdirs()
+    f.text = "android_merged_manifest=$out/work/AndroidManifest.xml\nandroid_merged_assets=$out/work/none\nandroid_resource_apk=$out/es-vedra.apk\nandroid_custom_package=io.github.metanoiaibiza.esvedra\n"
+  }
+}
+test {
+  dependsOn config
+  classpath += files(config)
+  inputs.file(new File(out, 'es-vedra.apk'))
+  maxHeapSize = '3g'
+  systemProperty 'robolectric.enabledSdks', findProperty('sdks') ?: '24,27,30,32,33,34,35,36'
+  if (jars) {      // only the versions of Android that lie in this folder
+    systemProperty 'robolectric.offline', 'true'
+    systemProperty 'robolectric.dependency.dir', jars
+    systemProperty 'robolectric.graphicsMode', 'LEGACY'
+    systemProperty 'robolectric.sqliteMode', 'LEGACY'
+    if (raw) systemProperty 'robolectric.usePreinstrumentedJars', 'false'
+  }
+  jvmArgs(['lang', 'util', 'io', 'net', 'security', 'text'].collect { "--add-opens=java.base/java.$it=ALL-UNNAMED" })
+  testLogging { events 'passed', 'failed', 'skipped'; exceptionFormat 'full'; showStandardStreams = false }
+}

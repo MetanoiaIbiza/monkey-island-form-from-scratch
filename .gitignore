@@ -23,3 +23,9 @@ Thumbs.db
 
 # made by sources/setup.sh
 /sources/game
+
+# the Android app: downloads and results of android/build.py, and never a key
+android/out/
+*.apk
+*.jks
+*.keystore

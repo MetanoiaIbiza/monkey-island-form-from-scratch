@@ -134,3 +134,5 @@ The game must never wait for the film. `intro.js` ends it when something goes wr
 4. Load an old saved game.
 
 Then give all files of `game/` to the artifact as its new version. The line "Version" at the bottom of the settings (`index.html`) shows players which one they have, so change it every time.
+
+The Android app does not change by itself: build it again, see [android/README.md](../android/README.md).

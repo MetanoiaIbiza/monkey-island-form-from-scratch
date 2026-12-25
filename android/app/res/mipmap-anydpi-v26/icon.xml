@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the pictures are made by android/icon.py -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@mipmap/icon_picture" />
+    <foreground android:drawable="@android:color/transparent" />
+    <monochrome android:drawable="@drawable/icon_outline" />
+</adaptive-icon>

@@ -3,6 +3,7 @@
 #   tests/run.sh <lane> [<lane> ...]      story-en  story-es  parts  screens  ground  film  film-sizes      (no lane: all of them, one after the other)
 #   tests/run.sh job <job> [<job> ...]    single jobs, for example: tests/run.sh job p:en:1 t:names n:n_cats:es f:t_ways:skip
 # Kinds of jobs:  p:<en|es>:<1..5>  a chapter of the story      q:<part>:<en|es>  a side quest      t:<part>  a part of the game      n:<file>:<arguments>  another script in game/      f:<file>:<arguments>  a script in page/
+#   APK=/path/to/es-vedra.apk tests/run.sh <lane>      the game inside the finished Android app (first android/test/run.sh, not for the film lanes)
 # Results: tests/out/<lane>.log, the full text of every job in tests/out/jobs/. The last line says how many jobs passed.
 cd "$(dirname "$0")"; mkdir -p out/jobs; LIMIT=${LIMIT:-150}; export LIMIT
 jobs() { case $1 in
@@ -15,7 +16,7 @@ jobs() { case $1 in
   film-sizes) for l in en es; do for i in 0 1 2 3 4 5 6 7 8; do echo f:t_sizes:$i,$i,$l; done; done;;
   *) return 1;; esac; }
 lane() { local name=$1; shift; local L=out/$name.log ok=0 all=0; : > "$L"
-  local port=$((8110 + RANDOM % 800)); node ../tools/serve.js ../game $port > /dev/null & local srv=$!; trap "kill $srv 2>/dev/null" EXIT; export GAME=http://localhost:$port
+  local port=$((8110 + RANDOM % 800)); if [ -n "$APK" ]; then java -cp ../android/out/test io.github.metanoiaibiza.esvedra.Serve "$APK" $port > /dev/null 2>&1 & else node ../tools/serve.js ../game $port > /dev/null & fi; local srv=$!; trap "kill $srv 2>/dev/null" EXIT; export GAME=http://localhost:$port
   for t in "$@"; do IFS=: read -r k a b c <<< "$t"; local f x
     case $k in p) f=game/g_play.js; x="$a $b";; q) f=game/g_quests.js; x="$a $b";; t) f=game/g_tests.js; x="$a $b";; n) f=game/$a.js; x="${b//,/ }";; f) f=page/$a.js; [ "$a" = t_ways ] && x="$b" || x="${b//,/ }";; *) echo "unknown job $t"; all=$((all + 1)); continue;; esac
     local o="out/jobs/${t//[:,]/_}.txt"; ./slot timeout -k 5 $((LIMIT + 5)) node $f $x > "$o" 2>&1; local e=$?; all=$((all + 1))

@@ -36,6 +36,8 @@ Lanes can run at the same time in several windows. At most three jobs draw at on
 
 Results are written to `tests/out/`, which is not saved in the repository.
 
+With `APK=/path/to/es-vedra.apk` the lanes (except the two of the film) play the game out of the finished Android app, see [android/README.md](../android/README.md).
+
 ## Files
 
 - `common.js`: folders and the test browser

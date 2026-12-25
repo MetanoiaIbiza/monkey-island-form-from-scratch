@@ -1,0 +1,6 @@
+<!-- made by android/icon.py -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+  <path android:fillColor="#ffffff" android:pathData="M31.0,65.0 L32.5,51.1 L34.5,49.6 L37.5,45.0 L38.5,39.8 L40.8,36.9 L41.6,34.0 L44.5,30.2 L47.7,28.7 L49.1,29.1 L54.1,20.6 L55.4,23.3 L56.0,22.9 L56.4,25.8 L57.6,23.9 L58.3,24.1 L59.3,28.0 L61.8,31.5 L63.7,30.6 L63.9,29.3 L64.7,30.0 L66.6,37.3 L67.6,36.2 L68.3,39.4 L70.1,41.6 L72.6,55.3 L73.3,56.7 L73.7,54.8 L74.5,60.2 L74.9,56.7 L75.5,56.9 L77.0,65.0 Z"/>
+  <path android:fillColor="#ffffff" android:pathData="M33,68 h42 a1.25,1.25 0 0 1 0,2.5 h-42 a1.25,1.25 0 0 1 0,-2.5 Z"/>
+  <path android:fillColor="#ffffff" android:pathData="M41,73.2 h26 a1.25,1.25 0 0 1 0,2.5 h-26 a1.25,1.25 0 0 1 0,-2.5 Z"/>
+</vector>
