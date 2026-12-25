@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds the Android app out of the game in game/.
 
-  python3 android/build.py                 android/out/es-vedra.apk
+  python3 android/build.py                 android/out/es-vedra-trial.apk, or es-vedra.apk when it is signed with the real key
   python3 android/build.py --test          a second app beside the real one that lets a computer look into the page (android/out/es-vedra-test.apk)
   python3 android/build.py --web           only the files of the page (android/out/assets/game), to look at them in a browser
 
@@ -10,10 +10,13 @@ Everything else is fetched once, checked against the checksums below and kept in
 
 The key. Android only installs a new version over the old one if both are signed with the same key, and only then the saved games stay. It is not part of this repository.
   ESVEDRA_KEY=/path/to/key.p12 ESVEDRA_KEY_PASSWORD_FILE=/path/to/password.txt python3 android/build.py
-Without them the app is signed with a throw-away key made for this folder: good for trying things out, but not over an app signed with the real one."""
-import argparse, hashlib, os, re, secrets, shutil, subprocess, sys, tarfile, urllib.request, zipfile
+Without them the app is signed with a throw-away key made for this folder: good for trying things out, but phones refuse it as an update of the real one."""
+import argparse, glob, hashlib, os, re, secrets, shutil, subprocess, sys, tarfile, urllib.request, zipfile
 
 VERSION, CODE = '2026.12.25', 2026122501      # both have to grow with every app that is given to somebody: year, month, day, and which one of that day
+
+# The certificate (SHA-256) of the app that has been handed out. A build with another key stops: phones would refuse it as an update. For an app of your own put your certificate here, or None
+SIGNER = '363f235785c7abd377181bc8ee80d6e7b221b6fa8582bca89be7a5ef005f917c'
 
 HERE = os.path.dirname(os.path.abspath(__file__)); GAME = os.path.join(HERE, '..', 'game'); APP = os.path.join(HERE, 'app'); OUT = os.path.join(HERE, 'out'); ASSETS = os.path.join(OUT, 'assets'); WEB = os.path.join(ASSETS, 'game')
 NPM = 'https://registry.npmjs.org/'
@@ -27,16 +30,22 @@ GET = {      # file: (address, sha256)
 CDN = 'https://cdn.jsdelivr.net/npm/three@0.170.0/'
 THREE = ['build/three.module.js', 'examples/jsm/libs/meshopt_decoder.module.js', 'examples/jsm/loaders/GLTFLoader.js', 'examples/jsm/utils/BufferGeometryUtils.js', 'examples/jsm/utils/SkeletonUtils.js']
 KINDS = {'html', 'js', 'css', 'txt', 'json', 'webp', 'mp3', 'mp4', 'webm', 'woff2'}      # as in Pack.java
-PACKED = {'webp', 'mp3', 'mp4', 'webm', 'woff2', 'arsc'}      # small already: they go into the app as they are
+PACKED = {'webm', 'woff2', 'arsc'}      # these go into the app as they are: packing makes them no smaller, and Android wants the last one unpacked
 
+# What a phone never asks for stays at home: models the game does not load at all any more. The fuller figures and pictures for computers are left out too, their names stand in main.js (see phone())
+OLD = ['vedra', 'vedra_m', 'tower', 'tower_m', 'rocks', 'finds', 'happy']
+
+IMPORTS = '<script type="importmap">{"imports":{"three":"%sbuild/three.module.js","three/addons/":"%sexamples/jsm/"}}</script>\n'
 FONTS = 'https://fonts.googleapis.com/css2?family=Pirata+One&family=Nunito:wght@400;600;700;800&display=swap'
 PAGE = [      # (what stands in game/index.html, what stands there in the app)
     ('<link rel="preconnect" href="https://fonts.googleapis.com">\n', ''),
-    (f'<link href="{FONTS}" rel="stylesheet" media="print" onload="this.media=\'all\'">\n', '<link href="vendor/fonts/fonts.css" rel="stylesheet">\n<script src="app.js"></script>\n'),
+    (f'<link href="{FONTS}" rel="stylesheet" media="print" onload="this.media=\'all\'">\n', IMPORTS % (('./vendor/three/',) * 2) + '<link href="vendor/fonts/fonts.css" rel="stylesheet">\n<script src="app.js"></script>\n'),
     (f'<noscript><link href="{FONTS}" rel="stylesheet"></noscript>\n', ''),
-    (f'"three":"{CDN}build/three.module.js","three/addons/":"{CDN}examples/jsm/"', '"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/examples/jsm/"'),
+    (IMPORTS % (CDN, CDN), ''),      # up to version 132 the web view only takes this list before the first module, and intro.js loads one: so it stands at the very top here
     ('net=navigator.connection||{}', 'net={}'),      # the film lies in the app: how fast the line is does not matter
-    ("/*PREF*/['webm','mp4']/*END*/", "/*PREF*/['mp4']/*END*/"),      # every Android phone plays H.264 in its chip, so the second kind stays at home
+    ("/*PREF*/['webm','mp4']/*END*/", "/*PREF*/['webm']/*END*/"),      # the film as VP9 only: every Android phone has to play that (film/README.md)
+    ("I.ext=list[0]||'mp4';", "I.ext=list[0]||'webm';if(I.way==='film'&&(!MS||!list.length))I.way='still';"),      # a phone that cannot play it gets the still picture at once: the whole film as one file (intro.js, 2.) is not in the app
+    ("shape:r<.62?'p':r<1.45?'o':'l'", "shape:r<1?'p':'l'"),      # and only upright and wide. Tablets and folding phones, whose screens are nearly square, show the middle of one of them
     ('No se pudo cargar la isla. Revisa la conexión y prueba de nuevo.', 'No se pudo cargar la isla. Cierra la aplicación y vuelve a abrirla.'),
     ('The island could not be loaded. Check your connection and try again.', 'The island could not be loaded. Close the app and open it again.'),
     ('Este navegador es demasiado antiguo para el juego. Actualízalo, por favor.', 'Actualiza «Android System WebView» en Play Store: es demasiado antiguo para el juego.'),
@@ -77,19 +86,55 @@ def package(name):
 
 # ---- the page ----
 
+def swap(name, pairs):
+    """Changes lines of a file of the game. Every one of them has to be there exactly once, or the game has changed and somebody has to look."""
+    p = os.path.join(WEB, name); s = read(p)
+    for a, b in pairs:
+        if s.count(a) != 1: sys.exit(f'{name} has changed, this is there {s.count(a)} times instead of once:\n{a}')
+        s = s.replace(a, b)
+    write(p, s)
+
+
+def phone():
+    """The files in assets/ that only computers load, by the names in main.js: figures with a lighter one beside them (_m) and the big ones of pictures that come in two sizes."""
+    s = read(os.path.join(GAME, 'main.js')); a = re.findall(r"LITE && \[([\w', ]+)\]\.includes\(n\) \? n \+ '_m' : n", s); b = re.findall(r"if \(LITE\) gltfLoader\.manager\.setURLModifier\(u => u\.replace\(/\(([\w|]+)\)\\\.webp\$/, '\$1_m\.webp'\)\)", s)
+    if len(a) != 1 or len(b) != 1: sys.exit('main.js has changed: the lighter files for phones were not found')
+    figures, pictures = re.findall(r"'(\w+)'", a[0]), b[0].split('|'); there = set(os.listdir(os.path.join(GAME, 'assets'))); gone = [f'{n}.gltf.json' for n in figures + OLD] + [f'{n}.webp' for n in pictures] + ['happy_0.webp']
+    need = [f'{n}_m.gltf.json' for n in figures] + [f'{n}_m.webp' for n in pictures]; miss = [n for n in need + gone if n not in there]
+    if miss: sys.exit(f'not in game/assets: {miss}')
+    return set(gone)
+
+
+def film():
+    """The pieces of the film for the app (film/intro_<shape>_<number>.webm) and the list of their sizes in intro.js."""
+    old = re.findall(r'/\*FILM\*/.*?/\*END\*/', read(os.path.join(WEB, 'intro.js')))
+    if len(old) != 1: sys.exit('intro.js has changed: the list of the pieces was not found')
+    rows = []
+    for g in 'pl':
+        n = sorted(glob.glob(os.path.join(HERE, 'film', f'intro_{g}_?.webm')))
+        if len(n) != 4: sys.exit(f'android/film: the film intro_{g} is not complete')
+        for f in n: shutil.copy(f, os.path.join(WEB, 'media'))
+        rows.append(g + ':{webm:[' + ','.join(f'[{4 * i}.0,{os.path.getsize(f)}]' for i, f in enumerate(n)) + ']}')      # they begin at 0, 4, 8 and 12 seconds
+    swap('intro.js', [(old[0], '/*FILM*/{' + ','.join(rows) + '}/*END*/'), ("return r < .62 ? 'p' : r < 1.45 ? 'o' : 'l';", "return r < 1 ? 'p' : 'l';")])
+    # the title over the film: on a nearly square screen above the head of the player (upright film) or to the right of it (wide film). The page has a third film for these
+    css = read(os.path.join(WEB, 'media', 'title.css')); square = re.findall(r'@media \(min-aspect-ratio:31/50\)\{\.ttl-b\{.*?\}\}', css)
+    if len(square) != 1: sys.exit('title.css has changed: the place of the title on square screens was not found')
+    swap('media/title.css', [(square[0], '@media (min-aspect-ratio:31/50){.ttl-b{--w:min(var(--cw)*.78,var(--ch) - var(--cw)*.2524 - 24px);--y:max(var(--top),var(--ch)*.25 - var(--cw)*.0631)}}\n'
+        '@media (min-aspect-ratio:1/1){.ttl-b{--fw:max(var(--cw),var(--ch)*1.7778);--fh:max(var(--ch),var(--cw)*.5625);--w:calc(var(--ch)*.5);--x:calc(var(--cw)*.5 + var(--ch)*.14);--y:var(--top);'
+        '--sx:calc(var(--cw)*.5 + var(--fw)*.169 - var(--x));--sy:calc(var(--ch)*.5 + var(--fh)*.042 - var(--y))}}')])
+
+
 def web():
     """The game as it lies in game/, with everything it loads from other places put beside it."""
-    shutil.rmtree(ASSETS, ignore_errors=True)
-    # left out: the film for browsers that cannot stream (the web view can), and its pieces in the second kind
-    shutil.copytree(GAME, WEB, ignore=lambda d, names: [n for n in names if n.startswith('.') or re.fullmatch(r'intro_[pol]\.mp4|intro_[pol]_\d\.webm', n)])
+    shutil.rmtree(ASSETS, ignore_errors=True); gone = phone()
+    shutil.copytree(GAME, WEB, ignore=lambda d, names: [n for n in names if n.startswith('.') or n in gone or re.fullmatch(r'intro_[pol](_\d)?\.(mp4|webm)|intro_o\.webp', n)]); film()
+    swap('gfx/core.js', [("export const MOBILE = matchMedia('(pointer:coarse)').matches || innerWidth < 700;", 'export const MOBILE = true;')])      # also on a tablet with a mouse: only the lighter files lie in the app
     page = read(os.path.join(WEB, 'index.html')); version = re.findall(r'Version \d{4}-\d\d-\d\d / \d+', page)
     if len(version) != 1: sys.exit('index.html: the line with the version was not found')
-    for a, b in PAGE + [(version[0], f'{version[0]}, Android app {VERSION}')]:
-        if page.count(a) != 1: sys.exit(f'index.html has changed, this is there {page.count(a)} times instead of once:\n{a}')
-        page = page.replace(a, b)
-    write(os.path.join(WEB, 'index.html'), page); shutil.copy(os.path.join(APP, 'web', 'app.js'), WEB)
+    swap('index.html', PAGE + [(version[0], f'{version[0]}, Android app {VERSION}')]); shutil.copy(os.path.join(APP, 'web', 'app.js'), WEB)
     three = package('three.tgz')
     for n in THREE + ['LICENSE']: write(os.path.join(WEB, 'vendor/three', n if n != 'LICENSE' else 'LICENSE.txt'), three[n].decode())
+    shutil.copy(os.path.join(APP, 'web', 'meshoptimizer-LICENSE.txt'), os.path.join(WEB, 'vendor/three'))
     css = ''
     for name, family, title in (('pirata-one.tgz', "'Pirata One'", 'pirata-one'), ('nunito.tgz', "'Nunito Variable'", 'nunito')):
         p = package(name); faces = re.findall(r'@font-face \{.*?\}', p['index.css'].decode(), re.S)
@@ -131,9 +176,17 @@ def check_web():
 def build(test):
     for tool in ('java', 'javac', 'aapt2', 'zipalign', 'apksigner'):
         if not shutil.which(tool): sys.exit(f'{tool} is missing. Ubuntu: apt install default-jdk-headless aapt zipalign apksigner')
+    # the key first: a slip of the pen must not end in an app that looks like the real one
+    key, word = os.environ.get('ESVEDRA_KEY'), os.environ.get('ESVEDRA_KEY_PASSWORD_FILE'); own = bool(key) and not test; odd = [k for k in os.environ if k.startswith('ESVEDRA') and k not in ('ESVEDRA_KEY', 'ESVEDRA_KEY_PASSWORD_FILE')]
+    if odd: sys.exit(f'{odd[0]} means nothing here. The names are ESVEDRA_KEY and ESVEDRA_KEY_PASSWORD_FILE')
+    if bool(key) != bool(word): sys.exit('ESVEDRA_KEY and ESVEDRA_KEY_PASSWORD_FILE belong together, one of them is missing')
+    for f in (key, word):
+        if f and not os.path.isfile(f): sys.exit(f'{f} is not there')
+    done = os.path.join(OUT, 'es-vedra-test.apk' if test else 'es-vedra.apk' if own else 'es-vedra-trial.apk')
+    if os.path.exists(done): os.remove(done)      # nothing old stays behind if something goes wrong below
     work = os.path.join(OUT, 'work'); shutil.rmtree(work, ignore_errors=True); os.makedirs(os.path.join(work, 'classes')); android = fetch('android-34.jar'); d8 = fetch('d8.jar')
     manifest = read(os.path.join(APP, 'AndroidManifest.xml')); extra = []
-    if test: manifest = manifest.replace('<application\n', '<application\n        android:debuggable="true"\n', 1); extra = ['--rename-manifest-package', 'io.github.metanoiaibiza.esvedra.test']
+    if test: manifest = manifest.replace('<application\n', '<application\n        android:debuggable="true"\n', 1).replace('"@string/name"', '"Es Vedrà TEST"').replace('"@string/short_name"', '"Es Vedrà TEST"'); extra = ['--rename-manifest-package', 'io.github.metanoiaibiza.esvedra.test']
     # with another name the test app lies beside the real one and leaves its saved game alone. The class of the screen keeps its full name
     manifest = manifest.replace('android:name=".Play"', 'android:name="io.github.metanoiaibiza.esvedra.Play"'); write(os.path.join(work, 'AndroidManifest.xml'), manifest)
     run('aapt2', 'compile', '--dir', os.path.join(APP, 'res'), '-o', os.path.join(work, 'res.zip'))
@@ -155,17 +208,17 @@ def build(test):
         for n in files(ASSETS):
             with open(os.path.join(ASSETS, n), 'rb') as f: add('assets/' + n.replace(os.sep, '/'), f.read())
     run('zipalign', '-p', '-f', '4', raw, os.path.join(work, 'aligned.apk'))
-    key, word = os.environ.get('ESVEDRA_KEY'), os.environ.get('ESVEDRA_KEY_PASSWORD_FILE'); own = bool(key)
     if not own:
         key, word = os.path.join(OUT, 'throw-away.p12'), os.path.join(OUT, 'throw-away.txt')
         if not os.path.exists(key):
             write(word, secrets.token_hex(12)); run('keytool', '-genkeypair', '-keystore', key, '-storetype', 'PKCS12', '-storepass:file', word, '-alias', 'esvedra', '-keyalg', 'RSA', '-keysize', '2048', '-validity', '10000', '-dname', 'CN=Throw-away key')
-    elif not word: sys.exit('ESVEDRA_KEY_PASSWORD_FILE is missing')
-    done = os.path.join(OUT, 'es-vedra-test.apk' if test else 'es-vedra.apk')
+    ready = os.path.join(work, 'signed.apk')
     run('apksigner', 'sign', '--ks', key, '--ks-type', 'PKCS12', '--ks-pass', 'file:' + word, '--ks-key-alias', 'esvedra', '--min-sdk-version', '24', '--v1-signing-enabled', 'false', '--v2-signing-enabled', 'true', '--v3-signing-enabled', 'true',
-        '--v4-signing-enabled', 'false', '--out', done, os.path.join(work, 'aligned.apk'))
-    run('zipalign', '-c', '-p', '4', done); print(run('apksigner', 'verify', '--verbose', '--print-certs', '--min-sdk-version', '24', done))
-    print(f'{os.path.relpath(done)}  {os.path.getsize(done) / 1e6:.1f} MB, version {VERSION} ({CODE}), ' + ('signed with the given key' if own else 'signed with a throw-away key'))
+        '--v4-signing-enabled', 'false', '--out', ready, os.path.join(work, 'aligned.apk'))
+    run('zipalign', '-c', '-p', '4', ready); said = run('apksigner', 'verify', '--verbose', '--print-certs', '--min-sdk-version', '24', ready); print(said); who = re.search(r'certificate SHA-256 digest: (\w+)', said)[1]
+    if own and SIGNER and who != SIGNER: sys.exit(f'This is not the key of the app that has been handed out (SIGNER in build.py), so phones would refuse this one as an update. Its certificate: {who}')
+    os.replace(ready, done)
+    print(f'{os.path.relpath(done)}  {os.path.getsize(done) / 1e6:.1f} MB, version {VERSION} ({CODE}), ' + ('signed with the real key' if own else 'signed with a throw-away key: only for trying out, phones refuse it as an update of the real app'))
 
 
 if __name__ == '__main__':

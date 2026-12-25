@@ -45,7 +45,8 @@ public final class Play extends Activity {
 
     private FrameLayout root;
     private WebView web;
-    private boolean front, told, keyboard;
+    private Keep keep;
+    private boolean front, told, keyboard, again;
     private long opened;
     private int crashes, asked;
     private final Runnable sleepy = () -> getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -99,7 +100,9 @@ public final class Play extends Activity {
         web.setHapticFeedbackEnabled(false);
         // a long touch belongs to the game (the stick); only in a text field it may select and paste
         web.setOnLongClickListener(v -> ((WebView) v).getHitTestResult().getType() != WebView.HitTestResult.EDIT_TEXT_TYPE);
-        web.addJavascriptInterface(new Keep(this), Keep.NAME);      // and for good
+        keep = new Keep(this, again);
+        again = false;
+        web.addJavascriptInterface(keep, Keep.NAME);      // and for good
         web.setWebViewClient(Build.VERSION.SDK_INT >= 26 ? new Watcher() : new Client());
         web.setWebChromeClient(new WebChromeClient() {
             @Override
@@ -144,6 +147,7 @@ public final class Play extends Activity {
             if (v != web) return true;
             boolean soon = SystemClock.elapsedRealtime() - opened < 60_000;
             crashes = front && soon ? crashes + 1 : 1;
+            again = keep.playing && crashes < 3;      // then the next page goes on in the middle of the game
             drop();
             if (!front) return true;      // onResume opens it again
             if (crashes > 2) tell(R.string.crashed, false);
@@ -164,22 +168,32 @@ public final class Play extends Activity {
             c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
             c.hide(WindowInsets.Type.systemBars());
         } else {
-            w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+            // without LAYOUT_STABLE: with it Android 9 and 10 go on reporting the size of the hidden bars, and the page keeps clear of them
+            w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
                     | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
         }
     }
 
-    /** While the keyboard is open (the names of the two heroes) the game takes the room above it. Everything else, such as the hole for the camera, the page handles itself. */
+    /**
+     * While the keyboard is open (the names of the two heroes) the game takes the room above it. Everything else, such as the hole for the camera, the page handles itself.
+     * The web view must not hear of the bottom edge a second time, or the page keeps clear of a keyboard that no longer covers it.
+     */
     @SuppressWarnings("deprecation")
     private WindowInsets insets(WindowInsets in) {
         int up;
         WindowInsets rest = in;
         if (Build.VERSION.SDK_INT >= 30) {
             up = in.isVisible(WindowInsets.Type.ime()) ? in.getInsets(WindowInsets.Type.ime()).bottom : 0;
-            rest = new WindowInsets.Builder(in).setInsets(WindowInsets.Type.ime(), Insets.NONE).build();
+            WindowInsets.Builder b = new WindowInsets.Builder(in).setInsets(WindowInsets.Type.ime(), Insets.NONE);
+            if (up > 0) {      // from Android 12 on the bar with the buttons is there as long as the keyboard, and lies in the room that is taken off below
+                Insets n = in.getInsets(WindowInsets.Type.navigationBars());
+                b.setInsets(WindowInsets.Type.navigationBars(), Insets.of(n.left, n.top, n.right, 0));
+            }
+            rest = b.build();
         } else {
             up = in.getSystemWindowInsetBottom();
             if (up < 120 * getResources().getDisplayMetrics().density) up = 0;      // no keyboard, only the bar with the buttons
+            else rest = in.replaceSystemWindowInsets(in.getSystemWindowInsetLeft(), in.getSystemWindowInsetTop(), in.getSystemWindowInsetRight(), 0);
         }
         root.setPadding(0, 0, 0, up);
         if (keyboard && up == 0) root.post(this::full);      // older phones keep their bars after the keyboard has gone
@@ -196,7 +210,8 @@ public final class Play extends Activity {
 
     /** The screen stays on while somebody plays: until five minutes after the last touch. */
     private void awake() {
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        // only when it is missing: Android works out the whole window anew each time, even if nothing changes
+        if ((getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) == 0) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         root.removeCallbacks(sleepy);
         root.postDelayed(sleepy, AWAKE);
     }

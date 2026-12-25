@@ -2,6 +2,8 @@
 plugins { id 'java' }
 
 def android = file('../..'), out = new File(android, 'out'), monitor = findProperty('monitor'), jars = findProperty('jars'), raw = findProperty('raw')
+def apk = ['es-vedra.apk', 'es-vedra-trial.apk'].collect { new File(out, it) }.findAll { it.exists() }.max { it.lastModified() }      // the app built last
+if (!apk) throw new GradleException('First: python3 android/build.py')
 layout.buildDirectory = new File(out, 'unit/' + (raw ? 'raw' : 'build'))
 repositories {
   mavenCentral()
@@ -28,13 +30,13 @@ def config = tasks.register('config') {      // the resources and the files of t
   doLast {
     def f = new File(to.get().asFile, 'com/android/tools/test_config.properties')
     f.parentFile.mkdirs()
-    f.text = "android_merged_manifest=$out/work/AndroidManifest.xml\nandroid_merged_assets=$out/work/none\nandroid_resource_apk=$out/es-vedra.apk\nandroid_custom_package=io.github.metanoiaibiza.esvedra\n"
+    f.text = "android_merged_manifest=$out/work/AndroidManifest.xml\nandroid_merged_assets=$out/work/none\nandroid_resource_apk=$apk\nandroid_custom_package=io.github.metanoiaibiza.esvedra\n"
   }
 }
 test {
   dependsOn config
   classpath += files(config)
-  inputs.file(new File(out, 'es-vedra.apk'))
+  inputs.file(apk)
   maxHeapSize = '3g'
   systemProperty 'robolectric.enabledSdks', findProperty('sdks') ?: '24,27,30,32,33,34,35,36'
   if (jars) {      // only the versions of Android that lie in this folder

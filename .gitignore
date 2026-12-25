@@ -4,6 +4,8 @@
 *.pem
 *.key
 *.p12
+*.pfx
+*password*
 
 # installed packages and caches
 node_modules
