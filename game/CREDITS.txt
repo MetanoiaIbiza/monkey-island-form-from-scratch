@@ -4,7 +4,7 @@ The Rock of Es Vedrà: what it is made with
 Story, places, characters, graphics, shaders, music and puzzles were made for this game. This is what comes from elsewhere:
 
 3D engine       three.js r170 (MIT), https://github.com/mrdoob/three.js
-                meshoptimizer decoder by Arseny Kapoulkine (MIT), part of the three.js examples
+                meshoptimizer decoder by Arseny Kapoulkine (MIT), part of the three.js examples (licence texts in lib/three)
 Figures         sculpted on the free MakeHuman base body with MPFB for Blender (CC0 assets), https://github.com/makehumancommunity/mpfb2
                 Some clothes of the islanders by MargaretToigo and culturalibre, MakeHuman community (CC0)
 Movements       Walking and running follow captured steps from the CMU Graphics Lab Motion Capture Database, http://mocap.cs.cmu.edu

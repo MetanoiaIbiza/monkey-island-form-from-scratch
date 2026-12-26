@@ -1,5 +1,5 @@
 // Sky, sun, moon, clouds and the three lights of the world.
-import * as THREE from 'three';
+import * as THREE from '../lib/three.js';
 import { ENV, LIGHT, LITE, envUniforms, every } from './core.js';
 import { sstep } from './terrain.js';
 

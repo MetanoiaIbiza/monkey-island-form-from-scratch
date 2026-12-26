@@ -40,7 +40,7 @@ import java.util.regex.Pattern;
 /** The whole app: one screen with a web view that shows the game. Its files come from inside the app (Pack.java); the app has no permission to use the internet. */
 public final class Play extends Activity {
     private static final int NIGHT = 0xff06131c;      // the colour behind the game before the first picture
-    private static final int OLDEST = 89;      // the first web view that understands the way the game loads its scripts (import maps)
+    private static final int OLDEST = 89;      // the oldest version in which the game was tried
     private static final long AWAKE = 5 * 60_000;
 
     private FrameLayout root;

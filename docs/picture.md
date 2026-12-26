@@ -162,7 +162,7 @@ Whoever adds something can compare with these numbers. In the tests `__g.rendere
 
 ```js
 // gfx/flag.js, a new file
-import * as THREE from 'three';
+import * as THREE from '../lib/three.js';
 import { envUniforms, mirrored } from './core.js';
 import { H } from './terrain.js';
 

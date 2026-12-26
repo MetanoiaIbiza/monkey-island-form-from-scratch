@@ -1,6 +1,6 @@
 // Signs of light: the place where to go (a slim beam and a ring on the ground) and the place that was tapped.
 // The colours are premultiplied with a little cover: on a bright evening sky pure light would hardly be seen. Close to the player everything fades away.
-import * as THREE from 'three';
+import * as THREE from '../lib/three.js';
 import { envUniforms } from './core.js';
 
 const V = `

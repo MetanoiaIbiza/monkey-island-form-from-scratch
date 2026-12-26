@@ -20,12 +20,12 @@ exports.start = (o = {}) => new Promise(done => {
   // answers of other hosts (three.js, fonts) are given by Playwright, but they wait for their share of the same line
   const line = (url, size, u) => new Promise(ok => { const rec = { t: Date.now() - t0, url, u, size, raw: size, sent: 0, end: 0, status: 200 }; if (cfg.log) cfg.log.push(rec); let at = 0; const j = { u, ready: Date.now() + cfg.lat, want: () => at < size, give(n) { if (Date.now() < j.ready || at >= size) return 0; const k = Math.min(Math.max(1, Math.ceil(n)), size - at); at += k; rec.sent = at; if (at >= size) { rec.end = Date.now() - t0; live.delete(j); ok(); } return k; } }; live.add(j); });
   const handler = (q, r) => {
-    let p = decodeURIComponent((q.url || '/').split('?')[0]); if (p === '/') p = '/index.html';
+    let p = decodeURIComponent((q.url || '/').split('?')[0]); if (p === '/') p = '/index.html'; if (p === '/_host.js') { r.writeHead(200, { 'content-type': T['.js'], 'access-control-allow-origin': '*' }); return r.end('export {};'); }      // the real page asks for a module of its own before index.html is read
     let f = path.join(cfg.root, p); 
     for (const k in cfg.map) if (p.endsWith(k)) f = cfg.map[k];
     const u = +(/u=(\d)/.exec(q.headers.priority || '') || [0, 3])[1], rec = { t: Date.now() - t0, url: p.split('/').slice(-2).join('/'), u, range: q.headers.range, sent: 0, end: 0 }; if (cfg.log) cfg.log.push(rec);
     const bad = cfg.fail && cfg.fail(p); if (bad || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { rec.status = 404; r.writeHead(404); return r.end('nf'); }
-    const ext = path.extname(f), h = { 'content-type': T[ext] || 'application/octet-stream', 'cache-control': cfg.cache || 'no-store', 'content-security-policy': RULES, 'access-control-allow-origin': '*' };
+    const ext = path.extname(f), h = { 'content-type': T[ext] || 'application/octet-stream', 'cache-control': cfg.cache || 'no-store', 'content-security-policy': RULES, 'access-control-allow-origin': '*', ...(ext === '.html' ? { link: '</_host.js>; rel=modulepreload' } : {}) };
     let b = fs.readFileSync(f), status = 200; const body0 = b.length; if (cfg.edit) b = Buffer.from(cfg.edit(p, b));
     if (/\.(html|js|json|css)$/.test(f) && /gzip/.test(q.headers['accept-encoding'] || '')) { const key = f + fs.statSync(f).mtimeMs + b.length; if (!zip.has(key)) zip.set(key, zlib.gzipSync(b, { level: 6 })); b = zip.get(key); h['content-encoding'] = 'gzip'; }
     else if (cfg.range) { h['accept-ranges'] = 'bytes'; const m = /bytes=(\d+)-(\d*)/.exec(q.headers.range || ''); if (m) { const a = +m[1], e = m[2] ? Math.min(+m[2], b.length - 1) : b.length - 1; h['content-range'] = `bytes ${a}-${e}/${b.length}`; b = b.subarray(a, e + 1); status = 206; } }

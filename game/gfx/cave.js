@@ -4,7 +4,7 @@
 // Light: everything that never moves (glow of the sea at the mouth, beam of daylight, lamp at the niche, open passage) was calculated once for every corner of the rock, with all
 // reflections between the walls, and lies in a picture (LIGHT_PICTURE). The shader only adds these four together, so a phone gets soft light and deep corners for free.
 // Only the lantern in the hand is calculated live. The picture fits exactly this shape: whoever changes the shape has to calculate the light again (bake/bake.sh), otherwise a warning appears.
-import * as THREE from 'three';
+import * as THREE from '../lib/three.js';
 import { fbm, noise2, seeded, sstep, lerp } from './terrain.js';
 import { LITE, ENV, GFX, TEST, envUniforms } from './core.js';
 

@@ -3,7 +3,7 @@
 // The other looks are worked out from these three; FIX corrects single ones by hand.
 // Colours are written the way a painter would (sRGB) and turned into linear light when they are packed.
 // [colour, factor]: light that is brighter than white paper, for example the sky close to the sun. The film curve of the last pass brings it back into the picture.
-import * as THREE from 'three';
+import * as THREE from '../lib/three.js';
 
 // what a look consists of. c = colour, n = number
 const FIELDS = {

@@ -51,7 +51,7 @@
           if (/^[=-]{3,}$/.test(next)) { last = null; add(list, 'h3', l); return; }
           last = add(list, 'p'); if (m || /^\s+\S/.test(next)) { add(last, 'b', m ? m[1] : l); if (m) last.append(' ' + m[2]); } else last.append(l);
         });
-        [['three.js', 'vendor/three/LICENSE.txt'], ['meshoptimizer', 'vendor/three/meshoptimizer-LICENSE.txt'], ['Pirata One', 'vendor/fonts/pirata-one-OFL.txt'], ['Nunito', 'vendor/fonts/nunito-OFL.txt'], ['Vedra Text (IM FELL Great Primer)', 'media/vedra-text-OFL.txt']].forEach(function (x) {
+        [['three.js', 'lib/three/LICENSE.txt'], ['meshoptimizer', 'lib/three/meshoptimizer-LICENSE.txt'], ['Pirata One', 'vendor/fonts/pirata-one-OFL.txt'], ['Nunito', 'vendor/fonts/nunito-OFL.txt'], ['Vedra Text (IM FELL Great Primer)', 'media/vedra-text-OFL.txt']].forEach(function (x) {
           var d = add(list, 'details'); add(d, 'summary', x[0]); load(x[1]).then(function (t) { add(d, 'pre', t.trim()); });
         });
       }).catch(function () { delete box.dataset.full; list.remove(); });

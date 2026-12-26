@@ -1,8 +1,8 @@
-import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import * as THREE from './lib/three.js';
+import { mergeGeometries } from './lib/three/utils/BufferGeometryUtils.js';
+import { GLTFLoader } from './lib/three/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from './lib/three/libs/meshopt_decoder.module.js';
+import * as SkeletonUtils from './lib/three/utils/SkeletonUtils.js';
 import { TXT } from './story.js';
 import './story_quests.js';
 import { initQuests } from './quests.js';
@@ -33,6 +33,7 @@ import * as VillageFile from './gfx/village.js';
 import * as PoolsFile from './gfx/pools.js';
 import { createTrip } from './gfx/crossing.js';
 import { paintMap, toMap } from './gfx/map.js';
+window.ISLAND = true;      // this browser could read all the files: without this sign index.html says that it is too old
 
 const $ = s => document.querySelector(s);
 const FILM = window.INTRO && window.INTRO.load ? window.INTRO : { on: false, hold: false, load() {}, begin() {}, quit() {}, logo() {} };      // the film in front of the loader: intro.js
@@ -81,7 +82,10 @@ function heightCanvas(w, sc, oct, base = 128, amp = 120) { const c = document.cr
 /* ================= renderer / scenes ================= */
 const canvas = $('#c');
 const savedQ = (() => { try { return (JSON.parse(localStorage.getItem('esvedra-settings')) || {}).q; } catch (e) { return null; } })();
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: (TEST.get('q') || savedQ) === 'low', powerPreference: 'high-performance' });      // from medium on gfx/post.js smooths the edges itself
+const renderer = (() => {
+  try { return new THREE.WebGLRenderer({ canvas, antialias: (TEST.get('q') || savedQ) === 'low', powerPreference: 'high-performance' }); }      // from medium on gfx/post.js smooths the edges itself
+  catch (e) { if (window.loadFailed) { loadFailed(); $('#lmsg').textContent = (window.INTRO || {}).lang === 'es' ? 'Este navegador no puede dibujar la isla: no permite gráficos 3D (WebGL 2).' : 'This browser cannot draw the island: it does not allow 3D graphics (WebGL 2).'; } throw e; }
+})();
 renderer.toneMapping = THREE.CustomToneMapping;            // film curve and colours: gfx/core.js
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false;
@@ -1270,8 +1274,9 @@ async function boot() {
   wasStage = duo.stage.on; daylight(0); wx.apply('world'); sky.bake();      // first the reflections of the sky, then the shaders: without them the first picture had to build many of them a second time
   await warmUp(world, 8000);
   // the film still covers everything: the first pictures are drawn behind it once it stands in its calm loop, then it gives way in the light of its own sun
-  if (FILM.on && STATE === 'title') { await upload(); await FILM.ready(); loop(); const wait = await FILM.change({ frames: () => frames, arrive: still => { if (!still) duo.stage.arrive(); $('#loader').classList.add('done'); }, sun: sunSpot, lang: () => LANG }); keepSound(wait); }
-  else { FILM.quit(); $('#loader').classList.add('done'); loop(); FILM.logo(LANG); }
+  const loaded = window.loadDone || (() => { });      // index.html: takes back what it has said about slow loading
+  if (FILM.on && STATE === 'title') { await upload(); loaded(); await FILM.ready(); loop(); const wait = await FILM.change({ frames: () => frames, arrive: still => { if (!still) duo.stage.arrive(); $('#loader').classList.add('done'); }, sun: sunSpot, lang: () => LANG }); keepSound(wait); }
+  else { loaded(); FILM.quit(); $('#loader').classList.add('done'); loop(); FILM.logo(LANG); }
   // when a new version is published while the page is open, it goes on where it was
   const hot = window.claude && window.claude.hot, back = d => { if (d && d.playing && hadSave && !started) startGame(false); };
   if (hot) { if (hot.snapshot) hot.snapshot(() => { save(); return { playing: STATE !== 'title' }; }); hot.ready ? hot.ready(back) : back(hot.data); }

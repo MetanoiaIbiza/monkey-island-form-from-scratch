@@ -1,6 +1,6 @@
 // Sa Pedrera, the old quarry by the sea: terraces of cut sandstone, stairs, loose blocks, and three rock pools with clear water.
 // All the stone is one mesh, all the water another one. The stone uses the light of the ground (STONEWORK in land.js), only its paint is its own.
-import * as THREE from 'three';
+import * as THREE from '../lib/three.js';
 import { POOLS, H, seeded, lerp } from './terrain.js';
 import { LIGHT, ENV, addTile, envUniforms, every } from './core.js';
 import { STONEWORK } from './land.js';

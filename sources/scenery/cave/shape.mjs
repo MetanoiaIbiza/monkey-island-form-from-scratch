@@ -3,7 +3,7 @@ import { registerHooks } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { writeFileSync } from 'node:fs';
 const [three, out] = process.argv.slice(2);
-registerHooks({ resolve: (s, c, next) => s === 'three' ? { url: pathToFileURL(three).href, shortCircuit: true } : next(s, c) });
+registerHooks({ resolve: (s, c, next) => s.startsWith('https://cdn.jsdelivr.net/npm/three@') ? { url: pathToFileURL(three).href, shortCircuit: true } : next(s, c) });
 Object.assign(globalThis, { location: { search: '' }, matchMedia: () => ({ matches: false, addEventListener() {} }), innerWidth: 1280 });      // the little that the game's files ask of a browser while they load
 const { caveShape, LIGHTS } = await import('/tmp/vedra/game/gfx/cave.js'), t0 = performance.now(), R = caveShape(), ms = performance.now() - t0;
 const KIND = { door: 1, moon: 1, star: 1, sun: 1, wave: 1, passage: 3 }, P = [], N = [], I = [];

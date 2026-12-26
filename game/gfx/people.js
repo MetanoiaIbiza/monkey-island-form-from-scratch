@@ -1,6 +1,6 @@
 // Skin, hair, fur and cloth. The light model of the engine stays, each kind of material gets one or two things it really does with light.
 // Use inside onBeforeCompile:  sh.fragmentShader = asPeople( sh.fragmentShader, kindOf( material.name ) )   and put the kind into the cache key.
-import * as THREE from 'three';
+import * as THREE from '../lib/three.js';
 
 const KIND = [[/skin/, 'SKIN'], [/hair|beard|brows|lashes/, 'HAIR'], [/coat/, 'FUR'], [/shirt|tee|trousers|jacket|straps|cap|hat|bow|cloth/, 'CLOTH']];
 export const kindOf = name => (KIND.find(([re]) => re.test(name || '')) || [0, ''])[1];

@@ -1,6 +1,6 @@
 // The things of the quests: herbs, cairns, lime kiln, beacon, nest, shells, chest in the cove, race flag and rings.
 // Built with the tools of props.js: one picture with all skins, soft edges, shade in the corners. Where they stand is in terrain.js, what they do in quests.js.
-import * as THREE from 'three';
+import * as THREE from '../lib/three.js';
 import { ENV, GFX, GROUND, addTile, envUniforms, every } from './core.js';
 import { H, QPOS, lerp, noise2, shorePoint, sstep } from './terrain.js';
 import { solid } from './solid.js';

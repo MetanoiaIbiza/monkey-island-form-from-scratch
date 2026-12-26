@@ -1,5 +1,5 @@
 // Surfaces: rock texture from three sides, rain on materials, soft contact shadows under feet and paws. core.js puts GLSL_CONTACT, GLSL_TOUCH and GLSL_WET into every lit material.
-import * as THREE from 'three';
+import * as THREE from '../lib/three.js';
 
 // uOcc: two groups (person, dog) of one big ball (nothing to do outside of it) and five small ones that take light away
 export const GLSL_CONTACT = `

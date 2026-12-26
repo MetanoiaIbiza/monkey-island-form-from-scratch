@@ -30,7 +30,8 @@ The page also runs in a sandbox. `alert`, `confirm` and `prompt` do nothing, and
 
 What follows from this:
 
-- **three.js** comes from cdn.jsdelivr.net by the import map in `index.html`. Its version is fixed there, and it has to stay fixed: `gfx/core.js` changes parts of it. Everything else belongs to the game and lies in `game/`.
+- **three.js** comes from cdn.jsdelivr.net. Its address and version stand in `lib/three.js`, and every file takes it from there. The version has to stay as it is: `gfx/core.js` changes parts of it. Everything else belongs to the game and lies in `game/`, the four helper files of three.js too (`lib/three/`, made by `tools/helpers.js`).
+- **No import map, no short names.** claude.ai asks for a module of its own before it sends the page. After that Chrome up to 132, Firefox up to 161 and Safari up to 18.3 refuse an import map, and `import … from 'three'` stops the whole game there. Every file therefore names what it loads by its place, such as `'../lib/three.js'`. `tools/serve.js` and the tests ask for such a module too, so the fault would be seen here.
 - **No outside data.** No scores on a server, no statistics, no models or pictures from other addresses.
 - **Figures are `.gltf.json` files**, a glTF whose binary part is written as text inside. The loader of three.js would open that part as a `data:` address with `fetch`, which is not allowed. `openModel()` in `main.js` therefore unpacks it and hands the loader one binary file. New models go the same way.
 - **Pictures** can be loaded with `new THREE.TextureLoader()` or an ordinary `<img>`.
@@ -124,7 +125,7 @@ The head of `index.html` decides before anything is painted which way the page s
 
 For trying it out: `?ext=mp4` or `?ext=webm` picks the kind of file, `?engine=pair` or `?engine=solo` plays the film without `MediaSource`.
 
-The game must never wait for the film. `intro.js` ends it when something goes wrong, and `main.js` runs without it too. How the film is made is in [sources/film](../sources/film/README.md).
+The game must never wait for the film. `intro.js` ends it when something goes wrong, and `main.js` runs without it too. While nobody can see the page (`document.hidden`) the film neither begins nor runs, and that time does not count as a standstill. If the island is ready by then, the title comes without the film. How the film is made is in [sources/film](../sources/film/README.md).
 
 ## Before you publish
 

@@ -7,7 +7,7 @@
 //   wide   quarter size: the copies put together again are a wide, soft glow
 //   last   sharpens, adds the glow, develops the film (grade.js) and adds a little grain
 // At low quality nothing of this happens: the materials draw straight to the screen and do the grading themselves.
-import * as THREE from 'three';
+import * as THREE from '../lib/three.js';
 import { ENV, GFX, TEST, GLSL_GRADE, SCREEN_V, envUniforms, screenPass, tileScale } from './core.js';
 
 const CALM = matchMedia('(prefers-reduced-motion: reduce)');

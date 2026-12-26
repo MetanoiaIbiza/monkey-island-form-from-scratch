@@ -1,7 +1,7 @@
 // The weather: which look is on, how one turns into the next, and everything that falls, blows and drifts through the air.
 // JavaScript moves no drop and no leaf. Each of them works out its place in the vertex shader from its own random numbers, the time and the way that
 // rain and wind have travelled so far (uFall, uBlow). These ways are added up frame by frame, so the wind may turn or rise without anything jumping.
-import * as THREE from 'three';
+import * as THREE from '../lib/three.js';
 import { H, seeded, sstep } from './terrain.js';
 import { ENV, GFX, GLSL_LAND, LAND, LIGHT, TEST, envUniforms, every, pickQ } from './core.js';
 import { KEYS, PACKED, WEATHERS, bowAt, lookAt, read, sunAt } from './looks.js';

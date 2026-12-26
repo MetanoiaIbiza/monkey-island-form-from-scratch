@@ -1,5 +1,5 @@
 // Open fire (flames in soft layers, embers, smoke, steam in the rain, light on everything around) and the golden sparks of a find or a success.
-import * as THREE from 'three';
+import * as THREE from '../lib/three.js';
 import { ENV, GFX, LITE, envUniforms, every } from './core.js';
 import { H } from './terrain.js';
 import { LAMP } from './props.js';

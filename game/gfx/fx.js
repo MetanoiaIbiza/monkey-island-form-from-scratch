@@ -1,7 +1,7 @@
 // Everything that people, dog and places stir up: contact of feet and ground, footprints, dust, splashes, dust in the light,
 // fireflies, glitter on the sea, halos of lamps and the glint on things worth taking.
 // Four instanced meshes do all of it. JavaScript writes a few numbers when something happens, every movement is in the vertex shaders.
-import * as THREE from 'three';
+import * as THREE from '../lib/three.js';
 import { ENV, GFX, GLSL_LAND, LAND, LIGHT, SEA, envUniforms, every, frameNo, noiseTex, pickQ } from './core.js';
 import { CLIFF, COAST, H, distPath, inlet, seeded, sstep, tab } from './terrain.js';
 

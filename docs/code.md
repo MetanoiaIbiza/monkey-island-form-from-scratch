@@ -13,7 +13,7 @@ Start it in the main folder with `node tools/serve.js` and open http://localhost
 
 ## The files
 
-`index.html` is the page: styles, all screens and buttons, the loading picture. It loads two scripts. `intro.js` is an ordinary script and runs first; it shows the film while the island loads. `main.js` is the game, an ES module that imports all the others. three.js 0.170.0 comes from cdn.jsdelivr.net, the address stands in the import map of `index.html`.
+`index.html` is the page: styles, all screens and buttons, the loading picture. It loads two scripts. `intro.js` is an ordinary script and runs first; it shows the film while the island loads. `main.js` is the game, an ES module that imports all the others. three.js 0.170.0 comes from cdn.jsdelivr.net, the address stands in `lib/three.js`.
 
 | File | What is in it |
 |---|---|
@@ -23,6 +23,7 @@ Start it in the main folder with `node tools/serve.js` and open http://localhost
 | `duo.js` | The player and the dog: figures, clothes, movements, names, the paw menu, the two on the title and in the ending |
 | `moods.js` | What people say about the weather, the wet dog |
 | `way.js` | The way round a house to a place that was tapped |
+| `lib/three.js`, `lib/three/` | Where three.js comes from, and its four helper files (figures, joining shapes) with their licences |
 | `audio.js`, `voice.js` | Sound and music, spoken lines |
 | `gfx/core.js`, `looks.js`, `weather.js`, `sky.js`, `air.js`, `surface.js`, `grade.js`, `post.js` | Light, weather and the finished picture |
 | `gfx/terrain.js`, `solid.js` | The shape of the island, walls and floors. Pure maths, no drawing |

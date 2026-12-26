@@ -3,7 +3,7 @@
 //   skins    small tiling pictures (wood, bark, reed, rope, stone ...) stacked in one texture, so a whole place can be one draw call
 //   Batch    collects shapes (boards, tubes, turned things, cloth, stones) for one draw call
 //   shade    works out once how much sky and lamp light reaches every corner: depth for free
-import * as THREE from 'three';
+import * as THREE from '../lib/three.js';
 import { H, TIDE, noise2, seeded, sstep, lerp } from './terrain.js';
 import { ENV, GFX, SEA, envUniforms, every, noiseTex, GLSL_SEE, SEE } from './core.js';
 

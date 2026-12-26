@@ -1,7 +1,7 @@
 // The crossing to Es Vedrà. The player sits at the stern with a hand on the tiller, the dog keeps watch in the bow, Tomeu minds the sail.
 // The wind comes from the west, gusts lie on the water as dark patches, reefs wait below the rock, dolphins come along, the sun goes down while the island grows.
 // Order in this file: course - reefs, foot of the island and gate - wake, gusts, dolphins, birds - people in the boat - display - the trip.
-import * as THREE from 'three';
+import * as THREE from '../lib/three.js';
 import { GFX, GLSL_LAND, LITE, envUniforms, mirrored } from './core.js';
 import { seeded, fbm, lerp, sstep } from './terrain.js';
 import { GLSL_WAVES, SURF_V, SURF_F } from './sea.js';

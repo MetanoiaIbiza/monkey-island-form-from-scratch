@@ -1,7 +1,7 @@
 // Plants and birds of the island: a meadow that stands wherever the camera looks, bushes, wind-bent pines, gulls and butterflies.
 // Everything is instanced, one draw call per kind of plant. Light, shadow, wind and air are worked out per vertex, so the pixels stay cheap on phones.
-import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import * as THREE from '../lib/three.js';
+import { mergeGeometries } from '../lib/three/utils/BufferGeometryUtils.js';
 import { AREA, COAST, CLIFF, PATH, KEYSPOTS, FLAT, FIELDS, GROVES, H, seeded, tab, fbm, sstep, distPath, nearBuild, nearKey, onOldLand, onWay, cleared, SPOTS, HUTS } from './terrain.js';
 import { SOLIDS, DECKS, solid } from './solid.js';
 import { places } from './land.js';

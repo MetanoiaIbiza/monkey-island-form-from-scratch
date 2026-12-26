@@ -84,7 +84,7 @@ const CASES = {
   },
   // too old for the game, which does not even start there: the page says what to do
   async old(K, lang) {
-    const x = await open({ lang, init: 'const s = HTMLScriptElement.supports; HTMLScriptElement.supports = t => t === "importmap" ? false : s.call(HTMLScriptElement, t);', route: p => p.route('**/main.js', r => r.fulfill({ status: 200, contentType: 'text/javascript', body: '' })) }); await x.until(() => document.querySelector('#loader').classList.contains('says')); const t = await x.p.textContent('#lmsg'); K.is(/Android System WebView/.test(t), 'the message names the part of Android that is too old', t); K.is(await x.back() === 'leave', 'back leaves the app'); await x.shot(`old_${lang}`); return x;
+    const x = await open({ lang, route: p => p.route('**/main.js', r => r.fulfill({ status: 200, contentType: 'text/javascript', body: '' })) }); await x.until(() => document.querySelector('#loader').classList.contains('says')); const t = await x.p.textContent('#lmsg'); K.is(/Android System WebView/.test(t), 'the message names the part of Android that is too old', t); K.is(await x.back() === 'leave', 'back leaves the app'); await x.shot(`old_${lang}`); return x;
   },
   // the keyboard is open: the app makes the page smaller, the field stays in sight
   async keyboard(K, lang, size = '412x915x560') {

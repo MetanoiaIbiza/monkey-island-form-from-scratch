@@ -1,6 +1,6 @@
 // The common ground of the whole picture: light, air, wind and weather live here once, and every material reads them.
 // One Float32Array (ENV.a) is shared by reference by all shaders, so changing the weather never recompiles anything.
-import * as THREE from 'three';
+import * as THREE from '../lib/three.js';
 import { AREA } from './terrain.js';
 import { GLSL_AIR } from './air.js';
 import { GLSL_CONTACT, GLSL_TOUCH, GLSL_WET } from './surface.js';

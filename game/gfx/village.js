@@ -1,5 +1,5 @@
 // The village round the bay: church, farm houses, mill, fishermen's huts, jetty, straw shades, boats at anchor. houses.js and boats.js make the things, here they are put up, lit and moved.
-import * as THREE from 'three';
+import * as THREE from '../lib/three.js';
 import { ENV, LIGHT, every, mirrored } from './core.js';
 import { H, sstep } from './terrain.js';
 import { solid } from './solid.js';

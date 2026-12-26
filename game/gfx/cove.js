@@ -1,7 +1,7 @@
 // The smugglers' cove: what the free traders left in the inlet behind the huts. An old sail as a roof with casks, sacks and crates below it, a small fire,
 // a wreck at the edge of the water and a crane up on the cliff.
 // The land is in terrain.js (inlet), its walls and boulders are in land.js, the chest stays in finds.js. Everything here is built around the chest, with the tools of props.js.
-import * as THREE from 'three';
+import * as THREE from '../lib/three.js';
 import { QPOS, H, inlet, lerp, sstep } from './terrain.js';
 import { solid } from './solid.js';
 import { BARK, Batch, CLOTH, CORE, DARK, DRY, FINE, GREY, HULL, IRON, LIME, R, ROPE, RUST, SHADE, STRAW, TIN, V3, WICKER, WOOD, barrel, bottle, coil, crate, glows, jit, lampion, lashing, limb, pick, piece, rope, shade, sow, tone } from './props.js';

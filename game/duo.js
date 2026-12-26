@@ -3,9 +3,9 @@
    profile (names, clothes) · look (visible model parts) · actor (model + clips) · stage (title, sheet, ending) ·
    companion (follow, sit, pet, search, fetch) · paw menu · sheet "You and your dog" · old post and sea chest.
    A missing model, part, clip or text never breaks the game: every piece has a fallback. */
-import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import * as THREE from './lib/three.js';
+import { mergeGeometries } from './lib/three/utils/BufferGeometryUtils.js';
+import * as SkeletonUtils from './lib/three/utils/SkeletonUtils.js';
 import { asPeople, kindOf } from './gfx/people.js';
 
 const $ = s => document.querySelector(s);

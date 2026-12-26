@@ -1,6 +1,6 @@
 // The two animals of the story: the goat at the watchtower and the Keeper, the giant lizard in the cave.
 // Both are skinned models that are moved bone by bone from here, there are no recorded clips. Without the model files simple figures take their place.
-import * as THREE from 'three';
+import * as THREE from '../lib/three.js';
 import { ENV, GROUND } from './core.js';
 
 const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;

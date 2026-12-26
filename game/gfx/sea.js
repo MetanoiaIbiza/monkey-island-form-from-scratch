@@ -1,6 +1,6 @@
 // The sea: one surface from the beach to the horizon. Moved waves, colour by depth, broken mirror image, sun path, foam, rings.
 // Order in this file: small pictures made once at the start - the shape of the waves - the surface - foam on the rocks - the mirror image - all together.
-import * as THREE from 'three';
+import * as THREE from '../lib/three.js';
 import { AREA, COAST, H, cliffAt, tab, seeded } from './terrain.js';
 import { ENV, LIGHT, LAND, GROUND, SEA, GFX, GLSL_LAND, LITE, SCREEN_V, envUniforms, every, frameNo, noiseTex, pickQ, screenPass } from './core.js';
 

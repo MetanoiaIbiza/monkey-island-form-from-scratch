@@ -1,6 +1,6 @@
 /* What the weather does to the people and the dog: a remark of the islanders, a wet dog who shakes himself dry.
    Only small talk: nothing here changes puzzles or saved games. */
-import * as THREE from 'three';
+import * as THREE from './lib/three.js';
 import { ENV } from './gfx/core.js';
 
 const CALM = matchMedia('(prefers-reduced-motion: reduce)');

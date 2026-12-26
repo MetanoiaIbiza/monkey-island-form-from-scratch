@@ -18,7 +18,7 @@ cd ..
 From the main folder:
 
 ```
-tests/run.sh                         # everything: 120 jobs, about 40 minutes on 4 cores without a graphics chip
+tests/run.sh                         # everything: 124 jobs, about 40 minutes on 4 cores without a graphics chip
 tests/run.sh story-en parts          # single lanes
 tests/run.sh job p:en:1 t:names      # single jobs
 ```
@@ -31,10 +31,12 @@ Lanes can run at the same time in several windows. At most three jobs draw at on
 | `parts` | Names and outfits, petting the dog, goat, chest, settings, both languages, blocked storage, keyboard, missing files, the cats, the smugglers' cove |
 | `screens` | Every screen at five sizes, from 360 x 640 to 1280 x 720: nothing cut off, nothing covered, buttons big enough |
 | `ground` | Walls, decks, camera, cliffs, and places one could get stuck in |
-| `film` | The intro film: skipping, sound, seeing it again, browsers that refuse to play, slow lines, the seam of the loop |
+| `film` | The intro film: skipping, sound, seeing it again, browsers that refuse to play, slow lines, the seam of the loop, older browsers |
 | `film-sizes` | The film and the title in nine window sizes, in both languages |
 
 Results are written to `tests/out/`, which is not saved in the repository.
+
+`CHROME=/path/to/an/older/chrome node tests/page/t_old.js` starts the game in that browser; the other tests in `tests/page` take `CHROME` too. The game was tried in version 89 and later. Older versions to download: from 113 on at `https://storage.googleapis.com/chrome-for-testing-public/132.0.6834.110/linux64/chrome-headless-shell-linux64.zip` (put in the version you want), before that at `https://storage.googleapis.com/chromium-browser-snapshots/Linux_x64/843831/chrome-linux.zip` (this number is version 89).
 
 With `APK=/path/to/es-vedra.apk` the lanes (except the two of the film) play the game out of the finished Android app, see [android/README.md](../android/README.md).
 

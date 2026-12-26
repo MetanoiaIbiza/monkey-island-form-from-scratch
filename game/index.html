@@ -156,7 +156,7 @@ body.cine #hud{opacity:0}body.cine #hud *,body.cine #hud{pointer-events:none!imp
 #fade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .6s;z-index:7}#fade.on{opacity:1}
 /* loading: Es Vedrà at dusk, the horizon lights up from left to right as the island loads */
 #loader{--sea:62%;position:fixed;inset:0;z-index:30;overflow:hidden;background:radial-gradient(46vmax 24vmax at 16% 100%,rgba(255,226,150,.95),rgba(255,176,92,.55) 32%,rgba(236,104,72,0) 100%) 0 0/100% var(--sea) no-repeat,linear-gradient(180deg,#120e30 0,#38205f 24%,#83376a 42%,#dc6547 54%,#ffb364 var(--sea),#6d3352 var(--sea),#2a1a45 76%,#0b0e22 100%);transition:opacity .8s}
-#loader.done{opacity:0;pointer-events:none}
+#loader.done{opacity:0;pointer-events:none!important}
 .lrock{position:absolute;left:50%;top:var(--sea);width:min(440px,96vw,74vh);transform:translate(-52%,-99%)}.lrock svg{display:block;width:100%;height:auto}
 .lrock.low{transform:translate(-52%,-13%) scaleY(-.74);opacity:.5;-webkit-mask:repeating-linear-gradient(0deg,#000 0 5px,transparent 5px 8px);mask:repeating-linear-gradient(0deg,#000 0 5px,transparent 5px 8px)}
 .lt{position:absolute;left:0;right:0;top:calc(var(--sea) - 1px);height:3px;background:rgba(255,226,170,.16)}#lbar{height:100%;width:0;background:linear-gradient(90deg,rgba(255,214,140,.2),#ffe2a6);box-shadow:0 0 14px 1px rgba(255,205,120,.85);transition:width .3s}
@@ -396,7 +396,7 @@ input[type=range]{accent-color:var(--gold);flex:0 1 170px;min-width:96px;width:a
   <div class="row"><label id="lS6" data-t="U.marker"></label><div class="seg" id="sWp" role="group" aria-labelledby="lS6"><button data-v="1" data-t="U.on"></button><button data-v="0" data-t="U.off"></button></div></div>
   <div class="row" id="rowFilm"><span class="lbl" id="lFilm" data-t="U.intro"></span><button class="mb glass" id="sFilm" style="min-height:44px;font-size:15px;padding:0 14px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.500v15l12-7.500z"/></svg><span data-t="U.introAgain"></span></button></div>
   <p class="small" data-t="QU.credits" style="margin:14px 0 0"></p>
-  <p class="small" style="margin:6px 0 0">Version 2026-12-24 / 2</p>
+  <p class="small" style="margin:6px 0 0">Version 2026-12-26 / 1</p>
   <div class="prow"><button class="mb primary" data-back><span data-t="U.back"></span></button></div>
  </div>
 </div>
@@ -434,31 +434,35 @@ input[type=range]{accent-color:var(--gold);flex:0 1 170px;min-width:96px;width:a
 <script>
 /* if the game cannot start (old browser, no connection, blocked file) the loading picture says so instead of waiting for ever. An ordinary script: it also runs where modules do not */
 (function () {
-  var box = document.getElementById('loader'), msg = document.getElementById('lmsg'), bar = document.getElementById('lbar'), es = /^es/i.test(navigator.language || ''), last = '', since = Date.now(), btn = null, stay = false;      // stay: this message waits for an answer
+  var box = document.getElementById('loader'), msg = document.getElementById('lmsg'), bar = document.getElementById('lbar'), es = /^es/i.test(navigator.language || ''), last = '', since = Date.now(), btn = null, stay = false, lost = false;      // stay: this message waits for an answer. lost: a script did not arrive
   try { var s = JSON.parse(localStorage.getItem('esvedra-3d-v1')); if (s && s.lang) es = s.lang === 'es'; } catch (e) {}
-  var old = !('noModule' in document.createElement('script')) || (window.HTMLScriptElement && HTMLScriptElement.supports && !HTMLScriptElement.supports('importmap'));
+  var old = !('noModule' in document.createElement('script'));
   function say(text) {
     if (box.classList.contains('done')) return; msg.textContent = text; box.classList.add('says'); if (window.INTRO && INTRO.trouble) INTRO.trouble(true); if (btn) return;
     btn = document.createElement('button'); btn.className = 'mb primary'; btn.style.cssText = 'margin:14px auto 0;justify-content:center;min-width:180px'; btn.textContent = es ? 'Probar de nuevo' : 'Try again'; btn.onclick = function () { location.reload(); }; msg.parentNode.appendChild(btn);
   }
+  function hush() { if (btn) { btn.remove(); btn = null; } box.classList.remove('says'); if (window.INTRO && INTRO.trouble) INTRO.trouble(false); }
   var help = es ? 'No se pudo cargar la isla. Revisa la conexión y prueba de nuevo.' : 'The island could not be loaded. Check your connection and try again.';
-  if (old) say(es ? 'Este navegador es demasiado antiguo para el juego. Actualízalo, por favor.' : 'This browser is too old for the game. Please update it.');
-  addEventListener('error', function (e) { if (e.target && e.target.tagName === 'SCRIPT') say(help); }, true);
+  // called right behind main.js as well: when all its files have arrived and it still has not begun, this browser cannot read one of them
+  window.tooOld = function () { if (lost) return; old = true; say(es ? 'Este navegador es demasiado antiguo para el juego. Actualízalo, por favor.' : 'This browser is too old for the game. Please update it.'); };
+  if (old) tooOld();
+  addEventListener('error', function (e) { if (e.target && e.target.tagName === 'SCRIPT') { lost = true; say(help); } }, true);
   window.loadFailed = function () { stay = true; say(help); };
+  window.loadDone = function () { clearInterval(timer); hush(); };      // the island is ready: what was said about slow loading no longer holds, and nothing may lie over the menu
   // the figures did not arrive: the player decides whether to load again or to go on with simple ones
   window.figuresLost = function () {
     return new Promise(function (go) {
       stay = true; say(es ? 'No se han podido cargar las figuras. Prueba de nuevo.' : 'The figures could not be loaded. Please try again.');
-      var b = document.createElement('button'); b.className = 'mb glass'; b.style.cssText = 'margin:8px auto 0;justify-content:center;min-width:180px'; b.textContent = es ? 'Jugar con figuras sencillas' : 'Play with simple figures'; b.onclick = function () { b.remove(); if (btn) { btn.remove(); btn = null; } stay = false; since = Date.now(); box.classList.remove('says'); if (window.INTRO && INTRO.trouble) INTRO.trouble(false); go(); }; msg.parentNode.appendChild(b);
+      var b = document.createElement('button'); b.className = 'mb glass'; b.style.cssText = 'margin:8px auto 0;justify-content:center;min-width:180px'; b.textContent = es ? 'Jugar con figuras sencillas' : 'Play with simple figures'; b.onclick = function () { b.remove(); stay = false; since = Date.now(); hush(); go(); }; msg.parentNode.appendChild(b);
     });
   };
   var timer = setInterval(function () {      // nothing has moved for 40 seconds
     if (box.classList.contains('done')) { clearInterval(timer); return; } if (stay) return;
-    if (bar.style.width !== last) { last = bar.style.width; since = Date.now(); if (btn && !old) { btn.remove(); btn = null; box.classList.remove('says'); if (window.INTRO && INTRO.trouble) INTRO.trouble(false); } } else if (!old && Date.now() - since > 40000) say(es ? 'La carga tarda más de lo normal. Espera un poco o prueba de nuevo.' : 'Loading takes longer than usual. Wait a little or try again.');
+    if (bar.style.width !== last) { last = bar.style.width; since = Date.now(); lost = false; if (btn && !old) hush(); } else if (!old && !lost && Date.now() - since > 40000) say(es ? 'La carga tarda más de lo normal. Espera un poco o prueba de nuevo.' : 'Loading takes longer than usual. Wait a little or try again.');
   }, 1000);
 })();
 </script>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module" src="main.js"></script>
+<script type="module">if (!window.ISLAND) tooOld();</script>
 </body>
 </html>

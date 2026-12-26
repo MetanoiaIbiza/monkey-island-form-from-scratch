@@ -1,6 +1,6 @@
 // The boats of the village: five at anchor, two on the slips and a dinghy keel up on the beach. All have the shape of our boat (boatShape in props.js) and wear their own paint.
 // They are instances of one shape, so all of them together cost one or two draw calls: the near ones in detail, the others as a simple shape. The sea mirrors only the simple shape.
-import * as THREE from 'three';
+import * as THREE from '../lib/three.js';
 import { SEA, mirrored, pickQ, ENV, SEE } from './core.js';
 import { H } from './terrain.js';
 import { solid } from './solid.js';

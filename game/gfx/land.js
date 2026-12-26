@@ -1,5 +1,5 @@
 // The land: ground, cliffs, Es Vedra and the sea stacks, loose rocks, dry-stone walls, and a map of all heights for the other files.
-import * as THREE from 'three';
+import * as THREE from '../lib/three.js';
 import { solid } from './solid.js';
 import { AREA, COAST, CLIFF, PATH, POOLS, TIDE, QPOS, TRACKS, WAYS, FIELDS, H, tab, fbm, noise2, sstep, lerp, seeded, distPath, onTrack, onWay, onOldLand, cleared, slopeAt, nearKey, nearBuild, scatter, inlet } from './terrain.js';
 import { GROUND, LAND, LIGHT, LITE, ENV, GFX, GLSL_LAND, SCREEN_V, addTile, envUniforms, every, mirrored, noiseTex, screenPass } from './core.js';

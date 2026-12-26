@@ -2,7 +2,7 @@
 // One batch is one draw call. The walls are drawn twice into the same batch: once with real holes, worn edges and small unevenness, once as plain boxes with painted doors and windows (part SHADE):
 // these throw the shadow and are all that is left of a house on a far hill.
 // Space of a place: x to the right, z towards its front, y 0 on the ground at its middle.
-import * as THREE from 'three';
+import * as THREE from '../lib/three.js';
 import { H, SPOTS, HUTS, JETTY, noise2, lerp, sstep } from './terrain.js';
 import { solid, deck } from './solid.js';
 import { chimney } from './fire.js';

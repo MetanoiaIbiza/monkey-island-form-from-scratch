@@ -1,6 +1,6 @@
 // The three cats of the bay: Safra (ginger), Boira (grey) and Pirata (pied). One small model for all of them, the coats are painted in the shader.
 // Close by: skin with eyes and whiskers, fur in thin shells, shadow = 3 draw calls. From 8 m the skin alone, from 60 m nothing.
-import * as THREE from 'three';
+import * as THREE from '../lib/three.js';
 import { ENV, GFX, every, pickQ } from './core.js';
 import { solid } from './solid.js';
 import { Batch, crate, piece, shade, skinned, sow } from './props.js';

@@ -1,4 +1,4 @@
-// opens a version of the game in the test browser under the rules of the real page: open({ game, w, h, touch, rate, lat, range, lang, calm, query, storage, save, settings, autoplay, fast })
+// opens a version of the game in the test browser under the rules of the real page: open({ game, w, h, touch, rate, lat, range, lang, calm, query, storage, save, settings, autoplay, fast }), with CHROME=/path/to/chrome in another browser
 const { chromium } = require('playwright'), srv = require('./server.js'), fs = require('fs'), { GAME_DIR, THREE, ARGS, outDir, threeFile } = require('../common.js'); exports.GAME_DIR = GAME_DIR; exports.OUT = outDir('page') + '/'; exports.FILM = __dirname + '/film/';
 if (!fs.existsSync(THREE)) { console.log('FAILED three.js is missing: please run "npm install" in the folder tests first (its size counts in these tests)'); process.exit(1); }
 // the texts of the game for the stand-in of the island, made from story.js when they are missing or older
@@ -12,7 +12,7 @@ exports.HOOK = `
 exports.open = async (o = {}) => {
   const { game = process.env.PAGE || GAME_DIR, w = 390, h = 844, touch = true, rate = 0, lat = 0, range = true, lang = 'en', calm = false, query = 'film=1', hash = '', autoplay = true, fast = true, dpr = 1, hook = true, wait = false } = o, log = [];
   const s = await srv.start({ root: game, rate, lat, range, log, ...(o.server || {}) });
-  const b = await chromium.launch({ args: [...ARGS, `--ignore-certificate-errors-spki-list=${s.spki}`, ...(autoplay ? ['--autoplay-policy=no-user-gesture-required'] : ['--autoplay-policy=document-user-activation-required']), ...(o.args || [])] });
+  const b = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: [...ARGS, `--ignore-certificate-errors-spki-list=${s.spki}`, ...(autoplay ? ['--autoplay-policy=no-user-gesture-required'] : ['--autoplay-policy=document-user-activation-required']), ...(o.args || [])] });
   const c = await b.newContext({ viewport: { width: w, height: h }, isMobile: touch, hasTouch: touch, deviceScaleFactor: dpr, locale: lang === 'es' ? 'es-ES' : 'en-US', reducedMotion: calm ? 'reduce' : 'no-preference', ...(o.context || {}) });
   const zlib = require('zlib'), packed = {};
   await c.route(/^https:\/\/(cdn\.jsdelivr\.net|fonts\.(googleapis|gstatic)\.com)\//, async r => {

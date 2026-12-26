@@ -1,6 +1,6 @@
 // Quests: what people ask for, the things that belong to it, marks over heads, the race, the lookouts, the card at the top and the quest log.
 // main.js hands over G, a few functions of the game. How the things look is in gfx/finds.js, where they are in gfx/terrain.js.
-import * as THREE from 'three';
+import * as THREE from './lib/three.js';
 import { H, QPOS as POS, shorePoint } from './gfx/terrain.js';
 
 const SIGNS = [      // the symbols on the lock of the smugglers' chest, same order as QS.markShort

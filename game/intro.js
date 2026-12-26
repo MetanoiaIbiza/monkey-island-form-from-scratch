@@ -163,10 +163,11 @@
     S.turned = () => { const k = shapeNow(); if (k === o.shape || playing || S.shown || S.mode !== 'film' || !film) return; film.stop(); pic.querySelectorAll('video,canvas').forEach(e => e.remove()); o.shape = k; o.first = null; o.weight = weight(k, o.ext); S.play(); };
     // good enough to begin? One and a half seconds in stock, and a line that carries the film with something to spare. If it does not carry the island beside it, the island waits (begin, below)
     S.check = () => {
-      const tick = clock(); S.waited = (S.waited || 0) + Math.min(.2, tick - (S.asked || tick)); S.asked = tick;      // only time in which the page could react counts: scripts that block it for a second say nothing about the line
-      if (!film || playing || S.mode !== 'film') return; const past = S.waited, stock = film.ahead(), need = o.weight / 13, line = film.line ? film.line() : 0; const fast = film.kind !== 'stream' ? (film.rate ? film.rate > need : stock > 4) : o.replay ? film.rate > o.weight / 16 && stock > 3 : line > need;
+      const tick = clock(); S.waited = (S.waited || 0) + (D.hidden ? 0 : Math.min(.2, tick - (S.asked || tick))); S.asked = tick;      // only time in which the page could react counts: scripts that block it for a second say nothing about the line
+      if (!film || playing || S.mode !== 'film' || D.hidden) return;      // it does not begin while nobody can see it
+      const past = S.waited, stock = film.ahead(), need = o.weight / 13, line = film.line ? film.line() : 0; const fast = film.kind !== 'stream' ? (film.rate ? film.rate > need : stock > 4) : o.replay ? film.rate > o.weight / 16 && stock > 3 : line > need;
       const carried = !o.replay && film.kind === 'stream' && line > need;      // the film will come: a little more patience
-      if (stock > 1.3 && (fast || (film.got && film.got[0] && past < 1.4))) { playing = true; Promise.resolve(film.run()).catch(e => { if (e && e.name === 'NotAllowedError') { playing = false; S.toStill('refused'); } else if (!S.gone && e && e.name !== 'AbortError') S.toStill('broken'); }); }
+      if (stock > 1.3 && (fast || (film.got && film.got[0] && past < 1.4))) { playing = true; S.ran = S.waited; Promise.resolve(film.run()).catch(e => { if (e && e.name === 'NotAllowedError') { playing = false; S.toStill('refused'); } else if (!S.gone && e && e.name !== 'AbortError') S.toStill('broken'); }); }
       else if (past > (o.replay ? 15 : film.left < 3.5 ? 7 : film.kind === 'stream' && film.bytes > 1.5e5 && line < need * .85 ? 1.5 : carried ? 4.2 : 2.6)) S.toStill('slow'); else if (past > 2.6 && !still && !carried) S.still(900);
     };
     S.time = () => S.mode === 'film' && film ? film.time() : LOOP + (clock() - S.began) % LEN; S.total = () => S.mode === 'film' && film ? film.total() : LOOP + clock() - S.began; S.moving = () => S.mode !== 'film' || moved < .5; S.playing = () => playing;
@@ -174,6 +175,7 @@
     S.tick = () => {
       if (film) film.tick(); S.check(); const t = S.t = S.time(); if (film && playing) { const c = film.total(); if (c !== lastT) { lastT = c; lastAt = clock(); } moved = clock() - lastAt; }
       if (film && playing && S.mode === 'film' && S.shown && !D.hidden && !S.leaving && !still && moved > (o.replay ? 9 : 4)) S.toStill('stuck');      // the film has stopped for good (line or decoder): nobody waits for it
+      if (D.hidden || S.shown) S.ran = S.waited; else if (film && playing && S.mode === 'film' && !S.leaving && S.waited - S.ran > (o.replay ? 9 : 4)) S.toStill('stuck');      // it was told to play, but not even its first picture comes (seen in an older WebKit)
       if (C) C.at(S.mode === 'film' && S.shown && t < 10 && !S.leaving && !S.jumped ? t : -1); if ((S.mode === 'film' ? S.shown && t >= HIT : clock() - S.began > .35)) S.title();
       sound.sync(S.time, S.mode !== 'film' || (S.shown && moved < .5));
     };
@@ -200,13 +202,13 @@
       ray.animate([{ opacity: 0, transform: `scale(${X * .1},${Y * .6})`, easing: half }, { opacity: .9, transform: `scale(${X},${Y})`, offset: k, easing: out }, { opacity: 0, transform: `${move} scale(${X * 1.25},${Y * .3})` }], { duration: all, fill: 'both' });
       const letters = root.querySelector('.ttl-z') || root.querySelector('.ttl-b'); if (letters) letters.animate([{ filter: 'brightness(1)', easing: half }, { filter: 'brightness(1.75)', offset: k, easing: out }, { filter: 'brightness(1.18)' }], { duration: all * 1.1, fill: 'both' });
     };
-    S.rest = v => { const w = pic.querySelector('video'), live = film && playing; if (v) { if (live && w) w.pause(); if (I.ctx && sound.on) I.ctx.suspend(); } else { if (live) Promise.resolve(film.run()).catch(() => { }); if (I.ctx && sound.on) I.ctx.resume(); } };
+    S.rest = v => { const w = pic.querySelector('video'), live = film && playing; if (v) { if (live && w) w.pause(); if (I.ctx && sound.on) I.ctx.suspend(); } else { lastAt = clock(); if (live) Promise.resolve(film.run()).catch(() => { }); if (I.ctx && sound.on) I.ctx.resume(); } };      // back again: the time away is no standstill of the film
     S.clear = () => { S.gone = true; if (film) { film.stop(); film = null; } pic.remove(); };
     return S;
   }
 
   /* ================= the line: the first seconds of the film, then the island ================= */
-  // the figures are the largest files of the island and are always needed. They are asked for while its code is still being read, that wins back the time the film takes. (No hints for scripts: older browsers would then ignore the import map)
+  // the figures are the largest files of the island and are always needed. They are asked for while its code is still being read, that wins back the time the film takes
   const hints = () => { if (hints.done || !el('link').relList.supports('preload')) return; hints.done = true; for (const n of ['hero', 'dog', 'keeper', 'goat']) { const l = el('link'); l.rel = 'preload'; l.as = 'fetch'; l.crossOrigin = 'anonymous'; l.fetchPriority = 'low'; l.href = `assets/${n}.gltf.json`; D.head.append(l); } };
 
   // what lies behind the film is out of reach for keys and screen readers; the answer opens it again

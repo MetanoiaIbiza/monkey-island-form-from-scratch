@@ -27,21 +27,18 @@ GET = {      # file: (address, sha256)
     'd8.jar': ('https://storage.googleapis.com/r8-releases/raw/8.13.17/r8lib.jar', 'd31fd0dc751d48740009cdd9a485126acb1d0d14c59b9f05579479940f4adf74'),      # Google's compiler from Java to Android
     'android-34.jar': ('https://repo1.maven.org/maven2/org/robolectric/android-all/14-robolectric-10818077/android-all-14-robolectric-10818077.jar', '6be2218c6a53fe3c57bc22ebdc723edcb7270a8a6f187545708aa5c0ed813977'),      # what Android 14 offers to apps
 }
-CDN = 'https://cdn.jsdelivr.net/npm/three@0.170.0/'
-THREE = ['build/three.module.js', 'examples/jsm/libs/meshopt_decoder.module.js', 'examples/jsm/loaders/GLTFLoader.js', 'examples/jsm/utils/BufferGeometryUtils.js', 'examples/jsm/utils/SkeletonUtils.js']
+CDN = 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js'      # as in game/lib/three.js
 KINDS = {'html', 'js', 'css', 'txt', 'json', 'webp', 'mp3', 'mp4', 'webm', 'woff2'}      # as in Pack.java
 PACKED = {'webm', 'woff2', 'arsc'}      # these go into the app as they are: packing makes them no smaller, and Android wants the last one unpacked
 
 # What a phone never asks for stays at home: models the game does not load at all any more. The fuller figures and pictures for computers are left out too, their names stand in main.js (see phone())
 OLD = ['vedra', 'vedra_m', 'tower', 'tower_m', 'rocks', 'finds', 'happy']
 
-IMPORTS = '<script type="importmap">{"imports":{"three":"%sbuild/three.module.js","three/addons/":"%sexamples/jsm/"}}</script>\n'
 FONTS = 'https://fonts.googleapis.com/css2?family=Pirata+One&family=Nunito:wght@400;600;700;800&display=swap'
 PAGE = [      # (what stands in game/index.html, what stands there in the app)
     ('<link rel="preconnect" href="https://fonts.googleapis.com">\n', ''),
-    (f'<link href="{FONTS}" rel="stylesheet" media="print" onload="this.media=\'all\'">\n', IMPORTS % (('./vendor/three/',) * 2) + '<link href="vendor/fonts/fonts.css" rel="stylesheet">\n<script src="app.js"></script>\n'),
+    (f'<link href="{FONTS}" rel="stylesheet" media="print" onload="this.media=\'all\'">\n', '<link href="vendor/fonts/fonts.css" rel="stylesheet">\n<script src="app.js"></script>\n'),
     (f'<noscript><link href="{FONTS}" rel="stylesheet"></noscript>\n', ''),
-    (IMPORTS % (CDN, CDN), ''),      # up to version 132 the web view only takes this list before the first module, and intro.js loads one: so it stands at the very top here
     ('net=navigator.connection||{}', 'net={}'),      # the film lies in the app: how fast the line is does not matter
     ("/*PREF*/['webm','mp4']/*END*/", "/*PREF*/['webm']/*END*/"),      # the film as VP9 only: every Android phone has to play that (film/README.md)
     ("I.ext=list[0]||'mp4';", "I.ext=list[0]||'webm';if(I.way==='film'&&(!MS||!list.length))I.way='still';"),      # a phone that cannot play it gets the still picture at once: the whole film as one file (intro.js, 2.) is not in the app
@@ -132,9 +129,7 @@ def web():
     page = read(os.path.join(WEB, 'index.html')); version = re.findall(r'Version \d{4}-\d\d-\d\d / \d+', page)
     if len(version) != 1: sys.exit('index.html: the line with the version was not found')
     swap('index.html', PAGE + [(version[0], f'{version[0]}, Android app {VERSION}')]); shutil.copy(os.path.join(APP, 'web', 'app.js'), WEB)
-    three = package('three.tgz')
-    for n in THREE + ['LICENSE']: write(os.path.join(WEB, 'vendor/three', n if n != 'LICENSE' else 'LICENSE.txt'), three[n].decode())
-    shutil.copy(os.path.join(APP, 'web', 'meshoptimizer-LICENSE.txt'), os.path.join(WEB, 'vendor/three'))
+    write(os.path.join(WEB, 'lib/three/three.module.js'), package('three.tgz')['build/three.module.js'].decode()); swap('lib/three.js', [(CDN, './three/three.module.js')])      # its helper files and licences lie there already
     css = ''
     for name, family, title in (('pirata-one.tgz', "'Pirata One'", 'pirata-one'), ('nunito.tgz', "'Nunito Variable'", 'nunito')):
         p = package(name); faces = re.findall(r'@font-face \{.*?\}', p['index.css'].decode(), re.S)
@@ -147,7 +142,7 @@ def web():
     write(os.path.join(WEB, 'vendor/fonts/fonts.css'), css)
     credits = read(os.path.join(WEB, 'CREDITS.txt')); a = 'Pirata One and Nunito (SIL Open Font License), loaded from Google Fonts'
     if credits.count(a) != 1: sys.exit('CREDITS.txt has changed: the line about the fonts was not found')
-    write(os.path.join(WEB, 'CREDITS.txt'), credits.replace(a, 'Pirata One and Nunito (SIL Open Font License, licence texts in vendor/fonts)').replace('https://github.com/mrdoob/three.js\n', 'https://github.com/mrdoob/three.js (licence text in vendor/three)\n'))
+    write(os.path.join(WEB, 'CREDITS.txt'), credits.replace(a, 'Pirata One and Nunito (SIL Open Font License, licence texts in vendor/fonts)'))
     check_web()
 
 
@@ -160,11 +155,10 @@ def check_web():
     have = set(files(WEB)); bad = [f for f in have if f.rsplit('.', 1)[-1] not in KINDS]
     if bad: sys.exit(f'Pack.java does not know these kinds of files: {bad}')
     for f in have:
-        if not f.endswith(('.js', '.html', '.css')) or f.startswith('vendor/three/'): continue
+        if not f.endswith(('.js', '.html', '.css')) or f.startswith('lib/three/'): continue
         s = read(os.path.join(WEB, f))
         for m in re.findall(r"(?:from|import)\s*\(?\s*['\"]([^'\"]+)['\"]", s):
-            if m.startswith('three'): to = 'vendor/three/' + ('build/three.module.js' if m == 'three' else 'examples/jsm/' + m[13:])
-            elif m.startswith('.'): to = os.path.normpath(os.path.join(os.path.dirname(f), m))
+            if m.startswith('.'): to = os.path.normpath(os.path.join(os.path.dirname(f), m))
             else: continue
             if to not in have: sys.exit(f'{f} loads {m}, but the app has no {to}')
         out = [u for u in re.findall(r'(?:https?:)?//[a-z0-9-]+(?:\.[a-z0-9-]+)+[^\s\'"`)]*', s) if 'www.w3.org' not in u]
