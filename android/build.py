@@ -13,7 +13,7 @@ The key. Android only installs a new version over the old one if both are signed
 Without them the app is signed with a throw-away key made for this folder: good for trying things out, but phones refuse it as an update of the real one."""
 import json, argparse, glob, hashlib, os, re, secrets, shutil, subprocess, sys, tarfile, urllib.request, zipfile
 
-VERSION, CODE = '2026.12.29', 2026122901      # both have to grow with every app that is given to somebody: year, month, day, and which one of that day
+VERSION, CODE = '2026.12.29.2', 2026122902      # both have to grow with every app that is given to somebody: year, month, day, and which one of that day
 
 # The certificate (SHA-256) of the app that has been handed out. A build with another key stops: phones would refuse it as an update. For an app of your own put your certificate here, or None
 SIGNER = '363f235785c7abd377181bc8ee80d6e7b221b6fa8582bca89be7a5ef005f917c'

@@ -2,11 +2,18 @@
 //   near           how close to the goal is close enough
 //   at(x, z)       height of the ground there, NaN where nobody can stand
 //   climb(x, z)    how steep one can go up there (metres per metre)
+//   wide           if the way is not found close by, look again further around: some yards have their only gate on the far side
 // Returns the corners of the way [{ x, z }, ...], or null when the straight line is free or nothing better can be found.
 const PIECE = .3;
-export function findWay(from, to, near, at, climb) {
+export function findWay(from, to, near, at, climb, wide = false) {
+  const a = search(from, to, near, at, climb, 14, 14000, 7000); if (!wide || a.there) return a.way;
+  let stand = false; for (let k = 0; k < 9 && !stand; k++) { const l = k ? near * .9 : 0, y = at(to.x + Math.sin(k * .785) * l, to.z + Math.cos(k * .785) * l); stand = y === y; } if (!stand) return a.way;      // nobody can stand there: no need to look for a way
+  const b = search(from, to, near, at, climb, 32, 26000, 26000); return b.there ? b.way : a.way;
+}
+// M: how far around both to look, `most`: into how many cells to cut that, `last`: how many of them to try. there: the way leads to the goal
+function search(from, to, near, at, climb, M, most, last) {
   // a grid around both. A cell is an edge when a neighbour is blocked or lies much lower: ways keep away from edges if they can
-  const M = 14, x0 = Math.min(from.x, to.x) - M, z0 = Math.min(from.z, to.z) - M, w = Math.abs(from.x - to.x) + 2 * M, d = Math.abs(from.z - to.z) + 2 * M, c = Math.max(.5, Math.sqrt(w * d / 14000)), nx = Math.ceil(w / c) + 1, nz = Math.ceil(d / c) + 1, n = nx * nz;
+  const x0 = Math.min(from.x, to.x) - M, z0 = Math.min(from.z, to.z) - M, w = Math.abs(from.x - to.x) + 2 * M, d = Math.abs(from.z - to.z) + 2 * M, c = Math.max(.5, Math.sqrt(w * d / most)), nx = Math.ceil(w / c) + 1, nz = Math.ceil(d / c) + 1, n = nx * nz;
   const X = i => x0 + (i % nx) * c, Z = i => z0 + (i / nx | 0) * c, height = new Float32Array(n), known = new Uint8Array(n), edges = new Uint8Array(n), steep = new Float32Array(n);
   const h = i => { if (!known[i]) { known[i] = 1; height[i] = at(X(i), Z(i)); } return height[i]; };
   const edge = i => { if (!edges[i]) { edges[i] = 1; const a = i % nx, b = i / nx | 0, me = h(i); for (let u = -1; u < 2; u++) for (let v = -1; v < 2; v++) { const p = a + u, q = b + v; if ((u || v) && p >= 0 && q >= 0 && p < nx && q < nz) { const o = h(q * nx + p); if (!(me - o < .55)) edges[i] = 2; } } } return edges[i] === 2; };
@@ -17,13 +24,13 @@ export function findWay(from, to, near, at, climb) {
     for (let i = 1; i <= m; i++) { const k = Math.min(1, i * PIECE / l), u = a.x + (b.x - a.x) * k, v = a.z + (b.z - a.z) * k, g = at(u, v); if (!(g === g) || y === y && !ok(y, g, PIECE, x, z)) return false; if (i * PIECE > .8 && edge(cell(u, v)) && --edgy < 0) return false; x = u; z = v; y = g; }
     return true;
   };
-  if (free(from, to, near, 0)) return null;
+  if (free(from, to, near, 0)) return { way: null, there: true };
   // the shortest way through the grid (A*)
   const left = i => Math.hypot(X(i) - to.x, Z(i) - to.z), cost = new Float32Array(n).fill(1e9), back = new Int32Array(n).fill(-1), done = new Uint8Array(n), heap = [];
   const push = (i, f) => { let k = heap.length; heap.push([f, i]); while (k) { const q = (k - 1) >> 1; if (heap[q][0] <= heap[k][0]) break; [heap[q], heap[k]] = [heap[k], heap[q]]; k = q; } };
   const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; for (let k = 0; ;) { let s = k; for (const q of [2 * k + 1, 2 * k + 2]) if (q < heap.length && heap[q][0] < heap[s][0]) s = q; if (s === k) break; [heap[s], heap[k]] = [heap[k], heap[s]]; k = s; } } return top[1]; };
   const first = cell(from.x, from.z), y0 = at(from.x, from.z); known[first] = 1; height[first] = y0 === y0 ? y0 : 0; let best = first, end = -1; cost[first] = 0; push(first, left(first));
-  for (let steps = 0; heap.length && steps < 7000; steps++) {      // enough for every way round the houses; a place nobody can reach is given up in time
+  for (let steps = 0; heap.length && steps < last; steps++) {      // enough for every way round the houses; a place nobody can reach is given up in time
     const i = pop(); if (done[i]) continue; done[i] = 1; const l = left(i); if (l < left(best)) best = i; if (l < near) { end = i; break; }
     const a = i % nx, b = i / nx | 0, y = h(i);
     for (let u = -1; u < 2; u++) for (let v = -1; v < 2; v++) {
@@ -32,11 +39,11 @@ export function findWay(from, to, near, at, climb) {
       const g = cost[i] + s * (edge(j) ? 2.5 : 1); if (g >= cost[j]) continue; cost[j] = g; back[j] = i; push(j, g + left(j));
     }
   }
-  if (end < 0 && left(best) > Math.hypot(from.x - to.x, from.z - to.z) - .6) return null;      // no way at all: as before, straight on up to the wall
+  if (end < 0 && left(best) > Math.hypot(from.x - to.x, from.z - to.z) - .6) return { way: null, there: false };      // no way at all: as before, straight on up to the wall
   const cells = []; for (let i = end < 0 ? best : end; i !== first && i >= 0; i = back[i]) cells.unshift({ x: X(i), z: Z(i), e: edge(i) ? 1 : 0 });
   // only the corners that are needed
   const way = []; let here = from; for (let i = 0; i < cells.length;) { let k = i; for (let j = Math.min(cells.length - 1, i + 40); j > i; j--) { let e = 0; for (let q = i; q <= j; q++) e += cells[q].e; if (free(here, cells[j], 0, e * 2)) { k = j; break; } } way.push(here = cells[k]); i = k + 1; }
-  return way.length ? way : null;
+  return { way: way.length ? way : null, there: end >= 0 };
 }
 // Can one get away from here on foot? A closed room or a gap between two walls has no way out: then the nearest place that has one, otherwise null
 export function openPlace(x, z, at, climb, far = 9) {

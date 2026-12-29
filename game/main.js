@@ -605,7 +605,7 @@ const overEdge = (x, z, u, v) => edgeAt(u, v) && !edgeAt(x, z);      // from x, 
 let way = null, wayTo = null; const _w = new THREE.Vector3();
 let onFace = false; const standAt = (x, z) => pushOut(_w.set(x, 0, z), .36) || !walkable(x, z) || !onFace && edgeAt(x, z) ? NaN : groundY(x, z), slope = (x, z) => onDeck(x, z) ? 9 : climb(x, z) * .85;      // height of the ground for the search, and how steep it may get
 function corner(p, stop) {
-  if (wayTo !== moveTarget) { wayTo = moveTarget; onFace = edgeAt(p.x, p.z); way = active === world ? findWay(p, moveTarget, stop, standAt, slope) : null; }
+  if (wayTo !== moveTarget) { wayTo = moveTarget; onFace = edgeAt(p.x, p.z); way = active === world ? findWay(p, moveTarget, stop, standAt, slope, true) : null; }
   while (way && way.length && Math.hypot(way[0].x - p.x, way[0].z - p.z) < .3) way.shift();
   return way && way.length ? way[0] : moveTarget;
 }
@@ -616,7 +616,7 @@ function hitWalls(p, x0, z0, step, dt) {
   pushOut(p); if (!walkable(p.x, p.z) || overEdge(x0, z0, p.x, p.z)) { p.x = x0; p.z = z0; }      // a wall or a plant must not push the player into the water or over the edge of a cliff
   if (!moveTarget) { stuck = 0; return; } stuck = Math.hypot(p.x - x0, p.z - z0) < step * .3 + 1e-5 ? stuck + dt : 0; if (stuck < .45) return;
   stuck = 0; if (again()) {      // from here the way did not work: first a step to a free place beside it, then a new way from there
-    const to = moveTarget, k = to.tries * 2.4 + p.x; for (let i = 0; i < 24; i++) { const a = k + i * 2.4, l = .7 + i * .06, x = p.x + Math.sin(a) * l, z = p.z + Math.cos(a) * l, y = standAt(x, z); if (y === y && Math.abs(y - p.y) < l * .8 && !findWay(p, { x, z }, .1, standAt, slope)) { wayTo = to; way = findWay({ x, z }, to, pendingSpot ? pendingSpot.r * .8 : .25, standAt, slope) || []; way.unshift({ x, z }); return; } }
+    const to = moveTarget, k = to.tries * 2.4 + p.x; for (let i = 0; i < 24; i++) { const a = k + i * 2.4, l = .7 + i * .06, x = p.x + Math.sin(a) * l, z = p.z + Math.cos(a) * l, y = standAt(x, z); if (y === y && Math.abs(y - p.y) < l * .8 && !findWay(p, { x, z }, .1, standAt, slope)) { wayTo = to; way = findWay({ x, z }, to, pendingSpot ? pendingSpot.r * .8 : .25, standAt, slope, true) || []; way.unshift({ x, z }); return; } }
     wayTo = null; return;
   }
   const s = pendingSpot; pendingSpot = null; moveTarget = null; marker.visible = false; if (s) arrive(s, true);
