@@ -60,6 +60,7 @@ Before you hand out a new version, raise `VERSION` and `CODE` at the top of `bui
 | `app/java/.../Keep.java` | The saved game. The web view writes its own storage to the phone only about once a minute, so the app keeps a copy that is written at once |
 | `app/web/app.js` | Added to the page: fills the page's storage from the saved game, answers the back button, keeps the name field in sight above the keyboard, and shows all credits and licences in the settings |
 | `film/` | The intro film once more, smaller than for the web page, see [film/README.md](film/README.md) |
+| `voice/` | The spoken sentences once more as Opus, smaller than the mp3 files of the web page. `voice/make.py` makes them; run it again when `game/assets/voice` changes |
 | `app/AndroidManifest.xml`, `app/res/` | Name, icon, messages in English, German and Spanish, and what goes into the phone's backup (only the saved game) |
 | `icon.py` | Makes the icon and the start picture from the intro film. Needs `ffmpeg`, Pillow and numpy |
 | `build.py` | Copies the game without the files that only computers load, puts three.js and the fonts beside it, changes a few lines of the page for the app and builds the APK |

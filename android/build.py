@@ -11,9 +11,9 @@ Everything else is fetched once, checked against the checksums below and kept in
 The key. Android only installs a new version over the old one if both are signed with the same key, and only then the saved games stay. It is not part of this repository.
   ESVEDRA_KEY=/path/to/key.p12 ESVEDRA_KEY_PASSWORD_FILE=/path/to/password.txt python3 android/build.py
 Without them the app is signed with a throw-away key made for this folder: good for trying things out, but phones refuse it as an update of the real one."""
-import argparse, glob, hashlib, os, re, secrets, shutil, subprocess, sys, tarfile, urllib.request, zipfile
+import json, argparse, glob, hashlib, os, re, secrets, shutil, subprocess, sys, tarfile, urllib.request, zipfile
 
-VERSION, CODE = '2026.12.25', 2026122501      # both have to grow with every app that is given to somebody: year, month, day, and which one of that day
+VERSION, CODE = '2026.12.29', 2026122901      # both have to grow with every app that is given to somebody: year, month, day, and which one of that day
 
 # The certificate (SHA-256) of the app that has been handed out. A build with another key stops: phones would refuse it as an update. For an app of your own put your certificate here, or None
 SIGNER = '363f235785c7abd377181bc8ee80d6e7b221b6fa8582bca89be7a5ef005f917c'
@@ -31,7 +31,7 @@ CDN = 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js'      # 
 KINDS = {'html', 'js', 'css', 'txt', 'json', 'webp', 'mp3', 'mp4', 'webm', 'woff2'}      # as in Pack.java
 PACKED = {'webm', 'woff2', 'arsc'}      # these go into the app as they are: packing makes them no smaller, and Android wants the last one unpacked
 
-# What a phone never asks for stays at home: models the game does not load at all any more. The fuller figures and pictures for computers are left out too, their names stand in main.js (see phone())
+# What a phone never asks for stays at home: models the game does not load at all any more. The fuller figures and pictures for computers are left out too, their names stand in main.js and game/gfx/ (see phone())
 OLD = ['vedra', 'vedra_m', 'tower', 'tower_m', 'rocks', 'finds', 'happy']
 
 FONTS = 'https://fonts.googleapis.com/css2?family=Pirata+One&family=Nunito:wght@400;600;700;800&display=swap'
@@ -99,7 +99,8 @@ def phone():
     figures, pictures = re.findall(r"'(\w+)'", a[0]), b[0].split('|'); there = set(os.listdir(os.path.join(GAME, 'assets'))); gone = [f'{n}.gltf.json' for n in figures + OLD] + [f'{n}.webp' for n in pictures] + ['happy_0.webp']
     need = [f'{n}_m.gltf.json' for n in figures] + [f'{n}_m.webp' for n in pictures]; miss = [n for n in need + gone if n not in there]
     if miss: sys.exit(f'not in game/assets: {miss}')
-    return set(gone)
+    twice = {n for n in there if n.startswith('gx_') and re.sub(r'(\.\w+)$', r'_m\1', n) in there}      # pictures of the island that come in two sizes: game/gfx/ asks for the small one (_m) when LITE is set
+    return set(gone) | twice
 
 
 def film():
@@ -121,10 +122,17 @@ def film():
         '--sx:calc(var(--cw)*.5 + var(--fw)*.169 - var(--x));--sy:calc(var(--ch)*.5 + var(--fh)*.042 - var(--y))}}')])
 
 
+def voices():
+    """The spoken sentences in the smaller form of the app (voice/, see voice/make.py). They have to be the same sentences as in game/assets/voice."""
+    mine, old = os.path.join(HERE, 'voice'), os.path.join(WEB, 'assets/voice'); blind = lambda x: None if isinstance(x, list) and len(x) == 3 and all(isinstance(n, (int, float)) for n in x) else [blind(y) for y in x] if isinstance(x, list) else {k: blind(y) for k, y in x.items()} if isinstance(x, dict) else x      # without the places in the files
+    if blind(json.loads(read(os.path.join(mine, 'index.json')))) != blind(json.loads(read(os.path.join(old, 'index.json')))): sys.exit('android/voice is older than game/assets/voice: run android/voice/make.py')
+    shutil.rmtree(old); shutil.copytree(mine, old, ignore=lambda d, names: [n for n in names if not n.endswith(('.webm', '.json'))]); swap('voice.js', [("fetch(base + k + '.mp3', { cache })", "fetch(base + k + '.webm', { cache })")])
+
+
 def web():
     """The game as it lies in game/, with everything it loads from other places put beside it."""
     shutil.rmtree(ASSETS, ignore_errors=True); gone = phone()
-    shutil.copytree(GAME, WEB, ignore=lambda d, names: [n for n in names if n.startswith('.') or n in gone or re.fullmatch(r'intro_[pol](_\d)?\.(mp4|webm)|intro_o\.webp', n)]); film()
+    shutil.copytree(GAME, WEB, ignore=lambda d, names: [n for n in names if n.startswith('.') or n in gone or re.fullmatch(r'intro_[pol](_\d)?\.(mp4|webm)|intro_o\.webp', n)]); film(); voices()
     swap('gfx/core.js', [("export const MOBILE = matchMedia('(pointer:coarse)').matches || innerWidth < 700;", 'export const MOBILE = true;')])      # also on a tablet with a mouse: only the lighter files lie in the app
     page = read(os.path.join(WEB, 'index.html')); version = re.findall(r'Version \d{4}-\d\d-\d\d / \d+', page)
     if len(version) != 1: sys.exit('index.html: the line with the version was not found')
