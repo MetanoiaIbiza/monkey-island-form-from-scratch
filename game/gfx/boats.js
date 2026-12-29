@@ -9,7 +9,7 @@ import { slipBoat } from './houses.js';
 
 const { sin, PI } = Math, lerp = (a, b, t) => a + (b - a) * t;
 // bottom, side, stripe, top plank
-const PAINT = { hero: ['#8a3a2a', '#efe9da', '#2f7f8f', '#2f7f8f'], green: ['#7a3a2c', '#e9e2cf', '#4d7f58', '#3f6f4c'], white: ['#2f6a72', '#f1ece0', '#c8503a', '#b8452f'], blue: ['#8f3d2c', '#4478a6', '#efe8d8', '#c9a24a'] };
+const PAINT = { hero: ['#7d3f33', '#e6e1d4', '#40747f', '#40747f'], green: ['#6f3f34', '#e0dacb', '#557a5e', '#4a6b54'], white: ['#3d6469', '#e8e4da', '#ad5644', '#a04c3b'], blue: ['#7f4335', '#4f7596', '#e5dfd1', '#b89a58'] };
 // paint, name, x, z, turn, sail up?
 const AT_ANCHOR = [['blue', 'Estrella', -16, -21, .5, 1], ['green', 'Maria', 31, -25, -.4, 0], ['white', 'Tanit', 63, -17, 2.6, 1], ['hero', 'Pinxo', -39, -17, -2.2, 0], ['green', 'Sa Mar', 52.6, -8.6, 3.1, 0]];
 

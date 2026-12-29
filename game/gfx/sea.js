@@ -179,16 +179,18 @@ void main() {
   if ( dot( hull, hull ) < 49. ) { vec2 q = abs( hull ); float e = min( q.y / 3.02, 1. ), w = pow( max( 1. - pow( e + 1e-4, 2.6 ), 0. ), .77 ); off = q.y > 3.02 ? length( vec2( q.x, q.y - 3.02 ) ) : ( q.x - w ) * mix( 1., .72, e * e ); }
 
   /* ---- slope of the surface: moved waves + three sizes of ripples ---- */
-  float near = 1. - smoothstep( 11., 25., dist ), flatten = .3 + .7 * smoothstep( 0., .6, dep );
-  float a1 = ( .055 + .07 * E_WAVES ) * ruf * near * flatten, a2 = ( .05 + .05 * E_WAVES + .13 * E_WAVES * E_WAVES ) * ruf * flatten, a3 = ( .03 + .11 * E_WAVES ) * ( .6 + .4 * ruf ) * smoothstep( 0., 2.5, dep );
+  float near = 1. - smoothstep( 22., 75., dist ), flatten = .3 + .7 * smoothstep( 0., .6, dep );
+  float a1 = ( .062 + .07 * E_WAVES ) * ( .45 + .55 * ruf ) * near * flatten, a2 = ( .05 + .05 * E_WAVES + .13 * E_WAVES * E_WAVES ) * ruf * flatten, a3 = ( .03 + .11 * E_WAVES ) * ( .6 + .4 * ruf ) * smoothstep( 0., 2.5, dep );
   vec2 p3 = M3 * p; vec4 w2 = texture2D( uRipple, M2 * p * ${f1(1 / LAYERS[1][0])} + uFlow[ 1 ].xy, .8 + .5 * E_WAVES ), w3 = texture2D( uRipple, p3 * ${f1(1 / LAYERS[2][0])} + uFlow[ 2 ].xy, .3 );
   vec2 sl = vA.xy + ( ( w2.xy - .5 ) * M2 * a2 + ( w3.xy - .5 ) * M3 * a3 ) * 6.67;
-  if ( near > 0. ) sl += ( texture2D( uRipple, M1 * p * ${f1(1 / LAYERS[0][0])} + uFlow[ 0 ].xy ).xy - .5 ) * M1 * a1 * 6.67;
+  // the smallest ripples, in two sizes that run across each other: without them the water looks like glass
+  if ( near > 0. ) { vec2 q1 = M1 * p * ${f1(1 / LAYERS[0][0])}; sl += ( texture2D( uRipple, q1 + uFlow[ 0 ].xy ).xy - .5 ) * M1 * a1 * 6.67;
+    if ( dist < 30. ) sl += ( texture2D( uRipple, ( M2 * p ) * .83 - uFlow[ 0 ].yx * 1.7 ).xy - .5 ) * M2 * a1 * 4.4 * ( 1. - smoothstep( 12., 30., dist ) ); }
   if ( E_RAIN > .02 && dist < 26. ) sl += smoothstep( 26., 8., dist ) * .6 * ( dropRings( p * 2.3, 1.3 ) + dropRings( p * 3.7 + 4.7, 1.6 ) );
   if ( dist < 30. ) sl += stir( E_YOU, .2, p, level ) + stir( E_DOG, .26, p, level );
   if ( off < 3. && dist < 18. ) { vec2 g = hull / vec2( .85, 8.7 ); g = normalize( vec2( g.x * uBoat.z + g.y * uBoat.w, g.y * uBoat.z - g.x * uBoat.w ) + 1e-4 ); sl += g * cos( off * 7. - mod( E_TIME * 3., 6.2831853 ) ) * exp( -max( off, 0. ) * 1.7 ) * ( .025 + .08 * E_WAVES ) * smoothstep( 18., 8., dist ); }
   // what the eye cannot see any more as single ripples makes the surface rough
-  float rough = sqrt( .0003 + a1 * a1 * .06 + a2 * a2 * smoothstep( 25., 130., dist ) + a3 * a3 * smoothstep( 140., 480., dist ) ) + E_RAIN * .03 + .07 * ( 1. - smoothstep( .05, .6, dep ) );
+  float rough = sqrt( .0004 + a1 * a1 * .12 + a2 * a2 * smoothstep( 25., 130., dist ) + a3 * a3 * smoothstep( 140., 480., dist ) ) + E_RAIN * .03 + .07 * ( 1. - smoothstep( .05, .6, dep ) );
   vec3 n = normalize( vec3( -sl.x, 1., -sl.y ) );
 
   /* ---- mirror image and Fresnel ---- */
@@ -200,12 +202,12 @@ void main() {
     vec3 sky = textureLod( uMirror, mu, min( rough * 26., 3.5 ) ).rgb;
   #else
     r = normalize( r ); vec3 sky = envSky( r );
-    { float t = ( -485. - p.y ) / min( r.z, -.02 ); vec2 q = vec2( p.x + r.x * t, r.y * t ); float top = texture2D( uCoast, vec2( ( q.x - ( ${X0}. ) ) / ${X1 - X0}., .5 ) ).a; sky = mix( sky, envAir( uRock, vec3( q.x, q.y, -485. ) ), ( 1. - smoothstep( top * .9, top + 6., q.y ) ) * step( .5, top ) * step( r.z, -.02 ) ); }
+    { float t = ( -485. - p.y ) / min( r.z, -.02 ); vec2 q = vec2( p.x + r.x * t, max( r.y, .8 * v.y ) * t ); float top = texture2D( uCoast, vec2( ( q.x - ( ${X0}. ) ) / ${X1 - X0}., .5 ) ).a; sky = mix( sky, envAir( uRock, vec3( q.x, q.y, -485. ) ), .85 * ( 1. - smoothstep( top * .6, top * 1.1 + 6., q.y ) ) * step( .5, top ) * step( r.z, -.02 ) * smoothstep( -484., -420., p.y ) ); }      // not for the sea behind the rock
   #endif
   if ( dist < 30. && min( E_YOU.y, E_DOG.y ) < 1. ) { float f = figure( E_YOU, .26, 1.8, p, r ) * step( E_YOU.y, 1. ), g = figure( E_DOG, .24, .68, p, r ) * step( E_DOG.y, 1. ); sky *= 1. - .75 * max( f, g ); }
 
   /* ---- inside the water: red goes first, the ground shows through at the edge ---- */
-  float way = max( dep, 0. ) * ( 1. + .45 / max( v.y, .3 ) ) * ( 1. + 1.2 * E_STORM ); vec3 through = exp( -vec3( .95, .21, .155 ) * way );
+  float way = max( dep, 0. ) * ( 1. + .45 / max( v.y, .3 ) ) * ( 1. + 1.2 * E_STORM ); vec3 through = exp( -vec3( .46, .125, .12 ) * way );
   float weed = smoothstep( .5, .62, vC.w + .1 * ( w2.b - .5 ) ) * smoothstep( 1.5, 3., dep ); vec3 bed = mix( uBed, uWeed, weed );
   float keep = through.r * ( 1. - smoothstep( .75, 1.2, dep ) );
   vec3 body = uDeep * ( .82 + .36 * vC.w ) * ( 1. - through ) + bed * ( through - keep );
@@ -230,7 +232,7 @@ void main() {
     film = exp( -since * 1.1 ) * smoothstep( 1.02, .94, q ) * ( 1. - 2. * cliff );
   }
   float rise = smoothstep( -.5, .7, cos( vB.w ) ), line = max( .06 + .16 * E_WAVES + .05 * rise, px * 2.2 );      // rise: 1 while the water runs up
-  float cov = max( ( 1. - smoothstep( line * .35, line, out_ ) ) * ( .74 + .26 * rise ), ( 1. - smoothstep( 0., 1.6 + 3. * E_WAVES + px, out_ ) ) * ( .30 + .42 * rise ) ), wetIn = smoothstep( 0., max( .05, px * .5 ), out_ );      // wetIn: 1 in the water, 0 on the sand
+  float cov = max( ( 1. - smoothstep( line * .35, line, out_ ) ) * ( .74 + .26 * rise ), ( 1. - smoothstep( 0., 1.6 + 3. * E_WAVES + px, out_ ) ) * ( .30 + .42 * rise ) ), wetIn = smoothstep( 0., max( .24, px * .5 ), out_ );      // wetIn: 1 in the water, 0 on the sand
   // breaking waves: a thin bright lip in front, behind it lace that melts away
   float age = fract( ( vB.y - 1.12 ) * .15915 ), lip = abs( fract( age + .5 ) - .5 ) * 2.513 * sqrt( max( s, 0. ) + .4 ), big = smoothstep( .25, .8, vB.z / ( .09 + .5 * E_WAVES * E_WAVES ) );
   cov = max( cov, big * ( 1. - smoothstep( 1.4 + 3.4 * E_WAVES, 3.2 + 8. * E_WAVES, s ) ) * pow( 1. - age, 2.2 ) * ( .82 + .25 * blur ) );
@@ -266,9 +268,14 @@ void main() {
   vec3 glint = uGlint * shine * vA.w * ( .15 + fr );
 
   /* ---- together. The part of the ground that is still seen comes from the blending: darker under water, because low sun hardly gets in ---- */
-  float a = 1. - ( 1. - fr ) * keep * mix( 1., .5, smoothstep( .0, .22, dep ) ), shade = 1. - .45 * ( 1. - smoothstep( 0., .7, off ) ); vec3 c = ( ( 1. - fr ) * body + fr * sky ) * shade * ( 1. + E_WAVES * .3 * clamp( vA.z / ( .13 * E_WAVES + .42 * E_WAVES * E_WAVES ), -1., 1. ) ) + glint;      // valleys between the waves are darker
+  float a = 1. - ( 1. - fr ) * keep * mix( 1., .5, smoothstep( .0, .22, dep ) ), shade = 1. - .45 * ( 1. - smoothstep( 0., .7, off ) ); 
+  // blue sky over brown sand would come out as lilac; the eye and the camera see silver there. So very thin water mirrors without much colour
+  vec3 pale = mix( vec3( dot( sky, vec3( .3, .5, .2 ) ) ), sky, .06 ) * vec3( 1., 1., .88 ); sky = mix( pale, sky, wetIn * smoothstep( .04, .5, dep ) );
+  vec3 c = ( ( 1. - fr ) * body + fr * sky ) * shade * ( 1. + E_WAVES * .3 * clamp( vA.z / ( .13 * E_WAVES + .42 * E_WAVES * E_WAVES ), -1., 1. ) ) + glint;      // valleys between the waves are darker
+  c = mix( c, vec3( dot( c, vec3( .3, .55, .15 ) ) ) * vec3( 1.03, 1., .90 ), .9 * ( 1. - smoothstep( .10, .50, dep ) ) );      // a hand's depth of water has no colour of its own yet
   // on the sand only the film: it mirrors the sky, the ground under it is darker
-  float gloss = fr * film, dark = 1. - ( 1. - gloss ) * ( 1. - .3 * film * ( 1. - E_WET ) * smoothstep( .1, .3, ground ) ); c = mix( sky * gloss, c, wetIn ); a = mix( dark, a, wetIn );
+  float gloss = fr * film, dark = 1. - ( 1. - gloss ) * ( 1. - .3 * film * ( 1. - E_WET ) * smoothstep( .1, .3, ground ) );
+  c = mix( pale * gloss * .8, c, wetIn ); a = mix( dark, a, wetIn );
   c = mix( c / max( a, .02 ), white, foam ); a = mix( a, 1., foam ) * smoothstep( -.06, 0., off );       // no water inside the boat
   gl_FragColor = vec4( c, a );
   #include <tonemapping_fragment>
@@ -304,11 +311,12 @@ function surfGeometry(world, strip) {
   const ends = new Map(), P = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], E1 = new THREE.Vector3(), E2 = new THREE.Vector3(), box = new THREE.Box3(), sky = new Float32Array(STRIP);
   const end = (x, z, nx, nz) => { const key = Math.round(x * 40) + '_' + Math.round(z * 40); let e = ends.get(key); if (!e) ends.set(key, e = { x, z, nx: 0, nz: 0, to: [] }); e.nx += nx; e.nz += nz; return e; };
   for (const top of world.children) { let alive = false; top.traverse(o => { alive = alive || o.isSkinnedMesh || o.isBone; }); if (!alive) top.traverseVisible(o => {
-    if (!o.isMesh || o.isInstancedMesh || o.material.isShaderMaterial || GROUND.includes(o)) return;
+    if (!o.isMesh || o.isInstancedMesh || o.material.isShaderMaterial && o.name !== 'vedra' || GROUND.includes(o)) return;
     const g = o.geometry, pos = g.attributes.position, idx = g.index; if (!g.boundingBox) g.computeBoundingBox(); box.copy(g.boundingBox).applyMatrix4(o.matrixWorld);
     if (box.min.y > -.15 || box.max.y < .1 || Math.hypot((box.min.x + box.max.x) / 2 - BOAT[0], (box.min.z + box.max.z) / 2 - BOAT[1]) < 4) return;
     const at = (i, v) => v.fromBufferAttribute(pos, idx ? idx.getX(i) : i).applyMatrix4(o.matrixWorld);
     if (box.max.z < -380) for (let i = 0; i < pos.count; i++) { P[0].fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld); const k = Math.floor((P[0].x - X0) / (X1 - X0) * STRIP); for (let d = -2; d < 3; d++) if (k + d >= 0 && k + d < STRIP) sky[k + d] = Math.max(sky[k + d], P[0].y - Math.abs(d) * 1.2); }
+    if (o.name === 'vedra') return;      // its foam is in its own shader
     for (let i = 0, n = idx ? idx.count : pos.count; i < n; i += 3) {
       for (let j = 0; j < 3; j++) at(i + j, P[j]); const a = P[0].y > 0, b = P[1].y > 0, c = P[2].y > 0; if (a === b && b === c) continue;
       E1.subVectors(P[1], P[0]); E2.subVectors(P[2], P[0]); E1.cross(E2); const l = Math.hypot(E1.x, E1.z); if (l < 1e-6) continue; const nx = E1.x / l, nz = E1.z / l, hit = [];
@@ -417,11 +425,11 @@ export function buildSea({ renderer, world, camera }) {
     const night = ENV.night, sunK = ENV.sunVis * (1 - step01(.2, .5, night)), moonK = ENV.moon * step01(.5, .8, night), flash = 1 + ENV.flash * 2;
     U.uLightDir.value.fromArray(night > .5 ? ENV.moonDir : ENV.sunDir); U.uNet.value = 2.6 * sunK + .5 * (1 - night) + .9 * moonK;
     sky.copy(LIGHT.hemi.color).multiplyScalar(LIGHT.hemi.intensity); sun.copy(LIGHT.sun.color).multiplyScalar(LIGHT.sun.intensity);
-    if (moonK > 0) U.uGlint.value.setRGB(.62, .74, 1).multiplyScalar(moonK * 1.6); else U.uGlint.value.setRGB(1, .60, .27).lerp(C.copy(LIGHT.sun.color), .45).multiplyScalar(sunK * 5.5 * (1 - .6 * ENV.rain));
+    if (moonK > 0) U.uGlint.value.setRGB(.62, .74, 1).multiplyScalar(moonK * 1.6); else U.uGlint.value.setRGB(1, .66, .36).lerp(C.copy(LIGHT.sun.color), .5 + .5 * step01(.1, .5, ENV.sunDir[1])).multiplyScalar(sunK * 5.5 * (1 - .6 * ENV.rain));
     // light that goes into the water, a little less coloured than the sky itself
     all.copy(sky).multiplyScalar(.9).add(C.copy(sun).multiplyScalar(.22)).multiplyScalar(1 / Math.PI); const l = (all.r + all.g + all.b) / 3; all.lerp(C.setRGB(l, l, l), .45).multiplyScalar(flash);
     const high = step01(.15, .6, ENV.sunDir[1]) * sunK;      // a high sun shines deep into the water: turquoise over the sand
-    lit(U.uDeep, .007, .112 + .075 * high, .205 + .055 * high); lit(U.uBed, .40 + .08 * high, .36 + .10 * high, .27 + .09 * high); lit(U.uWeed, .012, .05, .045); lit(U.uSoup, .016, .21 + .06 * high, .19 + .05 * high); lit(U.uRock, .62, .47, .40);
+    lit(U.uDeep, .006, .050 + .012 * high, .098 + .016 * high); lit(U.uBed, .46 + .1 * high, .41 + .1 * high, .33 + .09 * high); lit(U.uWeed, .014, .036, .032); lit(U.uSoup, .012, .105 + .035 * high, .105 + .03 * high); lit(U.uRock, .50, .47, .42);
     C.copy(sky).multiplyScalar(.85).add(sun.multiplyScalar(.42)).multiplyScalar(.82 / Math.PI * flash); const w = (C.r + C.g + C.b) / 3; waves.uFoamCol.value.copy(C).lerp(sun.setRGB(w, w, w), .15 + .4 * ENV.wet);      // under grey clouds foam is white, not blue
   });
 

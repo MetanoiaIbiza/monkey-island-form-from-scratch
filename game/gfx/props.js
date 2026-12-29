@@ -5,6 +5,7 @@
 //   shade    works out once how much sky and lamp light reaches every corner: depth for free
 import * as THREE from '../lib/three.js';
 import { H, TIDE, noise2, seeded, sstep, lerp } from './terrain.js';
+import { STONE } from './scans.js';
 import { ENV, GFX, SEA, envUniforms, every, noiseTex, GLSL_SEE, SEE } from './core.js';
 
 const { sin, cos, abs, min, max, floor, PI, sqrt, hypot, sign } = Math, TAU = PI * 2, clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x;
@@ -59,7 +60,8 @@ function makeSkins() {
   each((x, y, i) => { const cx = x >> 5, cy = y >> 5, o = (cx + cy) & 1, u = ((o ? y : x) & 31) / 32, v = ((o ? x : y) & 31) / 32, c = sin(u * PI), b = sin(v * PI), t = T[(o ? cy : cx + 60) & M];
     h[i] = (.35 + .65 * b) * (sqrt(c) * 7 + cos(u * TAU * 4) * .7); l[i] = (.72 + .4 * t) * (.22 + .8 * sqrt(c) * (.35 + .65 * b)) - .07 * cos(u * TAU * 4); a[i] = t; });
   store('weave', .22);
-  // pitted limestone
+  // limestone: a small picture of a scan. If it did not arrive: pitted stone made of noise
+  if (STONE.light) { each((x, y, i) => { h[i] = STONE.high[i] * 42 + nz(3, x, y) * .5; l[i] = min(1.5, .92 * STONE.light[i] ** .75); a[i] = nz(0, x, y) * .5 + nz(2, x, y) * .5; }); } else
   each((x, y, i) => { const s = nz(0, x, y), f = nz(2, x, y), p = sstep(.7, .86, nz(1, x * 2, y * 2)) * sstep(.42, .6, nz(0, x + 99, y + 31)); h[i] = s * 13 + f * 2.8 - p * 5;
     l[i] = .78 + .32 * s + .16 * (f - .5) - p * .3; a[i] = s * .5 + f * .5; });
   store('stone', .2);
@@ -69,7 +71,8 @@ function makeSkins() {
   each((x, y, i) => { const s = nz(0, x, y), b = nz(1, x, y); h[i] = b * 5 + s * 3; l[i] = .8 + .26 * s + .08 * (nz(2, x, y) - .5); a[i] = s * .7 + nz(2, x, y) * .3; }); store('metal', .13);
   // stone cut with the pick: slanting strokes in rows, a joint between the rows
   each((x, y, i) => { const b = y >> 6, v = y & 63, s = nz(0, x, y), g = ((x * 14 / W + (b & 1 ? 1 : -1) * v / 64 * 1.6 + (s - .5) * 1.1) % 1 + 1) % 1, e = min(v, 63 - v), j = 1 - sstep(.4, 3, e),
-      c = abs(g - .5) * 2; h[i] = c * 3.4 + s * 8 + nz(2, x, y) * 1.5 - j * 5; l[i] = .72 + .13 * c + .26 * s + .13 * (nz(2, x, y) - .5) - j * .26; a[i] = s; });
+      c = abs(g - .5) * 2; h[i] = c * 3.4 + s * 8 + nz(2, x, y) * 1.5 - j * 5; l[i] = .72 + .13 * c + .26 * s + .13 * (nz(2, x, y) - .5) - j * .26; a[i] = s;
+    if (STONE.light) { h[i] = c * 1.9 + STONE.high[i] * 30 - j * 4; l[i] = min(1.4, .95 * STONE.light[i] ** .6) * (.94 + .08 * c - j * .22); } });
   store('cut', .22);
   // whitewash laid on by hand: soft hollows, strokes of a broad brush in two directions, a few hairline cracks. It comes off in islands
   { const cr = new Float32Array(S); for (let k = 0; k < 9; k++) { let x = R() * W, y = R() * W, d = R() * TAU; const N = 34 + R() * 60; for (let n = 0; n < N; n++) { d += (R() - .5) * (R() < .12 ? 2.4 : .3); x += cos(d); y += sin(d) + .2; const w = .25 + .75 * sin(n / N * PI);
@@ -97,7 +100,14 @@ function makeSkins() {
       const X = cx + x | 0, Y = cy + y | 0; if (X < 1 || Y < 1 || X > 254 || Y > 254) continue; const i = (Y << 8) | X, z = up + (1 - d2) * 5; if (z < h[i]) continue; h[i] = z; a[i] = 1;
       l[i] = tone * (.8 + .3 * u + .15 * (1 - d2)) - (abs(v) < .1 ? .16 : 0); } } store('petal', .16);
 
-  const t = new THREE.DataArrayTexture(new Uint8Array(all.buffer), W, W, SKINS.length); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter;
+  const t = new THREE.DataArrayTexture(new Uint8Array(all.buffer), W, W, SKINS.length);
+  // Photographed surfaces take the place of eight calculated ones as soon as their picture is here (upper half: relief and light, lower half: where paint chips off first, or the outline of a twig). Without it the calculated ones stay
+  const scans = ['plank', 'bark', 'stone', 'cloth', 'straw', 'metal', 'lime', 'sprig'], photo = new Image();
+  photo.onload = () => {
+    const c = document.createElement('canvas'); c.width = W * scans.length; c.height = W * 2; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(photo, 0, 0); let p; try { p = g.getImageData(0, 0, c.width, c.height).data; } catch (e) { return; }
+    const d = t.image.data; scans.forEach((n, k) => { let o = SKIN[n] * S * 4; for (let y = 0; y < W; y++) for (let x = 0; x < W; x++, o += 4) { const i = (y * c.width + k * W + x) * 4; d[o] = p[i]; d[o + 1] = p[i + 1]; d[o + 2] = p[i + 2]; d[o + 3] = p[i + W * c.width * 4]; } }); t.needsUpdate = true;
+  };
+  photo.src = 'assets/gx_props_skins.webp'; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter;
   t.minFilter = THREE.LinearMipmapLinearFilter;
   t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
@@ -132,7 +142,16 @@ uniform highp sampler2DArray uSkin; uniform vec3 uLamp; varying vec3 vSkin; vary
 const F_COLOUR = `
   vec4 surf_ = clamp( vSurf, 0., 1. ); vec2 wear_ = clamp( vWear, 0., 1. );      // on an edge thinner than a pixel the graphics chip works these out far beyond their corners (-200 instead of 0..1): that gave blue and white patches in the mirror of the sea
   float ly_ = floor( vSkin.z + .5 ), lum_, out_ = step( ${OUTLINED - .5}, ly_ ), soak_ = smoothstep( .3, .75, surf_.x ) * ( .72 + .22 * smoothstep( .84, .94, surf_.y ) ); vec4 sk_ = texture( uSkin, vec3( vSkin.xy, ly_ ) );
-  diffuseColor.rgb *= clamp( vTint, 0., 1. ); lum_ = sk_.b * 2.;
+  vec3 tint_ = clamp( vTint, 0., 1. ); lum_ = sk_.b * 2.;
+  // years of sun and salt: colours bleach in patches, dust and rain leave broad stains, and dirt gathers where little sky gets in
+  #if defined( USE_FOG ) && ! defined( PROPS_GLASS )
+    vec2 at_ = vec2( vWpos.x * .83 + vWpos.z * .67, vWpos.y ); float big_ = texture2D( uNoise, at_ * vec2( .11, .13 ) + vWpos.z * .021 ).r, run_ = texture2D( uNoise, vec2( at_.x * .9, at_.y * .055 + .3 ) ).r, fine_ = texture2D( uNoise, at_ * 1.7 ).r;
+    float grey_ = dot( tint_, vec3( .3, .55, .15 ) ), wall_ = 1. - step( .5, abs( ly_ - ${SKIN.lime}. ) ), old_ = smoothstep( .35, .7, big_ * .6 + fine_ * .4 );
+    tint_ = mix( tint_, vec3( grey_ ) * vec3( 1.06, 1., .93 ), ( .1 + .22 * old_ ) * ( 1. - wall_ ) );
+    float dirt_ = ( .5 * smoothstep( .42, .72, run_ ) * smoothstep( .3, .62, big_ ) + .75 * smoothstep( .85, .35, surf_.x + ( fine_ - .5 ) * .5 ) ) * mix( .55, 1., wall_ );
+    tint_ *= mix( vec3( 1. ), mix( vec3( .74, .69, .62 ), vec3( .77, .71, .61 ), wall_ ), dirt_ * .62 ) * ( .95 + .1 * big_ );
+  #endif
+  diffuseColor.rgb *= tint_;
   float bare_ = wear_.y > .004 ? smoothstep( -.07, .07, sk_.a - 1. + wear_.y ) : 0.; diffuseColor.rgb = mix( diffuseColor.rgb, abs( ly_ - ${SKIN.lime}. ) < .5 ? vec3( .60, .45, .29 ) : vec3( .30, .215, .145 ), bare_ );   // paint has come off
   diffuseColor.rgb *= lum_ * vec3( 1.16 - .16 * lum_, 1., .78 + .22 * lum_ );                                                                                          // dark places warm, light places a little cooler
   #ifdef PROPS_THIN
@@ -163,7 +182,7 @@ function skinned(kind = '', extra = {}, own = U) {
     Object.assign(s.uniforms, own); const put = (src, chunk, add) => src.replace(`#include <${chunk}>`, `#include <${chunk}>${add}`);
     s.vertexShader = put(put(s.vertexShader, 'common', V_HEAD), 'begin_vertex', V_BODY);
     let f = put(put(s.fragmentShader, 'common', F_HEAD), 'color_fragment', F_COLOUR);
-    f = put(f, 'alphatest_fragment', F_OPEN); f = put(f, 'roughnessmap_fragment', '\n  roughnessFactor = clamp( mix( surf_.y, .85, bare_ ) + ( .5 - sk_.b ) * .3, .04, 1. );');
+    f = put(f, 'alphatest_fragment', F_OPEN); f = put(f, 'roughnessmap_fragment', '\n  roughnessFactor = clamp( mix( surf_.y, .9, bare_ ) + ( .5 - sk_.b ) * .45, .04, 1. );');
     f = put(f, 'metalnessmap_fragment', '\n  metalnessFactor = surf_.z * ( 1. - bare_ );');
     f = put(put(f, 'normal_fragment_maps', F_NORMAL), 'aomap_fragment', F_SHADE);
     // clear glass is seen by its edges, coloured glass holds back more of what is behind it
@@ -180,6 +199,8 @@ function skinned(kind = '', extra = {}, own = U) {
 /* ================= shapes ================= */
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), C3 = new THREE.Color(), tones = {};
 // colours are written the way they look on the screen; the root of the linear value goes into the corners of the triangles
+// stone: the tints were chosen for the evening sun, in daylight limestone is nearly grey. Bright colours (a starfish wears the skin of stone too) stay as they are
+const greyed = {}, stony = hex => greyed[hex] || (greyed[hex] = (c => { const [r, g, b] = c.map(v => v * v), m = .3 * r + .59 * g + .11 * b, k = Math.max(r, g, b) - Math.min(r, g, b) > .8 * Math.max(r, g, b) ? 1 : .42; return [r, g, b].map(v => sqrt((m + (v - m) * k) * (k < 1 ? .92 : 1))); })(tone(hex)));
 const tone = hex => tones[hex] || (tones[hex] = C3.set(hex) && [sqrt(C3.r), sqrt(C3.g), sqrt(C3.b)]);
 const PEN = { skin: 'plain', tint: '#ffffff', rough: .85, metal: 0, wear: 0, glow: 0, sway: 0, phase: 0, su: 1.6, sv: 1.6, vary: .12, l: 1 };
 const CORE = 0, FINE = 1, SHADE = 2;                         // parts of a batch: always drawn | only when near | simple shape that throws the shadow
@@ -196,7 +217,7 @@ class Batch {
   // the pen: colour, skin and so on of everything that follows
   use(...o) { const p = Object.assign(this.pen, PEN, ...o); this.look(p); return this; }
   also(o) { this.look(Object.assign(this.pen, o)); return this; }
-  look(p) { this.t = tone(p.tint); this.k = SKIN[p.skin] << 24; this.w1 = 255 | p.rough * 255 << 8 | p.metal * 255 << 16; this.w2 = p.phase * 255 << 8 | p.glow * 255 << 16 | p.wear * 255 << 24;
+  look(p) { this.t = p.skin === 'stone' || p.skin === 'cut' ? stony(p.tint) : tone(p.tint); this.k = SKIN[p.skin] << 24; this.w1 = 255 | p.rough * 255 << 8 | p.metal * 255 << 16; this.w2 = p.phase * 255 << 8 | p.glow * 255 << 16 | p.wear * 255 << 24;
     this.sway = p.sway; }
   // everything that follows is placed here; back() returns
   at(x = 0, y = 0, z = 0, ry = 0, rx = 0, rz = 0, s = 1) { this.stack.push(this.m); const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ'));
@@ -310,7 +331,7 @@ class Batch {
   // The wall is a function put(x along, y up, d out) -> [x, y, z]
   face(put, c, d, o = {}) {
     const P = this.pen, l = this.lot() * (o.l || 1), mx = (c[0][0] + c[1][0] + c[2][0] + c[3][0]) / 4, my = (c[0][1] + c[1][1] + c[2][1] + c[3][1]) / 4, off = R() * 3, out = [], inn = [], q = V3(),
-      g = V3(), h = V3(), t0 = (R() - .5) * .3, t1 = (R() - .5) * .3, soft = o.soft ?? .045, edge = o.edge ?? .5;
+      g = V3(), h = V3(), t0 = (R() - .5) * .3, t1 = (R() - .5) * .3, soft = o.soft ?? .045, edge = o.edge ?? .68;
     const add = (x, y, z, tx, ty, li) => { const a = put(x, y, 0), b = put(x + .02, y, 0), k = put(x, y + .02, 0), p = put(x, y, z); g.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
       h.set(k[0] - a[0], k[1] - a[1], k[2] - a[2]).normalize(); q.copy(g).cross(h).normalize().addScaledVector(g, tx).addScaledVector(h, ty);
       return this.v(p[0], p[1], p[2], q.x, q.y, q.z, x * P.su + off, y * P.sv + off, l * li); };
@@ -1568,7 +1589,7 @@ function makeLantern(M, lit) { R = seeded(95); const root = new THREE.Group(), b
 // rosemary in full bloom: a woody foot, long shoots full of needles, violet blossoms along their upper half
 function makeRosemary(M) {
   R = seeded(97);
-  const root = new THREE.Group(), b = new Batch(900), t = new Batch(1800), GREEN = ['#a7bd8a', '#8dab78', '#bacb98', '#7f9c70'], BLOOM = ['#c79af2', '#b07ee6', '#dcb8fa', '#a06ad8'], s = V3(),
+  const root = new THREE.Group(), b = new Batch(900), t = new Batch(1800), GREEN = ['#97a384', '#848f72', '#a8ae90', '#747f66'], BLOOM = ['#a79cc9', '#9489ba', '#bdb4d8', '#8a7fb0'], s = V3(),
     d = V3(), n = V3(), f = V3();
   for (let i = 0; i < 9; i++) { const a = i * 2.4, q = .2 + R() * .3;
     b.use(BARK, { tint: '#94795c' }).tube([[cos(a) * .05, -.05, sin(a) * .05], [cos(a) * q * .5, .16 + R() * .08, sin(a) * q * .5], [cos(a) * q, .4 + R() * .2, sin(a) * q]], u => .028 - .018 * u,
@@ -1579,7 +1600,7 @@ function makeRosemary(M) {
     d.set(cos(a) * sin(lean), cos(lean), sin(a) * sin(lean)); s.set(-sin(a + jit(.5)), jit(.2), cos(a + jit(.5))).normalize(); n.set(cos(a) * .8, .55, sin(a) * .8).normalize();
     t.use({ skin: 'sprig', tint: pick(GREEN), rough: .8, sway: .16, phase: R(), vary: .18, su: 1, sv: 1 }).card([x - s.x * w / 2, y - s.y * w / 2, z - s.z * w / 2], [s.x * w, s.y * w, s.z * w],
       [d.x * L, d.y * L, d.z * L], [n.x, n.y, n.z], { lo: .5, hi: 1.15 });
-    for (let k = 0; k < 3; k++) { const q = L * (.56 + .46 * R()), h = .05 + .045 * R(), c = [x + d.x * q + n.x * .03 + jit(.03), y + d.y * q + n.y * .03, z + d.z * q + n.z * .03 + jit(.03)];
+    for (let k = 0; k < 3; k++) { const q = L * (.56 + .46 * R()), h = .032 + .026 * R(), c = [x + d.x * q + n.x * .03 + jit(.03), y + d.y * q + n.y * .03, z + d.z * q + n.z * .03 + jit(.03)];
       f.copy(n).cross(s).normalize();
       t.use({ skin: 'petal', tint: pick(BLOOM), rough: .7, sway: .16, phase: R(), vary: .14, su: 1, sv: 1 }).card([c[0] - (s.x + f.x) * h / 2, c[1] - (s.y + f.y) * h / 2, c[2] - (s.z + f.z) * h / 2],
         [s.x * h, s.y * h, s.z * h], [f.x * h, f.y * h, f.z * h], [n.x, n.y, n.z], { lo: .9, hi: 1.1 });
@@ -1598,7 +1619,7 @@ function makePool(M) {
   const outer = a => shore(a) + lerp(2.1 + .5 * sin(a * 3 + 1) + .32 * sin(a * 5), .5, near(a)) + .16 * sin(a * 11),
     rim = a => lerp(.5 + .24 * cloud(cos(a) * 1.4 + 3, sin(a) * 1.4) - .3 * min(0, sin(a)), .32, near(a));
   // rings from the middle of the basin over the rim into the sea: [how far, height, lightness, colour]
-  const T = { sand: tone('#dfe6c4'), deep: tone('#9cc4a6'), algae: tone('#7a9a50'), pink: tone('#cf8f92'), dark: tone('#5a4a3a'), rock: tone('#cfb691'), pale: tone('#ecdcbc'), wet: tone('#86725a') };
+  const T = { sand: tone('#dfe6c4'), deep: tone('#9cc4a6'), algae: tone('#7a9a50'), pink: tone('#cf8f92'), dark: tone('#5a4a3a'), rock: stony('#cfb691'), pale: stony('#ecdcbc'), wet: stony('#86725a') };
   const ring = [[0, .03, 1, 'sand'], [.42, .025, 1, 'sand'], [.72, .035, .95, 'deep'], [.87, .08, .9, 'algae'], [.95, .16, .95, 'pink'], [.985, .23, .85, 'algae'], [1.005, .3, .75, 'dark'],
     [1.04, 1, .92, 'rock']], out = [[.12, 1, 1.02, 'pale'], [.36, .93, .96, 'rock'], [.62, .96, 1, 'pale'], [.82, .82, .94, 'rock'], [.91, .45, .8, 'dark'], [.98, .08, .62, 'dark'],
     [1.08, -.9, .6, 'wet']];

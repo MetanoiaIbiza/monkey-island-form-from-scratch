@@ -35,7 +35,7 @@ function finish(P, mats, b, t, o = {}) {
 }
 
 /* ================= whitewash ================= */
-const CHALK = { skin: 'lime', tint: '#f7f0e1', rough: .94, su: .3, sv: .3, vary: 0, wear: .2 }, FRESH = tone('#f8f1e3'), EARTH = tone('#c8a578'), RUNS = tone('#bfb3a0');
+const CHALK = { skin: 'lime', tint: '#f7f0e1', rough: .94, su: .3, sv: .3, vary: 0, wear: .2 }, FRESH = tone('#f8f1e3'), EARTH = tone('#b39c80'), RUNS = tone('#b5ada1');
 const blend = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 // colour and wear of a spot on a wall: earth splashed up at the foot, grey runs below the edges. up: height above the ground, down: way to the next edge above
 function chalk(b, x, y, z, up, down) {
@@ -145,7 +145,7 @@ function dryWall(b, P, pts, h = .8, t = .44) {
       const o = s ? s * (T + d) : lerp(T, -T, (q - h) / t), v = s > 0 ? min(q, top) : s < 0 ? min(h + t - q + h, top) : top + d; return [a[0] + ux * x - uz * (o + w), G + v, a[1] + uz * x + ux * (o + w)]; };
     const far = b.part === SHADE; b.use(LIME, { tint: far ? '#c9b18b' : '#6f5f4b', vary: 0 }); const rows = far ? [.1, h + .25, h + t + .25, F - .1] : [.0, h * .5 + .25, h + .25, h + t + .25, h * 1.5 + t + .25, F]; const m = far ? max(1, round(L / 4)) : ceil(L / 1.2);
     b.sheet(m, rows.length - 1, (u, v) => { const y = rows[round(v * (rows.length - 1))]; return put(u * L, y, far ? 0 : -.035); }, { tu: L * .7, tv: F * .7 });
-    if (!far) masonry(b, put, 0, L, .0, F, { hh: [.2, .32], ww: [.28, .62], d: .05, gap: .01, j: .03, tints: DRY, edge: .45, soft: .05 });
+    if (!far) masonry(b, put, 0, L, .0, F, { hh: [.2, .32], ww: [.28, .62], d: .05, gap: .01, j: .03, tints: DRY, edge: .78, soft: .05 });
     if (!far) P.fence(a, c, t + .05, h); }
 }
 // a low white wall along points, its top is round
@@ -168,9 +168,10 @@ function hang(t, a, c, h, sag, pen, o = {}) { const { nu = 5, nv = 4, tu = 2, tv
 // a tall dark cypress: a solid heart and many upright sprays around it
 function cypress(b, t, P, x, z, h) { const y = P.land(x, z), r = h * .105, body = v => r * sin(min(1, v * 1.02 + .04) ** .62 * PI) ** .72 * (1 - .12 * v); trunkOf(b, x, y - .3, z, y + h * .16, r * .22); P.post(x, z, .32, 3);
   const cone = (k, n, s, l) => b.use({ skin: 'straw', tint: '#4b5f31', rough: .95, vary: .06, l, su: 1, sv: .8 }).at(x, y, z).lathe(Array.from({ length: n + 1 }, (_, i) => { const v = i / n; return [max(.001, body(v) * s), h * (.07 + .93 * v)]; }), k, { round: true, wob: .05, wrap: 6 }).back();
-  cone(11, 12, .95, .86); b.part = SHADE; cone(6, 5, 1.05, 1.15); b.part = CORE; const n = round(h * 30);
-  for (let i = 0; i < n; i++) { const v = ((i + .5) / n) ** .85, a = i * 2.39996 + jit(.5), q = body(v) * (.84 + chance() * .2), Y = y + h * (.055 + .945 * v), k = a + jit(.7), ca = cos(k), sa = sin(k), s = (.2 + .16 * chance()) * (1.2 - .45 * v), L = (.42 + .3 * chance()) * (1.15 - .35 * v), out = .06 + jit(.12);
-    t.use({ skin: 'sprig', tint: pick(['#4b5f33', '#52683a', '#44572e', '#5a7040']), rough: .92, sway: .05 + .22 * v * v, phase: chance() * .2, vary: .12, su: 1, sv: 1 }); t.card([x + cos(a) * q + sa * s / 2, Y - L * .35, z + sin(a) * q - ca * s / 2], [-sa * s, jit(.05), ca * s], [cos(a) * out * L, L, sin(a) * out * L], [cos(a), .35, sin(a)], { lo: .7, hi: 1.12 }); } }
+  cone(11, 12, .93, .62); b.part = SHADE; cone(6, 5, 1.05, 1.15); b.part = CORE; const n = round(h * 78);
+  // many narrow sprays that all point up and lie close to the tree: from near by they are twigs, from far away one dense dark flame
+  for (let i = 0; i < n; i++) { const v = ((i + .5) / n) ** .85, a = i * 2.39996 + jit(.5), q = body(v) * (.86 + chance() * .16), Y = y + h * (.05 + .945 * v), k = a + jit(1.1), ca = cos(k), sa = sin(k), s = (.13 + .11 * chance()) * (1.15 - .4 * v), L = (.34 + .34 * chance()) * (1.12 - .3 * v), out = .10 + jit(.10), flip = i & 1 ? 1 : -1;
+    t.use({ skin: 'sprig', tint: pick(['#424f31', '#48573a', '#3c4a2c', '#4f5d3c', '#565c3a']), rough: .95, sway: .05 + .22 * v * v, phase: chance() * .2, vary: .1, su: 1, sv: 1 }); t.card([x + cos(a) * q + sa * s / 2 * flip, Y - L * .35, z + sin(a) * q - ca * s / 2 * flip], [-sa * s * flip, jit(.05), ca * s * flip], [cos(a) * out * L + jit(.05), L, sin(a) * out * L + jit(.05)], [cos(a), .35, sin(a)], { lo: .5, hi: 1.1 }); } }
 function trunkOf(b, x, y0, z, y1, r) { b.use(DARK, { skin: 'bark', tint: '#7b6750', su: 1, sv: .6 }).tube(crook([x, y0, z], [x, y1, z], 3, r * .2), t => r * (1.4 - .5 * t), { k: 7 }); }
 // A thick cushion of brushwood, straw and dried seaweed that hangs over the walls by e. k: thickness
 function thatch(b, x, z, w, d, y, k, e, tint, l = 1) { const A = around(w, d, .32), m = min(w, d) / 2 - .02, seed = chance() * 50, put = (s, Y, o) => { const q = A.at(s, o), n = noise2(q[0] * 1.6 + seed, q[1] * 1.6), f = noise2(q[0] * 5 + seed, q[1] * 5), c = min(1, .4 + k * .6); return [x + q[0] + q[2] * (.06 * n + .035 * f) * c, y + (Y + .035 * n + .02 * f) * c, z + q[1] + q[3] * (.06 * n + .035 * f) * c]; };

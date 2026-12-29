@@ -1,12 +1,16 @@
 # Clouds, cave, leaves and the versions for phones
 
-Pictures of the game that are calculated by scripts, and the lighter files for phones. Nothing here was drawn by hand or taken from the web.
+Pictures of the game that are calculated by scripts, and the lighter files for phones. Nothing here was drawn by hand. The ground, the clouds, the plants and the surfaces of wood and plaster start from photographs and scans of Poly Haven (CC0), listed in `game/CREDITS.txt`; everything else is calculated.
 
 | In `game/assets` | Folder | What it is | Takes |
 |---|---|---|---|
-| `gx_sky_*.webp` | `sky/` | Clouds that can be lit from any side | 1.5 minutes |
+| `gx_vedra*` | `vedra/` | The rock Es Vedrà with its colours, surface and shadows, see its own README | – |
+| `gx_ground_*.webp` | `ground/` | Scanned sand, soil, path and stone | – |
+| `gx_sky_photo_*.webp` | `sky_photo/` | Clouds of photographed skies | – |
+| `gx_flora_cards*`, `gx_flora_relief`, `gx_props_skins` (`.webp`) | `flora_photo/` | Leaves and bark; wood, plaster, thatch, cloth, metal | – |
+| `gx_sky_*.webp` of old | `sky/` | The painted clouds. The game does not use them any more | 1.5 minutes |
 | `gx_cave_*.webp` | `cave/` | Rock, net of light on the water, stone door and paving of the cave, and its light | 1.5 minutes |
-| `gx_flora_leaves.webp` | `flora/` | Leaves and bark of all plants | 15 seconds |
+| `gx_flora_leaves.webp` | `flora/` | The calculated leaves. The game does not use them any more | 15 seconds |
 | `tomeu_m`, `pepa_m`, `bruno_m`, `tower_m`, `vedra_m` (`.gltf.json`), `hero_A_24_m`, `hero_A_35_m`, `dog_2_m`, `tomeu_8_m`, `bruno_0_m`, `pepa_4_m` (`.webp`) | `phone/` | Smaller models and textures. `main.js` and `duo.js` load them on phones, except `tower_m` and `vedra_m`, see below | 5 seconds |
 | `icon_ball.webp` | `ball/` | The leather ball in the bag | 10 seconds |
 | (colours in `game/gfx/looks.js`) | `colours/` | Helper: which colour has to be written there to get a wanted one on the screen | – |
@@ -63,6 +67,14 @@ If the picture does not fit, the game leaves it out and says so in the console: 
 
 For a quick look: `cave/build.sh 24` takes 24 rays for each corner instead of 128.
 
+## From photographs: `ground/`, `sky_photo/`, `flora_photo/`
+
+These scripts have no `build.sh`: first the materials named in `game/CREDITS.txt` have to be downloaded from polyhaven.com by hand.
+
+- `ground/prep.py`: the first lines say which files it wants. Makes even what is lighter on one side, gives each material its colour and packs height and slope
+- `sky_photo/clouds.py`: takes the clouds out of an HDR photograph of the sky (needs scipy). `sky_photo/ship.py` writes the final files. The transparency has to keep all its steps, otherwise thin clouds get visible borders
+- `flora_photo/`: `run.js` with `cards.js` draws the plant models as flat pictures, `save.py` and `pack.py` join them; `skins.py` packs the surfaces
+
 ## Leaves: `flora/`
 
 One picture for all plants: pine, juniper, mastic, rosemary stems and bark. Red is brightness, green flowers and twigs, blue the light that shines through, transparency the shape. The colours of each plant stand in `game/gfx/flora.js`. `flora/tmp/leaves_look.png` shows the leaves for a check.
@@ -101,7 +113,7 @@ These files came finished out of an earlier version of this game. What they were
 - the three islanders, see `sources/hero/islanders`
 - the shape of the cats, see `sources/models`
 
-`gx_sky_tower.webp`, the small version of the towers, is not loaded any more either. The game uses `gx_sky_tower1` to `gx_sky_tower4`.
+The painted clouds (`gx_sky_fair`, `gx_sky_tower1` and so on) and `gx_flora_leaves` were taken out of `game/assets` when the photographed ones came.
 
 ## Checked
 

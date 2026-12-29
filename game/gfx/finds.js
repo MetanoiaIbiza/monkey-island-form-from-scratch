@@ -67,7 +67,7 @@ function makeKiln() {
   // what is seen between the stones
   b.use(LIME, { tint: '#5a4835', l: .5, vary: 0 }); for (const s of [-1, 1]) b.sheet(16, 1, (u, v) => { const x = s > 0 ? lerp(MO - .12, END, u) : lerp(-END, .12 - MO, u); return put(x, v ? rim(x) - .1 : -.25, -.04); });
   b.sheet(8, 1, (u, v) => { const x = lerp(-MO, MO, u); return put(x, v ? rim(x) - .1 : arch(x, .7), -.04); });
-  masonry(b, put, -END, END, -.16, 2.5, { hh: [.14, .28], ww: [.2, .58], d: .09, gap: .007, j: .034, edge: .6, tints: DRY, pen: { ...LIME, vary: .2 }, holes,
+  masonry(b, put, -END, END, -.16, 2.5, { hh: [.14, .28], ww: [.2, .58], d: .09, gap: .007, j: .034, edge: .75, tints: DRY, pen: { ...LIME, vary: .2 }, holes,
     stain: (x, y) => (.76 + .24 * sstep(0, .8, y) + (cloud(x * .8 + 7, y * .8) - .5) * .4) * (1 - .55 * exp(-((x / .6) ** 2)) * sstep(1.2, 1.7, y)) });
   // the gate: wedge stones and its two posts, then the passage through the thick wall
   const pol = (r, a) => [cos(a) * r, MH + sin(a) * r]; for (let i = 0; i < 9; i++) { const p = i / 9 * PI + .012, q = (i + 1) / 9 * PI - .012; b.use(LIME, { tint: pick(DRY), vary: .16 }).face(put, [pol(MW, p), pol(MO + jit(.03), p), pol(MO + jit(.03), q), pol(MW, q)], .12, { l: .66 + R() * .12 }); }

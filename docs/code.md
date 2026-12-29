@@ -29,6 +29,7 @@ Start it in the main folder with `node tools/serve.js` and open http://localhost
 | `parkour.js` | Jumping, climbing, swimming: everything in which the player leaves the ground |
 | `gfx/tops.js`, `straw.js` | Roofs and blocks one can stand on, and the heaps of straw one can leap into |
 | `gfx/terrain.js`, `solid.js` | The shape of the island, walls and floors. Pure maths, no drawing |
+| `gfx/vedra.js`, `scans.js` | The rock Es Vedrà, the scanned pictures of the ground |
 | `gfx/land.js`, `sea.js`, `pools.js`, `flora.js`, `cave.js`, `fx.js`, `fire.js`, `signs.js` | Ground, water, plants, cave, dust and sparks, fire, the signs of light |
 | `gfx/props.js`, `houses.js`, `village.js`, `boats.js`, `finds.js`, `cove.js` | Things and buildings |
 | `gfx/people.js`, `creatures.js`, `cats.js` | Skin and cloth, the goat and the Keeper, the cats |

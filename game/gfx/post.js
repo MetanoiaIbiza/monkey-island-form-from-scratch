@@ -1,5 +1,5 @@
 // The last step of every picture. The world is drawn with its real brightness (half float) and with its depth. A few small passes then add what gives a picture depth:
-//   soft   half size: ambient shadow in corners and under things (red), light shafts (green), nearness (blue)
+//   soft   half size: ambient shadow in corners and under things (red), light shafts (green), nearness (blue), fine shadows of the sun where things touch (alpha, high quality)
 //   lens   half size, only while something is out of focus: the picture as a lens would blur it
 //   join   puts these on the picture and joins it with the pictures before. Every frame is drawn shifted by a part of a point, so after some frames each point is the average of many
 //          places inside it: grass, leaves and edges become smooth and do not sparkle in motion
@@ -47,23 +47,37 @@ void main() {
   vCover = 1. - open / 32.; vUv = uv; gl_Position = vec4( position.xy, 0., 1. );
 }`;
 const SOFT_F = HEAD + `
-uniform mat3 uTurn; uniform vec4 uSun; uniform vec3 uSunV; uniform float uPhase; uniform int uCorners, uRays; varying float vCover;
+uniform mat3 uTurn; uniform vec4 uSun; uniform vec3 uSunV; uniform float uPhase; uniform int uCorners, uRays, uTouch; varying float vCover;
 void main() {
   vec2 uv = ( floor( gl_FragCoord.xy ) * 2. + .5 ) * uPx; float d = metres( uv ); vec3 p = place( uv, d );
   // 16 different patterns in a square of 4 x 4 points, and other ones in every frame. The next pass takes the average, so the pattern itself is not seen
   ivec2 q = ivec2( gl_FragCoord.xy ) & 3; float turn = fract( float( ( ( q.x + q.y ) & 3 ) * 4 + q.x ) * .0625 + uPhase ), jit = ( float( ( q.y - q.x ) & 3 ) + .5 ) * .25;
-  float shade = 1., near = 1. - smoothstep( 35., 90., d );
+  float shade = 1., near = 1. - smoothstep( 35., 90., d ), touch = 1.;
+  vec3 n = vec3( 0. );
   if ( near > 0. && uCorners > 0 ) {
     vec3 r = place( uv + vec2( uPx.x, 0. ), metres( uv + vec2( uPx.x, 0. ) ) ) - p, l = p - place( uv - vec2( uPx.x, 0. ), metres( uv - vec2( uPx.x, 0. ) ) );
     vec3 t = place( uv + vec2( 0., uPx.y ), metres( uv + vec2( 0., uPx.y ) ) ) - p, b = p - place( uv - vec2( 0., uPx.y ), metres( uv - vec2( 0., uPx.y ) ) );
-    vec3 n = normalize( cross( abs( r.z ) < abs( l.z ) ? r : l, abs( t.z ) < abs( b.z ) ? t : b ) );
-    float R = clamp( d * .17, .5, 5. ), sum = 0.; vec2 k = R * .5 / ( uLens.xy * d ), dir = vec2( cos( turn * 6.2831853 ), sin( turn * 6.2831853 ) );
+    n = normalize( cross( abs( r.z ) < abs( l.z ) ? r : l, abs( t.z ) < abs( b.z ) ? t : b ) );
+    float wide = clamp( d * .17, .5, 5. ), sum = 0.; vec2 dir = vec2( cos( turn * 6.2831853 ), sin( turn * 6.2831853 ) );
     for ( int i = 0; i < uCorners; i ++ ) {
+      float R = i % 2 == 0 ? wide : wide * .28; vec2 k = R * .5 / ( uLens.xy * d );      // two sizes take turns: a wide one for walls and trees, a narrow one for cracks, stones and feet
       vec2 s = ( floor( ( uv + dir * k * ( float( i ) + jit ) / float( uCorners ) ) / uPx ) + .5 ) * uPx; vec3 v = place( s, metres( s ) ) - p; float l2 = dot( v, v );
       sum += max( dot( v, n ) * inversesqrt( l2 + 1e-6 ) - .1 - d * .002, 0. ) * max( 1. - l2 / ( R * R ), 0. );
       dir = mat2( -.73737, .67549, -.67549, -.73737 ) * dir;
     }
     shade = clamp( 1. - sum / float( uCorners ) * 5.5, .04, 1. ); shade = mix( 1., shade, near * envThrough( uEye + uTurn * p ) );
+  }
+  // fine shadows: a short way from the point to the sun through the depth of the picture. Whatever stands in it throws a shadow that is too small for the shadow map: blades, pebbles, soles, planks
+  float up = near > 0. && uCorners > 0 ? dot( n, uSunV ) : 0.;
+  if ( uTouch > 0 && d < 45. && up > .06 ) {
+    float len = clamp( d * .055, .14, 1.4 ), off = .006 + d * .0025;
+    for ( int i = 0; i < uTouch; i ++ ) {
+      float k = ( float( i ) + jit ) / float( uTouch ); vec3 q = p + uSunV * len * k * k; vec2 s = ( q.xy / ( - q.z * uLens.xy ) - uLens.zw + 1. ) * .5; if ( s.x < 0. || s.y < 0. || s.x > 1. || s.y > 1. ) break;
+      vec3 v = place( s, metres( s ) ); float deep = v.z - q.z; v -= p;
+      if ( deep > off && deep < .08 + len * .35 && dot( v, n ) > off * 1.5 ) {      // it has to stand out of the surface: else flat ground would shade itself in low light
+        touch = min( touch, k * k ); break; }
+    }
+    touch = mix( 1., touch, smoothstep( .06, .25, up ) * ( 1. - smoothstep( 25., 45., d ) ) );
   }
   float ray = 0.;
   if ( uSun.z > .001 && uRays > 0 ) {
@@ -76,7 +90,7 @@ void main() {
     float away = smoothstep( 150., 1500., d ), lit = 2. * ray / float( uRays * uRays ), power = ( vCover + ( 1. - vCover ) * st * smoothstep( .3, .8, E_COVER ) * .5 ) * ( .35 * c * c + .65 * pow( c, 9. ) ) * uSun.z;
     ray = power * ( lit * ( .4 + st ) * mix( 1. - exp( -d * .04 ), .45, away ) - ( 1. - lit ) * .4 * away );
   }
-  gl_FragColor = vec4( shade, ray, 1. / d, 1. );
+  gl_FragColor = vec4( shade, ray, 1. / d, touch );
 }`;
 // bright places. Every read counts less the brighter it is, so a single glittering point does not flicker over the whole picture. alpha: how bright the picture is here
 const GLOW_F = HEAD + `
@@ -129,8 +143,8 @@ void main() {
   if ( uCorners > 0 ) {
     // ambient shadow and shafts from the half-size picture. Reads that belong to a thing at another distance hardly count, so nothing leaks over edges
     vec2 h = floor( gl_FragCoord.xy * .5 + .25 ) * uHalf; vec4 s0 = texture2D( tSoft, h - uHalf ), s1 = texture2D( tSoft, h + uHalf * vec2( 1., -1. ) ), s2 = texture2D( tSoft, h + uHalf * vec2( -1., 1. ) ), s3 = texture2D( tSoft, h + uHalf );
-    vec4 k = vec4( s0.b, s1.b, s2.b, s3.b ) * d - 1.; k = 1. / ( .0015 + k * k ); vec2 s = ( s0.rg * k.x + s1.rg * k.y + s2.rg * k.z + s3.rg * k.w ) / dot( k, vec4( 1. ) ); s.y *= uMix.y;
-    mul = ( 1. - ( 1. - .85 * min( own, 1. ) ) * ( 1. - s.x ) * uMix.x * vec3( 1., .97, .88 ) ) * ( 1. + min( s.y, 0. ) ); add = uRay * max( s.y, 0. );
+    vec4 k = vec4( s0.b, s1.b, s2.b, s3.b ) * d - 1.; k = 1. / ( .0015 + k * k ); vec3 s = ( s0.rga * k.x + s1.rga * k.y + s2.rga * k.z + s3.rga * k.w ) / dot( k, vec4( 1. ) ); s.y *= uMix.y;
+    mul = ( 1. - ( 1. - .85 * min( own, 1. ) ) * ( 1. - s.x ) * uMix.x * vec3( 1., .985, .95 ) ) * ( 1. - .6 * clamp( 4. - 4. * own, 0., 1. ) * own * ( 1. - s.z ) ) * ( 1. + min( s.y, 0. ) ); add = uRay * max( s.y, 0. );
   }
   bool lens = E_BLUR > .005; vec3 blur = lens ? texture2D( tLens, vUv ).rgb : vec3( 0. );
   // this point and its neighbours tell which colours are possible here. The brightness is pressed together to 0 .. 1, so that a very bright point does not win over all others
@@ -219,7 +233,7 @@ export function speedControl(last, change) {
 
 export function buildPost({ renderer }) {
   const v2 = () => ({ value: new THREE.Vector2() }), v3 = () => ({ value: new THREE.Vector3() }), v4 = () => ({ value: new THREE.Vector4() }), tex = () => ({ value: null });
-  const U = { tPlain: tex(), tScene: tex(), tDepth: tex(), tSoft: tex(), tGlow: tex(), tWide: tex(), tLens: tex(), tNow: tex(), tPast: tex(), uPx: v2(), uHalf: v2(), uZ: v2(), uLens: v4(), uEye: v3(), uTurn: { value: new THREE.Matrix3() }, uSun: v4(), uSunV: v3(), uRay: v3(), uGrain: { value: new THREE.Vector4(0, 0, .02, 1) }, uMix: { value: new THREE.Vector4(1, 1.2, .7, .45) }, uCorners: { value: 8 }, uRays: { value: 10 }, uAround: { value: 9 }, uWide: { value: 0 }, uPhase: { value: 0 }, uKeep: { value: 0 }, uEdge: { value: 1 }, uBack: { value: new THREE.Matrix4() }, uStepYou: v3(), uStepDog: v3() };
+  const U = { tPlain: tex(), tScene: tex(), tDepth: tex(), tSoft: tex(), tGlow: tex(), tWide: tex(), tLens: tex(), tNow: tex(), tPast: tex(), uPx: v2(), uHalf: v2(), uZ: v2(), uLens: v4(), uEye: v3(), uTurn: { value: new THREE.Matrix3() }, uSun: v4(), uSunV: v3(), uRay: v3(), uGrain: { value: new THREE.Vector4(0, 0, .02, 1) }, uMix: { value: new THREE.Vector4(1, .6, .55, .3) }, uCorners: { value: 8 }, uRays: { value: 10 }, uTouch: { value: 0 }, uAround: { value: 9 }, uWide: { value: 0 }, uPhase: { value: 0 }, uKeep: { value: 0 }, uEdge: { value: 1 }, uBack: { value: new THREE.Matrix4() }, uStepYou: v3(), uStepDog: v3() };
   const pass = (fragmentShader, defines = {}, vertexShader = SCREEN_V) => screenPass(new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, defines, uniforms: envUniforms(U), vertexShader, fragmentShader }));
   const soft = pass(SOFT_F, {}, SOFT_V), glow = pass(GLOW_F), wide = pass(WIDE_F), lens = pass(LENS_F, { LENS_N: 18 }), join = pass(JOIN_F), last = pass(LAST_F);
   let T = null, w = 1, h = 1, count = 0, calm = 1, shown = null; const s = new THREE.Vector2(), sun = new THREE.Vector3();
@@ -267,7 +281,7 @@ export function buildPost({ renderer }) {
     t.dispose(); t.depthTexture.dispose(); return ok;
   };
   const state = { half: able(), step: 0, scale: 1, detail: 2, ms: 0, auto: TEST.get('adapt') !== '0' };
-  const samples = () => { const k = [0, 1, 2][state.detail], hi = GFX.level === 2; U.uCorners.value = k ? (hi ? 14 : 8) >> (2 - k) : 0; U.uRays.value = k ? (hi ? 18 : 10) >> (2 - k) : 0; U.uAround.value = k > 1 ? 9 : 5; };
+  const samples = () => { const k = [0, 1, 2][state.detail], hi = GFX.level === 2; U.uCorners.value = k ? (hi ? 18 : 8) >> (2 - k) : 0; U.uTouch.value = k > 1 && hi ? 10 : 0; U.uRays.value = k ? (hi ? 18 : 10) >> (2 - k) : 0; U.uAround.value = k > 1 ? 9 : 5; };
   const take = step => {
     const s = LADDER[step]; Object.assign(state, { step, scale: s.scale, detail: s.detail }); tileScale.k = s.tiles * (GFX.level ? 1 : .75); samples();
     if (GFX.scale !== s.scale) { GFX.scale = s.scale; renderer.setPixelRatio(GFX.dpr * s.scale); P.size(); }

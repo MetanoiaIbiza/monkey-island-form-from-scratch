@@ -18,11 +18,13 @@ const CUT_PAINT = `
   float joint = max( smoothstep( .020 + px, .004, dy_ ), smoothstep( .015 + px, .003, dx_ ) * ( top_ ? 1. : .75 * step( .58, rc.y ) ) ) * min( 1., .034 / px ) * ( top_ ? .55 : .85 ) * mix( top_ ? .35 : .08, 1., worn );
   float a = ( rc.x > .5 ? .95 : -.95 ) + ( rc.y - .5 ) * .5, ph = ( p.x * cos( a ) + p.y * sin( a ) ) * 82. + n2.r * 5., pick_ = smoothstep( 1.9, .5, px * 82. ) * smoothstep( .26, .56, n1.r * .6 + rc.y * .5 ) * ( top_ ? .35 : 1. );      // about 13 strokes per metre
   vec2 sl = cos( ph ) * .36 * pick_ * vec2( cos( a ), sin( a ) ) + ( rc - .5 ) * ( top_ ? .05 : .15 ) + ( vec2( n2.g, n1.b ) - .5 ) * .30; sl.y += joint * sign( cell.y * .5 - fy ) * .55;
-  vec3 col = mix( vec3( .47, .315, .165 ), vec3( .82, .625, .375 ), clamp( .10 + .50 * n1.r + .30 * n2.g + .13 * rc.x + .15 * sin( ph ) * pick_, 0., 1. ) ) * vCut.x;
-  col = mix( col, col * vec3( 1.12, .80, .55 ), smoothstep( .48, .72, n3.r ) * .55 );                                                                        // rusty beds
+  vec3 col = mix( vec3( .40, .305, .205 ), vec3( .66, .555, .405 ), clamp( .10 + .50 * n1.r + .30 * n2.g + .13 * rc.x + .15 * sin( ph ) * pick_, 0., 1. ) ) * vCut.x;
+  col = mix( col, col * vec3( 1.10, .86, .66 ), smoothstep( .48, .72, n3.r ) * .55 );                                                                        // rusty beds
+  // close up: the grain and the pits of a scanned stone
+  float close_ = smoothstep( 26., 9., far_ ); { vec2 q = p / 1.7 + id * vec2( 3.1, 7.7 ); vec4 g = texture( uPaint, vec3( q, 4. ) ), k = texture( uRelief, vec3( q, 4. ) ); col *= mix( vec3( 1. ), g.rgb * g.rgb * 2.5 + .06, .7 * close_ ); sl += ( k.xy - .5 ) * 2.2 * close_; }
   float up_ = y - vCut.z, foot_ = 0.;
-  if ( top_ ) { col = mix( col, vec3( .74, .555, .335 ) * ( .86 + .28 * n2.b ), .55 * smoothstep( .35, .6, n1.g ) ); col = mix( col, vec3( .30, .29, .235 ), smoothstep( .60, .74, n2.r * .5 + n1.b * .2 + n1.r * .3 ) * .5 ); }      // blown sand, grey lichen
-  else { float rain_ = texture2D( uNoise, vec2( p.x * .45, y * .045 ) + id ).r; col *= 1. - .42 * smoothstep( .52, .74, rain_ ) * ( .5 + .5 * n1.g ); foot_ = smoothstep( .85, .0, up_ ); col = mix( col, vec3( .70, .52, .31 ), smoothstep( .16, .0, up_ - ( n2.r - .4 ) * .22 ) * .8 ); }
+  if ( top_ ) { col = mix( col, vec3( .62, .525, .395 ) * ( .86 + .28 * n2.b ), .55 * smoothstep( .35, .6, n1.g ) ); col = mix( col, vec3( .30, .29, .235 ), smoothstep( .60, .74, n2.r * .5 + n1.b * .2 + n1.r * .3 ) * .5 ); }      // blown sand, grey lichen
+  else { float rain_ = texture2D( uNoise, vec2( p.x * .45, y * .045 ) + id ).r; col *= 1. - .42 * smoothstep( .52, .74, rain_ ) * ( .5 + .5 * n1.g ); foot_ = smoothstep( .85, .0, up_ ); col = mix( col, vec3( .56, .465, .345 ), smoothstep( .16, .0, up_ - ( n2.r - .4 ) * .22 ) * .8 ); }
   col *= 1. - ( top_ ? .46 : .36 ) * joint; col *= mix( 1., 1.16, vCut.w > 1. ? 1. : 0. );
   vec4 place = vec4( 1., 0., mix( .50, 1., clamp( vCut.w, 0., 1. ) ) * ( 1. - .42 * foot_ ), 1. ), rl = vec4( .5, .5, .6 + .4 * n2.g - .5 * joint, 1. );
   gN = top_ ? normalize( N0 - vec3( sl.x, 0., sl.y ) * .8 ) : normalize( N0 - vec3( T.x, 0., T.y ) * sl.x - vec3( 0., sl.y, 0. ) );
@@ -118,7 +120,7 @@ void main() {
   vec3 S = uSunAt, W = normalize( vec3( S.x * .75, sqrt( max( 1. - .5625 * ( 1. - S.y * S.y ), .05 ) ), S.z * .75 ) ); vec2 q2 = h.xz + W.xz * ( under / W.y ), in_ = min( q2 - vec2( x0, z0 ), vec2( x1, z1 ) - q2 ); float lit = smoothstep( -.03, .10 + under * .05, min( in_.x, in_.y ) ), c = net( h.xz * 1.5 + W.xz * under * 1.5, t ) * smoothstep( .05, .5, under );
   float open_ = mix( .45, 1., smoothstep( 0., .9, min( min( h.x - x0, x1 - h.x ), min( h.z - z0, z1 - h.z ) ) + m.y * .25 ) ); vec3 sky2 = mix( uGround, uSky, .5 + .5 * m.y ) + uSky * .3;
   vec3 L = uSun * ( lit * max( dot( m, W ), .0 ) * ( .62 + 2.6 * c * ( 1. - .5 * E_NIGHT ) ) + .10 ) * envCloud( P ) + sky2 * open_ * .85;
-  float path = max( d, 0. ) + under * .75; vec3 thru = exp( -vec3( .74, .115, .135 ) * path ), glow_ = ( uSky * .9 + uSun * .34 * max( S.y, .12 ) * 2. ) * vec3( .018, .30, .30 ) * ( 1. - exp( -path * .52 ) ) * ( 1. - .45 * E_STORM );
+  float path = max( d, 0. ) + under * .75; vec3 thru = exp( -vec3( .74, .115, .135 ) * path ), glow_ = ( uSky * .9 + uSun * .34 * max( S.y, .12 ) * 2. ) * vec3( .026, .205, .20 ) * ( 1. - exp( -path * .52 ) ) * ( 1. - .45 * E_STORM );
   vec3 col = stone_ * L * thru + glow_ * mix( 1., .35, E_NIGHT );
   // the sky on the surface, and the pale terraces behind it
   vec3 R = reflect( V, n ); R = normalize( vec3( R.x, abs( R.y ) + .005, R.z ) ); float nv = 1. - max( dot( -V, n ), 0. ), fr = .02 + .94 * nv * nv * nv * nv * nv; vec3 sky = envSky( R );

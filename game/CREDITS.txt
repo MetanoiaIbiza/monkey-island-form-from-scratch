@@ -15,6 +15,19 @@ Sound           Birds, crickets, waves and wind (amb_*.mp3): CC0 field recording
                 Effects (sfx_*.mp3): SFX Kit by Wyzowl (CC0), https://github.com/wyzowl/sfx-kit
 Voices          Kokoro-82M v1.0 by hexgrad (Apache-2.0) through kokoro-onnx by thewh1teagle (MIT),
                 https://github.com/thewh1teagle/kokoro-onnx. They are computer voices, not recordings of actors.
+Es Vedrà        own work, carved by scripts. Outline and position of the ridges follow open elevation data:
+                Terrain Tiles by Mapzen / Tilezen Joerd on AWS, https://registry.opendata.aws/terrain-tiles/
+                Europe terrain data produced using Copernicus data and information funded by the European Union - EU-DEM layers;
+                Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration; United States 3DEP (formerly NED)
+                and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey.
+Ground and stone
+                Scanned materials from Poly Haven (CC0), https://polyhaven.com, made even, recoloured and packed for this game
+                (gx_ground_*.webp): "Damp Sand" and "Playground Sand" by eye-candy.xyz, "Dry Ground Rocks" and "Rocks Ground 06" by
+                Rob Tuytel, "Rocky Trail" and "Marble Cliff 05" by Amal Kumar, "Rock Boulder Dry" by Dimitrios Savva and Rico Cilliers
+Clouds          taken from three photographed skies of Poly Haven (CC0), only the clouds are left, light and colours are painted by the game:
+                "Kloofendal 48d Partly Cloudy (Pure Sky)" by Greg Zaal and Jarod Guest, https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
+                "Sunflowers (Pure Sky)" by Jarod Guest and Sergej Majboroda, https://polyhaven.com/a/sunflowers_puresky
+                "Overcast Soil (Pure Sky)" by Jarod Guest and Sergej Majboroda, https://polyhaven.com/a/overcast_soil_puresky
 Fonts           Pirata One and Nunito (SIL Open Font License), loaded from Google Fonts
 
 Intro film
@@ -26,6 +39,14 @@ Coast and heights on the chart
                 The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use
                 of the Copernicus WorldDEM-30.
 Sky             "The Sky Is On Fire" by Greg Zaal, Poly Haven (CC0), https://polyhaven.com/a/the_sky_is_on_fire
+Plants          twigs and grasses in the pictures gx_flora_*.webp are drawn from models of Poly Haven (CC0), https://polyhaven.com:
+                Searsia Lucida (James Ray Cock, Jenelle van Heerden), Shrub 02 and Shrub 03 (Rico Cilliers), Wild Rooibos Bush
+                (James Ray Cock, Jenelle van Heerden), Pine Sapling Small, Grass Medium 01 (Rob Tuytel, Rico Cilliers),
+                Grass Medium 02 (Rico Cilliers), Pine Bark (Dimitrios Savva). The juniper is our own
+Wood, plaster, cloth
+                gx_props_skins.webp is made from textures of Poly Haven (CC0): Weathered Planks (Dario Barresi, Dimitrios Savva),
+                Worn Planks, Pine Bark (Dimitrios Savva), Medieval Wall 01, Reed Roof 04 (Rob Tuytel), Rough Linen (colormass,
+                Rico Cilliers), Rusty Metal 03, Painted Plaster Wall (Amal Kumar)
 Stones, lantern, compass
                 models and textures from Poly Haven (CC0), https://polyhaven.com, reshaped and coloured for the film
 Film music      own composition. Instruments: VSCO 2 CE and VCSL by Versilian Studios (Sam Gossner) and Ivy Audio (Simon Dalzell),

@@ -4,9 +4,9 @@ export const GLSL_AIR = `
 // the clear sky in direction d, without clouds and sun disc. Sea and air use the same function, so far land melts into the sky behind it
 vec3 envSky( vec3 d ) {
   float h = max( d.y, 0. ), s = dot( d, E_SUNDIR ), az = .5 + .5 * dot( d.xz, E_SUNDIR.xz ) * inversesqrt( dot( d.xz, d.xz ) + 1e-4 );
-  vec3 w = exp( -vec3( h * h * 5., h * h * 70., h * 26. ) );                  // four colours that fade into each other the way real air does, without visible steps
+  vec3 w = exp( -vec3( h * ( 1.1 + 2.6 * h ), h * ( 5. + 26. * h ), h * 24. ) );      // four colours that fade into each other the way real air does: deep above, paler and paler towards the horizon, without visible steps
   vec3 c = mix( mix( mix( E_TOP, E_MID, w.x ), E_LOW, w.y ), E_HOR, w.z );
-  c *= 1. + ( az - .55 ) * w.x * E_GILD * vec3( .34, .06, -.26 );             // golden towards the low sun, rose and violet away from it
+  c *= 1. + ( az - .55 ) * w.x * E_GILD * vec3( .20, .08, -.08 );             // warmer and brighter towards the low sun, cooler away from it
   vec3 g = exp( ( s - 1. ) * vec3( 3.2, 14., 90. ) );                         // glow of the sun in the haze: wide, near, close
   c += E_SUNCOL * E_SUNVIS * ( .10 * g.x + .30 * g.y + .75 * g.z );
   return c + E_FLASH * vec3( .30, .33, .46 );
@@ -24,9 +24,9 @@ float envHaze( vec3 wp ) {
 // how much of a thing at wp still reaches the eye (1 near .. 0 far)
 float envThrough( vec3 wp ) { return exp( -envHaze( wp ) ); }
 vec3 envAir( vec3 col, vec3 wp ) {
-  vec3 d = normalize( wp - cameraPosition ), t = exp( -envHaze( wp ) * vec3( .86, 1., 1.16 ) );       // air swallows blue first and gives sky light back
+  vec3 d = normalize( wp - cameraPosition ), t = exp( -envHaze( wp ) * vec3( .84, 1., 1.24 ) );       // air swallows blue first and gives sky light back
   vec3 far = envSky( normalize( vec3( d.x, clamp( d.y, .004, .1 ), d.z ) ) );
-  far *= mix( vec3( .80, .84, .93 ), vec3( 1. ), smoothstep( -.022, .004, d.y ) );                   // over the water the air is a little darker than the sky above it: a soft but clear horizon
+  far *= mix( vec3( .86, .89, .94 ), vec3( 1. ), smoothstep( -.022, .004, d.y ) );                   // over the water the air is a little darker than the sky above it: a soft but clear horizon
   return mix( far, col, t );
 }
 // shadows of the clouds, drifting over land and sea: multiply sunlight with this

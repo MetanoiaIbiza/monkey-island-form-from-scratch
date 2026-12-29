@@ -1,13 +1,17 @@
-// The land: ground, cliffs, Es Vedra and the sea stacks, loose rocks, dry-stone walls, and a map of all heights for the other files.
+// The land: ground, cliffs, loose rocks, dry-stone walls, and a map of all heights for the other files.
 import * as THREE from '../lib/three.js';
 import { solid } from './solid.js';
+import { buildVedra } from './vedra.js';
 import { AREA, COAST, CLIFF, PATH, POOLS, TIDE, QPOS, TRACKS, WAYS, FIELDS, H, tab, fbm, noise2, sstep, lerp, seeded, distPath, onTrack, onWay, onOldLand, cleared, slopeAt, nearKey, nearBuild, scatter, inlet } from './terrain.js';
+import { SCANS, dropScan } from './scans.js';
 import { GROUND, LAND, LIGHT, LITE, ENV, GFX, GLSL_LAND, SCREEN_V, addTile, envUniforms, every, mirrored, noiseTex, screenPass } from './core.js';
 
-/* ================= ground textures, painted by the graphics chip when the game starts ================= */
-// Squares of 2.4 x 2.4 metres: rippled sand, trodden sand, dry soil with straw, path, limestone, dry seaweed. Then a cliff seen from the front (24 x 24) and the humps of the ground (13 x 13).
-// relief: slope east, slope south, height, how much light of the low sun (or moon) arrives, with the small shadows (cliff: how open the place is). paint: colour (square root of linear light), a = 1 soil .. 0 stones, shells, straw
-const TILE = 2.4, CRAG = 24, HUMP = 13, LAYERS = 8, SIZE = l => l === LAYERS - 1 ? HUMP : l === LAYERS - 2 ? CRAG : TILE, RANGE = l => l === LAYERS - 1 ? [-.10, .15] : l === LAYERS - 2 ? [-1.3, 1.3] : l === 4 ? [-.045, .045] : [-.014, .030];      // RANGE: lowest and highest point of a layer in metres
+/* ================= ground textures, put together by the graphics chip when the game starts ================= */
+// Layers: dry sand, trodden sand, dry soil with small stones, stony path, limestone, dry seaweed, a cliff seen from the front, stones and gravel between bare rock, the humps of the ground.
+// Most of them are scans of real ground (scans.js); seaweed and humps are painted here, and so is every scan that did not arrive. SIZES: metres one picture covers, the true size of the scan.
+// relief: slope east, slope south, height, how much light of the low sun (or moon) arrives, with the small shadows (cliff: how open the place is). paint: colour (square root of linear light)
+const CLIFFS = 6, STONY = 7, HUMPS = 8, LAYERS = 9, TILE = 2.4, CRAG = 24, HUMP = 13, SIZES = [2.04, 2.07, 4, 2, TILE, TILE, CRAG, 3, HUMP], SIZE = l => SIZES[l];
+const RANGE = l => SCANS.has(l) ? [[-.0115, .0095], [-.014, .0091], [-.01, .0145], [-.011, .0146], [-.0214, .021], 0, [-1.3, 1.3], [-.0417, .0615]][l] : l === HUMPS ? [-.10, .15] : l === CLIFFS ? [-1.3, 1.3] : l === 4 || l === STONY ? [-.045, .045] : [-.014, .030];      // lowest and highest point of a layer in metres
 // noise from whole numbers: every chip gets exactly the same picture
 const NOISE_F = `
 uint pcg( uint v ) { uint s = v * 747796405u + 2891336453u, w = ( ( s >> ( ( s >> 28u ) + 4u ) ) ^ s ) * 277803737u; return ( w >> 22u ) ^ w; }
@@ -35,7 +39,7 @@ float folds( float x, int per, int seed ) {
 }
 `;
 const PAINT_F = NOISE_F + `
-uniform int uLayer, uStep; uniform sampler2D uHeight; uniform vec3 uLight; uniform float uTile, uPx;
+uniform int uLayer, uStep, uScan; uniform sampler2D uHeight, uScanC, uScanR; uniform vec3 uLight; uniform vec2 uScanH, uRange; uniform float uTile, uPx;      // uScan: 1 this layer is a scan
 varying vec2 vUv;
 float grain( vec2 uv, int seed ) { return r1( cellHash( ivec2( floor( uv / uPx ) ), int( 1. / uPx + .5 ), seed ) ); }
 // cells: distance to the middle, distance to the edge, two random numbers of the cell
@@ -108,7 +112,7 @@ void layer( int l, vec2 uv, out float h, out vec3 c, out float m ) {
     c *= ( 1. - .5 * joint ) * ( 1. - .2 * hair ) * ( 1. - .16 * pit ) * ( 1. - .28 * rill ) * ( .92 + .16 * g ); m = .05;
   } else if ( l == 5 ) {     // dry seaweed at the highest line of the waves: flat brown ribbons in loose heaps
     vec3 a = straws( uv, 15, 151, 1., .95, .055, vec2( .92, -.38 ), .5, .5 ), b = straws( uv, 19, 152, 1., .95, .06, vec2( .85, -.5 ), .6, .5 ), e = straws( uv, 26, 153, 1., .95, .07, vec2( 1., -.2 ), .7, .6 ), o = straws( uv, 31, 155, 1., .95, .08, vec2( .7, -.7 ), .8, .6 ); float n = fb( uv, 4, 5, 154 ); vec3 s = a.x > b.x ? a : b; if ( e.x * .9 > s.x ) s = e; if ( o.x * .8 > s.x ) s = o;
-    h = -.013 + .016 * n + .028 * s.x + .0012 * g; c = mix( vec3( .20, .125, .07 ), mix( vec3( .23, .135, .07 ), vec3( .56, .40, .235 ), s.y * s.y ), smoothstep( 0., .5, s.x ) ) * ( .8 + .4 * g ); m = .0;
+    h = -.013 + .016 * n + .028 * s.x + .0012 * g; c = mix( vec3( .115, .088, .066 ), mix( vec3( .150, .112, .080 ), vec3( .43, .365, .285 ), s.y * s.y ), smoothstep( 0., .5, s.x ) ) * ( .8 + .4 * g ); m = .0;
   } else if ( l == 6 ) {     // cliff: thick beds of limestone with ledges, folded into buttresses and gullies, broken by upright cracks, stained by water, with lichen and small plants
     vec2 q = uv + .010 * vec2( fb( uv, 9, 5, 201 ), fb( uv, 9, 5, 202 ) ); float fine = fb( uv, 23, 6, 204 ), n = fb( uv, 4, 5, 203 ), bw = q.y * 7. + 1.25 * fb( uv, 2, 3, 205 ), bi = floor( bw ), f = bw - bi, id = mod( bi, 7. ), rb = r1( pcg( uint( id + 80. ) ) ), here = clamp( .7 + 1.5 * gn( vec2( uv.x, id * .13 + .05 ), 6, 206 ), .05, 1.4 );
     float cut = .52 + .24 * rb, set = smoothstep( cut, 1., f ), ledge = smoothstep( cut, cut + .14, f ) * min( here, 1. ), under = smoothstep( .13, .0, f ) * here, b2 = q.y * 33. + 1.1 * fb( uv, 3, 4, 207 ), f2 = fract( b2 ), wild = clamp( .55 + 1.5 * fb( uv, 3, 2, 210 ), .08, 1.2 ), side = 1. - .6 * ledge, sx = q.x + .05 * fb( uv, 3, 2, 209 ) + ( rb - .5 ) * .09;
@@ -124,25 +128,44 @@ void layer( int l, vec2 uv, out float h, out vec3 c, out float m ) {
     float n = fb( uv, 6, 5, 171 ), r = 1. - abs( 1.6 * fb( uv, 4, 3, 173 ) ); h = .17 * n + .05 * r * r; c = vec3( .5 + .5 * fb( uv, 3, 5, 175 ), .5 + .5 * fb( uv, 4, 5, 176 ), .5 + .5 * fb( uv, 5, 5, 177 ) );
   }
 }
+// the scan: height between its lowest and highest point, soft between the points
+float scanHigh( vec2 uv ) {
+  int n = textureSize( uScanR, 0 ).x / 4; vec2 p = uv * float( n ) - .5, q = floor( p ), f = p - q; ivec2 i = ivec2( q ) + n, d = ivec2( 1, 0 ), o = ivec2( 0, n * 2 );
+  #define AT_( I ) texelFetch( uScanR, ( I ) % n + o, 0 ).g
+  return mix( uScanH.x, uScanH.y, mix( mix( AT_( i ), AT_( i + d ), f.x ), mix( AT_( i + d.yx ), AT_( i + 1 ), f.x ), f.y ) );
+}
+vec2 scanSlope( vec2 uv ) { int n = textureSize( uScanR, 0 ).x / 2; ivec2 i = ivec2( fract( uv ) * float( n ) ); return ( vec2( texelFetch( uScanR, i, 0 ).g, texelFetch( uScanR, i + ivec2( n, 0 ), 0 ).g ) - .5 ) / .4; }
+// what is added to a scan: faint ripples of the wind on the sand; to the cliff the large shape, beds with ledges, buttresses and gullies (the scan is a flat wall)
+float added( int l, vec2 uv, out float ledge ) {
+  ledge = 0.; if ( l == 0 ) { float w = 1.5 * fb( uv, 3, 3, 11 ), a = ripple( uv, vec2( 8., 15. ), w ), b = ripple( uv, vec2( 7., 16. ), w * 1.2 + 2.4 * fb( uv, 4, 2, 23 ) + .3 ); return .0034 * smoothstep( -.10, .45, 1.7 * fb( uv, 2, 3, 31 ) ) * mix( a, b, smoothstep( -.12, .12, fb( uv, 4, 2, 5 ) * 1.6 ) ); }
+  if ( l != ${CLIFFS} ) return 0.;
+  vec2 q = uv + .010 * vec2( fb( uv, 9, 5, 201 ), fb( uv, 9, 5, 202 ) ); float bw = q.y * 7. + 1.25 * fb( uv, 2, 3, 205 ), bi = floor( bw ), f = bw - bi, id = mod( bi, 7. ), rb = r1( pcg( uint( id + 80. ) ) ), here = clamp( .7 + 1.5 * gn( vec2( uv.x, id * .13 + .05 ), 6, 206 ), .05, 1.4 ), cut = .52 + .24 * rb, set = smoothstep( cut, 1., f ); ledge = smoothstep( cut, cut + .14, f ) * min( here, 1. );
+  float wild = clamp( .55 + 1.5 * fb( uv, 3, 2, 210 ), .08, 1.2 ) * smoothstep( .0, .09, f ) * smoothstep( 1., .91, f ), sx = q.x + .05 * fb( uv, 3, 2, 209 ) + ( rb - .5 ) * .09;      // each bed has its own gullies: they end at the joint, a jump there would look like a zip
+  return .80 * ( .4 + .8 * rb ) * here * ( f - set ) - .12 * max( smoothstep( .13, .0, f ), smoothstep( .89, 1., f ) ) + .55 * wild * folds( sx * 6., 6, 21 ) + .24 * ( 1. - .6 * ledge ) * wild * folds( sx * 14. + rb * 3., 14, 22 ) + .22 * fb( uv, 4, 5, 203 );
+}
 void main() {
-  float h, m; vec3 c; layer( uLayer, vUv, h, c, m );
-  if ( uStep == 0 ) { gl_FragColor = vec4( h, 0., 0., 1. ); return; }
-  float e = texture2D( uHeight, vUv + vec2( uPx, 0. ) ).r, w = texture2D( uHeight, vUv - vec2( uPx, 0. ) ).r, s = texture2D( uHeight, vUv + vec2( 0., uPx ) ).r, n = texture2D( uHeight, vUv - vec2( 0., uPx ) ).r, dm = uTile * uPx; vec2 sl = vec2( e - w, s - n ) / ( 2. * dm );
-  float hollow = 0., near_ = uLayer == ${LAYERS - 2} ? 5. : 3.;          // how deep this point lies between its neighbours
+  float h, m = 1., ledge = 0.; vec3 c; bool scan = uScan == 1, wall = uLayer == ${CLIFFS}, humps = uLayer == ${HUMPS};
+  // step 0: height | slopes of the scan | the part of the height whose slope still has to be worked out
+  if ( uStep == 0 ) { if ( scan ) { float more = added( uLayer, vUv, ledge ); gl_FragColor = vec4( scanHigh( vUv ) + more, scanSlope( vUv ), more ); } else { layer( uLayer, vUv, h, c, m ); gl_FragColor = vec4( h, 0., 0., h ); } return; }
+  vec4 mid = texture2D( uHeight, vUv ); h = mid.r; float dm = uTile * uPx; vec2 sl = mid.yz + vec2( texture2D( uHeight, vUv + vec2( uPx, 0. ) ).a - texture2D( uHeight, vUv - vec2( uPx, 0. ) ).a, texture2D( uHeight, vUv + vec2( 0., uPx ) ).a - texture2D( uHeight, vUv - vec2( 0., uPx ) ).a ) / ( 2. * dm );
+  float hollow = 0., near_ = wall ? 5. : 3.;          // how deep this point lies between its neighbours
   for ( int k = 0; k < 8; k ++ ) { float a = float( k ) * .7854; vec2 o = vec2( cos( a ), sin( a ) ); hollow += max( 0., ( texture2D( uHeight, vUv + o * uPx * near_ ).r - h ) / ( near_ * dm ) ) + max( 0., ( texture2D( uHeight, vUv + o * uPx * near_ * 3. ).r - h ) / ( near_ * 3. * dm ) ); }
-  float open_ = 1. / ( 1. + hollow * ( uLayer == ${LAYERS - 2} ? .11 : .16 ) );
-  if ( uStep == 2 ) { gl_FragColor = vec4( uLayer == ${LAYERS - 1} ? c : sqrt( clamp( c * mix( 1., open_, .75 ), 0., 1. ) ), m ); return; }
+  float open_ = 1. / ( 1. + hollow * ( wall ? .11 : .16 ) );
+  if ( uStep == 2 ) {
+    if ( scan ) { c = texture2D( uScanC, vUv ).rgb; c *= c; if ( wall ) { added( uLayer, vUv, ledge ); c *= .82 + .30 * ledge; } } else layer( uLayer, vUv, h, c, m );
+    gl_FragColor = vec4( humps ? c : sqrt( clamp( c * mix( 1., open_, scan ? .5 : .75 ), 0., 1. ) ), m ); return;
+  }
   float side_ = max( length( uLight.xz ), .04 ), up = uLight.y / side_, sh = 1.; vec2 dir = uLight.xz / side_;   // walk towards the light: does anything stand in the way?
   for ( int k = 1; k <= 30; k ++ ) { float d = dm * 1.5 * pow( 1.14, float( k ) ); sh = min( sh, 1. - smoothstep( 0., .035 + .10 * d, ( texture2D( uHeight, vUv + dir * d / uTile ).r - h - d * up ) / d * .55 ) ); }
-  float lit = max( 0., dot( normalize( vec3( -sl.x, 1., -sl.y ) ), uLight ) ) * sh / max( uLight.y, .06 ), lo = uLayer == ${LAYERS - 1} ? -.10 : uLayer == ${LAYERS - 2} ? -1.3 : uLayer == 4 ? -.045 : -.014, hi = uLayer == ${LAYERS - 1} ? .15 : uLayer == ${LAYERS - 2} ? 1.3 : uLayer == 4 ? .045 : .030;      // the same as RANGE
-  gl_FragColor = vec4( .5 + sl * ( uLayer == ${LAYERS - 2} ? .25 : .4 ), ( h - lo ) / ( hi - lo ), uLayer == ${LAYERS - 2} ? open_ : lit * .4 );      // light: 1 (stored as .4) is what flat ground gets
+  float lit = max( 0., dot( normalize( vec3( -sl.x, 1., -sl.y ) ), uLight ) ) * sh / max( uLight.y, .06 );
+  gl_FragColor = vec4( .5 + sl * ( wall ? .25 : .4 ), ( h - uRange.x ) / ( uRange.y - uRange.x ), wall ? open_ : lit * .4 );      // light: 1 (stored as .4) is what flat ground gets
 }`;
 function paintGround(renderer) {
   const N = LITE ? 512 : 1024, set = () => { const t = new THREE.WebGLArrayRenderTarget(N, N, LAYERS, { depthBuffer: false }); Object.assign(t.texture, { minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: LITE ? 4 : 8, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping }); return t; };      // the target makes its own texture and forgets filters given as options
   const relief = set(), paint = set(), raw = new THREE.WebGLRenderTarget(N, N, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, depthBuffer: false });
-  const mat = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { uLayer: { value: 0 }, uStep: { value: 0 }, uHeight: { value: raw.texture }, uLight: { value: new THREE.Vector3() }, uTile: { value: TILE }, uPx: { value: 1 / N } }, vertexShader: SCREEN_V, fragmentShader: PAINT_F }), U = mat.uniforms;
+  const mat = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { uLayer: { value: 0 }, uStep: { value: 0 }, uScan: { value: 0 }, uScanC: { value: null }, uScanR: { value: null }, uScanH: { value: new THREE.Vector2() }, uRange: { value: new THREE.Vector2() }, uHeight: { value: raw.texture }, uLight: { value: new THREE.Vector3() }, uTile: { value: TILE }, uPx: { value: 1 / N } }, vertexShader: SCREEN_V, fragmentShader: PAINT_F }), U = mat.uniforms;
   // one layer: first the heights, then relief with light and shadow, then the colours
-  const layer = (l, light) => { U.uLayer.value = l; U.uTile.value = SIZE(l); U.uLight.value.fromArray(light); const pass = (step, target, at_) => { U.uStep.value = step; U.uHeight.value = step ? raw.texture : null; stamp(renderer, mat, target, at_); }; pass(0, raw, 0); if (l === LAYERS - 2) for (const [step, target] of [[1, relief], [2, paint]]) { pass(step, fresh, 0); stamp(renderer, soften, target, l); } else { pass(1, relief, l); pass(2, paint, l); } };
+  const layer = (l, light) => { const scan = SCANS.get(l); U.uScan.value = scan ? 1 : 0; U.uScanC.value = scan ? scan.colour : null; U.uScanR.value = scan ? scan.relief : null; if (scan) U.uScanH.value.set(scan.low, scan.high); U.uRange.value.set(...RANGE(l)); U.uLayer.value = l === STONY && !scan ? 4 : l; U.uTile.value = SIZE(l); U.uLight.value.fromArray(light); const pass = (step, target, at_) => { U.uStep.value = step; U.uHeight.value = step ? raw.texture : null; stamp(renderer, mat, target, at_); }; pass(0, raw, 0); if (l === CLIFFS && !scan) for (const [step, target] of [[1, relief], [2, paint]]) { pass(step, fresh, 0); stamp(renderer, soften, target, l); } else { pass(1, relief, l); pass(2, paint, l); } };
   // one point of the cliff picture is several centimetres of rock: thin cracks looked like strings of beads from near by. Softened once with its neighbours (1 4 1), they are lines again
   const soften = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { uFrom: { value: null } }, vertexShader: SCREEN_V, fragmentShader: `
     uniform sampler2D uFrom; varying vec2 vUv;
@@ -159,7 +182,7 @@ function paintGround(renderer) {
       gl_FragColor = vec4( max( 0., dot( normalize( vec3( -sl.x, 1., -sl.y ) ), uLight ) ) * sh / max( uLight.y, .06 ) * .4 );
     }` }));
   const relight = (l, light) => { U.uLight.value.fromArray(light); march.material.uniforms.uWhat.value.set(l, SIZE(l), ...RANGE(l)); march.draw(renderer, fresh); }, melt = meltPass(fresh.texture);
-  return { relief: relief.texture, paint: paint.texture, all(light) { for (let l = 0; l < LAYERS; l++) layer(l, light); raw.dispose(); mat.dispose(); soften.dispose(); }, relight, melt(l, k) { melt(renderer, relief, l, k); } };
+  return { relief: relief.texture, paint: paint.texture, all(light) { for (let l = 0; l < LAYERS; l++) { layer(l, light); dropScan(l); } raw.dispose(); mat.dispose(); soften.dispose(); }, relight, melt(l, k) { melt(renderer, relief, l, k); } };
 }
 // lays the alpha (or red) of a fresh picture over the old one, k = 0 .. 1. All other channels stay as they are
 function meltPass(fresh, all) {
@@ -221,6 +244,20 @@ uniform sampler2DArray uRelief, uPaint; uniform sampler2D uPlaces, uSunMap; unif
 ${GLSL_LAND}
 vec3 gN = vec3( 0., 1., 0. ); float gSun = 0., gSeen = 0.;      // normal in the world | light of the sun on this point with all small shadows | 1 sun .. 0 shadow
 vec2 cellRnd( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * vec3( .1031, .1030, .0973 ) ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.xx + q.yz ) * q.zy ); }
+// one layer at the place q (metres), rx and ry: how far q moves from one point of the picture to the next
+const float SIZES[ ${LAYERS} ] = float[ ${LAYERS} ]( ${SIZES.map(v => v.toFixed(2)).join(', ')} );
+float gPatch;      // a slow wave over the land, the same for both layers
+void takeLayer( float l, vec2 q, vec2 rx, vec2 ry, out vec4 r, out vec4 p ) {
+  float k = 1. / SIZES[ int( l + .5 ) ]; q *= k; rx *= k; ry *= k;
+  #if LAND_Q > 1
+    // high quality: every few metres the picture starts at another place, so the eye finds no pattern. Both are read only where one passes into the other
+    float n = gPatch + l * .37, i = floor( n ), f = smoothstep( .41, .59, n - i ); vec2 a = sin( vec2( 3., 7. ) * i ) * .5, b = sin( vec2( 3., 7. ) * ( i + 1. ) ) * .5;
+    if ( f <= 0. || f >= 1. ) { vec2 o = f <= 0. ? a : b; r = textureGrad( uRelief, vec3( q + o, l ), rx, ry ); p = textureGrad( uPaint, vec3( q + o, l ), rx, ry ); }
+    else { vec4 r2 = textureGrad( uRelief, vec3( q + b, l ), rx, ry ); r = textureGrad( uRelief, vec3( q + a, l ), rx, ry ); f = smoothstep( .3, .7, f + ( r2.z - r.z ) * .8 ); r = mix( r, r2, f ); p = mix( textureGrad( uPaint, vec3( q + a, l ), rx, ry ), textureGrad( uPaint, vec3( q + b, l ), rx, ry ), f ); }
+  #else
+    r = textureGrad( uRelief, vec3( q, l ), rx, ry ); p = textureGrad( uPaint, vec3( q, l ), rx, ry );
+  #endif
+}
 // rings of rain drops: slope of the water
 vec2 rainRings( vec2 xz ) {
   vec2 s = vec2( 0. );
@@ -237,49 +274,57 @@ vec2 shoreWet( vec2 xz, float y, float rough_ ) {
 `;
 const GROUND_PAINT = `
   vec2 xz = vWpos.xz, lu = ${at('xz')}; float far_ = distance( cameraPosition, vWpos ), y = vWpos.y;
-  vec4 land = texture2D( uLand, lu ), place = texture2D( uPlaces, lu ), hr = texture( uRelief, vec3( xz / ${num(HUMP)}, ${LAYERS - 1}. ) ); vec3 hp = texture( uPaint, vec3( xz / ${num(HUMP)}, ${LAYERS - 1}. ) ).rgb * 2. - 1.;
-  vec3 N0 = normalize( vWN ); vec2 uv = ( xz + hp.xy * .4 ) / ${num(TILE)};
+  vec4 land = texture2D( uLand, lu ), place = texture2D( uPlaces, lu ), hr = texture( uRelief, vec3( xz / ${num(HUMP)}, ${HUMPS}. ) ); vec3 hp = texture( uPaint, vec3( xz / ${num(HUMP)}, ${HUMPS}. ) ).rgb * 2. - 1.;
+  vec3 N0 = normalize( vWN ); vec2 uv = xz + hp.xy * .4;
   // who lies here? noise breaks up every border
   float way = place.x * 10. - 1.15 + hp.y * 1.3 + hp.z * .7, bare = place.y + hp.x * .42 + hp.z * .22, rk = smoothstep( .28, .78, bare ), r6 = rk * smoothstep( .74, .60, N0.y + hp.x * .09 + hp.z * .05 ), r4 = rk - r6, sand = smoothstep( .32, .62, land.z + hp.x * .45 ), walk = smoothstep( .45, -.45, way ), r3 = walk * mix( 1., smoothstep( .02, .34, hp.x + hp.z * .5 ), sand ) * ( 1. - rk ), rest = 1. - rk - r3, r2 = rest * ( 1. - sand ), rs = rest * sand;
-  float calm_ = smoothstep( .12, .5, y ), rip = smoothstep( -.12, .10, hp.z + hp.y * .5 + .1 ) * calm_ * ( 1. - walk ), line = ( y - .43 - hp.y * .13 - hp.z * .05 ) / .045, r0 = rs * rip, r1 = rs - r0, r5 = max( r0, r1 ) * .98 * smoothstep( 1., .0, abs( line ) ) * smoothstep( -.30, .10, hp.x + hp.z * .5 ) * smoothstep( .9999, .9992, N0.y );      // seaweed: single threads that lie on the sand
+  // between soil and bare rock: stones, gravel, the first humps of rock. The same scan makes the stony places of the dry meadows
+  float r7 = smoothstep( .08, .34, bare + hp.y * .22 ) * ( 1. - .85 * smoothstep( .56, .90, bare - hp.z * .25 ) ) * ( 1. - sand ); { float a = r2 * r7, b = r4 * r7; r2 -= a; r4 -= b; r7 = a + b; }
+  float calm_ = smoothstep( .12, .5, y ), rip = smoothstep( -.12, .10, hp.z + hp.y * .5 + .1 ) * calm_ * ( 1. - walk ), line = ( y - .43 - hp.y * .13 - hp.z * .05 ) / .045, shingle = rs * .60 * smoothstep( .0, .55, hp.x + hp.z * .7 + hp.y * .3 ) * smoothstep( .10, .24, y ) * smoothstep( .85, .45, y ), r0 = ( rs - shingle ) * rip, r1 = rs - shingle - r0, r5 = max( r0, r1 ) * .98 * smoothstep( 1., .0, abs( line ) ) * smoothstep( -.30, .10, hp.x + hp.z * .5 ) * smoothstep( .9999, .9992, N0.y ); r3 += shingle;      // shingle: pebbles where the waves run out. Seaweed: single threads that lie on the sand
   // side tracks: pale trodden earth, two ruts from the carts, stones and grass where nobody treads. Footways over the beach have no ruts
   float trod = 0., rutd = 0.; vec2 rut_ = vec2( 0. );
   if ( place.a < .72 ) {
     float dm = 9., cart = 0.; vec2 o = vec2( 0., 3. ); for ( int i = 0; i < ${TROD.length}; i ++ ) { vec4 a = uTrod[ i ]; vec2 v = a.zw - a.xy, q = xz - a.xy; q -= v * clamp( dot( q, v ) / dot( v, v ), 0., 1. ); float d = dot( q, q ); if ( d < dm ) { dm = d; o = q; cart = i < ${RUTS} ? 1. : 0.; } }
     float d = sqrt( dm ), e = d + hp.y * .42 + hp.z * .26 + ( .5 - hr.z ) * .34, w = d - .56 - hp.x * .07, r = exp( -w * w * 46. ) * cart * smoothstep( .1, .4, .6 + hp.z * .6 );
     trod = mix( smoothstep( 1.05, .20, e ) * .8, smoothstep( 1.50, .72, e ), cart ) * ( 1. - rk * .8 ); rutd = r * trod; rut_ = o / max( d, .05 ) * ( 2.9 * w * rutd );
-    float gravel = trod * cart * smoothstep( .15, .5, hp.x + hp.z * .4 + .9 * smoothstep( .75, 1.2, d ) - .4 * r ); r0 *= 1. - trod; r2 *= 1. - trod; r3 *= 1. - trod; r5 *= 1. - trod; r1 = max( r1 * ( 1. - trod ), trod * ( 1. - gravel * .9 ) ); r3 += gravel * .9;
+    float gravel = trod * cart * smoothstep( .15, .5, hp.x + hp.z * .4 + .9 * smoothstep( .75, 1.2, d ) - .4 * r ); r0 *= 1. - trod; r2 *= 1. - trod; r3 *= 1. - trod; r5 *= 1. - trod; r7 *= 1. - trod; r1 = max( r1 * ( 1. - trod ), trod * ( 1. - gravel * .9 ) ); r3 += gravel * .9;
   }
   float acre = smoothstep( .86, .98, place.x ), plough = sin( ( xz.y + hp.x * .3 ) * 8.6 ); if ( acre > 0. ) rut_.y += cos( ( xz.y + hp.x * .3 ) * 8.6 ) * .30 * acre * smoothstep( 60., 22., far_ );      // furrows
   float wa = r0, wb = 0., wc = 0., la = 0., lb = 1.;
   #define TAKE( W, I ) if ( W > wa ) { wc = wb; wb = wa; lb = la; wa = W; la = I; } else if ( W > wb ) { wc = wb; wb = W; lb = I; } else wc = max( wc, W );
-  TAKE( r1, 1. ) TAKE( r2, 2. ) TAKE( r3, 3. ) TAKE( r4, 4. ) TAKE( r5, 5. ) TAKE( r6, 6. )
+  TAKE( r1, 1. ) TAKE( r2, 2. ) TAKE( r3, 3. ) TAKE( r4, 4. ) TAKE( r5, 5. ) TAKE( r6, 6. ) TAKE( r7, 7. )
   wa -= wc; wb -= wc;                                                      // the third one never shows, so nothing jumps where the order changes
   // cliffs are painted from the side, everything else from above
-  float calmer = ( .8 + .7 * smoothstep( 15., 90., far_ ) ) / ${num(TILE)};      // near: a little crisper than usual, far away the fine patterns melt sooner, so they do not glitter
+  float calmer = ( .8 + .7 * smoothstep( 15., 90., far_ ) );      // near: a little crisper than usual, far away the fine patterns melt sooner, so they do not glitter
   vec3 px = dFdx( vWpos ), py = dFdy( vWpos ); bool east = abs( N0.x ) + hp.x * .3 > abs( N0.z ); vec2 us = ( east ? vWpos.zy : vWpos.xy ) / ${num(CRAG)}, sx = ( east ? px.zy : px.xy ) / ${num(CRAG)}, sy = ( east ? py.zy : py.xy ) / ${num(CRAG)}, ux = px.xz * calmer, uy = py.xz * calmer;
-  bool as = la > 5.5; vec4 rl = textureGrad( uRelief, vec3( as ? us : uv, la ), as ? sx : ux, as ? sy : uy ), pt = textureGrad( uPaint, vec3( as ? us : uv, la ), as ? sx : ux, as ? sy : uy ); float crag = as ? 1. : 0.;
-  #if LAND_Q > 0
-    bool bs = lb > 5.5; vec4 rb = textureGrad( uRelief, vec3( bs ? us : uv, lb ), bs ? sx : ux, bs ? sy : uy ), pb = textureGrad( uPaint, vec3( bs ? us : uv, lb ), bs ? sx : ux, bs ? sy : uy ); float mild = mix( .15, .6, smoothstep( 15., 70., far_ ) ), over = smoothstep( -mild, mild, ( rb.z - rl.z ) * 1.5 + ( wb / max( wa + wb, 1e-3 ) - .5 ) * 3. ); rl = mix( rl, rb, over ); pt = mix( pt, pb, over ); crag = mix( crag, bs ? 1. : 0., over );
+  
+  #if LAND_Q > 1
+    gPatch = texture2D( uNoise, xz * .017 + .13 ).r * 9.;
   #endif
-  vec3 col = pt.rgb * pt.rgb; vec2 sl = ( rl.xy - .5 ) * mix( 2.5, 4., crag ), hs = ( hr.xy - .5 ) * 2.5; float soft_ = mix( .25, 1., max( calm_, 1. - rs ) ), hump = ( .30 + .7 * max( r2, max( rk, smoothstep( 20., 75., far_ ) * .7 ) ) ) * soft_ * ( 1. - crag ); sl *= soft_; bool wall_ = crag + hp.z * .3 > .5;
-  if ( wall_ && far_ < 34. ) { float k = smoothstep( 34., 8., far_ ); vec3 g = vec3( us * ${num(CRAG / 3.1)}, 4. ); vec2 gx = sx * ${num(CRAG / 3.1)}, gy = sy * ${num(CRAG / 3.1)}; vec4 gd = textureGrad( uPaint, g, gx, gy ); sl += ( textureGrad( uRelief, g, gx, gy ).xy - .5 ) * 1.7 * k; col *= mix( vec3( 1. ), gd.rgb * gd.rgb * 2.6 + .06, .75 * k ); }      // from near by: the grain of the stone, as on the second skin of the cliffs
+  bool as = la == 6.; vec4 rl, pt; if ( as ) { rl = textureGrad( uRelief, vec3( us, 6. ), sx, sy ); pt = textureGrad( uPaint, vec3( us, 6. ), sx, sy ); } else takeLayer( la, uv, ux, uy, rl, pt ); float crag = as ? 1. : 0.;
+  #if LAND_Q > 0
+    float share = wb / max( wa + wb, 1e-3 ); if ( share > .1 ) {      // below that the second layer never comes through, so it is not read
+    bool bs = lb == 6.; vec4 rb, pb; if ( bs ) { rb = textureGrad( uRelief, vec3( us, 6. ), sx, sy ); pb = textureGrad( uPaint, vec3( us, 6. ), sx, sy ); } else takeLayer( lb, uv, ux, uy, rb, pb ); float mild = mix( .15, .6, smoothstep( 15., 70., far_ ) ), over = smoothstep( -mild, mild, ( rb.z - rl.z ) * 1.5 + ( share - .5 ) * 3. ); rl = mix( rl, rb, over ); pt = mix( pt, pb, over ); crag = mix( crag, bs ? 1. : 0., over ); }
+  #endif
+  vec3 col = pt.rgb * pt.rgb; vec2 sl = ( rl.xy - .5 ) * mix( 2.5, 4., crag ), hs = ( hr.xy - .5 ) * 2.5; float soft_ = mix( .25, 1., max( calm_, 1. - rs ) ), hump = ( .30 + .7 * max( r2, max( rk, smoothstep( 20., 75., far_ ) * .7 ) ) ) * soft_ * ( 1. - crag ); sl *= soft_; bool wall_ = crag + hp.z * .3 > .5; float dry_ = sand * ( 1. - crag ); sl *= 1. - .34 * dry_;
+  if ( wall_ && far_ < 34. ) { float k = smoothstep( 34., 8., far_ ); vec3 g = vec3( us * ${num(CRAG / 3.1)}, 4. ); vec2 gx = sx * ${num(CRAG / 3.1)}, gy = sy * ${num(CRAG / 3.1)}; vec4 gd = textureGrad( uPaint, g, gx, gy ); sl += ( textureGrad( uRelief, g, gx, gy ).xy - .5 ) * 1.7 * k; col *= mix( vec3( 1. ), gd.rgb * gd.rgb * 2.1 + .06, .8 * k ); }      // from near by: the grain of the stone, as on the second skin of the cliffs
   #if LAND_Q > 0
     // bare rock stands a hand higher than the soil around it
     { float e = .16 * smoothstep( .18, .62, bare ); vec3 a1 = cross( py, N0 ), a2 = cross( N0, px ); float det = dot( px, a1 ); vec3 bent = normalize( abs( det ) * N0 - sign( det ) * ( dFdx( e ) * a1 + dFdy( e ) * a2 ) ); N0 = normalize( mix( N0, bent, .85 * smoothstep( 40., 15., far_ ) ) ); }
   #endif
   gN = wall_ ? normalize( N0 - ( east ? vec3( 0., sl.y, sl.x ) : vec3( sl, 0. ) ) * 1.15 ) : normalize( N0 - vec3( sl.x + hs.x * hump + rut_.x, 0., sl.y + hs.y * hump + rut_.y ) * N0.y );
   // light of the low sun: painted for flat ground, bent for slopes
-  { vec3 S = inverseTransformDirection( directionalLights[ 0 ].direction, viewMatrix ); float f = max( S.y, .05 ), c = max( dot( N0, S ), 0. ), q = mix( 1., rl.a * 2.5, soft_ ) * mix( 1., hr.a * 2.5, hump ) * ( 1. - clamp( dot( rut_, S.xz ) / max( f, .14 ), -.8, .72 ) ), past_ = texture2D( uSunMap, lu ).r;
+  { vec3 S = inverseTransformDirection( directionalLights[ 0 ].direction, viewMatrix ); float f = max( S.y, .05 ), c = max( dot( N0, S ), 0. ), q = mix( 1., rl.a * 2.5, soft_ * ( 1. - .38 * dry_ ) ) * mix( 1., hr.a * 2.5, hump ) * ( 1. - clamp( dot( rut_, S.xz ) / max( f, .14 ), -.8, .72 ) ), past_ = texture2D( uSunMap, lu ).r;
     gSun = ( c < f ? c * q : f * q + ( c - f ) * clamp( 1. - dot( sl + hs * hump, S.xz ) / ( c + .3 ), .25, 1.7 ) ) * past_; if ( wall_ ) { vec3 F = cross( px, py ); F *= sign( dot( F, cameraPosition - vWpos ) ) / max( length( F ), 1e-9 ); gSun = max( dot( gN, S ), 0. ) * min( rl.a * 1.35, 1. ) * mix( .4, 1., past_ ) * smoothstep( .04, .28, min( dot( N0, S ), dot( F, S ) ) ); } }      // a wall the sun only brushes stays in shade: there the shadow map would draw stripes
   place.z = mix( crag * .38, 1., place.z );                                  // light from the ground opposite reaches into narrow places
   // large variation of colour. Cliffs: broad beds, some pale, some rusty
-  if ( wall_ ) { float t = texture2D( uNoise, vec2( y * .055 + hp.x * .05 + xz.x * .004, .37 + xz.y * .003 ) ).r, t2 = texture2D( uNoise, vec2( y * .17 + hp.y * .04, xz.x * .006 ) ).r; col *= .62 + .85 * t; col = mix( col, col * vec3( 1.22, .82, .56 ), smoothstep( .50, .66, t2 ) * .8 ); col *= vec3( .92 ) + .16 * hp.y; }
-  col *= mix( vec3( 1. ), mix( vec3( 1.06, .97, .86 ), vec3( .93, 1.01, 1.08 ), .5 + .5 * hp.z ) * ( 1. + .22 * hp.x ), .8 );
-  col = mix( col, col * vec3( 1.12, .84, .66 ), r2 * smoothstep( .0, .5, hp.y + hp.z * .4 ) * .6 );                       // red earth shines through the dry soil
-  if ( trod > .0 ) { col = mix( col, mix( vec3( .50, .385, .245 ), vec3( .80, .66, .455 ), clamp( rl.z * .8 + hp.x * .30 + .15, 0., 1. ) ), trod * mix( .62, .34, sand ) ) * ( 1. - .30 * rutd ) * ( 1. - .10 * trod * sand ); }
-  if ( acre > 0. ) { col = mix( col, mix( vec3( .285, .140, .072 ), vec3( .52, .305, .165 ), clamp( rl.z * .75 + hp.y * .22 + .16 * plough + .10, 0., 1. ) ), .82 * acre ); col = mix( col, vec3( .64, .50, .27 ), acre * .42 * smoothstep( .35, .95, plough ) * smoothstep( .0, .4, hp.z + hp.x * .5 + .1 ) ); }      // red earth, a little stubble on the ridges
-  { float g = land.y * ( 1. - r3 ) * ( 1. - rk ) * ( 1. - trod ) * ( 1. - .85 * acre ), veg = g * smoothstep( 14., 46., far_ ); col = mix( col, col * vec3( .86, .92, .62 ), g * .5 ); col = mix( col, mix( vec3( .15, .165, .055 ), vec3( .42, .345, .13 ), clamp( .5 + hp.x * .7 + hp.z * .5, 0., 1. ) ) * ( .55 + .9 * rl.z ), veg * .7 ); }   // far away the plants are no longer drawn: the ground takes on their colour
+  if ( wall_ ) { float t = texture2D( uNoise, vec2( y * .055 + hp.x * .05 + xz.x * .004, .37 + xz.y * .003 ) ).r, t2 = texture2D( uNoise, vec2( y * .17 + hp.y * .04, xz.x * .006 ) ).r; col *= .62 + .85 * t; col = mix( col, col * vec3( 1.12, .92, .74 ), smoothstep( .50, .66, t2 ) * .35 ); col *= vec3( .92 ) + .16 * hp.y; }
+  col *= mix( vec3( 1. ), mix( vec3( 1.03, .99, .94 ), vec3( .98, 1., 1.03 ), .5 + .5 * hp.z ) * ( 1. + .22 * hp.x ), .8 );
+  col *= mix( vec3( 1. ), vec3( 1.055, .985, .865 ), dry_ );      // crushed shells and limestone: the sand of this coast is pale, but warm
+  col = mix( col, col * vec3( 1.10, .86, .69 ), r2 * smoothstep( .0, .5, hp.y + hp.z * .4 ) * .6 );                       // red earth shines through the dry soil
+  if ( trod > .0 ) { col = mix( col, mix( vec3( .34, .275, .205 ), vec3( .56, .485, .385 ), clamp( rl.z * .8 + hp.x * .30 + .15, 0., 1. ) ), trod * mix( .62, .34, sand ) ) * ( 1. - .30 * rutd ) * ( 1. - .10 * trod * sand ); }
+  if ( acre > 0. ) { col = mix( col, mix( vec3( .215, .125, .075 ), vec3( .40, .260, .165 ), clamp( rl.z * .75 + hp.y * .22 + .16 * plough + .10, 0., 1. ) ), .82 * acre ); col = mix( col, vec3( .50, .42, .27 ), acre * .42 * smoothstep( .35, .95, plough ) * smoothstep( .0, .4, hp.z + hp.x * .5 + .1 ) ); }      // red earth, a little stubble on the ridges
+  { float g = land.y * ( 1. - r3 ) * ( 1. - rk ) * ( 1. - trod ) * ( 1. - .85 * acre ), veg = g * smoothstep( 14., 46., far_ ); col = mix( col, col * vec3( .88, .92, .72 ), g * .5 ); col = mix( col, mix( vec3( .125, .135, .062 ), vec3( .34, .295, .155 ), clamp( .5 + hp.x * .7 + hp.z * .5, 0., 1. ) ) * ( .55 + .9 * rl.z ), veg * .7 ); }   // far away the plants are no longer drawn: the ground takes on their colour
   float water = 0., film = 0., damp = E_WET, up = ( rl.z - .4 ) * .05, deep_ = 0.;
   if ( land.z > .05 && y < 1.2 ) { vec2 w = shoreWet( xz, y, hp.x * .05 + up * .8 ); film = w.x * smoothstep( .3, .7, land.z ); damp = max( damp, w.y * smoothstep( .2, .6, land.z ) ); }
   if ( E_PUDDLE > .01 && y > .3 && far_ < 34. ) { float level_ = land.w * 1.15 + ( .45 - hr.z ) * .9 - 1.42 + .72 * E_PUDDLE - rs * .12 + rutd * .55, dep = level_ * .16 - up * ( 1. - .75 * rs ) - 9. * max( .975 - N0.y, 0. ); water = smoothstep( -.003, .015, dep ) * smoothstep( 34., 17., far_ ); deep_ = smoothstep( .0, .05, dep ) * smoothstep( 34., 17., far_ ); float rim = smoothstep( -.030, .0, dep ) * smoothstep( .012, .0, dep ); damp = max( damp, smoothstep( -.045, .0, dep ) * E_PUDDLE ); col *= 1. - .38 * rim; }
@@ -289,7 +334,7 @@ const GROUND_PAINT = `
 const GROUND_LIGHT = `
   { vec3 V = normalize( cameraPosition - vWpos ); float open_ = place.z * mix( .72, 1., smoothstep( .0, .45, rl.z ) ), touch = envContact( vWpos, N0 );
     vec3 air = E_TOP * ( .26 + .54 * gN.y ) + E_MID * .18 + E_LOW * ( .046 - .034 * gN.y ) + E_HOR * ( .024 - .021 * gN.y ) + E_SUNCOL * E_SUNVIS * max( .035 - .011 * gN.y + .05 * dot( gN.xz, E_SUNDIR.xz ), 0. );
-    air = mix( air, dot( air, vec3( .30, .45, .25 ) ) * vec3( 1.10, 1., .90 ), .58 );      // shade is cool, but the ground keeps its own colour
+    air = mix( air, dot( air, vec3( .30, .45, .25 ) ) * vec3( 1.08, 1., .92 ), .78 );      // shade is cool, but the ground keeps its own colour
      reflectedLight.indirectDiffuse += air * uSkyLight * diffuseColor.rgb; reflectedLight.indirectDiffuse *= open_ * touch; reflectedLight.directDiffuse *= .3 + .7 * touch;
     float gloss = max( max( water, film ), damp * ( .30 + .35 * E_RAIN ) );
     if ( gloss > .01 ) {
@@ -319,7 +364,7 @@ function landMaterial(world, tex, paint, more = '', copy = '', move = '', pars =
     sh.fragmentShader = sh.fragmentShader.replace('#include <lights_lambert_pars_fragment>', '#include <lights_lambert_pars_fragment>\n' + vary + pars + GROUND_PARS + GROUND_SUN).replace('#include <map_fragment>', paint)
       .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize( ( viewMatrix * vec4( gN, 0. ) ).xyz ), nonPerturbedNormal = normal;').replace('#include <aomap_fragment>', GROUND_LIGHT);
   };
-  m.customProgramCacheKey = () => pars + GROUND_PARS + paint + GROUND_LIGHT + copy + move; if (!more) GFX.on(l => { const q = l > 0 ? 1 : 0; if (m.defines.LAND_Q !== q) { m.defines.LAND_Q = q; m.needsUpdate = true; } });
+  m.customProgramCacheKey = () => pars + GROUND_PARS + paint + GROUND_LIGHT + copy + move; if (!more) GFX.on(l => { const q = LITE ? Math.min(l, 1) : l; if (m.defines.LAND_Q !== q) { m.defines.LAND_Q = q; m.needsUpdate = true; } });
   return m;
 }
 // lines of the grid: [place, size of the cells there]. Small where people walk, large far inland and out at sea
@@ -385,10 +430,10 @@ function buildGround(world, mat) {
 // The ground is a map of heights, so its steep walls are smooth. In front of them stands a second skin that follows the line where the land is steepest. The graphics chip pushes ledges and buttresses out of it (cliff layer of the pictures), its borders dip into the ground.
 const WALL_PAINT = `
   vec2 xz = vWpos.xz, lu = ${at('xz')}; float far_ = distance( cameraPosition, vWpos ), y = vWpos.y, near_ = smoothstep( 34., 8., far_ ); vec4 land = texture2D( uLand, lu ), place = texture2D( uPlaces, lu );
-  vec4 rl = texture( uRelief, vec3( vWall.xy / ${num(CRAG)}, ${LAYERS - 2}. ) ), pt = texture( uPaint, vec3( vWall.xy / ${num(CRAG)}, ${LAYERS - 2}. ) ), rd = texture( uRelief, vec3( vWall.xy / 3.1, 4. ) ), pd = texture( uPaint, vec3( vWall.xy / 3.1, 4. ) );
-  vec3 N0 = normalize( vWN ), T = normalize( vAlong ), B = normalize( cross( T, N0 ) ), col = pt.rgb * pt.rgb; B *= sign( B.y + 1e-4 ); vec2 sl = ( rl.xy - .5 ) * 4. + ( rd.xy - .5 ) * 1.7 * near_; col *= mix( vec3( 1. ), pd.rgb * pd.rgb * 2.6 + .06, .75 * near_ ); gN = normalize( N0 - T * sl.x - B * sl.y );
+  vec4 rl = texture( uRelief, vec3( vWall.xy / ${num(CRAG)}, ${CLIFFS}. ) ), pt = texture( uPaint, vec3( vWall.xy / ${num(CRAG)}, ${CLIFFS}. ) ), rd = texture( uRelief, vec3( vWall.xy / 3.1, 4. ) ), pd = texture( uPaint, vec3( vWall.xy / 3.1, 4. ) );
+  vec3 N0 = normalize( vWN ), T = normalize( vAlong ), B = normalize( cross( T, N0 ) ), col = pt.rgb * pt.rgb * vec3( 1.12, 1.07, .97 ); B *= sign( B.y + 1e-4 ); vec2 sl = ( rl.xy - .5 ) * 4. + ( rd.xy - .5 ) * 1.7 * near_; col *= mix( vec3( 1. ), pd.rgb * pd.rgb * 2.1 + .06, .8 * near_ ); gN = normalize( N0 - T * sl.x - B * sl.y );
   // broad beds of paler and redder stone, higher than one picture, so nothing repeats
-  float t1 = texture2D( uNoise, vec2( y * .021 + vWall.x * .0016, .37 + vWall.x * .0009 ) ).r, t2 = texture2D( uNoise, vWall.xy * vec2( .009, .031 ) ).r; col *= .74 + .55 * t1; col = mix( col, col * vec3( 1.20, .84, .60 ), smoothstep( .48, .66, t2 ) * .75 );
+  float t1 = texture2D( uNoise, vec2( y * .021 + vWall.x * .0016, .37 + vWall.x * .0009 ) ).r, t2 = texture2D( uNoise, vWall.xy * vec2( .009, .031 ) ).r; col *= .74 + .55 * t1; col = mix( col, col * vec3( 1.12, .92, .74 ), smoothstep( .48, .66, t2 ) * .35 );
   place.z = mix( .55, 1., place.z ) * mix( .35, 1., rl.a * rl.a ); vec3 S = inverseTransformDirection( directionalLights[ 0 ].direction, viewMatrix ); gSun = max( dot( gN, S ), 0. ) * smoothstep( .25, .8, rl.a ) * mix( smoothstep( -.05, .3, dot( N0, S ) ), 1., .25 );
   // the sea keeps the foot dark and green, above it a pale line of salt
   float tide = y + ( rl.z - .5 ) * 1.2, sea = smoothstep( 2., .2, land.x ), water = 0., film = 0., damp = max( E_WET * .85, sea * smoothstep( 1.15 + 1.5 * E_WAVES, .45 + .6 * E_WAVES, tide ) ); col = mix( col, col * vec3( .72, .80, .52 ), sea * smoothstep( .8, .1, tide ) );
@@ -414,171 +459,16 @@ function buildCliffs(world, mat) {
   }
 }
 
-/* ================= Es Vedra, Es Vedranell and the sea stacks ================= */
-// They are only ever seen from the island, so each one is a relief: the outline against the sky (line), and in front of it a wall with beds, ledges, gullies and joints.
-// The wall is worked out once at the start by the graphics chip: first the shape, then normals with light and shadow, then the colours. No download, no work per frame.
-// at: place, turn, line: outline [x, height], deep: size of the relief, teeth: how jagged the crest is, part: place in the common picture [x, y, w, h] of 1024
-// arms: ridges that run down to the sea [x at the crest, height there, x half way, x at the foot, how far the foot comes forward, slope to the left, slope to the right]. Their left sides look to the sun, their right sides lie in shadow
-const ISLANDS = [
-  { at: [-30, -485], turn: .12, deep: 66, seed: 3, teeth: 7, part: [0, 0, 1024, 720], grid: LITE ? [112, 46] : [180, 74], cave: [13, 17, 8], arms: [[-3, 157, 10, 30, 62, .85, 1.5], [-47, 104, -56, -50, 44, .75, 1.3], [43, 108, 60, 76, 40, 1.1, 1.3], [-21, 128, -12, -14, 46, .9, 1.3], [-80, 34, -86, -88, 26, .8, 1.2], [26, 122, 40, 52, 40, 1, 1.5]], line: [[-112, 0], [-104, 3], [-95, 5], [-89, 13], [-82, 18], [-78, 33], [-70, 39], [-66, 53], [-60, 60], [-57, 78], [-50, 87], [-47, 103], [-41, 107], [-37, 112], [-31, 116], [-28, 128], [-21, 126], [-17, 131], [-13, 142], [-9, 144], [-6, 154], [-3, 157], [0, 150], [3, 150], [6, 139], [9, 141], [13, 144], [16, 136], [19, 135], [22, 124], [27, 120], [32, 123], [37, 120], [40, 106], [46, 100], [49, 87], [55, 80], [58, 66], [66, 60], [70, 44], [76, 37], [80, 19], [87, 13], [94, 6], [104, 3], [112, 0]] },
-  { at: [91, -444], turn: -.25, deep: 24, seed: 8, teeth: 4, part: [0, 728, 1024, 192], grid: LITE ? [76, 13] : [130, 24], arms: [[-28, 39, -34, -38, 18, .8, 1.3], [-1, 39, 4, 8, 22, .8, 1.4], [28, 30, 34, 40, 16, .9, 1.4], [-58, 9, -62, -66, 10, .6, 1], [52, 10, 58, 64, 10, .8, 1.2]], line: [[-98, 0], [-84, 4], [-66, 6], [-58, 9], [-52, 15], [-46, 22], [-40, 26], [-34, 34], [-28, 39], [-22, 37], [-15, 31], [-8, 35], [-1, 39], [7, 37], [14, 33], [20, 28], [28, 30], [34, 26], [42, 23], [48, 15], [56, 8], [70, 6], [86, 4], [98, 0]] },
-  { at: [-150, -455], turn: .2, deep: 10, seed: 21, teeth: 2, part: [0, 928, 336, 92], grid: [18, 9], arms: [[-2, 16, -1, 2, 8, .9, 1.4]], line: [[-16, 0], [-12, 3], [-8, 5], [-5, 12], [-2, 16], [1, 14], [4, 15], [7, 8], [10, 5], [16, 0]] },
-  { at: [95, -470], turn: -.1, deep: 8, seed: 34, teeth: 1.5, part: [344, 928, 336, 92], grid: [16, 7], arms: [[-2, 10, -1, 0, 6, .9, 1.3]], line: [[-14, 0], [-9, 3], [-5, 8], [-2, 10], [1, 6], [4, 7], [7, 4], [14, 0]] },
-  { at: [-125, -440], turn: .3, deep: 8, seed: 55, teeth: 1.5, part: [688, 928, 336, 92], grid: [16, 7], arms: [[0, 7, 1, 2, 6, .9, 1.3]], line: [[-14, 0], [-8, 2], [-4, 5], [0, 7], [3, 6], [7, 3], [14, 0]] }
-];
-const FOOT = -3, RIDGE = 512;                                                              // the relief starts below the sea, the outline is stored in 512 steps
-const ROCK_F = NOISE_F + `
-uniform sampler2D uLine, uShape, uFace; uniform vec4 uIsle, uPart, uCave, uArm[ 12 ]; uniform float uRow; uniform int uStep; uniform vec3 uSunAt; varying vec2 vUv;      // uIsle: x left, x right, depth, number for the noise
-float n2( vec2 p, int s ) { return gn( p / 4096. + .5, 4096, s ); }
-float f2( vec2 p, int s ) { return n2( p, s ) * .55 + n2( p * 2.03 + 7.7, s + 1 ) * .28 + n2( p * 4.1 + 3.1, s + 2 ) * .17; }
-vec4 blk( vec2 p, int s, float tilt ) { return blocks( p / 4096. + .5, 4096, s, .9, tilt ); }
-float line( float x ) { float t = clamp( ( x - uIsle.x ) / ( uIsle.y - uIsle.x ), 0., 1. ) * ${RIDGE - 1}., i = floor( t ); return mix( texelFetch( uLine, ivec2( int( i ), int( uRow ) ), 0 ).r, texelFetch( uLine, ivec2( min( int( i ) + 1, ${RIDGE - 1} ), int( uRow ) ), 0 ).r, t - i ); }
-// the plain form the relief is laid on: the ridges and the gullies between them
-float wall( float x, float y, float v ) {
-  float w = 0.; for ( int i = 0; i < 6; i ++ ) { vec4 a = uArm[ i * 2 ], b = uArm[ i * 2 + 1 ]; if ( b.x <= 0. ) break; float t = clamp( 1. - y / a.y, .0001, 1. ), d = x - mix( mix( a.x, a.z, t ), mix( a.z, a.w, t ), t ) - uIsle.z * .045 * sin( y * 5. / uIsle.z + float( i ) * 2.1 ) * t; w = max( w, b.x * pow( t, .85 ) - ( d < 0. ? - d * b.y : d * b.z ) ); }
-  return w * ( 1. - v * v * v * v );
-}
-// folded like paper: flat sides, sharp edges and sharp gullies, -1 .. 1
-float fold( float x, int s ) { float i = floor( x ), f = x - i; int n = int( i ) + 4000; float a = .35 + .65 * r1( pcg( uint( n + s * 977 ) ) ), b = .35 + .65 * r1( pcg( uint( n + 1 + s * 977 ) ) ), c = .28 + .44 * r1( pcg( uint( n * 3 + s * 131 ) ) ); f = f < c ? f / c * .5 : .5 + ( f - c ) / ( 1. - c ) * .5; return ( n & 1 ) == 0 ? mix( a, -b, f ) : mix( -a, b, f ); }
-// beds of stone lean to one side, are not equally thick, and faults have moved them. x: place in the bed 0 .. 1, y: its own number 0 .. 1, z: height across the beds, w: counter
-vec4 bed( vec2 p, int s, float k ) {
-  float fi = p.x / ( 41. * k ) + .35 * n2( vec2( p.y / ( 60. * k ), 9.1 ), s + 17 ), fault = r1( pcg( uint( int( floor( fi ) ) + 300 + s * 7 ) ) ) - .5;
-  float d = p.y + .27 * p.x + 11. * k * fault + 5. * k * n2( p / ( 64. * k ), s + 6 ) + .8 * k * n2( p / ( 9. * k ), s + 7 ), b = d / ( 17. * k ) + .33 * n2( vec2( d / ( 33. * k ), 1.5 ), s + 8 ), i = floor( b ); return vec4( b - i, r1( pcg( uint( int( i ) + 700 + s * 31 ) ) ), d, i );
-}
-float cave( vec2 p, int s ) { if ( uCave.z <= 0. ) return 0.; float y = clamp( p.y / uCave.y, 0., 1. ), x = p.x - uCave.x - 3.4 * y * y + 1.5 * n2( p / 5.2, s + 30 ) + .7 * n2( p / 1.9, s + 31 ), w = uCave.z * pow( max( 1. - y, 0. ), .62 ) * ( 1. + .22 * y ); return smoothstep( w + .7, w - .7, abs( x ) ) * step( p.y, uCave.y ); }      // a tall leaning cleft
-void shape( vec2 p, float R, float v, out float z, out float ledge, out float crack ) {
-  int s = int( uIsle.w ); float k = mix( .30, 1., clamp( uIsle.z / 66., .1, 1. ) ), env = smoothstep( 0., .12, 1. - v );   // the crest itself stays where the outline is
-  vec4 b = bed( p, s, k ); float f = b.x, rb = b.y, d = b.z, here = clamp( .8 + 1.1 * n2( vec2( p.x / ( 27. * k ), b.w * 3.7 ), s + 9 ), .05, 1.4 );
-  // a steep wall, then a ledge, again and again
-  float cut = .50 + .24 * rb, set = smoothstep( cut, 1., f ), step_ = 17. * k * .52 * ( .45 + .75 * rb ) * here; z = env * ( step_ * ( f - set ) - 1.5 * k * here * smoothstep( .14, .0, f ) );
-  float b2 = d / ( 3.9 * k ) + .5 * n2( p / ( 21. * k ), s + 10 ), f2_ = fract( b2 ); z += env * 1.1 * k * ( f2_ - smoothstep( .6, 1., f2_ ) ) * clamp( .4 + 1.2 * n2( p / ( 17. * k ), s + 11 ), 0., 1. );
-  ledge = smoothstep( cut, cut + .14, f ) * clamp( here, 0., 1. );
-  // smaller buttresses and gullies. Some faces are smooth, others broken, and every bed breaks a little differently
-  float fan = p.x / k * ( 1. + .25 * v ) + 9. * n2( p / ( 58. * k ), s ) + ( rb - .5 ) * 3.4, side = 1. - .6 * ledge, wild = clamp( .55 + 1.25 * n2( p / ( 40. * k ), s + 18 ), .08, 1.25 );
-  z += env * k * ( 4.6 * wild * fold( fan / 23. + .3 * n2( p / ( 30. * k ), s + 1 ), s + 1 ) + 3.0 * side * wild * fold( fan / 9.3 + .3 * n2( p / ( 13. * k ), s + 3 ) + rb * 3., s + 2 ) + 1.15 * side * fold( fan / 3.3 + rb * 7. + .2 * n2( p / ( 5. * k ), s + 4 ), s + 3 ) );
-  float g1 = pow( max( 1. - abs( n2( vec2( fan / 31. + 5., p.y / ( 120. * k ) ), s + 4 ) ) * 1.5, 0. ), 6. ) * smoothstep( .1, .5, wild ); z -= env * k * 6. * g1;
-  // joints: blocks with flat faces
-  vec4 a = blk( vec2( fan / 10.5, d / ( 15. * k ) ), s + 12, 1.5 ), c = blk( vec2( fan / 3.9 + 4., d / ( 5.2 * k ) ), s + 13, 1.6 ); float j1 = smoothstep( .09, .0, a.y ), j2 = smoothstep( .10, .0, c.y ), open_ = smoothstep( -.2, .3, n2( p / ( 12. * k ), s + 22 ) );
-  z += ( .25 + .75 * env ) * k * ( 3.0 * a.x + 1.35 * c.x ) * side - k * ( .8 * j1 + .3 * j2 ) * open_; z += .45 * k * f2( p / ( 3.1 * k ), s + 14 );
-  crack = clamp( ( j1 * .6 + j2 * .3 ) * open_ + g1 * .5 + .8 * smoothstep( .10, .0, f ) * min( here, 1. ), 0., 1. );
-  // slopes of fallen stones above the sea cliffs, then the foot itself: hollowed out by the waves
-  float heap = clamp( .5 + 1.5 * n2( vec2( p.x / ( 30. * k ), 4.4 ), s + 19 ), 0., 1. ), up = 1. - smoothstep( 7. * k, ( 16. + 24. * heap ) * k, p.y ); z += 15. * k * up * ( .35 + .65 * heap );
-  float low = smoothstep( 8. * k, 0., p.y ); z += low * k * ( 5. * max( blk( p / ( 6. * k ), s + 15, 1.6 ).x + .15, 0. ) - 2.2 * smoothstep( 3., .5, p.y ) );
-  float in_ = cave( p, s ); z -= in_ * 16.; crack = max( crack, in_ ); ledge *= 1. - in_;
-}
-vec3 place( vec2 uv ) { uv = clamp( uv, vec2( .001 ), vec2( .999 ) ); float x = mix( uIsle.x, uIsle.y, uv.x ), y = ${FOOT}. + uv.y * ( line( x ) - ${FOOT}. ); return vec3( x, y, wall( x, y, uv.y ) + texture2D( uShape, uPart.xy + uv * uPart.zw ).r ); }
-vec3 rough( vec2 uv ) { float x = mix( uIsle.x, uIsle.y, uv.x ); return vec3( x, ${FOOT}. + uv.y * ( line( x ) - ${FOOT}. ), texture2D( uShape, uPart.xy + uv * uPart.zw ).b ); }      // quicker, for looking around
-vec2 back( vec2 p ) { return vec2( ( p.x - uIsle.x ) / ( uIsle.y - uIsle.x ), ( p.y - ${FOOT}. ) / ( line( p.x ) - ${FOOT}. ) ); }
-void main() {
-  if ( uStep == 0 ) { float x = mix( uIsle.x, uIsle.y, vUv.x ), R = line( x ), y = ${FOOT}. + vUv.y * ( R - ${FOOT}. ), z, l, c; shape( vec2( x, y ), R, vUv.y, z, l, c ); gl_FragColor = vec4( z, l, z + wall( x, y, vUv.y ), c ); return; }
-  vec3 p = place( vUv ); vec2 e = vec2( 1. / ( uPart.z * 1024. ), 1. / ( uPart.w * 1024. ) );
-  if ( uStep == 1 ) {
-    vec3 n = normalize( cross( place( vUv + vec2( e.x, 0. ) ) - place( vUv - vec2( e.x, 0. ) ), place( vUv + vec2( 0., e.y ) ) - place( vUv - vec2( 0., e.y ) ) ) ); float shut = 0., k_ = mix( .3, 1., clamp( uIsle.z / 66., .1, 1. ) );
-    for ( int k = 0; k < 30; k ++ ) { float a = float( k ) * 2.39996, r = ( .8 + 1.05 * float( k ) ) * k_; vec2 q = p.xy + vec2( cos( a ), sin( a ) ) * r, t = back( q ); if ( t.y > .995 || t.x < .002 || t.x > .998 || q.y < 0. ) continue; vec3 d = rough( t ) - p; float l = length( d ); shut += max( dot( n, d ) / l - .06, 0. ) / ( 1. + l * .035 ); }
-    float sun = 1., s = .7; for ( int k = 0; k < 44; k ++ ) { vec3 q = p + n * .5 + uSunAt * s; vec2 t = back( q.xy ); if ( t.y < .995 && t.x > .002 && t.x < .998 ) sun = min( sun, smoothstep( -.10, .06, ( q.z - rough( t ).z ) / s ) ); s *= 1.115; }
-    gl_FragColor = vec4( n.xy * .5 + .5, clamp( 1. - shut * .155, 0., 1. ), sun ); return;
-  }
-  vec4 sh = texture2D( uShape, uPart.xy + vUv * uPart.zw ), fc = texture2D( uFace, uPart.xy + vUv * uPart.zw ); vec2 nn = fc.xy * 2. - 1.; int s = int( uIsle.w ); float k = mix( .30, 1., clamp( uIsle.z / 66., .1, 1. ) );
-  float rb = bed( p.xy, s, k ).y, m = f2( p.xy / 38., s + 40 ), m2 = f2( p.xy / 9., s + 43 ), fine = f2( p.xy / 2.2, s + 46 );
-  vec3 c = mix( vec3( .37, .315, .26 ), vec3( .63, .55, .45 ), clamp( .5 + .8 * m2 + .5 * fine, 0., 1. ) );                                    // pale limestone
-  c = mix( c, vec3( .56, .345, .20 ), smoothstep( .35, .9, rb + m * .7 ) * .6 ); c = mix( c, vec3( .41, .36, .37 ), smoothstep( .55, .1, rb + m2 * .5 ) * .45 );   // warm and grey beds
-  float streak = f2( vec2( p.x / 1.7, p.y / 24. ), s + 50 ); c *= 1. - .36 * smoothstep( .05, .5, streak + .2 * m ) * ( 1. - sh.g ); c = mix( c, vec3( .48, .24, .12 ), smoothstep( .16, .55, f2( vec2( p.x / 3.1, p.y / 19. ), s + 53 ) - .1 * m ) * .5 );   // dark and rusty streaks where water runs down
-  c *= 1. - .42 * sh.a;
-  float out_ = 0.; for ( int i = 0; i < 6; i ++ ) { float a = float( i ) * 1.0472; vec2 t = back( p.xy + vec2( cos( a ), sin( a ) ) * 2.6 * k ); out_ += p.z - ( t.y < 1. ? rough( t ).z : p.z - 1.5 * k ); } out_ /= 6. * k; c *= 1. + .55 * smoothstep( .1, 1.2, out_ ) - .30 * smoothstep( -.1, -1.2, out_ );      // edges are worn and pale, corners full of dust
-  // green: on ledges, in gullies, on everything that is not too steep. Never close to the salt water
-  float flat_ = smoothstep( .20, .60, nn.y ), bush = blocks( p.xy / 4096. / ( 2.3 * k + .6 ) + .5, 4096, s + 60, 1., 0. ).w, zone = smoothstep( 5. * k + 1., 17. * k + 3., p.y + 8. * k * m2 ) * ( 1. - .45 * smoothstep( .75, 1., vUv.y ) );
-  float green = smoothstep( .36, .48, flat_ * .46 + sh.g * .40 + sh.a * .08 + m * .60 + ( bush - .5 ) * .30 + .10 * ( 1. - vUv.y ) ) * zone; vec3 leaf = mix( vec3( .034, .058, .020 ), vec3( .140, .185, .055 ), clamp( bush * .7 + .25 + fine * .7, 0., 1. ) );
-  c = mix( c, leaf, green * .94 );
-  c *= 1. - .93 * cave( p.xy, s );
-  gl_FragColor = vec4( sqrt( clamp( c, 0., 1. ) ), green );
-}`;
-const mulberry = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-// the outline with teeth and steps
-function ridge(I) {
-  const T = I.line, x0 = T[0][0], x1 = T[T.length - 1][0], top = Math.max(...T.map(p => p[1])), out = new Float32Array(RIDGE), r = mulberry(I.seed * 77), rows = [[17, 1], [8, .55], [3.7, .28]].map(([l, a]) => { const n = Math.ceil((x1 - x0) / (l * I.teeth / 7 + 1)) + 3; return { l: (x1 - x0) / (n - 3), a, p: Array.from({ length: n }, () => [r(), r()]) }; });
-  for (let i = 0; i < RIDGE; i++) {
-    const x = x0 + (x1 - x0) * i / (RIDGE - 1); let k = 1; while (k < T.length - 1 && x > T[k][0]) k++; const f = (x - T[k - 1][0]) / (T[k][0] - T[k - 1][0]); let h = lerp(T[k - 1][1], T[k][1], f); const rough = sstep(.04, .4, h / top); let j = 0;
-    for (const w of rows) { const t = (x - x0) / w.l, n = Math.floor(t), u = t - n, a = w.p[n], b = w.p[n + 1]; j += w.a * (lerp(a[0], b[0], u < a[1] * .6 + .2 ? u * .35 : 1 - (1 - u) * .35) - .5); }      // broken line: long slope, short step
-    out[i] = Math.max(0, h + j * I.teeth * 1.5 * rough * sstep(0, 4, h));
-  }
-  return out;
-}
-const lineAt = (L, t) => { t = Math.min(1, Math.max(0, t)) * (RIDGE - 1); const i = Math.min(RIDGE - 2, Math.floor(t)); return lerp(L[i], L[i + 1], t - i); };
-const wallAt = (o, x, y, v) => (1 - v ** 4) * o.arms.reduce((w, [x0, top, x1, x2, out, l, r], i) => { const t = Math.min(1, Math.max(.0001, 1 - y / top)), d = x - lerp(lerp(x0, x1, t), lerp(x1, x2, t), t) - o.deep * .045 * Math.sin(y * 5 / o.deep + i * 2.1) * t; return Math.max(w, out * t ** .85 - (d < 0 ? -d * l : d * r)); }, 0);      // same as wall() above
-function islandGeometry(lines) {   // all islands in one mesh: one draw call. The wall stands on the outline, the shader adds the relief
-  const P = [], U = [], D = [], I = [];
-  ISLANDS.forEach((o, n) => {
-    const [gx, gy] = o.grid, L = lines[n], x0 = o.line[0][0], x1 = o.line[o.line.length - 1][0], c = Math.cos(o.turn), s = Math.sin(o.turn), base = P.length / 3, rows = gy + 3;
-    for (let j = 0; j < rows; j++) for (let i = 0; i <= gx; i++) {
-      const u = i / gx, v = Math.min(1, j / gy), behind = Math.max(0, j - gy), x = lerp(x0, x1, u), R = lineAt(L, u), y0 = FOOT + v * (R - FOOT), w = wallAt(o, x, y0, v), z = w - behind * o.deep * .3, y = y0 - behind * R * .3;
-      P.push(o.at[0] + x * c + z * s, y, o.at[1] - x * s + z * c); U.push((o.part[0] + .5 + u * (o.part[2] - 1)) / 1024, (o.part[1] + .5 + v * (o.part[3] - 1)) / 1024); D.push(s, c, behind ? 0 : 1);
-    }
-    for (let j = 0; j < rows - 1; j++) for (let i = 0; i < gx; i++) { const a = base + j * (gx + 1) + i, b = a + 1, d = a + gx + 1, e = d + 1; (i + j) % 2 ? I.push(a, b, d, b, e, d) : I.push(a, b, e, a, e, d); }
-  });
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('turn', new THREE.Float32BufferAttribute(D, 3)); g.setIndex(I); return g;
-}
-const VEDRA_V = `#include <common>
-#include <fog_pars_vertex>
-uniform sampler2D uShape; uniform float uBack; attribute vec3 turn; varying vec2 vUv, vTurn;
-void main() {
-  vUv = uv; vTurn = turn.xy; vec3 p = position; p.xz += turn.xy * ( texture2D( uShape, uv ).r * turn.z ); p.z -= uBack * 24. * smoothstep( -61., -56., p.x ) * smoothstep( 43., 38., p.x ) * smoothstep( 41., 36., p.y );      // makes room for the finer rock of the crossing
-  vec4 mvPosition = modelViewMatrix * vec4( p, 1. ); gl_Position = projectionMatrix * mvPosition;
-  #include <fog_vertex>
-}`;
-const VEDRA_F = `#include <common>
-#include <fog_pars_fragment>
-uniform sampler2D uFace, uSkin; uniform sampler2DArray uRelief, uPaint; uniform vec3 uSun, uSunAt, uSky, uGround; uniform float uBaked; varying vec2 vUv, vTurn;
-void main() {
-  vec4 f = texture2D( uFace, vUv ), c = texture2D( uSkin, vUv ); vec3 l = vec3( f.xy * 2. - 1., 0. ); l.z = sqrt( max( 1. - dot( l.xy, l.xy ), .01 ) );
-  vec3 n = vec3( l.x * vTurn.y + l.z * vTurn.x, l.y, l.z * vTurn.y - l.x * vTurn.x ), rock = c.rgb * c.rgb; float y = vWpos.y, open_ = f.z;
-  // from the boat of the crossing one comes close: ledges, cracks and grain of the coast cliffs on top of the big shapes
-  float near_ = smoothstep( 300., 90., distance( cameraPosition, vWpos ) );
-  if ( near_ > 0. ) {
-    float side = smoothstep( .42, .58, abs( n.x ) / ( abs( n.x ) + abs( n.z ) + 1e-3 ) ), yy = y + .27 * vWpos.x, fine = smoothstep( 90., 25., distance( cameraPosition, vWpos ) ); vec3 a = vec3( vec2( vWpos.x, yy ) / 19., 6. ), b = vec3( vec2( vWpos.z, yy ) / 19., 6. ), a2 = vec3( vec2( vWpos.x, yy ) / 3.4, 4. ), b2 = vec3( vec2( vWpos.z, yy ) / 3.4, 4. );
-    vec4 rl = mix( texture( uRelief, a ), texture( uRelief, b ), side ), pt = mix( texture( uPaint, a ), texture( uPaint, b ), side ), rd = mix( texture( uRelief, a2 ), texture( uRelief, b2 ), side ); vec2 sl = ( ( rl.xy - .5 ) * 3.2 + ( rd.xy - .5 ) * 1.5 * fine ) * near_;
-    n = normalize( n - mix( vec3( 1., 0., 0. ), vec3( 0., 0., 1. ), side ) * sl.x - vec3( 0., sl.y, 0. ) ); rock *= mix( vec3( 1. ), ( .30 + 2.1 * pt.rgb * pt.rgb ) * mix( 1., .62 + .76 * rd.z, fine ), .75 * near_ ); open_ *= mix( 1., .35 + .65 * rl.a, near_ );
-  }
-  float wash = texture2D( uNoise, vec2( vWpos.x * .021, E_TIME * .013 ) ).r, swell = .5 + .5 * sin( mod( E_TIME * .55, 6.2831853 ) + vWpos.x * .09 + wash * 5. );
-  // the sea keeps the foot dark and wet, above it a pale band of salt
-  float wet_ = smoothstep( 3.6 + 5. * E_WAVES, 1.2 + 2. * E_WAVES, y + wash * 2.6 ); rock *= mix( vec3( 1. ), vec3( .40, .37, .36 ), wet_ ); rock *= 1. - .34 * E_WET;
-  // night: the moon stands behind it, so only edges and shoulders shine
-  float day = max( dot( n, uSunAt ), 0. ) * mix( smoothstep( .15, .75, open_ ), f.w, uBaked ),      // the long shadows are painted for the low sun, under a high one only gullies stay dark
-     moon = max( dot( n, normalize( vec3( .62, .55, .10 ) ) ), 0. ) * open_ * open_ * .55, lit = mix( day, moon, E_NIGHT );
-  vec3 light = uSun * .92 * lit * envCloud( vWpos ) + mix( uGround, uSky, .5 + .5 * n.y ) * vec3( .86, .95, 1.22 ) * open_ * ( .35 + .65 * open_ ) + E_LOW * .10 * open_ * max( -n.y + .4, 0. );
-  light += E_FLASH * vec3( .75, .82, 1. ) * 1.6 * max( dot( n, normalize( vec3( E_BOLT.x, 260., E_BOLT.z ) - vWpos ) ) * .8 + .2, 0. ) * open_;
-  vec3 col = rock * light;
-  float top = ( .5 + 1.5 * E_WAVES + 3. * E_STORM * swell ) * ( .35 + swell ) * ( .5 + 1.1 * wash ), foam = smoothstep( top, top * .55, y ) * smoothstep( .28, .5, texture2D( uNoise, vWpos.xz * .035 + vec2( E_TIME * .006, y * .06 - E_TIME * .011 ) ).g + .25 ) * ( 1. - near_ );
-  col = mix( col, vec3( .72, .75, .78 ) * ( uSun * .30 + uSky * .8 + E_FLASH ), foam );
-  gl_FragColor = vec4( col, 1. );
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
-}`;
-function buildIslands(renderer, world, tex) {
-  const lines = ISLANDS.map(ridge), all = new Float32Array(RIDGE * ISLANDS.length * 4); lines.forEach((L, n) => { for (let i = 0; i < RIDGE; i++) all[(n * RIDGE + i) * 4] = L[i]; });
-  const line = new THREE.DataTexture(all, RIDGE, ISLANDS.length, THREE.RGBAFormat, THREE.FloatType); line.needsUpdate = true;
-  const target = o => { const t = new THREE.WebGLRenderTarget(1024, 1024, { depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, ...o }); t.scissorTest = true; return t; }, mip = { minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 4 }, shape = target({ type: THREE.HalfFloatType }), face = target(mip), skin = target(mip);
-  // the painted light comes a little more from the front than the real sun, so that light and shadow sides stay readable from the beach
-  const sunAt = new THREE.Vector3(-.78, .34, .52).normalize(), U = { uLine: { value: line }, uShape: { value: null }, uFace: { value: null }, uIsle: { value: new THREE.Vector4() }, uPart: { value: new THREE.Vector4() }, uCave: { value: new THREE.Vector4() }, uArm: { value: Array.from({ length: 12 }, () => new THREE.Vector4()) }, uRow: { value: 0 }, uStep: { value: 0 }, uSunAt: { value: new THREE.Vector3() } };
-  const pass = screenPass(new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: U, vertexShader: SCREEN_V, fragmentShader: ROCK_F }));
-  [shape, face, skin].forEach((t, step) => { U.uStep.value = step; U.uShape.value = step ? shape.texture : null; U.uFace.value = step > 1 ? face.texture : null;
-    ISLANDS.forEach((o, n) => { const [x, y, w, h] = o.part; t.viewport.set(x, y, w, h); t.scissor.set(x, y, w, h); U.uRow.value = n; U.uIsle.value.set(o.line[0][0], o.line[o.line.length - 1][0], o.deep, o.seed * 10); U.uPart.value.set(x / 1024, y / 1024, w / 1024, h / 1024); U.uCave.value.set(...(o.cave || [0, 0, 0]), 0); U.uArm.value.forEach((v, i) => { const a = o.arms[i >> 1]; a ? v.set(...(i & 1 ? [...a.slice(4), 0] : a.slice(0, 4))) : v.set(0, 0, 0, 0); }); U.uSunAt.value.copy(sunAt).applyAxisAngle(new THREE.Vector3(0, 1, 0), -o.turn); pass.draw(renderer, t); }); });
-  const sun = new THREE.Color(), sky = new THREE.Color(), ground = new THREE.Color(), u = { uShape: { value: shape.texture }, uFace: { value: face.texture }, uSkin: { value: skin.texture }, uSun: { value: sun }, uSunAt: { value: sunAt.clone() }, uBaked: { value: 1 }, uSky: { value: sky }, uGround: { value: ground }, uRelief: { value: tex.relief }, uPaint: { value: tex.paint }, uBack: { value: 0 } };
-  every(() => { const e = world.environmentIntensity, a = ENV.a; sun.copy(LIGHT.sun.color).multiplyScalar(LIGHT.sun.intensity / Math.PI); sky.copy(LIGHT.hemi.color).multiplyScalar(LIGHT.hemi.intensity / Math.PI); ground.copy(LIGHT.hemi.groundColor).multiplyScalar(LIGHT.hemi.intensity / Math.PI);
-    sky.r += e * (ENV.top[0] * .5 + ENV.mid[0] * .2); sky.g += e * (ENV.top[1] * .5 + ENV.mid[1] * .2); sky.b += e * (ENV.top[2] * .5 + ENV.mid[2] * .2); });
-  const L = new THREE.Vector3(); every(() => { if (ENV.night > .5) return; L.fromArray(ENV.sunDir); L.set(L.x, Math.max(L.y, 0) + .2, Math.sqrt(L.z * L.z * .62 + .02)).normalize(); u.uSunAt.value.lerp(L, .1).normalize(); u.uBaked.value = sstep(.80, .97, u.uSunAt.value.dot(sunAt)); });
-  const g = islandGeometry(lines), m = mirrored(new THREE.Mesh(g, new THREE.ShaderMaterial({ name: 'vedra', uniforms: envUniforms(u), vertexShader: VEDRA_V, fragmentShader: VEDRA_F, fog: true }))); m.name = 'vedra'; g.computeBoundingSphere(); g.boundingSphere.radius += 20; world.add(m); return m;
-}
-
 /* ================= loose rocks and dry-stone walls ================= */
 // Every stone is cut out of a ball by flat planes like a real block of limestone: flat sides, worn edges. They use the pictures of the ground, their foot takes on the soil around them.
 const STONE_PAINT = `
   vec2 xz = vWpos.xz, lu = ${at('xz')}; float far_ = distance( cameraPosition, vWpos ), y = vWpos.y; vec4 land = texture2D( uLand, lu ), place = texture2D( uPlaces, lu );
   vec3 N0 = normalize( vWN ), an = abs( N0 ), q = ( vWpos + vTone.y * 7.3 ) / ${num(TILE)}, qx = dFdx( q ), qy = dFdy( q ); int side = N0.y > max( an.x, an.z ) ? 1 : an.x > an.z ? 0 : 2;
   vec3 c0 = vec3( side == 1 ? q.xz : side == 0 ? q.zy : q.xy, 4. ); vec2 cx = side == 1 ? qx.xz : side == 0 ? qx.zy : qx.xy, cy = side == 1 ? qy.xz : side == 0 ? qy.zy : qy.xy;
-  vec4 rl = textureGrad( uRelief, c0, cx, cy ), pt = textureGrad( uPaint, c0, cx, cy ); vec2 sl = ( rl.xy - .5 ) * 2.2; vec3 col = pt.rgb * pt.rgb * vTone.x;
+  vec4 rl = textureGrad( uRelief, c0, cx, cy ), pt = textureGrad( uPaint, c0, cx, cy ); vec2 sl = ( rl.xy - .5 ) * 2.2; vec3 col = pt.rgb * pt.rgb * vTone.x * vec3( 1.26, 1.14, .97 );      // loose stones have a warm skin, and most of them are seen in the shade under the blue sky
   gN = normalize( N0 - ( side == 1 ? vec3( sl.x, 0., sl.y ) : side == 0 ? vec3( 0., sl.y, sl.x ) : vec3( sl, 0. ) ) );
   // earth and sand have blown against the foot, there is less light down there, and rain splashes the soil up
-  float above = y - land.x, edge = above + ( rl.z - .5 ) * .10; vec3 soil = mix( vec3( .40, .255, .14 ), vec3( .66, .49, .295 ), smoothstep( .3, .7, land.z ) );
+  float above = y - land.x, edge = above + ( rl.z - .5 ) * .10; vec3 soil = mix( vec3( .345, .255, .175 ), vec3( .535, .465, .362 ), smoothstep( .3, .7, land.z ) );
   col = mix( col, col * soil * 2.1, smoothstep( .22, .03, edge ) * .5 ); col = mix( col, soil, smoothstep( .07, -.02, edge ) * .85 );
   col = mix( col, mix( vec3( .20, .19, .085 ), vec3( .40, .30, .10 ), rl.z ), smoothstep( .55, .95, N0.y ) * smoothstep( .45, .62, texture2D( uNoise, xz * .23 + vTone.y ).g ) * land.y * .55 );      // moss and lichen on top, where things grow
   place.z *= .48 + .52 * smoothstep( -.05, .30, above ); vec3 S = inverseTransformDirection( directionalLights[ 0 ].direction, viewMatrix ); gSun = max( dot( gN, S ), 0. ) * texture2D( uSunMap, lu ).r * mix( .55, 1., smoothstep( .1, .5, rl.z ) ) * mix( .6, 1., smoothstep( -.02, .16, above ) );
@@ -647,7 +537,7 @@ function buildStones(world, mat) {
   field = undefined;
   const dark = new THREE.ShaderMaterial({ name: 'stone shade', uniforms: envUniforms(), fog: true, transparent: true, depthWrite: false, blending: THREE.MultiplyBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     vertexShader: '#include <common>\n#include <fog_pars_vertex>\nattribute float dark; varying float vK; void main() { vK = dark * ( 1. - smoothstep( 26., 60., distance( cameraPosition, position ) ) ); vec4 mvPosition = viewMatrix * vec4( position, 1. ); gl_Position = projectionMatrix * mvPosition; vec3 transformed = position;\n#include <fog_vertex>\n}',
-    fragmentShader: '#include <common>\n#include <fog_pars_fragment>\nvarying float vK; void main() { gl_FragColor = vec4( mix( vec3( 1. ), vec3( .42, .40, .50 ), vK * vK * ( 3. - 2. * vK ) ), 1. ); }' });
+    fragmentShader: '#include <common>\n#include <fog_pars_fragment>\nvarying float vK; void main() { gl_FragColor = vec4( mix( vec3( 1. ), vec3( .42, .42, .45 ), vK * vK * ( 3. - 2. * vK ) ), 1. ); }' });
   for (const h of heaps.values()) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(h.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(h.n, 3)); g.setAttribute('tone', new THREE.Float32BufferAttribute(h.t, 2)); g.setIndex(h.i); const o = new THREE.Mesh(g, mat); o.castShadow = true; addTile(world, o, LITE ? 130 : 400);
     const d = new THREE.BufferGeometry(); d.setAttribute('position', new THREE.Float32BufferAttribute(h.d.filter((_, i) => i % 4 < 3), 3)); d.setAttribute('dark', new THREE.Float32BufferAttribute(h.d.filter((_, i) => i % 4 === 3), 1)); d.setIndex(h.di); const e = new THREE.Mesh(d, dark); addTile(world, e, 60); e.receiveShadow = false;
@@ -660,10 +550,10 @@ export function buildLand({ renderer, world }) {
   const tex = paintGround(renderer), now = new THREE.Vector3(), done = new THREE.Vector3(), light = v => { if (LIGHT.sun) v.subVectors(LIGHT.sun.position, LIGHT.sun.target.position); if (v.x * v.x + v.z * v.z < 1e-6) v.fromArray(ENV.sunDir).setY(Math.max(ENV.sunDir[1], 0) + .2); return v.normalize(); };
   const whole = buildGround(world, landMaterial(world, tex, GROUND_PAINT, '', '', '', `uniform vec4 uTrod[ ${TROD.length} ];`, { uTrod })); bakeHeights(renderer, whole); whole.dispose(); const hills = bakePlaces(renderer); light(done); tex.all(done.toArray()); hills.all(done);
   STONEWORK.make = (paint, more, copy, pars, own) => landMaterial(world, tex, paint, more, copy, '', pars, own);
-  const SOFT = LITE ? 4 : 6, LIT = [0, 1, 2, 3, 4, 5, 7], jobs = [...Array.from({ length: STRIPS }, (_, k) => () => hills.strip(done, k, STRIPS)), ...Array.from({ length: SOFT }, (_, k) => () => hills.melt(1 / (SOFT - k))), ...LIT.flatMap(l => [() => tex.relight(l, done.toArray()), ...Array.from({ length: SOFT }, (_, k) => () => tex.melt(l, 1 / (SOFT - k)))])]; let next = jobs.length;
+  const SOFT = LITE ? 4 : 6, LIT = [0, 1, 2, 3, 4, 5, STONY, HUMPS], jobs = [...Array.from({ length: STRIPS }, (_, k) => () => hills.strip(done, k, STRIPS)), ...Array.from({ length: SOFT }, (_, k) => () => hills.melt(1 / (SOFT - k))), ...LIT.flatMap(l => [() => tex.relight(l, done.toArray()), ...Array.from({ length: SOFT }, (_, k) => () => tex.melt(l, 1 / (SOFT - k)))])]; let next = jobs.length;
   every(() => { if (next < jobs.length) jobs[next++](); else if (light(now).dot(done) < .9992) { done.copy(now); next = 0; } });
-  const vedra = buildIslands(renderer, world, tex); buildStones(world, landMaterial(world, tex, STONE_PAINT, 'attribute vec2 tone; varying vec2 vTone;', ' vTone = tone;'));
+  const vedra = buildVedra(renderer, world, tex); buildStones(world, landMaterial(world, tex, STONE_PAINT, 'attribute vec2 tone; varying vec2 vTone;', ' vTone = tone;'));
   buildCliffs(world, landMaterial(world, tex, WALL_PAINT, 'attribute vec3 wall, along; varying vec3 vWall, vAlong;', ' vWall = wall; vAlong = along;', `
-    transformed += vec3( along.z, .12, -along.x ) * mix( -.8, 1.15 + ( textureLod( uRelief, vec3( wall.xy / ${num(CRAG)}, ${LAYERS - 2}. ), 3. ).z * 2.6 - 1.3 ), wall.z );`));
+    transformed += vec3( along.z, .12, -along.x ) * mix( -.8, 1.15 + ( textureLod( uRelief, vec3( wall.xy / ${num(CRAG)}, ${CLIFFS}. ), 3. ).z * 2.6 - 1.3 ), wall.z );`));
   return { vedra, tex };      // tex: pictures of stone and cliffs, also for the rocks of the crossing
 }

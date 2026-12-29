@@ -4,6 +4,8 @@ Light, weather, the way from the scene to the screen, and what a phone can bear.
 
 - [What it should look like](#what-it-should-look-like)
 - [One light for everything](#one-light-for-everything)
+- [Stone, sand, plants: scanned surfaces](#stone-sand-plants-scanned-surfaces)
+- [Es Vedrà](#es-vedrà)
 - [Hours and weather](#hours-and-weather)
 - [From the scene to the screen](#from-the-scene-to-the-screen)
 - [Quality and speed](#quality-and-speed)
@@ -14,7 +16,11 @@ Light, weather, the way from the scene to the screen, and what a phone can bear.
 
 ## What it should look like
 
-A golden evening: warm light against blue-violet shadows. What is near is warm and rich in contrast, what is far is pale and cool, so that the eye sees the distance. No grey soup, no neon colours. In rain and storm the player and the dog must stay easy to see.
+Like a photograph taken on the real coast. By day: pale grey limestone, beige sand, dry straw and dull green, deep blue sea that turns green only over shallow sand, a sky that pales towards the horizon. Shade is nearly neutral, never violet. In the evening the light gets warm, but white walls stay white enough to be recognised. What is far is paler and a little bluer than what is near.
+
+Strong colours belong to small things only: the shirt, the boats, a door. In rain and storm the player and the dog must stay easy to see.
+
+Whoever adds a colour should compare it with a photograph of the same thing, not with the rest of the game. Most colours from memory are far too strong.
 
 ## One light for everything
 
@@ -29,6 +35,22 @@ At the start `core.js` also changes parts of three.js itself, so that every ordi
 - its colours go through the same film curve
 
 This is why the version of three.js is fixed. With another version a warning such as "gfx: three.js changed, not found in …" can appear in the console. Then the part of `core.js` that it names has to be adapted.
+
+## Stone, sand, plants: scanned surfaces
+
+Sand, soil, path, limestone and cliff are scans of real ground (`gfx/scans.js`, files `gx_ground_*`; `_c` is the colour, `_r` height and slope). At the start `gfx/land.js` puts them into the layers of one array texture and adds what a flat scan cannot have: ripples of the wind, beds and gullies of the cliffs. Seaweed and the broad humps are still painted there. If a file is missing, the painted layer of old takes its place and the console says so.
+
+Each scan has its true size in metres in the list `SIZES`. At high quality the pictures also change their starting point every few metres, so that nothing repeats.
+
+The leaves (`gx_flora_cards`, with the direction of every leaf in `gx_flora_relief`) and wood, plaster, thatch, cloth and metal (`gx_props_skins`) come from scans as well. Where all of them are from stands in [CREDITS.txt](../game/CREDITS.txt).
+
+## Es Vedrà
+
+The rock is one mesh (`gfx/vedra.js`), carved by scripts from real elevation data. Four things are calculated beforehand and lie in pictures: colour (`gx_vedra_skin`), direction of the surface and openness (`gx_vedra_form`), and the shadows of the sun at four heights (`gx_vedra_light`), between which the game blends. Phones load smaller files that end in `_m`. The crossing (`gfx/crossing.js`) shows the part around the cave with finer stone, but takes colour and light from the same pictures, so there is no seam.
+
+In the evening the real sun stands behind the rock. The light on it is moved round to the left on purpose, otherwise it would only be a black shape.
+
+If one of the files is missing, a plain grey mountain appears and the game goes on.
 
 ## Hours and weather
 
@@ -54,7 +76,7 @@ It follows the story (`storyTime()` in `main.js`): .05 at the start, .34 once To
 
 **The weather** (`gfx/weather.js`) changes by itself in the order of the list `DAY`: clear, windy, rain, storm, after the rain, clear, mist and so on, 35 to 95 seconds each. A change takes about half a minute. First comes the wind, then the clouds, then the rain, and they leave the other way round. The ground gets wet within seconds and dries within minutes. The settings can fix the weather too.
 
-**The sky** (`gfx/sky.js`) is a dome with one shader. The clouds are pictures that hold numbers instead of colours, so that they can be lit from any side; [sources/scenery](../sources/scenery/README.md) makes them. Four lights come from it: the sun or the moon with a shadow, the light of the sky from all around, a soft light from behind, and a small picture of the sky for reflections. That picture is only made again when the look has changed, and not twice within two seconds, except when the light jumps from one frame to the next.
+**The sky** (`gfx/sky.js`) is a dome with one shader. The clouds come from three photographed skies (`gx_sky_photo_fair`, `_many` and `_deck`). The pictures hold only how bright and how thick a cloud is. Sun, evening red and lightning are added by the shader. Their transparency must be saved without loss (`alpha_quality` 100), otherwise thin clouds get borders like on a map. Four lights come from it: the sun or the moon with a shadow, the light of the sky from all around, a soft light from behind, and a small picture of the sky for reflections. That picture is only made again when the look has changed, and not twice within two seconds, except when the light jumps from one frame to the next.
 
 ## From the scene to the screen
 
@@ -107,7 +129,7 @@ A device counts as a phone if a finger is its main pointer or if the window is n
 
 - the shadow and the mirror are drawn in turns, each in every second picture
 - a shadow is softened with 4 samples instead of 17
-- the islanders have lighter models, and some textures of the figures come in half the size. Their file names end in `_m`, [sources/scenery](../sources/scenery/README.md) makes them
+- the islanders have lighter models, and some textures of the figures, the ground, the clouds, the leaves and Es Vedrà come in half the size. Their file names end in `_m`, [sources/scenery](../sources/scenery/README.md) makes them
 - textures of the figures are at most 1024 points wide (512 at low quality), the player's skin twice that, boots and trousers half of it
 - skin and cloth use a simpler material
 - the land and the rocks are built from fewer triangles
@@ -125,6 +147,8 @@ What a whole picture costs, with shadow, mirror and all passes, on a phone at me
 | Watchtower | 87 | 316,000 | 120 | 613,000 |
 | Quarry | 80 | 252,000 | 102 | 448,000 |
 | Cove | 95 | 299,000 | 119 | 455,000 |
+
+The photographed surfaces changed these numbers by less than 5 %. What they do cost is download (about 7.7 MB more on a computer, 2.7 MB more on a phone) and memory for textures, and at high quality 5 to 15 % more time per picture.
 
 Whoever adds something can compare with these numbers. In the tests `__g.renderer.info.render` holds them after each picture.
 

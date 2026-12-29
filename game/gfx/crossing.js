@@ -43,11 +43,11 @@ class Stone {
   foam(size) { const P = [], O = [], I = []; for (const { p: E, ring, k: wide = 1 } of this.edge) { const n = E.length, pick = i => ring ? E[(i + n) % n] : E[clamp(i, 0, n - 1)]; let l = 0; for (let i = 0; i < (ring ? n + 1 : n); i++) { const a = pick(i - 1), q = pick(i), b = pick(i + 1); let nx = b[1] - a[1], nz = a[0] - b[0]; const d = hypot(nx, nz) || 1; nx /= d; nz /= d; if (i) { l += hypot(q[0] - a[0], q[1] - a[1]); const v = P.length / 3; I.push(v - 2, v - 1, v, v, v - 1, v + 1); } P.push(q[0], l, q[1], q[0], l, q[1]); O.push(nx, nz, 0, size * wide, nx, nz, 1, size * wide); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('out4', new THREE.Float32BufferAttribute(O, 4)); g.setIndex(I); return g; }
 }
-// how far the island of land.js reaches out: its front is drawn once from the sea into a small picture of depths. at(x, y) = z of the rock there
+// how far the island of vedra.js reaches out: its front is drawn once from the sea into a small picture of depths. at(x, y) = z of the rock there
 const FACE = { x0: -115, x1: 85, y0: -3, y1: 77, w: 400, h: 160 };
 async function front(renderer, isle) {
   const { x0, x1, y0, y1, w, h } = FACE, rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), cam = new THREE.OrthographicCamera(x0, x1, y1, y0, 0, 400), scene = new THREE.Scene(), old = renderer.getRenderTarget(), hue = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha(), auto = renderer.shadowMap.autoUpdate, raw = new Uint16Array(w * h * 4), out = [0, 1, 2].map(() => new Float32Array(w * h));
-  const m = new THREE.Mesh(isle.geometry, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { uShape: isle.material.uniforms.uShape }, vertexShader: 'uniform sampler2D uShape; attribute vec3 turn; varying vec3 vZ; void main() { vec3 p = position; p.xz += turn.xy * ( texture2D( uShape, uv ).r * turn.z ); vZ = vec3( p.z, uv ); gl_Position = projectionMatrix * viewMatrix * vec4( p, 1. ); }', fragmentShader: 'varying vec3 vZ; void main() { gl_FragColor = vec4( vZ.x + 440., vZ.yz, 1. ); }' })); m.frustumCulled = false; scene.add(m); cam.position.set(0, 0, -300); cam.updateMatrixWorld();
+  const m = new THREE.Mesh(isle.geometry, new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexShader: 'varying vec3 vZ; void main() { vZ = vec3( position.z, uv ); gl_Position = projectionMatrix * viewMatrix * vec4( position, 1. ); }', fragmentShader: 'varying vec3 vZ; void main() { gl_FragColor = vec4( vZ.x + 440., vZ.yz, 1. ); }' })); m.frustumCulled = false; scene.add(m); cam.position.set(0, 0, -300); cam.updateMatrixWorld();
   renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(rt); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(scene, cam); renderer.setRenderTarget(old); renderer.setClearColor(hue, alpha); renderer.shadowMap.autoUpdate = auto;
   // read without waiting for the graphics chip, so the start of the game is not held up. The library leaves its buffer bound meanwhile, that would disturb others
   const job = renderer.readRenderTargetPixelsAsync(rt, 0, 0, w, h, raw), gl = renderer.getContext(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); await job; rt.dispose(); m.material.dispose();
@@ -55,8 +55,8 @@ async function front(renderer, isle) {
   for (let i = 0; i < w * h; i++) for (let k = 0; k < 3; k++) out[k][i] = raw[i * 4 + 3] ? THREE.DataUtils.fromHalfFloat(raw[i * 4 + k]) - (k ? 0 : 440) : k ? 0 : -500;
   return (x, y, k = 0) => { const u = clamp((x - x0) / (x1 - x0) * w - .5, 0, w - 1.001), v = clamp((y - y0) / (y1 - y0) * h - .5, 0, h - 1.001), i = floor(u), j = floor(v), a = u - i, b = v - j, o = out[k], p = j * w + i; return lerp(lerp(o[p], o[p + 1], a), lerp(o[p + w], o[p + w + 1], a), b); };
 }
-// the island once more round the cave, this time with real ledges: rows of corners follow the beds of the stone. Colours and light are those of land.js
-const SKIN = { x0: -66, x1: 48, y1: 46, bed: 3.9, lean: .27 };
+// the island once more round the cave, this time with real ledges: rows of corners follow the beds of the stone. Colours and light are those of vedra.js
+const SKIN = { x0: -66, x1: 48, y1: 46, bed: 3.9, lean: .30 };
 function skinGeometry(deep) {
   const { x0, x1, y1, bed, lean } = SKIN, dx = LITE ? 1.25 : .8, nx = Math.ceil((x1 - x0) / dx), P = [], U = [], O = [], I = [], beds = [], step = [[.03, 1], [.36, .8], [.7, .35], [.97, -.55]]; for (let k = Math.floor((-3 + lean * x0) / bed); k < (y1 + lean * x1) / bed; k++) for (const [f, r] of step) beds.push([k, f, r]);
   const w = nx + 1, X = [], Y = [], at = p => max(deep(X[p], Y[p]), -454), rim = new Uint8Array(beds.length * w); beds.forEach(([k, f]) => { for (let i = 0; i < w; i++) { const x = lerp(x0, x1, i / nx); X.push(x); Y.push(clamp((k + f + .5 * (fbm(x * .045 + k * 7, k, 2) - .45)) * bed - lean * x, -3, y1 + 1)); } });
@@ -75,13 +75,13 @@ const CAVE_LIGHT = `float in_ = smoothstep( -427., -434., vWpos.z ) * smoothstep
   gl_FragColor = vec4( mix( envAir( col, vWpos ), col, in_ * .62 ), 1. );
   #undef USE_FOG
   `;
-const STREAKS = `{ float bed_ = ( y + .27 * vWpos.x ) / 3.9, hang_ = smoothstep( 0., .85, fract( bed_ ) ), k_ = floor( bed_ ) * .37; vec2 s_ = vec2( vWpos.x * .13 + k_, y * .010 + k_ ); float a_ = texture2D( uNoise, s_ ).r, b_ = texture2D( uNoise, s_ * vec2( 1.7, 1. ) + .5 ).g;
+const STREAKS = `{ float bed_ = ( y + .30 * vWpos.x ) / 3.9, hang_ = smoothstep( 0., .85, fract( bed_ ) ), k_ = floor( bed_ ) * .37; vec2 s_ = vec2( vWpos.x * .13 + k_, y * .010 + k_ ); float a_ = texture2D( uNoise, s_ ).r, b_ = texture2D( uNoise, s_ * vec2( 1.7, 1. ) + .5 ).g;
     rock *= 1. - .55 * hang_ * smoothstep( .54, .74, a_ ); rock = mix( rock, vec3( .60, .56, .50 ), .42 * hang_ * smoothstep( .60, .76, b_ ) * smoothstep( 5., 9., y ) ); }
   `;
 const SKIN_V = `#include <common>
 #include <fog_pars_vertex>
-attribute float shade; varying vec2 vUv, vTurn; varying float vShade;
-void main() { vUv = uv; vTurn = vec2( sin( .12 ), cos( .12 ) ); vShade = shade; vec4 mvPosition = modelViewMatrix * vec4( position, 1. ); gl_Position = projectionMatrix * mvPosition;
+attribute float shade; varying vec2 vUv; varying float vShade;
+void main() { vUv = uv; vShade = shade; vec4 mvPosition = modelViewMatrix * vec4( position, 1. ); gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
 }`;
 const CRAG_V = `#include <common>
@@ -90,7 +90,7 @@ attribute vec2 rock; varying vec3 vN; varying vec2 vRock;
 void main() { vN = normal; vRock = rock; vec4 mvPosition = modelViewMatrix * vec4( position, 1. ); gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
 }`;
-// the same stone, light and wet foot as the island in land.js, with the pictures of the cliffs for everything near
+// the same stone, light and wet foot as the island in vedra.js, with the pictures of the cliffs for everything near
 const CRAG_F = `#include <common>
 #include <fog_pars_fragment>
 uniform sampler2DArray uRelief, uPaint; uniform vec3 uSun, uSunAt, uSky, uGround; varying vec3 vN; varying vec2 vRock;
@@ -100,17 +100,17 @@ void main() {
   vec2 q = top ? vWpos.xz : vec2( an.x > an.z ? vWpos.z : vWpos.x, y + .16 * vWpos.x ); vec2 qx = dFdx( vWpos.xz ), qy = dFdy( vWpos.xz ); float px = max( length( dFdx( vWpos ) ), length( dFdy( vWpos ) ) );
   float big = top ? 5.2 : 11., lay = top ? 4. : 6.; vec4 rl = textureLod( uRelief, vec3( q / big, lay ), log2( px / big * float( textureSize( uRelief, 0 ).x ) + 1e-4 ) ), pt = textureLod( uPaint, vec3( q / big, lay ), log2( px / big * float( textureSize( uPaint, 0 ).x ) + 1e-4 ) ), rd = textureLod( uRelief, vec3( q / 2.7, 4. ), log2( px / 2.7 * float( textureSize( uRelief, 0 ).x ) + 1e-4 ) );
   vec3 T = top ? vec3( 1., 0., 0. ) : an.x > an.z ? vec3( 0., 0., 1. ) : vec3( 1., 0., 0. ), B = top ? vec3( 0., 0., 1. ) : vec3( 0., 1., 0. ); vec2 sl = ( rl.xy - .5 ) * ( top ? 1.7 : 2.4 ) + ( rd.xy - .5 ) * 1.5 * near_;
-  vec3 n = normalize( N - T * sl.x - B * sl.y ), col = mix( vec3( .37, .315, .26 ), vec3( .63, .55, .45 ), smoothstep( .15, .75, rl.z ) ) * mix( .72, 1.12, rd.z ); col = mix( col, pt.rgb * pt.rgb * 1.1, .5 );
+  vec3 n = normalize( N - T * sl.x - B * sl.y ), col = mix( vec3( .30, .28, .25 ), vec3( .54, .50, .44 ), smoothstep( .15, .75, rl.z ) ) * mix( .72, 1.12, rd.z ); col = mix( col, pt.rgb * pt.rgb * 1.1, .5 );
   float t1 = texture2D( uNoise, vec2( ( y + .2 * vWpos.x ) * .034, vWpos.z * .004 + .3 ) ).r, t2 = texture2D( uNoise, q * vec2( .021, .06 ) ).r, streak = texture2D( uNoise, vec2( q.x * .16, y * .012 ) ).g;
-  col = mix( col, vec3( .56, .345, .20 ) * ( .6 + .6 * rl.z ), smoothstep( .50, .68, t1 ) * .6 ); col = mix( col, vec3( .41, .36, .37 ), smoothstep( .52, .34, t1 ) * .35 );
-  if ( ! top ) { col = mix( col, vec3( .48, .24, .12 ), smoothstep( .60, .78, streak ) * .45 ); col *= 1. - .38 * smoothstep( .44, .30, streak ); } else col *= 1.08;
+  col = mix( col, vec3( .47, .33, .21 ) * ( .6 + .6 * rl.z ), smoothstep( .52, .70, t1 ) * .5 ); col = mix( col, vec3( .34, .325, .30 ), smoothstep( .52, .34, t1 ) * .35 );
+  if ( ! top ) { col = mix( col, vec3( .47, .29, .16 ), smoothstep( .60, .78, streak ) * .32 ); col *= 1. - .38 * smoothstep( .44, .30, streak ); } else col *= 1.08;
   float open_ = vRock.x * mix( .55, 1., rl.a ), leaf = step( 1.5, vRock.y ), grow = leaf;
-  if ( leaf > .5 ) { float l = texture2D( uNoise, vWpos.xy * .9 + vWpos.z ).r; col = mix( vec3( .034, .058, .020 ), vec3( .150, .190, .060 ), smoothstep( .3, .7, l ) * vRock.x ); n = normalize( N + ( texture2D( uNoise, vWpos.xz * 1.7 + y ).rgb - .5 ) * 1.6 ); }
+  if ( leaf > .5 ) { float l = texture2D( uNoise, vWpos.xy * .9 + vWpos.z ).r; col = mix( vec3( .032, .046, .022 ), vec3( .115, .122, .052 ), smoothstep( .3, .7, l ) * vRock.x ); n = normalize( N + ( texture2D( uNoise, vWpos.xz * 1.7 + y ).rgb - .5 ) * 1.6 ); }
   else { float moss = smoothstep( .74, .95, n.y ) * smoothstep( 2.6, 5.5, y ) * smoothstep( .42, .58, t2 + .2 * rd.z ); col = mix( col, mix( vec3( .06, .075, .025 ), vec3( .20, .20, .075 ), rd.z ), moss * .85 ); }
   // the sea keeps the foot dark and green, above it a pale band of salt
   float tide = y + ( rl.z - .5 ) * .9 + ( t2 - .5 ) * .8, wet_ = smoothstep( .95 + 1.3 * E_WAVES, .35 + .5 * E_WAVES, tide ); if ( leaf < .5 ) { col = mix( col, vec3( .66, .63, .57 ), smoothstep( .6, 0., abs( tide - 1.7 - 1.3 * E_WAVES ) ) * .4 ); col = mix( col, col * vec3( .70, .80, .50 ), smoothstep( .9, .1, tide ) ); col *= mix( vec3( 1. ), vec3( .36, .34, .34 ), wet_ ); } col *= 1. - .34 * E_WET;
   float day = max( dot( n, uSunAt ), 0. ) * smoothstep( .3, .85, open_ ), moon = max( dot( n, normalize( vec3( .62, .55, .10 ) ) ), 0. ) * open_ * open_ * .55, lit = mix( day, moon, E_NIGHT );
-  vec3 light = uSun * .92 * lit * envCloud( vWpos ) + mix( uGround, uSky, .5 + .5 * n.y ) * vec3( .86, .95, 1.22 ) * open_ * ( .35 + .65 * open_ ) + E_LOW * .10 * open_ * max( - n.y + .4, 0. );
+  vec3 light = uSun * lit * envCloud( vWpos ) + mix( uGround, uSky, .5 + .5 * n.y ) * open_ + uSun * vec3( .070, .062, .050 ) * open_ * ( 1. - E_NIGHT );
   vec3 v = normalize( cameraPosition - vWpos ); float shine = wet_ * pow( max( dot( reflect( - v, n ), uSunAt ), 0. ), 18. ) * .5; light += E_FLASH * vec3( .75, .82, 1. ) * open_;
   gl_FragColor = vec4( col * light + uSun * shine * open_ + uSky * wet_ * .05 * ( 1. - leaf ), 1. );
   #include <tonemapping_fragment>
@@ -295,7 +295,8 @@ export function createTrip(host) {
     world.add(still, moving);
     const near = deep => {
     /* the cave of the island is the gate: skin with ledges, boulders at the foot, bushes, white water along the wall */
-    const face = isleMesh.material, skin = new THREE.Mesh(skinGeometry(deep), new THREE.ShaderMaterial({ name: 'vedra near', fog: true, side: THREE.DoubleSide, uniforms: { ...face.uniforms, uGlow: glow }, vertexShader: SKIN_V, fragmentShader: face.fragmentShader.replace('void main() {', 'varying float vShade; uniform float uGlow; void main() {').replace('open_ = f.z;', 'open_ = f.z * vShade;').replace('float wash =', STREAKS + 'float wash =').replace('gl_FragColor = vec4( col, 1. );', CAVE_LIGHT) }));
+    const face = isleMesh.material, skin = new THREE.Mesh(skinGeometry(deep), new THREE.ShaderMaterial({ name: 'vedra near', fog: true, side: THREE.DoubleSide, uniforms: { ...face.uniforms, uGlow: glow }, vertexShader: SKIN_V, fragmentShader: face.fragmentShader.replace('void main() {', 'varying float vShade; uniform float uGlow; void main() {').replace('/*[open]*/', `open_ *= vShade; sun_ *= smoothstep( .5, .85, vShade );
+  { float in_ = smoothstep( -433., -439., vWpos.z ) * smoothstep( 11., 8.5, abs( vWpos.x + 10.6 ) ) * smoothstep( 23., 20., y ); rock = mix( rock, vec3( .10, .098, .092 ), in_ ); open_ *= 1. - .85 * in_; sun_ *= 1. - in_; n = normalize( mix( n, vec3( 0., .2, 1. ), in_ ) ); }      // walls and roof of the cave: the picture knows nothing of them`).replace('/*[stone]*/', STREAKS).replace('/*[end]*/', CAVE_LIGHT) }));
     const foot = new Stone(); let n = 0; for (const [x, s, h] of [[-22.5, 2.6, 2.4], [-26, 1.8, 1.2], [-33, 3, 3.4], [-41, 2.4, 1.6], [-49, 3.4, 4.2], [-57, 2.2, 1.4], [-66, 3.2, 3], [3.5, 2.4, 1.8], [7, 1.7, 1], [13, 3.2, 3.6], [20, 2.2, 1.5], [27, 3, 2.8], [36, 2.6, 1.6], [46, 3.4, 3.6]]) foot.stack(x, deep(x, .5) + s * .55, s * 1.15, s * .9, h, 400 + n++, { beds: 2 + (h > 2.5), slim: .55 });
     let k = 0; for (let i = 0; i < 900 && k < (LITE ? 90 : 150); i++) { const x = lerp(-62, 44, R()), y = lerp(6, 42, R()), z = deep(x, y), back = deep(x, y - 1) - deep(x, y + 1.6), s = .45 + 1.0 * R() * R(); if (z < -470 || back < 1.5 + 2.2 * R() || abs(x + 10.6) < 11 && y < 21) continue; foot.bush(x, y - .1, z + .9, s, 900 + k++); }
     { const line = []; for (let x = -112; x <= 80; x += 1.1) { const z = deep(x, .3); line.push([x, max(z, -447) + .35]); } foot.edge.push({ ring: false, p: line.reverse(), k: 1 }); }

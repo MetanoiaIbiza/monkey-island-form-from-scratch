@@ -19,20 +19,17 @@ void main() {
   gl_Position = p.xyww;       // as far away as possible: every solid thing covers it
 }`;
 
-/* The clouds are pictures that carry light (worked out once from clouds made of small cells), so any light can be put on them here:
-   gx_sky_fair       strip of heaps around the horizon in four rows. red: light from the left, blue: light from the right, green: thickness
-   gx_sky_tower1..4  strip of big towers in the same colours, two rows in each picture
-   gx_sky_high       tile high above. red: light on small clouds, green: their thickness, blue: silk threads
-   gx_sky_torn       tile.            red: light on rows of torn clouds, green: their thickness, blue: veils drawn out by the wind
-   gx_sky_deck       tile.            red: light on the folds of a closed ceiling, green: how low it hangs
-   The tiles run with the wind. Clouds grow and melt by moving a threshold through their thickness.
-   In a settled weather no pixel reads more than five pictures. */
+/* The clouds come from photographs of real skies (see CREDITS.txt). Of each photo only the clouds are left: grey is the light on them, alpha how much of them there is.
+   The blue behind them, their colours and the hour are painted here, so three photos are enough for every hour and weather:
+   gx_sky_photo_fair   a fine day: heaps in rows, small far out, large overhead
+   gx_sky_photo_many   more of them, for windy days and after the rain
+   gx_sky_photo_deck   a closed ceiling (grey only)
+   All go once around the horizon; rows lie closer together at the horizon: v = ( height / 90 degrees ) ^ .72. The sun of the photo stands in the middle. _m: half the size, for phones.
+   In a settled weather no pixel reads more than one of them. */
 const SKY_F = `#include <common>
 varying vec3 vDir;
-uniform sampler2D uFair, uTower1, uTower2, uTower3, uTower4, uHigh, uTorn, uDeck;
-uniform vec4 uLow;       // how much there is, 0..1: heaps on the horizon, second line of heaps behind them, towers, heaps hanging from the ceiling
-uniform vec4 uAbove;     // small clouds high up, silk, torn rows, closed ceiling
-uniform vec4 uTurn;      // drift around the horizon in turns: heaps, second line, towers | dark shreds under the ceiling 0..1
+uniform sampler2D uFair, uMany, uDeck;
+uniform vec4 uMuch;      // how much there is of each photo, 0..1: fair, many, deck | how far the sky has turned with the wind, in turns
 
 float starHash( vec2 p ) { p = fract( p * vec2( .1031, .1030 ) ); p += dot( p, p.yx + 33.33 ); return fract( ( p.x + p.y ) * p.x ); }
 
@@ -59,68 +56,28 @@ vec3 moon( vec3 c, vec3 d ) {
 }
 
 /* ---------- clouds ---------- */
-// one place in a strip: a = turns, e = height 0..1
-vec3 heaps( float a, float e ) {
-  a = fract( a ) * 4.; float row = min( floor( a ), 3. );
-  return textureLod( uFair, vec2( ( 1. + ( a - row ) * 510. ) / 512., ( row + clamp( e, .005, .995 ) ) * .25 ), 0. ).rgb;
-}
-vec3 towers( float a, float e ) {
-  a = fract( a ) * 8.; float row = min( floor( a ), 7. ), t = floor( row * .5 ); vec2 uv = vec2( ( 1. + ( a - row ) * 510. ) / 512., ( row - 2. * t + clamp( e, .003, .997 ) ) * .5 );
-  if ( t < 2. ) { if ( t < 1. ) return textureLod( uTower1, uv, 0. ).rgb; return textureLod( uTower2, uv, 0. ).rgb; }
-  if ( t < 3. ) return textureLod( uTower3, uv, 0. ).rgb; return textureLod( uTower4, uv, 0. ).rgb;
-}
-// how solid a cloud is here: g thickness, n fine noise that frays the edge, a amount 0..1, w width of the soft edge
-float solid( float g, float n, float a, float w ) { float t = 1.05 - a; return smoothstep( t, t + w, g + n * min( g * 5., 1. ) ); }
-// light on a piece of a strip. k.x: -1 the light comes from the left .. 1 from the right. k.y: 1 the cloud stands before the light .. -1 the light is in our back
-vec3 heap( vec3 s, vec2 k, vec3 glow, float n ) {
-  float l = s.r * s.r, r = s.b * s.b, side = mix( l, r, .5 + .5 * k.x ), front = max( -k.y, 0. ), behind = max( k.y, 0. ), thin = ( 1. - s.g ) * ( 1. - s.g ), bulge = n - .03;
-  // seen with the sun in our back, the bulges that lie open to both sides shine in the warm evening light and the creases between them stay blue
-  float lit = ( mix( side, s.r * s.b * 1.25, front * .8 ) * ( 1. - .2 * behind ) + behind * thin * .5 ) * 1.7 - .2 - .3 * front;
-  float high = smoothstep( .15, .6, E_SUNDIR.y ) * step( E_NIGHT, .5 ); lit = mix( lit, max( l, r ) * 1.5 - .06, high * .75 );      // a high sun reaches the bulges on both sides
-  lit = clamp( lit + bulge * .7 * smoothstep( -.15, .45, lit ), 0., 1. ); vec3 light = E_CLOUDLIT * ( 1. - front * E_SUNVIS * vec3( .28, .42, .50 ) );      // the noise adds small bulges where light falls
-  return ( 1. + .22 * bulge ) * mix( E_CLOUDDARK * ( .44 + .95 * ( l + r ) * ( 1. - .35 * front ) ), light, lit * ( .72 + .28 * lit ) ) + glow * ( thin * ( .4 + 1.3 * ( l + r ) ) + side * .5 );      // thin edges shine when the sun is near them
+// one photo of clouds, laid over the sky c. k: clouds stand before a low light 1 .. 0, glow: light of the sun in thin places
+vec3 heaps( vec3 c, vec3 clear, vec4 t, float much, float gap, float haze, float k, vec3 glow, vec3 bolt ) {
+  float a = t.a * much * gap, l = t.r;
+  // before the sun the thin edges shine and the thick middle is dark, the other way round than on the photo
+  l = mix( l, .4 * l + .34 * ( 1. - t.a ) + .12, k * .8 );
+  vec3 cloud = mix( E_CLOUDDARK * ( .72 + .5 * l ), E_CLOUDLIT, l * l * ( 1.6 - .6 * l ) ) + glow * ( .10 + .3 * l + .4 * ( 1. - t.a ) * smoothstep( 0., .8, t.a ) );
+  return mix( c, mix( cloud, clear, haze ) + bolt * ( .3 + .7 * l ), a );
 }
 vec3 clouds( vec3 c, vec3 clear, vec3 d ) {
   float h = d.y, clearly = min( abs( E_NIGHT - .5 ) * 8., 1. ); vec3 S = E_NIGHT > .5 ? E_MOONDIR : E_SUNDIR;      // between day and night the light comes from everywhere, so nobody sees it change sides
-  vec2 az = normalize( d.xz + 1e-5 ), sz = normalize( S.xz ), k = vec2( az.x * sz.y - az.y * sz.x, dot( az, sz ) ) * clearly;
-  vec3 glow = ( E_NIGHT > .5 ? E_CLOUDLIT * E_MOON * .8 : E_SUNCOL * E_SUNVIS ) * clearly * exp( ( dot( d, S ) - 1. ) * 7. );
+  vec2 az = normalize( d.xz + 1e-5 ); float k = max( dot( az, normalize( S.xz ) ), 0. ) * clearly * ( 1. - smoothstep( .15, .6, S.y ) );
+  vec3 glow = ( E_NIGHT > .5 ? E_CLOUDLIT * E_MOON * .45 : E_SUNCOL * E_SUNVIS ) * clearly * exp( ( dot( d, S ) - 1. ) * 7. );
   vec3 bolt = E_FLASH * vec3( .85, .95, 1.3 ) * ( .10 + 2.6 * exp( ( dot( d, normalize( E_BOLT - cameraPosition + .01 ) ) - 1. ) * 22. ) );      // lightning shines out of the clouds around it
-  // place on the horizon in turns, and place on the ceiling of the sky, turned into the wind
-  float A = atan( az.x, -az.y ) * .15915494, E = asin( clamp( h, -1., 1. ) ) * .15915494;
-  vec2 W = vec2( E_WINDX, E_WINDZ ), q = vec2( dot( d.xz, vec2( W.y, -W.x ) ), dot( d.xz, W ) ) / ( h + .1 ), w = vec2( 0., dot( vec2( E_CLOUDX, E_CLOUDZ ), W ) );
-  float haze = exp( -h * 15. ) * .6, above = smoothstep( .045, .17, h ); vec3 n = textureLod( uNoise, vec2( A, E ) * 26., 0. ).rgb - .5;      // fixed size: A jumps from half a turn to minus half a turn behind us, a smaller version would show there as a line
+  vec2 uv = vec2( atan( az.x, -az.y ) * .15915494 + uMuch.w, pow( clamp( asin( clamp( h, 0., 1. ) ) * .63661977, .0004, .9995 ), .72 ) );      // fixed size: the place jumps by a whole turn behind us, a smaller version would show there as a line
+  float haze = .10 + .75 * exp( -h * 13. ), low = smoothstep( .004, .03, h );      // far clouds drown in the air
   // the clouds leave the sun free: they get thin around it, so it always stands in a gap
-  vec2 o = vec2( ( az.x * E_SUNDIR.z - az.y * E_SUNDIR.x ) * .45, h - E_SUNDIR.y ); float gap = 1. - E_DISC * step( 0., dot( az, E_SUNDIR.xz ) ) * .97 * exp( -dot( o, o ) * 80. * max( 1. + 2.4 * n.r, .5 ) );
-  // the closed ceiling comes first, because nothing has to be worked out behind it where it is solid
-  vec4 roof = vec4( 0. );
-  if ( uAbove.w > .01 && h > .02 ) {               // it closes first where it hangs low. Its rim is uneven, below it the sky stays open
-    vec3 t = texture2D( uDeck, q * .30 + w * .00035 ).rgb;
-    roof.a = smoothstep( 1. - uAbove.w * 1.5, 1.45 - uAbove.w * 1.45, t.g ) * smoothstep( .03, .15, h + ( t.g - .5 ) * .07 - uLow.w * .06 );
-    roof.rgb = mix( E_CLOUDDARK * ( 1.35 - .75 * t.g ), E_CLOUDLIT, t.r * t.r * .55 * exp( -h * 2.6 ) ) + glow * t.r * .5 + bolt * ( .35 + .65 * t.r );
-  }
-  if ( uAbove.x + uAbove.y > .01 && h > .045 && roof.a < .99 ) {     // silk and small clouds high above, both in patches
-    float noon = smoothstep( .2, .6, E_SUNDIR.y ) * ( 1. - E_NIGHT ); vec3 t = texture2D( uHigh, q * .62 + w * .00022, 2.1 - .5 * noon ).rgb; float patches = texture2D( uNoise, q * .10 + w * .00005 + .2 ).r;
-    float s = smoothstep( .05, 1., t.b ) * smoothstep( .36, .66, patches ) * uAbove.y, g = smoothstep( .32, 1.0, t.g * ( 1.6 - patches + n.g * .16 ) ) * uAbove.x;
-    c = mix( c, E_CLOUDLIT * .5 + glow * .9 + clear * .5, s * above * .6 );
-    c = mix( c, mix( mix( E_CLOUDDARK, clear, .4 ), E_CLOUDLIT, clamp( t.r * t.r * 1.5 - .1, 0., 1. ) ) + glow * .7, g * above * ( .66 - .1 * noon ) );      // soft and thin: hard white flakes would be all one sees
-  }
-  if ( uLow.z > .01 && h < .39 && roof.a < .99 ) { // towers
-    vec3 t = towers( A + uTurn.z + n.r * .0004, E * 16. - .015 + n.g * .006 );
-    c = mix( c, mix( heap( t, k, glow, n.g * .3 ), clear, haze + .10 ) + bolt * ( 1. - .5 * t.g ), solid( t.g * gap, n.g * .14, uLow.z, .2 ) );
-  }
-  c = mix( c, roof.rgb, roof.a );
-  if ( uAbove.z + uTurn.w > .01 && h > .045 ) {    // torn rows in the wind, or dark shreds under the ceiling
-    vec3 t = texture2D( uTorn, q * .52 + w * .00050 ).rgb; float L = t.r * t.r;
-    c = mix( c, E_CLOUDLIT * .6 + clear * .4, t.b * t.b * uAbove.z * above * .5 );
-    c = mix( c, mix( E_CLOUDDARK * ( .8 + .5 * L ), E_CLOUDLIT, clamp( L * 1.6 - .24 + n.g * .3, 0., 1. ) * uAbove.z ) + glow * ( .8 - .6 * t.g ) + bolt * .4, solid( t.g * gap, n.g * .36, uAbove.z + uTurn.w, .42 ) * above );
-  }
-  if ( uLow.y > .01 && E < .022 ) {                // second line of heaps: the same strip, smaller and mirrored
-    vec3 t = heaps( -A * 3. + uTurn.y + n.r * .0009, E * 48. - .06 + n.g * .018 ).bgr;
-    c = mix( c, mix( heap( t, k, glow, n.g ), clear, min( haze * 1.4 + .1, 1. ) ), solid( t.g * gap, n.g * .24, uLow.y, .2 ) );
-  }
-  if ( uLow.x + uLow.w > .01 && E < .036 ) {       // heaps at the horizon. In a storm the same shapes hang upside down from the ceiling
-    float down = step( .5, uLow.w ); vec3 t = heaps( A * 2. + uTurn.x + n.r * .0006, mix( E, .036 - E, down ) * 32. - .04 + n.g * .014 );
-    c = mix( c, mix( heap( t, k, glow, n.g ), clear, mix( haze + .04, .06, down ) ) + bolt * ( 1. - .6 * t.g ), solid( t.g * gap, n.g * .24, mix( uLow.x, uLow.w * 2. - 1.03, down ), .2 ) * ( 1. - down * smoothstep( .022, .036, E ) ) );
+  vec2 o = vec2( ( az.x * E_SUNDIR.z - az.y * E_SUNDIR.x ) * .45, h - E_SUNDIR.y ); float gap = low * ( 1. - E_DISC * step( 0., dot( az, E_SUNDIR.xz ) ) * .9 * exp( -dot( o, o ) * 90. ) );
+  if ( uMuch.x > .01 && uMuch.z < .99 ) c = heaps( c, clear, textureLod( uFair, uv, 0. ), uMuch.x, gap, haze, k, glow, bolt );
+  if ( uMuch.y > .01 && uMuch.z < .99 ) c = heaps( c, clear, textureLod( uMany, uv + vec2( .07, 0. ), 0. ), uMuch.y, gap, haze, k, glow, bolt );
+  if ( uMuch.z > .01 ) {       // the closed ceiling. Its rim far out is uneven, below it a strip of sky stays open
+    float l = textureLod( uDeck, uv, 0. ).r, a = smoothstep( 1. - uMuch.z, 1.35 - uMuch.z * .8, 1. - l * .6 ) * smoothstep( .025, .14, h + ( .5 - l ) * .05 );
+    vec3 roof = mix( E_CLOUDDARK * ( .75 + .7 * l ), E_CLOUDLIT, l * l * .62 ) + glow * l * .5 + bolt * ( .35 + .65 * l ); c = mix( c, mix( roof, clear, .55 * exp( -h * 9. ) ), a );
   }
   return c;
 }
@@ -165,10 +122,9 @@ void main() {
 }`;
 
 // k: how far the clouds of this picture have grown in, 0..1. If it arrives late (slow network), they grow instead of popping up
-function picture(name, tile) {
-  const u = { value: null, here: false, k: 0 }, t = u.value = new THREE.TextureLoader().load(`assets/gx_sky_${name}.webp`, () => { u.here = true; }); t.colorSpace = THREE.NoColorSpace; t.wrapS = t.wrapT = tile ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
-  if (tile) t.anisotropy = 4; else { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; }       // the rows of a strip lie side by side: smaller versions would mix them
-  return u;
+function picture(name) {
+  const u = { value: null, here: false, k: 0 }, t = u.value = new THREE.TextureLoader().load(`assets/gx_sky_photo_${name}${LITE ? '_m' : ''}.webp`, () => { u.here = true; });
+  t.colorSpace = THREE.NoColorSpace; t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return u;
 }
 function dome(defines, more) {
   const material = new THREE.ShaderMaterial({ defines, vertexShader: SKY_V, fragmentShader: SKY_F, uniforms: envUniforms(more), side: THREE.BackSide, depthWrite: false, fog: false });
@@ -179,18 +135,15 @@ function dome(defines, more) {
 export function buildSky({ renderer, world }) {
   // the moon stands between Es Vedra and the small island beside it, seen from the beach
   ENV.moonDir.set(new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - 17), THREE.MathUtils.degToRad(168)).toArray());
-  const vec4 = () => ({ value: new THREE.Vector4() }), U = { uFair: picture('fair'), uTower1: picture('tower1'), uTower2: picture('tower2'), uTower3: picture('tower3'), uTower4: picture('tower4'), uHigh: picture('high', true), uTorn: picture('torn', true), uDeck: picture('deck', true), uLow: vec4(), uAbove: vec4(), uTurn: vec4() };
+  const U = { uFair: picture('fair'), uMany: picture('many'), uDeck: picture('deck'), uMuch: { value: new THREE.Vector4() } };
   const sky = dome({}, U); sky.renderOrder = 900; sky.userData.mirror = true; world.add(sky);  // drawn after all solid things, only where nothing covers it
   world.fog = new THREE.FogExp2(0x000000, .0001);                                              // switches the air of core.js on; its numbers are not used
 
   // which clouds stand in the sky follows from the weather values, so every change of weather is a slow growing and melting of clouds
-  const turn = [.02, .06, 0], pictures = Object.values(U).filter(u => 'here' in u); let begun = false; every(dt => {
-    for (const p of pictures) if (p.here) p.k = begun ? Math.min(1, p.k + dt / 4) : 1; begun = true; const kFair = U.uFair.k, kHigh = U.uHigh.k;
-    const storm = ENV.storm, late = ENV.rainbow, night = sstep(.4, .95, ENV.night), mist = Math.min(1, ENV.mist * 60), roof = sstep(.7, .93, ENV.cover), wind = sstep(.4, .8, ENV.wind) * (1 - roof), calm = (1 - roof) * (1 - wind);
-    const heaps = sstep(.1, .36, ENV.cover) * (1 - roof) * (1 - Math.min(1, mist * 1.4)), towers = Math.max(storm, late * .97, calm * (1 - mist) * (1 - night) * .8);
-    U.uLow.value.set(heaps * kFair, heaps * wind * kFair, towers * Math.min(U.uTower1.k, U.uTower2.k, U.uTower3.k, U.uTower4.k), storm * kFair);
-    U.uAbove.value.set(calm * (1 - .7 * mist) * (1 - .75 * late) * (1 - .6 * night) * kHigh, calm * (.45 + .45 * late - .1 * night) * kHigh, wind * .97 * U.uTorn.k, roof * U.uDeck.k);
-    const v = dt * (.00002 + .00010 * ENV.wind); turn[0] = (turn[0] + v * 2.2) % 1; turn[1] = (turn[1] + v * 1.2) % 1; turn[2] = (turn[2] + v) % 1; U.uTurn.value.set(turn[0], turn[1], turn[2], storm * .5 * U.uTorn.k);
+  const pictures = [U.uFair, U.uMany, U.uDeck], much = U.uMuch.value; let begun = false; every(dt => {
+    for (const p of pictures) if (p.here) p.k = begun ? Math.min(1, p.k + dt / 4) : 1; begun = true;
+    const roof = sstep(.7, .92, ENV.cover), many = sstep(.42, .55, ENV.cover), mist = Math.min(1, ENV.mist * 60), some = sstep(.1, .34, ENV.cover) * (1 - .8 * mist);
+    much.set(some * (1 - many) * U.uFair.k, many * (1 - roof) * U.uMany.k, roof * U.uDeck.k, (much.w + dt * (.00003 + .00016 * ENV.wind)) % 1);
   });
 
   // reflections and soft light from the sky. Costly, so only when the look has really changed, and never twice within 2 seconds

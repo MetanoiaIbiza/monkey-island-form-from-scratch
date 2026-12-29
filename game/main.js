@@ -29,6 +29,8 @@ import * as PostFile from './gfx/post.js';
 import { buildProps } from './gfx/props.js';
 import { makeGoat, makeKeeper } from './gfx/creatures.js';
 import { loadCats, buildCats } from './gfx/cats.js';
+import { loadScans } from './gfx/scans.js';
+import { loadVedra } from './gfx/vedra.js';
 import { buildFinds } from './gfx/finds.js';
 import { buildFire } from './gfx/fire.js';
 import { buildSigns } from './gfx/signs.js';
@@ -1278,7 +1280,7 @@ async function boot() {
   applyLang();
   setLoad(8, t('loading')); await tick(); await FILM.begin();
   makeTextures(); setLoad(15); await tick();
-  const [lost] = await Promise.all([loadAssets(p => setLoad(15 + p * 25)), loadCats()]); document.documentElement.dataset.figures = lost.length ? 'lost ' + lost.join(' ') : 'ok'; if (lost.length && window.figuresLost && !TEST.has('standins')) await window.figuresLost(); setLoad(40); await tick();
+  const [lost] = await Promise.all([loadAssets(p => setLoad(15 + p * 25)), loadCats(), loadScans(), loadVedra()]); document.documentElement.dataset.figures = lost.length ? 'lost ' + lost.join(' ') : 'ok'; if (lost.length && window.figuresLost && !TEST.has('standins')) await window.figuresLost(); setLoad(40); await tick();
   levelVillage(); flattenPlaces(); putPart('sky', SkyFile); putPart('weather', WeatherFile); putPart('land', LandFile); setLoad(45); await tick();
   putPart('sea', SeaFile);
   spot({ id: 'vedra', label: 'vedra', obj: vedraMesh, far: true, pos: new THREE.Vector3(-30, 0, -485), look: () => t('S.vedraLook'), take: () => t('S.vedraTake') }); setLoad(55); await tick();
