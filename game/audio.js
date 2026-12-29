@@ -68,6 +68,18 @@ export function createAudio(opts = {}) {
     const s = ctx.createBufferSource(), b = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise(); s.loop = true; b.type = type; b.frequency.setValueAtTime(f, t); if (f2) b.frequency.exponentialRampToValueAtTime(f2, t + a + dec); b.Q.value = q;
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + a); g.gain.exponentialRampToValueAtTime(vol * .01, t + a + dec); s.connect(b); b.connect(g); g.connect(sfxBus); s.start(t, Math.random() * .7, a + dec + .05);
   }
+  // jumping and climbing: cloth, hands, boots, water, straw
+  function move(kind) {
+    if (!ctx || !set.sound || ctx.state !== 'running') return; const t = ctx.currentTime, r = .9 + Math.random() * .2;
+    if (kind === 'jump') { puff(t, 420 * r, .8, .05, .16, .10, 'bandpass', 1300); puff(t, 170, .8, .008, .09, .16, 'lowpass', 70); }
+    else if (kind === 'grab') { puff(t, 1500 * r, 1.2, .004, .06, .12); puff(t + .03, 240 * r, .8, .006, .12, .22, 'lowpass', 90); }
+    else if (kind === 'effort') { puff(t, 620 * r, .9, .12, .22, .07, 'bandpass', 1500); puff(t + .28, 260, .8, .01, .12, .16, 'lowpass', 90); }
+    else if (kind === 'land') { puff(t, 210 * r, .8, .006, .14, .34, 'lowpass', 70); puff(t + .01, 1100 * r, .9, .008, .09, .06); }
+    else if (kind === 'landHard') { puff(t, 150 * r, .8, .006, .28, .62, 'lowpass', 48); puff(t + .01, 900 * r, .8, .01, .2, .11); puff(t + .16, 700 * r, .8, .06, .2, .05, 'bandpass', 1500); }
+    else if (kind === 'straw') { for (let i = 0; i < 6; i++) puff(t + i * .045, 3600 * (.8 + Math.random() * .5), .9, .01, .16, .09); puff(t, 190, .8, .01, .3, .34, 'lowpass', 60); }
+    else if (kind === 'dive') { puff(t, 1500 * r, .5, .012, .7, .34, 'lowpass', 260); puff(t + .05, 3600, .6, .03, .5, .12, 'bandpass', 900); puff(t + .3, 700, 1.2, .1, .7, .10, 'lowpass', 240); }
+    else if (kind === 'swim') { puff(t, 900 * r, .8, .12, .3, .05, 'bandpass', 1700); }
+  }
   function step(kind, vol = 1) {
     if (!ctx || !set.sound || ctx.state !== 'running') return; const t = ctx.currentTime, r = .88 + Math.random() * .24;
     if (kind === 'water') { puff(t, 2600 * r, .7, .012, .20, .15 * vol, 'lowpass', 520); puff(t + .05, 900 * r, 1.6, .03, .22, .09 * vol, 'bandpass', 1900); puff(t + .02, 5200, .8, .004, .09, .04 * vol, 'highpass'); }
@@ -208,5 +220,5 @@ export function createAudio(opts = {}) {
     s.connect(a); a.connect(b); b.connect(am); am.connect(g); g.connect(out); out.connect(sfxBus); s.start(t, Math.random() * .5); o.start(t); s.stop(t + sec + .05); o.stop(t + sec + .05);
     return () => { const n = ctx.currentTime; if (n > t + sec - .4) return; out.gain.setValueAtTime(1, n); out.gain.linearRampToValueAtTime(0, n + .35); s.stop(n + .4); o.stop(n + .4); };
   }
-  return { voiceTo, duck, hush, sail, purr, get ctx() { return ctx; }, unlock, play, step, rumble, setFire, setPlace, thunder, apply, get started() { return started; }, settings: set };
+  return { voiceTo, duck, hush, sail, purr, get ctx() { return ctx; }, unlock, play, step, move, rumble, setFire, setPlace, thunder, apply, get started() { return started; }, settings: set };
 }

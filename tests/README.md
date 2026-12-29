@@ -30,7 +30,7 @@ Lanes can run at the same time in several windows. At most three jobs draw at on
 | `story-en`, `story-es` | The story from the first scene to the ending, the side quests, the crossing, the voices, saved games, the light of the day |
 | `parts` | Names and outfits, petting the dog, goat, chest, settings, both languages, blocked storage, keyboard, missing files, the cats, the smugglers' cove |
 | `screens` | Every screen at five sizes, from 360 x 640 to 1280 x 720: nothing cut off, nothing covered, buttons big enough |
-| `ground` | Walls, decks, camera, cliffs, and places one could get stuck in |
+| `ground` | Jumping, climbing and swimming, walking to tapped places, walls, decks, camera, cliffs, and places one could get stuck in |
 | `film` | The intro film: skipping, sound, seeing it again, browsers that refuse to play, slow lines, the seam of the loop, older browsers |
 | `film-sizes` | The film and the title in nine window sizes, in both languages |
 

@@ -1,0 +1,8 @@
+// check_pack.mjs <before.gltf.json> [after.gltf.json]   proves that pack.mjs has only added clips: every list of the file starts with exactly the old entries, and the old clips and shapes decode to the same bytes
+import crypto from 'crypto'; import { gltf, view, channels, GAME } from './gltf.mjs';
+const A = await gltf(process.argv[2]), B = await gltf(process.argv[3] || GAME), J = JSON.stringify; let bad = 0; const say = (ok, t) => { console.log(ok ? 'ok       ' : 'DIFFERENT', t); if (!ok) bad++; };
+const cut = g => { const i = g.buffers.findIndex(b => b.name === 'moves'); if (i < 0) return g; const v = g.bufferViews.findIndex(x => x.extensions?.EXT_meshopt_compression?.buffer === i), a = g.accessors.findIndex(x => x.bufferView >= v); return { ...g, buffers: g.buffers.slice(0, i), bufferViews: g.bufferViews.slice(0, v), accessors: g.accessors.slice(0, a), animations: g.animations.filter(x => x.extras?.from !== 'moves') }; };
+const a = cut(A), b = cut(B); say(J(Object.keys(a)) === J(Object.keys(b)), 'same lists'); for (const k in a) say(J(a[k]) === J(b[k]), `${k} (${a[k].length ?? 1})`);
+const sum = g => { const h = crypto.createHash('sha256'); g.bufferViews.forEach((_, i) => h.update(view(g, i))); return h.digest('hex').slice(0, 16); }; say(sum(a) === sum(b), 'unpacked bytes ' + sum(a) + ' / ' + sum(b));
+const memo = {}; for (const n of B.animations.filter(x => x.extras?.from === 'moves').map(x => x.name)) { const c = channels(B, n, memo); say(c.length === 53 && c.every(x => x.times.length === x.values.length && x.values.flat().every(Number.isFinite)), `new clip ${n}: ${c.length} channels, ${c[0].times.length} pictures, ${c[0].times.at(-1).toFixed(3)} s`); }
+process.exit(bad ? 1 : 0);

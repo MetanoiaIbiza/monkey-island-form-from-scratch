@@ -4,7 +4,7 @@ The two main figures of the game with everything they wear and all their movemen
 
 | File | What | Contents |
 |---|---|---|
-| `hero.gltf.json` | the player | 25 parts, 53 bones, 59,481 triangles, 10 clips |
+| `hero.gltf.json` | the player | 25 parts, 53 bones, 59,481 triangles, 27 clips |
 | `hero_A_0.webp` … `hero_A_38.webp` | its 39 textures | |
 | `dog.gltf.json` | the dog | 6 parts, 30 bones, 24,895 triangles, 6 clips |
 | `dog_0.webp` … `dog_10.webp` | its 11 textures | |
@@ -21,6 +21,7 @@ The islanders have their own folder and description, see [islanders/](islanders/
 | `clothes_island` | shirt, T-shirt, harness, chain, and trousers and boots for both outfits. Sewn from patterns and draped by a cloth simulation |
 | `clothes_gala` | white jacket, black shirt, pendant, watch, rings; glasses, cap and hat. Modelled by scripts |
 | `poses` | the movements of the player: stand, walk, run, crouch, pet, throw |
+| `poses/moves` | jumping, climbing and swimming: 17 more movements of the player, see below |
 | `dog/A`, `dog/clips.py` | the dog: sculpture, coat, collar, bow tie; its movements. `dog/clips_work` holds two helpers that `poses/publish.sh` uses |
 | `src_bruno` | bones and clips of a figure from an earlier version of the game. The player takes the legs of walk and run from it |
 | `view.html`, `sky.js` | looks at a model in the light of the game |
@@ -82,6 +83,7 @@ A part that is made again is never exactly the one in the game: a few of the 39 
 | glasses, cap, hat | `clothes_gala/build_all.sh acc` | 20 s | `accessories.blend` |
 | dog | `dog/A/make.sh`, then `dog/A/make.sh keep` | 5 min | `dog/A/final`, `dog/A/tex` |
 | movements of the player | change `poses/poses.py`, then `poses/publish.sh` | 1 min | `palm`, `sole`, `stroke` and `throw.json` in `poses` |
+| jumping, climbing, swimming | change `poses/moves/air.py` or `wall.py`, then `poses/moves/pack.mjs` | under 1 min | written straight into `game/assets/hero.gltf.json` |
 | movements of the dog | change `dog/clips.py`, then `./build.sh dog` | seconds | |
 
 The Python scripts run with `/tmp/vedra/bl/venv/bin/python`; the shell scripts find it themselves.
@@ -93,6 +95,29 @@ Some parts are fitted to others. In this order everything is made from the begin
 3. **Outfit with the white jacket.** Fitted to the clips as well. After larger changes in `poses.py` run `clothes_island/make.sh clips.py` and `clothes_gala/build_all.sh`.
 4. **Dog.** `./build.sh dog`, then `poses/publish.sh`: the hand of the player is fitted to the coat.
 5. **Player.** `./build.sh player`, last, because it takes in all the others.
+
+## Jumping, climbing and swimming
+
+These 17 clips are kept apart from the others. They are written by hand as numbers over time and added to the finished `hero.gltf.json` of the game.
+
+| File in `poses/moves` | Clips |
+|---|---|
+| `air.py` | `jump`, `fall`, `land`, `roll`, `vault` (over something low, one hand on it), `dive`, `swim`, `tread` (staying in place in the water) |
+| `wall.py` | `hang`, `shimmy` and `shimmy_r` (sideways along a ledge, to the own left and right), `climb`, `side` and `side_r` (sideways on a bare wall), `cling` (resting on the wall), `up` (from hanging onto the ledge), `hop` (onto something 1 m high) |
+
+To make them again, from the main folder of the repository, after `fetch.sh`:
+
+```
+node sources/hero/poses/moves/pack.mjs          # all 17. With air or wall behind it only those of that file
+/tmp/vedra/bl/venv/bin/python sources/hero/poses/moves/check_air.py          # numbers of the clips in air.py, has to end with GATE OK
+node sources/hero/poses/moves/check_pack.mjs old.gltf.json          # compares with an older copy of the file: everything else has to be the same
+```
+
+- **Run `pack.mjs` again every time a new `hero.gltf.json` from `build.sh` has been copied into the game.** `build.sh` does not know these clips, and its comparison with the game will name the player as different because of them.
+- `pack.mjs` replaces its own clips and touches nothing else in the file. If nothing was changed, it writes the same file again.
+- All clips stay in place; the game moves the figure (`game/parkour.js`). In `up`, `hop` and `vault` hands and feet only stay put if the game uses the path the clip was made for: `PATH` in `wall.py`, `LIFT` and `RUN` in `air.py`. If one side changes, change the other too.
+- The wall stands .34 m in front of the figure, the ledge is 2.08 m high, the water reaches 1.30 m. `vault` is made for an edge .9 m high.
+- `land`, `up` and `hop` end in the first picture of `idle`, `roll` and `vault` in the first picture of `run`. If `run` changes, run `node first.mjs > run0.json` in `poses/moves` before `pack.mjs`.
 
 ## Good to know
 
@@ -116,4 +141,4 @@ Some parts are fitted to others. In this order everything is made from the begin
 
 ## Where things come from
 
-Body, bones and weights: MakeHuman through MPFB, CC0. Movements: the legs of walk and run follow captured steps from the CMU Graphics Lab Motion Capture Database, http://mocap.cs.cmu.edu (free to use, also in products, but the data itself may not be resold, even in converted form; created with funding from NSF EIA-0196217). All other movements were made for the game. Head, hair, clothes, the print of the shirt, accessories, dog and all textures: own work for the game.
+Body, bones and weights: MakeHuman through MPFB, CC0. Movements: the legs of walk and run follow captured steps from the CMU Graphics Lab Motion Capture Database, http://mocap.cs.cmu.edu (free to use, also in products, but the data itself may not be resold, even in converted form; created with funding from NSF EIA-0196217). All other movements, jumping and climbing included, were made for the game. Head, hair, clothes, the print of the shirt, accessories, dog and all textures: own work for the game.

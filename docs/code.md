@@ -26,6 +26,8 @@ Start it in the main folder with `node tools/serve.js` and open http://localhost
 | `lib/three.js`, `lib/three/` | Where three.js comes from, and its four helper files (figures, joining shapes) with their licences |
 | `audio.js`, `voice.js` | Sound and music, spoken lines |
 | `gfx/core.js`, `looks.js`, `weather.js`, `sky.js`, `air.js`, `surface.js`, `grade.js`, `post.js` | Light, weather and the finished picture |
+| `parkour.js` | Jumping, climbing, swimming: everything in which the player leaves the ground |
+| `gfx/tops.js`, `straw.js` | Roofs and blocks one can stand on, and the heaps of straw one can leap into |
 | `gfx/terrain.js`, `solid.js` | The shape of the island, walls and floors. Pure maths, no drawing |
 | `gfx/land.js`, `sea.js`, `pools.js`, `flora.js`, `cave.js`, `fx.js`, `fire.js`, `signs.js` | Ground, water, plants, cave, dust and sparks, fire, the signs of light |
 | `gfx/props.js`, `houses.js`, `village.js`, `boats.js`, `finds.js`, `cove.js` | Things and buildings |
@@ -141,6 +143,16 @@ deck({ x: 20, z: 6, hw: 2, hd: 1, turn: 0, y: 1.05, sound: 'wood' });           
 ```
 
 A step of less than half a metre is climbed, a higher edge stops the player. Both only work in the outer world. The cave is a simple rectangle, see `walkable()`.
+
+### A roof or a wall to climb
+
+`main.js` moves the player on the ground. `parkour.js` takes over as soon as the feet leave it. `park.update()` answers `true` while it is in charge, and `park.mode` says what is going on: `ground`, `air`, `roof`, `hang`, `climb`, `move`, `roll`, `rest` or `swim`.
+
+- **A top to stand on** needs a wall from `solid()` and a line in `gfx/tops.js`: place, and how far the drawn top lies above the `y` of the wall. Only walls in this list can be climbed. Then run `tests/run.sh job n:n_tops`. It measures the drawn world and says where the feet would float or sink.
+- **Rock** needs no list. Every slope that is steep enough can be climbed, except in the quarry and the cove.
+- **A soft landing** is a place in the list of `gfx/straw.js`. Who leaps from above in that direction is guided into it. Deep water catches every fall as well. A hard landing never hurts for long: nobody can die in this game.
+- **The dog** stays on the ground. `park.below` is the place under the player where he waits, and `park.safe` is the last good place on foot. That one is saved.
+- **The movements** are clips in `assets/hero.gltf.json` with the names used in `parkour.js`. [sources/hero](../sources/hero/README.md) makes them.
 
 ### A sound
 

@@ -79,13 +79,13 @@ function tune(mt) {
 const GAIT = { hero: { walk: 1.49, run: 3.56, runAt: 2.9, slow: .4, fast: 1.85, long: .5, most: 1.6, gain: .95 }, dog: { walk: 1.35, run: 4.5, sniff: .5, runAt: 3.1, slow: .5, fast: 1.8, long: .5, most: 1.5, gain: .9 } };
 // whoever runs fast takes longer steps, not only quicker ones: the swing of legs and arms about its middle grows with the pace [bone, share]. So the standing foot still rests on the ground and nobody patters
 const LONG = { hero: [['thigh_l', 1], ['thigh_r', 1], ['calf_l', .4], ['calf_r', .4], ['foot_l', .3], ['foot_r', .3], ['upperarm_l', .7], ['upperarm_r', .7]], dog: [['thigh.L', 1], ['thigh.R', 1], ['shin.L', .4], ['shin.R', .4], ['scap.L', .8], ['scap.R', .8], ['humer.L', .8], ['humer.R', .8], ['fore.L', .4], ['fore.R', .4], ['spine', .5], ['chest', .5]] };
-const NEXT = { pet: 'crouch', crouch: 'idle', throw: 'idle', sit: 'idle', run: 'walk', walk: 'idle', sniff: 'idle' }, ONCE = /^throw$|_(in|out)$/;
+const NEXT = { pet: 'crouch', crouch: 'idle', throw: 'idle', sit: 'idle', run: 'walk', walk: 'idle', sniff: 'idle' }, ONCE = /^(throw|jump|land|roll|vault|up|hop)$|_(in|out)$/, FADE = { land: .06, roll: .1, vault: .1, jump: .08, up: .12, hop: .1, dive: .22, fall: .2 };      // parkour.js names the clip in `act`; turnNo changes when the same one begins again
 const MOUTH = new THREE.Vector3(0, .52, .53);                         // of the dog in his rest pose, model space
 
 // keeps soles, knees, paws and claws on the ground while two clips blend (from the pose worker, hero/poses/ground.js): joint turns are blended, not foot positions,
 // so half way between standing and squatting the feet would sink into the ground. Clips named in `air` may leave the ground, but nothing ever goes below it
 const PAW = { fpaw: [[.01, 0], [.058, 0], [.08, .0066]], hpaw: [[.012, 0], [.067, 0], [.091, .0066]] };      // underside of a paw: [forward from the joint, height]: heel pad, toe pads, claws
-function groundLock(model, acts, air = ['run'], max = .5) {
+function groundLock(model, acts, air = ['run'], max = .5) {      // share: 0 while climbing, where feet have other ground
   const base = model.position.y, sole = clamp(base, 0, .06), pts = [], v = new THREE.Vector3(), inv = new THREE.Matrix4(), B = n => model.getObjectByName(n) || model.getObjectByName(n.replace('.', ''));
   model.updateWorldMatrix(true, true); inv.copy(model.matrixWorld).invert();
   const rest = b => v.setFromMatrixPosition(b.matrixWorld).applyMatrix4(inv).clone(), add = (b, p, off = 0) => pts.push({ b, off, l: b.worldToLocal(p.clone().applyMatrix4(model.matrixWorld)) });
@@ -95,10 +95,10 @@ function groundLock(model, acts, air = ['run'], max = .5) {
     if (k) add(k, rest(k).add({ x: 0, y: -.035, z: .05 }), sole);      // the knee has no boot sole: it may reach the real ground
   }
   for (const s of ['.L', '.R']) for (const n in PAW) { const b = B(n + s); if (!b) continue; const P = rest(b); for (const [z, y] of PAW[n]) add(b, P.clone().setY(y).add({ x: 0, y: 0, z })); }
-  return () => {
+  return (share = 1) => {
     let a = 0, g = 0; for (const n in acts) { const e = acts[n].isRunning() || acts[n].paused ? acts[n].getEffectiveWeight() : 0; g += e; if (air.includes(n)) a += e; }
     model.position.y = base; model.updateWorldMatrix(true, true); inv.copy(model.matrixWorld).invert(); let lo = Infinity; for (const p of pts) lo = Math.min(lo, v.copy(p.l).applyMatrix4(p.b.matrixWorld).applyMatrix4(inv).y + p.off);
-    if (isFinite(lo) && g > 0) model.position.y = base - clamp(lo, -max, max) * (lo < 0 ? 1 : 1 - a / g) * model.scale.y;
+    if (isFinite(lo) && g > 0) model.position.y = base - clamp(lo, -max, max) * (lo < 0 ? 1 : 1 - a / g) * model.scale.y * share;
   };
 }
 
@@ -135,7 +135,7 @@ function makeActor(gltf, kind, standIn) {
     return out;
   })(); let far = 1, stretched = false;
   const armB = ['upperarm_r', 'lowerarm_r', 'hand_r'].map(bone); let bent = null;
-  let cur = null, want = null, wait = 0;
+  let cur = null, want = null, wait = 0, firm = 1, no = 0;
   const start = (n, fade) => {
     const a = acts[n], old = acts[cur], once = ONCE.test(n); if (!a) return 0;
     a.reset(); a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, once ? 1 : Infinity); a.clampWhenFinished = once; a.timeScale = 1; a.play();
@@ -148,11 +148,12 @@ function makeActor(gltf, kind, standIn) {
     if (way) wait = start(way, fade) - .08; else { wait = 0; start(n, fade); }
   };
   const A = {
-    root, model, parts, acts, kind, real: true, pose: null, head: { rotation: { x: 0, y: 0 } },
+    root, model, parts, acts, kind, real: true, pose: null, act: null, rate: 1, turnNo: 0, head: { rotation: { x: 0, y: 0 } },
     dress: () => dress(kind, parts), seconds: n => acts[n] ? acts[n].getClip().duration : 0, tilt: a => { model.rotation.x = -a; },
     anim(dt, speed = 0, sit = false) {
-      const nose = A.pose === 'sniff', pose = nose && !acts.sniff ? null : A.pose;                                   // sniffing is a slow walk, everything else stands still
-      if (pose && (nose || speed < .25)) show(pose, .25, nose); else show(speed > G.runAt ? 'run' : speed > .25 ? 'walk' : sit ? 'sit' : 'idle', sit ? .3 : .22, speed > .25);
+      const act = A.act && acts[A.act] ? A.act : null; if (act) { if (act !== want || A.turnNo !== no && ONCE.test(act)) { want = act; wait = 0; start(act, FADE[act] || .16); if (A.skip) acts[act].time = A.skip; } no = A.turnNo; acts[act].timeScale = A.rate ?? 1; }
+      firm = clamp(firm + (act ? -dt : dt) / .15, 0, 1); const nose = A.pose === 'sniff', pose = nose && !acts.sniff ? null : A.pose;                                   // sniffing is a slow walk, everything else stands still
+      if (act) { /* it plays already */ } else if (pose && (nose || speed < .25)) show(pose, .25, nose); else show(speed > G.runAt ? 'run' : speed > .25 ? 'walk' : sit ? 'sit' : 'idle', sit ? .3 : .22, speed > .25);
       if (acts.sniff) acts.sniff.timeScale = clamp(speed / G.sniff, .25, 1.6);
       if (acts.walk) acts.walk.timeScale = clamp(speed / G.walk, G.slow, G.fast); if (acts.run) { far = A.far || clamp(1 + (speed / G.run - 1) * G.long, 1, G.most); acts.run.timeScale = clamp(speed / (G.run * (1 + (far - 1) * G.gain)), .75, G.fast); }
       if (wait > 0 && (wait -= dt) <= 0) start(want, .1);
@@ -160,7 +161,7 @@ function makeActor(gltf, kind, standIn) {
       if (stretched) { for (const o of long) o.b.quaternion.copy(o.was); stretched = false; }
       mixer.update(dt); const k = acts.run && acts.run.isRunning() ? acts.run.getEffectiveWeight() * (far - 1) : 0;
       if (k > .01) { stretched = true; for (const o of long) { o.was.copy(o.b.quaternion); o.b.quaternion.copy(o.q.copy(o.mid).slerp(o.was, 1 + k * o.share)); } }
-      lock();
+      lock(firm);
     },
     hand(v) { if (!handB) return root.localToWorld(v.set(-.3, 1.1, .25)); handB.getWorldPosition(v); if (palmB) { const w = palmB.getWorldPosition(new THREE.Vector3()).sub(v); v.addScaledVector(w, 1.05); } return v; },
     reach(to, k) { if (k > .001 && armB.every(Boolean)) bent = reachArm(...armB, v => A.hand(v), to, k); },
@@ -218,7 +219,7 @@ const beside = (p, yaw, o) => [p.x + o.x * Math.cos(yaw) + o.z * Math.sin(yaw), 
 
 export function createDuo(host) {
   const { world, cave, H, t, tRaw } = host, V = new THREE.Vector3(), V2 = new THREE.Vector3();
-  const F = () => host.F, me = () => host.player.root.position, dog = () => host.dog, inCave = () => host.active === cave;
+  const F = () => host.F, me = () => host.feet || host.player.root.position, dog = () => host.dog, inCave = () => host.active === cave;
   const actor = kind => makeActor(host.GLB[kind], kind, host.standIn[kind]);
   const pickLine = (() => { const last = {}; return key => { const L = [].concat(t(key) || []); if (!L.length) return ''; let i = Math.floor(Math.random() * L.length); if (i === last[key]) i = (i + 1) % L.length; last[key] = i; return L[i]; }; })();
 
@@ -322,7 +323,7 @@ export function createDuo(host) {
     let tx = p.x + lx * C.side * .95 - Math.sin(yaw) * .2, tz = p.z + lz * C.side * .95 - Math.cos(yaw) * .2; if (!host.walkable(tx, tz)) { tx = p.x - Math.sin(yaw); tz = p.z - Math.cos(yaw); }
     if (C.hold && gapTo(C.hold, p) > .5) C.hold = null; const far = C.hold ? gapTo(d.position, { x: tx, z: tz }) : steer(dt, tx, tz, 9.6, C.v > .1 ? .3 : 1.1); C.lag = far > 5 ? C.lag + dt : 0;
     if (C.stuck > .35 && far < 3) { C.hold = { x: p.x, z: p.z }; C.v = C.stuck = 0; }      // a wall stands where he wants to be: he stays beside it until the player goes on
-    if (far > 26 || C.lag > 6 || C.stuck > 1.2) home();
+    if (far > 26 || C.lag > (Math.abs(p.y - d.position.y) > 4 ? 2.2 : 6) || C.stuck > 1.2) home();
     if (C.v < .05) { C.rest += dt; const there = Math.atan2(p.x - d.position.x, p.z - d.position.z), to = host.sheetOpen() ? yaw : yaw + wrap(there - yaw) * (C.rest > 5 ? .45 : .2); if (Math.abs(wrap(to - d.rotation.y)) > .12) turn(d, dt, to, C.rest < 2 ? 4 : 1.6); } else C.rest = 0;
     return C.rest > 2.2 || (C.rest > .25 && host.sheetOpen());
   }
@@ -508,7 +509,7 @@ export function createDuo(host) {
   return {
     stage, actor, update, whisper, hush, openMenu, buildMemory, pet, stroke, search, throwBall, unpack, hide, chase,
     get speaker() { return profile.you ? esc(profile.you) : t('duo.youLabel'); }, get gala() { return profile.outfit === 'gala'; }, get glasses() { return profile.glasses === 'on'; },
-    reset() { setMode('follow'); C.side = -1; chest.k = F().free ? 1 : 0; hush(); home(); },
+    reset() { if (host.landed) host.landed(); setMode('follow'); C.side = -1; chest.k = F().free ? 1 : 0; hush(); home(); },
     // which screen is open decides whether the pair on the beach is shown
     onScreen(id, title) { openMenu(false); if (id) hush(); if (id === 'duo') fillSheet(); const real = host.player.real && dog().real; if (id === 'end') $('#endView').classList.toggle('still', !real); stage.set(id === 'duo' ? 'sheet' : id === 'end' && real ? 'end' : title ? 'title' : null); },
     // scenes in which the player stands still. A new push of the stick or a tap on the ground ends the petting

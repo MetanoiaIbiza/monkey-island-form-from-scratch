@@ -115,6 +115,8 @@ body.touch #prompt kbd{display:none}body.touch #prompt{padding-left:16px}
 body.touch #joy{display:block}
 #run{position:absolute;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));width:60px;height:60px;border-radius:50%;font-size:24px;display:none}
 body.touch #run{display:grid;place-items:center}
+#jump,#let{position:absolute;display:none;place-items:center;border-radius:50%;touch-action:none}#jump{right:calc(max(18px,env(safe-area-inset-right)) + 70px);bottom:max(18px,env(safe-area-inset-bottom));width:68px;height:68px;color:var(--gold)}#jump svg{width:32px;height:32px}#let svg{width:24px;height:24px}
+#let{right:calc(max(18px,env(safe-area-inset-right)) + 80px);bottom:calc(max(18px,env(safe-area-inset-bottom)) + 78px);width:48px;height:48px;opacity:0;visibility:hidden;transition:opacity .2s}#let.on{opacity:1;visibility:visible}body.touch :is(#jump,#let){display:grid}#jump.hit,body.touch #hud #jump.hit{background:var(--gold);color:var(--ink)}
 #paw{position:absolute;right:max(20px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));width:56px;height:56px;border-radius:50%;display:grid;place-items:center;color:var(--gold)}
 #paw svg{width:28px;height:28px}#paw.on{background:var(--gold);color:var(--ink)}@media (hover:hover){#paw:hover{background:var(--gold);color:var(--ink)}}#paw.wait{box-shadow:0 0 0 3px var(--coral);animation:call 1.2s ease-in-out infinite}
 @keyframes call{50%{transform:scale(1.1)}}
@@ -148,7 +150,7 @@ body.racing .tl,body.racing #rankw,body.racing .ibtns,body.racing #paw{visibilit
 /* films: black bars, no buttons. Conversations: only the card stays */
 #game::before,#game::after{content:'';position:absolute;left:0;right:0;height:0;background:#05080c;z-index:5;transition:height .7s ease;pointer-events:none}#game::before{top:0}#game::after{bottom:0}body.cine #game::before,body.cine #game::after{height:9%}
 body.cine #hud{opacity:0}body.cine #hud *,body.cine #hud{pointer-events:none!important}body.cine #labels{display:none}
-.tl,.tr,#joy,#run,#paw,.hotbar{transition:opacity .35s}body.talking :is(.tl,.tr,#joy,#run,#paw,.hotbar){opacity:0;pointer-events:none!important}body.talking :is(.tl,.tr) *{pointer-events:none!important}body.crowded :is(.tl,.tr){opacity:0;pointer-events:none!important}body.crowded :is(.tl,.tr) *{pointer-events:none!important}      /* a high card on a small phone: the display at the top makes room */
+.tl,.tr,#joy,#run,#paw,#jump,#let,.hotbar{transition:opacity .35s}body.talking :is(.tl,.tr,#joy,#run,#paw,#jump,#let,.hotbar){opacity:0;pointer-events:none!important}body.talking :is(.tl,.tr) *{pointer-events:none!important}body.crowded :is(.tl,.tr){opacity:0;pointer-events:none!important}body.crowded :is(.tl,.tr) *{pointer-events:none!important}      /* a high card on a small phone: the display at the top makes room */
 @media (orientation:portrait) and (max-width:760px){.qb{top:27%}#toasts{top:39%}body.talking .qb{top:max(14px,env(safe-area-inset-top))}body.talking #toasts{top:calc(max(14px,env(safe-area-inset-top)) + 108px)}#racehud{top:max(12px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));transform:none}}
 @media (orientation:landscape) and (max-height:480px){.loc,.trk2{display:none}.tl{max-width:min(300px,38vw)}.qb{top:max(8px,env(safe-area-inset-top));padding:8px 18px 9px}.qb b{font-size:24px}#toasts{top:calc(max(8px,env(safe-area-inset-top)) + 84px)}body:has(#sail:not([hidden])) .qb{top:calc(max(8px,env(safe-area-inset-top)) + 58px)}body:has(#sail:not([hidden])) #toasts{top:calc(max(8px,env(safe-area-inset-top)) + 142px)}}      /* at sea the way still to go stands at the top */
 @media (prefers-reduced-motion:reduce){.qb,#caption,#game::before,#game::after{transition:none}}
@@ -210,6 +212,8 @@ body.cine #hud{opacity:0}body.cine #hud *,body.cine #hud{pointer-events:none!imp
   </div>
   <div id="joy" class="glass"><div class="knob"></div></div>
   <button id="run" class="glass" data-t-aria="U.run" aria-label="Run" aria-pressed="false">»</button>
+  <button id="jump" class="glass" data-t-aria="U.jump" aria-label="Jump and climb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V6M5.500 12 12 5.500 18.500 12"/></svg></button>
+  <button id="let" class="glass" aria-label="Climb down" tabindex="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v14M5.500 12 12 18.500 18.500 12"/></svg></button>
   <button id="paw" class="glass" data-t-aria="duo.paw" aria-label="Your dog" aria-haspopup="menu" aria-expanded="false" aria-controls="pawmenu"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4.5 11a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5zm15 0a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5zM9 7a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5zm6 0a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5zm-3 3c3 0 6 4 6 7 0 2-1.5 3-3 3-1.2 0-2-.6-3-.6s-1.8.6-3 .6c-1.5 0-3-1-3-3 0-3 3-7 6-7z"/></svg><kbd aria-hidden="true">F</kbd></button>
   <div id="pawmenu" class="glass" role="menu" data-t-aria="duo.paw" aria-label="Your dog" hidden>
    <button role="menuitem" data-dog="pet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"/></svg><span data-t="duo.pet"></span></button>
@@ -396,7 +400,7 @@ input[type=range]{accent-color:var(--gold);flex:0 1 170px;min-width:96px;width:a
   <div class="row"><label id="lS6" data-t="U.marker"></label><div class="seg" id="sWp" role="group" aria-labelledby="lS6"><button data-v="1" data-t="U.on"></button><button data-v="0" data-t="U.off"></button></div></div>
   <div class="row" id="rowFilm"><span class="lbl" id="lFilm" data-t="U.intro"></span><button class="mb glass" id="sFilm" style="min-height:44px;font-size:15px;padding:0 14px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.500v15l12-7.500z"/></svg><span data-t="U.introAgain"></span></button></div>
   <p class="small" data-t="QU.credits" style="margin:14px 0 0"></p>
-  <p class="small" style="margin:6px 0 0">Version 2026-12-26 / 1</p>
+  <p class="small" style="margin:6px 0 0">Version 2026-12-29 / 1</p>
   <div class="prow"><button class="mb primary" data-back><span data-t="U.back"></span></button></div>
  </div>
 </div>

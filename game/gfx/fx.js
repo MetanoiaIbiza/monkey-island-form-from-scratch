@@ -421,6 +421,9 @@ export function buildFx({ world, cave, host }) {
   }
 
   /* ---------- the dog shakes himself ---------- */
+  const EARTH = [.62, .52, .38];
+  // the player comes down after a jump, or into the water
+  function comeDown(x, z, power, wet) { if (wet) return splash(x, z, SEA.heightAt(x, z), .4 + 1.6 * power); const y = host.player.root.position.y; for (let i = 0; i < 2 + 5 * power; i++) { const a = Math.random() * 6.28; bit(DUST, x + Math.cos(a) * .2, y + .05, z + Math.sin(a) * .2, Math.cos(a) * (.5 + power), R(.1, .4), Math.sin(a) * (.5 + power), R(.12, .22), .9, .3 + .3 * power, EARTH); } }
   function shake(a = host.dog) { const f = a && figure(a, true); if (f) { f.shake = .95; f.shook = 0; } }
   function wring(f, dt, yaw) {
     f.shake -= dt; f.shook += Math.min(dt, .06) * (CALM.matches ? 12 : 42) * Math.min(1, f.shake * 3 + .3);
@@ -519,5 +522,5 @@ export function buildFx({ world, cave, host }) {
     if (!onStage) glints(tt, inCave);
     marks.send(); bits.send();
   });
-  return { shake, puff, splash, hit, bit };
+  return { shake, puff, splash, comeDown, hit, bit };
 }

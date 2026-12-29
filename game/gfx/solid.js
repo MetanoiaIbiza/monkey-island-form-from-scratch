@@ -27,11 +27,11 @@ export function onDeck(x, z) {
   }
   return null;
 }
-// moves p out of everything solid. r = how wide the one who walks is. True if something was in the way
-export function pushOut(p, r = .32) {
+// moves p out of everything solid. r = how wide the one who walks is, feet = how high the feet are (what ends below them is no obstacle), but = a wall that does not count. True if something was in the way
+export function pushOut(p, r = .32, feet = -1e9, but = null) {
   let hit = false;
   for (let pass = 0; pass < 3; pass++) for (const s of wallsAt(p.x, p.z)) {
-    if (s.from !== undefined) continue; const dx = p.x - s.x, dz = p.z - s.z;
+    if (s.from !== undefined || s.y < feet + .3 || s === but) continue; const dx = p.x - s.x, dz = p.z - s.z;
     if (s.r) { const l = Math.hypot(dx, dz), m = s.r + r; if (l < m && l > 1e-4) { p.x = s.x + dx / l * m; p.z = s.z + dz / l * m; hit = true; } continue; }
     const R = s.hw + s.hd + r; if (dx > R || dx < -R || dz > R || dz < -R) continue;
     const u = dx * s.c - dz * s.s, v = dx * s.s + dz * s.c, a = s.hw + r - Math.abs(u), b = s.hd + r - Math.abs(v); if (a <= 0 || b <= 0) continue;
@@ -40,6 +40,22 @@ export function pushOut(p, r = .32) {
   }
   return hit;
 }
+// the highest flat top (gfx/tops.js) at this place that is not higher than y
+export function topAt(x, z, y, edge = 0) {
+  let best = null;
+  for (const s of wallsAt(x, z)) if (s.top && s.y <= y && (!best || s.y > best.y) && within(s, x, z, edge)) best = s;
+  return best;
+}
+export function within(s, x, z, r = 0) { const dx = x - s.x, dz = z - s.z, m = r + (s.wide || 0); return s.r ? dx * dx + dz * dz < (s.r + m) ** 2 : Math.abs(dx * s.c - dz * s.s) < s.hw + m && Math.abs(dx * s.s + dz * s.c) < s.hd + m; }
+// the nearest point on the side of a wall and the direction away from it: [x, z, nx, nz, distance (below zero: inside)]
+export function sideOf(s, x, z) {
+  const dx = x - s.x, dz = z - s.z, m = s.wide || 0;
+  if (s.r) { const l = Math.hypot(dx, dz) || 1e-6, R = s.r + m; return [s.x + dx / l * R, s.z + dz / l * R, dx / l, dz / l, l - R]; }
+  const W = s.hw + m, D = s.hd + m, u = dx * s.c - dz * s.s, v = dx * s.s + dz * s.c; let a = Math.max(-W, Math.min(W, u)), b = Math.max(-D, Math.min(D, v)), nu, nv, d = Math.hypot(u - a, v - b);
+  if (d > 1e-5) { nu = (u - a) / d; nv = (v - b) / d; } else if (W - Math.abs(u) < D - Math.abs(v)) { d = Math.abs(u) - W; nu = Math.sign(u || 1); nv = 0; a = nu * W; } else { d = Math.abs(v) - D; nu = 0; nv = Math.sign(v || 1); b = nv * D; }
+  return [s.x + a * s.c + b * s.s, s.z - a * s.s + b * s.c, nu * s.c + nv * s.s, -nu * s.s + nv * s.c, d];
+}
+export { wallsAt };
 // is this point of the air inside a wall? Thin things (posts, trunks) do not count: the camera may look past them
 export function inSolid(x, y, z, r = .15) {
   for (const s of wallsAt(x, z)) {

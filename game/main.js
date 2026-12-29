@@ -14,6 +14,9 @@ import { createMoods, sheltered } from './moods.js';
 import { noise2, fbm, sstep, lerp, tab, rnd, COAST, CLIFF, PATH, FLAT, TIDE, H, distPath, flattenPlaces, levelVillage, inlet } from './gfx/terrain.js';
 import { solid, deck, onDeck, pushOut, inSolid } from './gfx/solid.js';
 import { findWay, openPlace } from './way.js';
+import { createParkour } from './parkour.js';
+import { findTops } from './gfx/tops.js';
+import { strawHeap, HEAPS } from './gfx/straw.js';
 import { MOBILE, LITE, ENV, GFX, TEST, LIGHT, GROUND, SEA, setOwner, every, tickAll, mirrored, sortLayers, cullTiles, seeThrough } from './gfx/core.js';
 import * as SkyFile from './gfx/sky.js';
 import * as WeatherFile from './gfx/weather.js';
@@ -174,7 +177,10 @@ async function slim(g) {
 // The files of the figures carry their data as text. A page on claude.ai must not open "data:" addresses (GLTFLoader would), so the text is unpacked here and handed on as one binary file (GLB)
 async function openModel(url, again) {
   const r = await fetch(url, again ? { cache: 'reload' } : {}); if (!r.ok) throw new Error('HTTP ' + r.status);
-  const j = await r.json(), b = j.buffers[0], raw = atob(b.uri.slice(b.uri.indexOf(',') + 1)); delete b.uri;
+  const j = await r.json(), b = { byteLength: 0 }, at = [], rest = []; let raw = '';
+  // the movements for jumping and climbing are a second piece of data: all pieces become one
+  j.buffers.forEach((x, i) => { if (x.uri) { at[i] = [0, raw.length]; raw += atob(x.uri.slice(x.uri.indexOf(',') + 1)); while (raw.length % 8) raw += '\0'; } else { rest.push(x); at[i] = [rest.length, 0]; } }); b.byteLength = raw.length; j.buffers = [b, ...rest];
+  for (const v of j.bufferViews) for (const o of [v, v.extensions && v.extensions.EXT_meshopt_compression]) if (o) { const [n, add] = at[o.buffer]; o.buffer = n; o.byteOffset = (o.byteOffset || 0) + add; }
   const txt = new TextEncoder().encode(JSON.stringify(j)), a = txt.length + 3 & ~3, n = raw.length + 3 & ~3, out = new ArrayBuffer(28 + a + n), v = new DataView(out), u = new Uint8Array(out);
   [0x46546C67, 2, out.byteLength, a, 0x4E4F534A].forEach((x, i) => v.setUint32(i * 4, x, true)); u.fill(32, 20, 20 + a); u.set(txt, 20);
   v.setUint32(20 + a, n, true); v.setUint32(24 + a, 0x004E4942, true); for (let i = 0; i < raw.length; i++) u[28 + a + i] = raw.charCodeAt(i);
@@ -346,7 +352,7 @@ let S = tidy(SAVE);
 const hadSave = !!(SAVE && SAVE.v === 1 && Object.keys(SAVE.f || {}).length + (SAVE.inv || []).length + Object.keys(SAVE.col || {}).length + Math.max(0, Object.keys(SAVE.disc || {}).length - 1));      // who only explored has something to go on with, too
 let F = S.f, sel = null;
 const has = i => S.inv.includes(i);
-const save = () => { if (!player || trip && trip.active) return; S.lang = LANG; if (STATE !== 'title') { S.p = [player.root.position.x, player.root.position.z]; S.yaw = cam.yaw; } try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const save = () => { if (!player || trip && trip.active) return; S.lang = LANG; if (STATE !== 'title') { S.p = active === world && park && park.busy && park.safe || [player.root.position.x, player.root.position.z]; S.yaw = cam.yaw; } try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const add = i => { if (!has(i)) { S.inv.push(i); AUDIO.play('pickup'); if (fire && player && active === world) fire.sparkle(_look.copy(player.root.position).setY(player.root.position.y + .9), .7); toast(t('U.gotItem'), t('items.' + i)[0], 'assets/icon_' + i + '.webp'); } renderInv(); };
 const drop = i => { S.inv = S.inv.filter(x => x !== i); if (sel === i) sel = null; renderInv(); };
 const PAGEKEYS = ['beach', 'bar', 'tower', 'quarry', 'cave'];
@@ -519,7 +525,7 @@ if (MOBILE) document.body.classList.add('touch');
 
 /* ================= player, camera, input ================= */
 const cam = { yaw: 0, pitch: .18, dist: 6.4, target: new THREE.Vector3() };   // low enough to see Es Vedrà and the sky, not only the ground
-let moveTarget = null, pendingSpot = null, runHeld = false;
+let moveTarget = null, pendingSpot = null, runHeld = false, park = null;
 const keys = {};
 const joy = { x: 0, y: 0, on: false };
 let marker, signs;
@@ -555,11 +561,19 @@ function updatePlayer(dt) {
   }
   const ox0 = p.x, oz0 = p.z; let speed = 0, near = 99; const run = runHeld || keys.shift, still = duo.hold(!!(vx || vz || moveTarget)); if (still) vx = vz = 0;   // still: petting or throwing
   if (vx || vz) { moveTarget = null; pendingSpot = null; marker.visible = false; const l = Math.hypot(vx, vz); vx /= l; vz /= l; speed = run ? PACE.sprint * Math.max(.45, mag) : stickPace(mag); }
+  else if (moveTarget && park.busy && STATE === 'play') {      // up there no way leads to a tapped place: straight on and down over the edge
+    const dx = moveTarget.x - p.x, dz = moveTarget.z - p.z, d = Math.hypot(dx, dz), a = player.root.rotation.y; vx = d > .6 ? dx / d : Math.sin(a); vz = d > .6 ? dz / d : Math.cos(a); speed = PACE.run; wayTo = null;
+  }
   else if (moveTarget && !still && STATE === 'play') {
     const dx = moveTarget.x - p.x, dz = moveTarget.z - p.z, d = Math.hypot(dx, dz); const stop = pendingSpot ? pendingSpot.r * .8 : .25;
     if (d < stop) { moveTarget = null; marker.visible = false; if (pendingSpot) { const s = pendingSpot; pendingSpot = null; arrive(s); } }
     else { const c = corner(p, stop), l = Math.hypot(c.x - p.x, c.z - p.z) || 1; vx = (c.x - p.x) / l; vz = (c.z - p.z) / l; speed = Math.min(run || d > 16 ? PACE.sprint : d > 2.6 || pace > PACE.walk ? PACE.run : PACE.walk, PACE.walk * .7 + Math.max(0, d - stop) * 3); near = l; }
   }
+  const tapped = !!moveTarget, sx = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0) + (joy.on ? joy.x : 0), sy = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0) + (joy.on ? joy.y : 0), play = STATE === 'play';
+  if ((!still || park.busy) && park.update(dt, { vx, vz, speed: play ? speed : 0, on: !!speed, sx: play ? sx : 0, sy: play ? sy : 0, run, goal: tapped })) {
+    speed = pace = park.v; player.act = park.clip; player.rate = park.rate; player.turnNo = park.no; player.skip = park.skip; player.tilt(park.tilt); player.anim(dt, speed); footsteps(dt, park.mode === 'roof' || park.wade ? speed : 0, park.mode === 'roof' ? 'stone' : park.wade ? 'water' : null); return speed;
+  }
+  player.act = null; if (park.tilt) player.tilt(park.tilt = 0);
   if (speed) {
     pace = speed > pace ? Math.min(speed, Math.max(pace, 1.2) + 15 * dt) : speed; speed = pace; const go = Math.min(speed * dt, near);
     const nx = p.x + vx * go, nz = p.z + vz * go, h0 = groundY(p.x, p.z);
@@ -567,12 +581,15 @@ function updatePlayer(dt) {
     const okStep = (x, z) => { if (!walkable(x, z)) return false; const l = Math.hypot(x - p.x, z - p.z) || 1e-6, k = Math.max(1, .3 / l), u = p.x + (x - p.x) * k, v = p.z + (z - p.z) * k, up = groundY(u, v) - h0; return (up / (l * k) < climb(p.x, p.z) || up < .5 && active === world && !!(onDeck(p.x, p.z) || onDeck(u, v))) && !overEdge(p.x, p.z, x, z); };
     if (okStep(nx, nz)) { p.x = nx; p.z = nz; }
     else if (okStep(nx, p.z)) p.x = nx; else if (okStep(p.x, nz)) p.z = nz;
-    else { speed = pace = 0; if (moveTarget && again()) wayTo = null; else if (moveTarget && !pendingSpot) { moveTarget = null; marker.visible = false; } else if (pendingSpot) { const s = pendingSpot; pendingSpot = null; moveTarget = null; marker.visible = false; arrive(s, true); } }
+    else {      // on the way to a tapped place: a little to the side, if that is free. hitWalls counts how long one gets no further
+      let side = 0; if (moveTarget) for (const a of [.5, -.5, 1, -1, 1.5, -1.5]) { const c = Math.cos(a), n = Math.sin(a), u = p.x + (vx * c - vz * n) * go, v = p.z + (vx * n + vz * c) * go; if (okStep(u, v)) { p.x = u; p.z = v; side = 1; break; } }
+      if (!side) { if (moveTarget && active !== world) { const s = pendingSpot; pendingSpot = null; moveTarget = null; marker.visible = false; if (s) arrive(s, true); } speed = pace = Math.min(pace, .3); }
+    }
     const ang = Math.atan2(vx, vz); let dA = ang - player.root.rotation.y; dA = Math.atan2(Math.sin(dA), Math.cos(dA)); player.root.rotation.y += dA * Math.min(1, dt * 10);
   }
   else pace = 0;
   if (speed) aroundPlants(p);
-  if (speed && active === world) hitWalls(p, ox0, oz0, speed * dt, dt);
+  if ((speed || moveTarget && !still && STATE === 'play') && active === world) hitWalls(p, ox0, oz0, speed * dt, dt);
   const gy = groundY(p.x, p.z); p.y = lerp(p.y, gy, 1 - Math.exp(-dt * (Math.abs(gy - p.y) > .2 ? 26 : 60)));      // quick enough that nobody wades through a slope
   player.anim(dt, speed); footsteps(dt, speed);
   return speed;
@@ -595,14 +612,18 @@ const again = () => (moveTarget.tries = (moveTarget.tries || 0) + 1) < 4;      /
 let stuck = 0;
 function hitWalls(p, x0, z0, step, dt) {
   pushOut(p); if (!walkable(p.x, p.z) || overEdge(x0, z0, p.x, p.z)) { p.x = x0; p.z = z0; }      // a wall or a plant must not push the player into the water or over the edge of a cliff
-  if (!moveTarget) { stuck = 0; return; } stuck = Math.hypot(p.x - x0, p.z - z0) < step * .3 ? stuck + dt : 0; if (stuck < .7) return;
-  stuck = 0; if (again()) { wayTo = null; return; } const s = pendingSpot; pendingSpot = null; moveTarget = null; marker.visible = false; if (s) arrive(s, true);
+  if (!moveTarget) { stuck = 0; return; } stuck = Math.hypot(p.x - x0, p.z - z0) < step * .3 + 1e-5 ? stuck + dt : 0; if (stuck < .45) return;
+  stuck = 0; if (again()) {      // from here the way did not work: first a step to a free place beside it, then a new way from there
+    const to = moveTarget, k = to.tries * 2.4 + p.x; for (let i = 0; i < 24; i++) { const a = k + i * 2.4, l = .7 + i * .06, x = p.x + Math.sin(a) * l, z = p.z + Math.cos(a) * l, y = standAt(x, z); if (y === y && Math.abs(y - p.y) < l * .8 && !findWay(p, { x, z }, .1, standAt, slope)) { wayTo = to; way = findWay({ x, z }, to, pendingSpot ? pendingSpot.r * .8 : .25, standAt, slope) || []; way.unshift({ x, z }); return; } }
+    wayTo = null; return;
+  }
+  const s = pendingSpot; pendingSpot = null; moveTarget = null; marker.visible = false; if (s) arrive(s, true);
 }
 // one sound per step, as long as walking takes
 let stride = 0;
-function footsteps(dt, speed) {
+function footsteps(dt, speed, kind) {
   if (!speed) { stride = .3; return; } stride += dt * speed / (speed > 3 ? 1.28 : .72); if (stride < 1) return; stride -= 1; const { x, z } = player.root.position, h = H(x, z), vol = speed > 3 ? .8 : .5;
-  const d = active === world && onDeck(x, z); AUDIO.step(active === cave ? 'stone' : d ? d.sound || 'wood' : h < SEA.heightAt(x, z) + .04 ? 'water' : h < 1.5 ? 'sand' : 'path', vol);
+  const d = active === world && onDeck(x, z); AUDIO.step(kind || active === cave ? kind || 'stone' : d ? d.sound || 'wood' : h < SEA.heightAt(x, z) + .04 ? 'water' : h < 1.5 ? 'sand' : 'path', vol);
 }
 /* ---------- conversations: the camera moves in on whoever is speaking, and they turn round ---------- */
 const TALK = { who: null, last: null, until: 0, k: 0, side: 1, top: .5, pos: new THREE.Vector3(), look: new THREE.Vector3(), at: new THREE.Vector3() }, _qa = new THREE.Quaternion();
@@ -660,8 +681,9 @@ function updateCamera(dt, tt) {
   if (duo.stage.on) return duo.stage.frame(camera, tt, dt);
   if (STATE === 'cine' && quests.filmCamera(dt)) return;
   cam.yaw += ((keys.q ? 1 : 0) - (keys.r ? 1 : 0)) * dt * 1.8;
+  if (park.mode === 'hang' || park.mode === 'climb') { if (!ptrs.size) { const a = player.root.rotation.y + Math.PI - cam.yaw; cam.yaw += Math.atan2(Math.sin(a), Math.cos(a)) * Math.min(1, dt * 2.4); } }      // on a wall it stays behind the climber
   const near = duo.zoom, dist = lerp(cam.dist, Math.min(cam.dist, 3.3), near), pitch = lerp(cam.pitch, Math.min(cam.pitch, .2), near);   // closer while petting
-  const p = player.root.position; cam.target.lerp(new THREE.Vector3(p.x, p.y + 1.45 - .75 * near, p.z), Math.min(1, dt * 8));
+  const p = player.root.position; cam.target.lerp(new THREE.Vector3(p.x, p.y + 1.45 - .75 * near + (park.mode === 'swim' ? .75 : 0), p.z), Math.min(1, dt * 8));
   const maxD = active === cave ? 6.5 : 16; cam.dist = Math.min(cam.dist, maxD);
   const cx = cam.target.x + Math.sin(cam.yaw) * Math.cos(pitch) * dist, cz = cam.target.z + Math.cos(cam.yaw) * Math.cos(pitch) * dist;
   let cy = cam.target.y + Math.sin(pitch) * dist;
@@ -715,11 +737,12 @@ addEventListener('keydown', e => {
   if (STATE === 'cine' && !e.repeat) return quests.skip(); if (STATE !== 'play') return;
   keys[k] = true;
   if (k === 'e' || k === 'enter' && document.activeElement === canvas) { if (promptSpot) { e.preventDefault(); arrive(promptSpot); } }
+  if (k === ' ' && !e.repeat && (e.target === canvas || e.target === document.body)) park.press(); if (k === 'c' && !e.repeat) park.let();
   if (/^[1-9]$/.test(k) && S.inv[k - 1]) pickItem(S.inv[k - 1]);
   if (k === 'm') openScreen('mapscreen'); if (k === 'j') quests.openLog('active'); if (k === 'h') showHint(); if (k === 'f' && !e.repeat) duo.openMenu(!duo.menuOpen, true);
   if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k) && !(k === ' ' && e.target !== canvas && e.target !== document.body)) e.preventDefault();   // the space bar still presses a focused button
 });
-addEventListener('keyup', e => { keys[(e.key || '').toLowerCase()] = false; });
+addEventListener('keyup', e => { keys[(e.key || '').toLowerCase()] = false; if (e.key === ' ') park && park.release(); });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 function pick(e) {
   const r = canvas.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(ndc, camera);
@@ -753,7 +776,7 @@ function visibleSpot(s) { return !s.show || s.show(); }
 function tapSpot(s) {
   const p = player.root.position; const sp = s.pos; const d = Math.hypot(sp.x - p.x, sp.z - p.z);
   if (s.far) { lookAtY(player.root, sp.x, sp.z); return arrive(s); }
-  if (d <= s.r) return arrive(s);
+  if (d <= s.r && !(park.busy && active === world)) return arrive(s);
   moveTarget = new THREE.Vector3(sp.x, 0, sp.z); pendingSpot = s; marker.visible = false;
 }
 function arrive(s, blocked) {
@@ -1003,7 +1026,7 @@ function sideQuest() {
   return { k: 'dog3', target: SP('chest') };
 }
 const wpEl = $('#wp'), wpdEl = $('#wpd'); let wpBox = null;
-let promptSpot = null, aim = null; const _aim = new THREE.Vector3();
+let promptSpot = null, aim = null, letShown = ''; const _aim = new THREE.Vector3();
 function updateHUD(tt) {
   const ob = quests.hud(), dist = ob.dist, p = player.root.position;
   // 3D waypoint + edge arrow
@@ -1023,7 +1046,8 @@ function updateHUD(tt) {
   for (const s of spots) { if (!!s.cave !== (active === cave) || s.isSea || s.far || s.id === 'happy' || !visibleSpot(s)) continue; const d = Math.hypot(s.pos.x - p.x, s.pos.z - p.z), rank = d + s.r * .05; if (d < s.r + .9 && rank < bd) { bd = rank; best = s; } }   // of two things at one place the smaller one: the door, not the whole tower
   if (!best && active === world && (sel || !MOBILE) && nearWater()) { best = spots.find(s => s.isSea); best.pos = p.clone(); }
   if (!best && !MOBILE && duo.idle) best = spots.find(s => s.id === 'happy');            // with the keyboard he is within reach when nothing else is
-  promptSpot = STATE === 'play' && !duo.close ? best : null;
+  promptSpot = STATE === 'play' && !duo.close && !park.busy ? best : null;
+  if (letShown !== park.can) { letShown = park.can; const b = $('#let'); b.classList.toggle('on', !!letShown); b.setAttribute('aria-label', tRaw(letShown === 'drop' ? 'U.letGo' : 'U.climbDown')); b.tabIndex = letShown ? 0 : -1; }
   const pr = $('#prompt');
   if (promptSpot && sheetEl.hidden) { pr.style.display = 'flex'; $('#promptT').textContent = (sel ? tRaw('verbs.use') + ' → ' : '') + spotTitle(promptSpot, tRaw); } else pr.style.display = 'none';
   // plain messages close themselves once you walk away, but not before there was time to read them
@@ -1071,6 +1095,10 @@ document.querySelectorAll('[data-back]').forEach(b => b.onclick = backScreen);
 $('#menubtn').onclick = openPause; $('#pResume').onclick = resume; $('#pMain').onclick = () => { save(); showTitle(); };
 for (const id of ['#jbtn', '#trk', '#rankw']) $(id).onclick = () => quests.openLog('active'); $('#trk2').onclick = () => quests.swap(); $('#pQuests').onclick = () => quests.openLog('active'); $('#hintbtn').onclick = showHint;
 if (document.fullscreenEnabled) { const b = $('#pFull'); b.hidden = false; b.onclick = () => { const d = document; (d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen({ navigationUI: 'hide' })).catch(() => { b.hidden = true; }); }; }
+// jump: it counts when the finger comes down, not when it leaves
+{ const J = $('#jump'), L = $('#let'), down = f => e => { e.preventDefault(); if (STATE === 'play') f(); }; J.addEventListener('pointerdown', down(() => { J.setPointerCapture && J.classList.add('hit'); park.press(); }));
+  for (const n of ['pointerup', 'pointercancel', 'pointerleave']) J.addEventListener(n, () => { J.classList.remove('hit'); park && park.release(); }); L.addEventListener('pointerdown', down(() => park.let()));
+  J.onclick = e => { if (e.detail === 0 && e.isTrusted && STATE === 'play') { park.press(); park.release(); } }; L.onclick = e => { if (e.detail === 0 && e.isTrusted && STATE === 'play') park.let(); }; }
 $('#run').onclick = () => { runHeld = !runHeld; $('#run').classList.toggle('on', runHeld); $('#run').setAttribute('aria-pressed', runHeld); };
 let started = false;
 function startGame(isNew) {
@@ -1196,8 +1224,15 @@ const host = {
   standIn: { hero: () => makeHuman(HERO), dog: makeDog }, sun: () => LIGHT.sun, pair: () => { const p = duo && duo.stage.on && duo.stage.pair; return p ? [p.you, p.pal] : [player, dog]; }, sheetOpen: () => !sheetEl.hidden, focus: () => canvas.focus(),
   stop() { moveTarget = pendingSpot = null; marker.visible = false; }, go(x, z) { moveTarget = new THREE.Vector3(x, 0, z); }, get going() { return moveTarget; }, renamed() { hideSheet(); applyLang(); },
   scent: p => quests && quests.scent(p), goal: () => quests ? quests.goal() : objective(), onFetch: () => quests.onFetch(), onWood: (x, z) => { const d = onDeck(x, z); return !!d && d.sound !== 'stone'; }, pushOut: (p, r) => active === world && pushOut(p, r), way: (a, b, near) => { if (active !== world) return null; const from = new THREE.Vector3(a.x, 0, a.z); pushOut(from, .37); return findWay(from, b, near, standAt, slope); },      // for the dog, who comes closer to walls than the player
-  get F() { return F; }, get player() { return player; }, get dog() { return dog; }, get active() { return active; }, get state() { return STATE; }, get busy() { return busy; }, get speed() { return walkSpeed; }
+  get F() { return F; }, get player() { return player; }, get dog() { return dog; }, get active() { return active; }, get state() { return STATE; }, get busy() { return busy || !!park && park.busy; }, get speed() { return walkSpeed; },
+  get feet() { return park && park.busy ? park.below : player.root.position; }, landed() { if (park) park.reset(); }      // where the dog looks for the player: on the ground below while they climb
 };
+// what parkour.js may see and use
+const parkHost = () => ({
+  heaps: HEAPS, walkable, groundY, edgeAt, overEdge, get player() { return player; }, get world() { return active === world; }, dog: () => dog.root.position, speed: () => pace, pace: v => { pace = Math.min(v, PACE.sprint); }, walk: v => { park.v = v; },
+  held: () => busy || duo.close, sea: (x, z) => SEA.heightAt(x, z), buzz, sound: k => AUDIO.move(k), touch: (x, z, power, wet) => { if (fx && fx.comeDown) fx.comeDown(x, z, power, wet); }, straw: h => { h.hit(); buzz(20); },
+  hurt: () => duo.whisper(t('U.ouch')), cheer: () => { AUDIO.play('win', .7); toast(t('U.leapT'), t('U.leapB')); }
+});
 // builds the shaders of a scene before it is shown, so nothing stutters when the weather turns or the cave opens. World: while the loading picture is up. Cave: quietly in the background
 const warm = new Map(); let played = 0;
 // what quests.js may see and use
@@ -1247,8 +1282,9 @@ async function boot() {
   levelVillage(); flattenPlaces(); putPart('sky', SkyFile); putPart('weather', WeatherFile); putPart('land', LandFile); setLoad(45); await tick();
   putPart('sea', SeaFile);
   spot({ id: 'vedra', label: 'vedra', obj: vedraMesh, far: true, pos: new THREE.Vector3(-30, 0, -485), look: () => t('S.vedraLook'), take: () => t('S.vedraTake') }); setLoad(55); await tick();
-  duo = createDuo(host); spawnPlayer(); buildPlaces(); buildWalls(); setLoad(62); await tick(); putPart('village', VillageFile); putPart('pools', PoolsFile); setLoad(65); await tick();
+  duo = createDuo(host); spawnPlayer(); park = createParkour(parkHost()); buildPlaces(); buildWalls(); setLoad(62); await tick(); putPart('village', VillageFile); putPart('pools', PoolsFile); setLoad(65); await tick();
   finds = buildFinds({ boat: () => props.boat() }); fire = buildFire({ world, fx: { bit: (...a) => fx && fx.bit(...a) }, calm: () => CALM.matches }); quests = initQuests(questHost()); quests.build(); buildCats({ world, camera, spot, groundY, lamp: lamps, S: () => S, t, duo: () => duo, AUDIO, buzz, toast, xp: n => quests.xp(n), save }); setLoad(70); await tick();
+  { const lost = findTops(); if (lost.length) console.warn('no wall for these tops:', JSON.stringify(lost)); } strawHeap(world);
   putPart('flora', FloraFile); setLoad(85); await tick();
   buildCave(); putPart('fx', FxFile); trip = createTrip(tripHost()); mapBase = paintMap(mapC); mirrored(boat); sortLayers(world);
   moods = createMoods({ host, wx, duo, t, drops: fx && fx.shake, mayTalk: () => STATE === 'play' && !quests.racing && !busy && !host.sheetOpen() && !duo.stage.on });
