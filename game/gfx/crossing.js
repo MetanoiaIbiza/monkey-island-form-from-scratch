@@ -5,6 +5,7 @@ import * as THREE from '../lib/three.js';
 import { GFX, GLSL_LAND, LITE, envUniforms, mirrored } from './core.js';
 import { seeded, fbm, lerp, sstep } from './terrain.js';
 import { GLSL_WAVES, SURF_V, SURF_F } from './sea.js';
+import { fill, line as course } from '../marks.js';
 
 const { sin, cos, abs, min, max, floor, sqrt, hypot, sign, atan2, acos, exp, PI } = Math, TAU = PI * 2, clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, wrap = a => atan2(sin(a), cos(a));
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), RIGHT = V3(1, 0, 0), UP = V3(0, 1, 0), AHEAD = V3(0, 0, 1);
@@ -66,22 +67,24 @@ function skinGeometry(deep) {
   beds.forEach(([k, , r], j) => { for (let i = 0; i < w; i++) { const p = j * w + i, x = X[p], y = Y[p], z = deep(x, y), e = .7, still_ = rim[p] ? 0 : 1, gx = still_ * clamp((deep(x + e, y) - deep(x - e, y)) / (2 * e), -3, 3), gy = still_ * clamp((deep(x, y + e) - deep(x, y - e)) / (2 * e), -2, 2), l = hypot(gx, gy, 1);
     const fade = sstep(0, 6, min(x - x0, x1 - x)) * sstep(y1, y1 - 6, y), how = clamp(fbm(x * .11 + k * 5.3, k * 1.7, 3) * 2.6 - .75), rough = (fbm(x * .5 + 9, y * .5, 3) - .45) * 1.1, out = lerp(-.5, .55 + r * how * .75 + rough, fade); P.push(x - gx / l * out, y - gy / l * out, z + out / l); U.push(deep(x, y, 1), deep(x, y, 2)); O.push(lerp(1, .55 + .45 * clamp(r + .7), how * fade)); } });
   for (let j = 0; j < beds.length - 1; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1, hi = max(P[a * 3 + 1], P[b * 3 + 1], P[c * 3 + 1], P[d * 3 + 1]), lo = min(P[a * 3 + 1], P[b * 3 + 1], P[c * 3 + 1], P[d * 3 + 1]); if (hi - lo < .01 || lo > y1) continue; (i + j) % 2 ? I.push(a, b, c, b, d, c) : I.push(a, b, d, a, d, c); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('shade', new THREE.Float32BufferAttribute(O, 1)); g.setIndex(I); return g;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('shade', new THREE.Float32BufferAttribute(O, 1)); g.setIndex(I); g.computeVertexNormals(); return g;
 }
 // inside the cave: no sun, turquoise light from the water with a moving net of light on the walls, and little haze in front of it. Outside: streaks below the ledges
-const CAVE_LIGHT = `float in_ = smoothstep( -427., -434., vWpos.z ) * smoothstep( 11., 7.5, abs( vWpos.x + 10.6 ) ) * smoothstep( 19., 11., y ); if ( in_ > 0. ) {
-    vec2 q_ = vWpos.xy * .15 + vWpos.z * .06; float n1_ = texture2D( uNoise, q_ + vec2( E_TIME * .021, 0. ) ).r, n2_ = texture2D( uNoise, q_ * 1.6 - vec2( 0., E_TIME * .027 ) ).g, net_ = pow( max( 1. - 1.15 * abs( n1_ + n2_ - 1. ), 0. ), 5. ) * ( .35 + n1_ );
-    col = mix( col, col * .10 + vec3( .003, .005, .010 ), in_ ) + in_ * uGlow * vec3( .010, .25, .27 ) * exp( - max( y, 0. ) * .20 ) * ( .46 + 1.5 * net_ ) * ( .34 + 2.0 * dot( rock, vec3( .333 ) ) ); }
-  gl_FragColor = vec4( mix( envAir( col, vWpos ), col, in_ * .62 ), 1. );
+// (from afar the whole hole shines, a dark one would look like a stain on the rock)
+const CAVE_LIGHT = `float in_ = smoothstep( -427., -434., vWpos.z ) * smoothstep( 11., 7.5, abs( vWpos.x + 10.6 ) ) * smoothstep( 19., 11., y ), far_ = smoothstep( 90., 330., distance( cameraPosition, vWpos ) ); if ( in_ > 0. ) {
+    vec2 q_ = vWpos.xy * .15 + vec2( 0., vWpos.z * -.12 ), w_ = vWpos.zy * .15; float e_ = smoothstep( .35, .65, abs( vGeo.x ) / ( abs( vGeo.x ) + length( vGeo.yz ) + 1e-3 ) ), n1_ = mix( texture2D( uNoise, q_ + vec2( E_TIME * .021, 0. ) ).r, texture2D( uNoise, w_ + vec2( E_TIME * .021, 0. ) ).r, e_ ), n2_ = mix( texture2D( uNoise, q_ * 1.6 - vec2( 0., E_TIME * .027 ) ).g, texture2D( uNoise, w_ * 1.6 - vec2( 0., E_TIME * .027 ) ).g, e_ ), net_ = pow( max( 1. - 1.15 * abs( n1_ + n2_ - 1. ), 0. ), 5. ) * ( .35 + n1_ );
+    col = mix( col, col * mix( .10, .24, far_ ) + vec3( .003, .005, .010 ), in_ ) + in_ * uGlow * vec3( .010, .25, .27 ) * exp( - max( y, 0. ) * mix( .20, .085, far_ ) ) * ( .46 + 1.5 * net_ ) * ( .34 + 2.0 * dot( rock, vec3( .333 ) ) ); }
+  gl_FragColor = vec4( mix( envAir( col, vWpos ), col, in_ * mix( .62, .3, far_ ) ), 1. );
   #undef USE_FOG
   `;
-const STREAKS = `{ float bed_ = ( y + .30 * vWpos.x ) / 3.9, hang_ = smoothstep( 0., .85, fract( bed_ ) ), k_ = floor( bed_ ) * .37; vec2 s_ = vec2( vWpos.x * .13 + k_, y * .010 + k_ ); float a_ = texture2D( uNoise, s_ ).r, b_ = texture2D( uNoise, s_ * vec2( 1.7, 1. ) + .5 ).g;
+// water runs down steep stone only: on scree, on ledges and on walls seen from the side the streaks would be stripes
+const STREAKS = `{ float bed_ = ( y + .30 * vWpos.x ) / 3.9, hang_ = smoothstep( 0., .85, fract( bed_ ) ) * smoothstep( .62, .30, abs( normalize( vGeo ).y ) ) * smoothstep( .25, .5, abs( normalize( vGeo ).z ) ), k_ = floor( bed_ ) * .37; vec2 s_ = vec2( vWpos.x * .13 + k_, y * .010 + k_ ); float a_ = texture2D( uNoise, s_ ).r, b_ = texture2D( uNoise, s_ * vec2( 1.7, 1. ) + .5 ).g;
     rock *= 1. - .55 * hang_ * smoothstep( .54, .74, a_ ); rock = mix( rock, vec3( .60, .56, .50 ), .42 * hang_ * smoothstep( .60, .76, b_ ) * smoothstep( 5., 9., y ) ); }
   `;
 const SKIN_V = `#include <common>
 #include <fog_pars_vertex>
-attribute float shade; varying vec2 vUv; varying float vShade;
-void main() { vUv = uv; vShade = shade; vec4 mvPosition = modelViewMatrix * vec4( position, 1. ); gl_Position = projectionMatrix * mvPosition;
+attribute float shade; varying vec2 vUv; varying float vShade; varying vec3 vGeo;
+void main() { vUv = uv; vShade = shade; vGeo = normal; vec4 mvPosition = modelViewMatrix * vec4( position, 1. ); gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
 }`;
 const CRAG_V = `#include <common>
@@ -247,23 +250,24 @@ function puppet(actor) {
   };
 }
 
-/* ================= display ================= */
+/* ================= display: a course from the beach to the rock, and a small boat on it ================= */
 const PAGE = `<style>
-#sail{position:absolute;inset:0;z-index:4;pointer-events:none;color:var(--cream);font:700 14px Nunito,sans-serif;text-shadow:0 1px 4px rgba(0,0,0,.75);transition:opacity .4s}#sail[hidden],body.menu #sail{display:none}
-#sail .top{position:absolute;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);display:grid;justify-items:center;gap:5px;width:min(340px,calc(100vw - 420px))}
-#sail .nm{font:400 clamp(20px,2.4vw,27px)/1 "Pirata One",serif;color:#fff3d6}
-#sail .bar{position:relative;width:100%;height:3px;border-radius:9px;background:rgba(247,236,212,.28);box-shadow:0 1px 4px rgba(0,0,0,.35)}#sail .bar i{display:block;height:100%;width:0;background:var(--gold);border-radius:9px}#sail .bar b{position:absolute;top:50%;width:9px;height:9px;margin:-4.5px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 3px rgba(9,24,35,.45)}
-#sail .dist{font-size:13px;font-variant-numeric:tabular-nums}
-#sail .pill{position:absolute;top:max(12px,env(safe-area-inset-top));display:flex;align-items:center;gap:8px;min-height:44px;padding:0 15px;border-radius:999px;font:700 14px Nunito,sans-serif;color:var(--cream);text-shadow:none}
-#sail .wind{left:max(12px,env(safe-area-inset-left));transition:color .3s,border-color .3s}#sail .wind svg{width:23px;height:23px}#sail .wind.g{border-color:var(--gold);color:var(--gold)}
-#sail .skip{pointer-events:auto;right:max(12px,env(safe-area-inset-right));cursor:pointer}#sail .skip:hover,#sail .skip:focus-visible{border-color:var(--gold)}
-#sail .sub,#sail .tip{position:absolute;left:50%;bottom:max(24px,calc(env(safe-area-inset-bottom) + 16px));transform:translateX(-50%);width:max-content;max-width:min(560px,calc(100vw - 32px));box-sizing:border-box;padding:10px 18px;border-radius:16px;text-align:center;font-size:clamp(15px,1.4vw,17px);font-weight:600;line-height:1.36;text-shadow:none;opacity:0;transition:opacity .35s;text-wrap:balance}#sail .on{opacity:1}#sail .sub b{color:var(--gold);margin-right:.45em}
-#sail .tip{font-size:14px;bottom:max(112px,calc(env(safe-area-inset-bottom) + 104px));transition:opacity .7s}#sail kbd{display:inline-grid;place-items:center;min-width:24px;height:24px;border-radius:7px;background:var(--gold);color:var(--ink);font:800 13px Nunito,sans-serif}
-body.sailing #hud,body.sailing #labels{display:none}body.touch #sail .glass{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(9,24,35,.74)}
-@media(max-width:760px){#sail .top{top:calc(max(12px,env(safe-area-inset-top)) + 54px);width:min(300px,calc(100vw - 96px))}}
-@media(max-height:460px){#sail .tip,#sail .sub{bottom:max(12px,env(safe-area-inset-bottom))}}
-</style><div class="wind pill glass"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 9h10.5a2.8 2.8 0 1 0-2.7-3.6M3 13h15.2a2.7 2.7 0 1 1-2.6 3.5M3 17h7.2a2.2 2.2 0 1 1-2.1 2.8"/></svg><span></span></div>
-<div class="top"><span class="nm" data-t="L.vedra"></span><div class="bar"><i></i><b></b></div><span class="dist"></span></div><button class="skip pill glass" type="button" data-t="T.skip"></button><div class="tip glass"></div><div class="sub glass" aria-live="polite"></div>`;
+#sail{position:absolute;inset:0;z-index:4;pointer-events:none;color:var(--cream);font:500 18px/1.2 Grenze,Georgia,serif;text-shadow:var(--halo);transition:opacity .4s}#sail[hidden],body.menu #sail{display:none}#sail p{margin:0}
+/* the dark behind the words comes in from the upper and the lower edge of the picture */
+#sail::before,#sail::after{content:'';position:absolute;left:0;right:0;top:0;height:var(--h,150px);background:linear-gradient(rgba(5,20,30,.79),rgba(5,20,30,.75) 26%,rgba(5,20,30,.55) 52%,rgba(5,20,30,.25) 76%,rgba(5,20,30,.07) 91%,rgba(5,20,30,0))}#sail::after{top:auto;bottom:0;--h:190px;transform:scaleY(-1);opacity:0;transition:opacity .4s}#sail.low::after{opacity:1}#sail>*{z-index:1}
+#sail .top{--w:min(380px,calc(100vw - 470px));position:absolute;left:50%;top:max(12px,env(safe-area-inset-top));width:var(--w);margin-left:calc(var(--w)/-2);display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;column-gap:14px}
+#sail .nm{font:400 clamp(24px,2.4vw,30px)/1 "Pirata One",Georgia,serif}#sail .dist{font-size:19px;font-variant-numeric:lining-nums tabular-nums}
+#sail .bar{position:relative;width:100%;height:32px;margin-top:3px}#sail .bar canvas{z-index:0}#sail .bar .ink{transition:clip-path .9s linear,-webkit-clip-path .9s linear}#sail .bar i{position:absolute;color:var(--gold)}#sail .bar .boat{left:-15px;top:-2px;transition:transform .9s linear}#sail .bar .rock{right:-4px;top:-6px}
+#sail .wind{position:absolute;left:max(18px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));display:flex;align-items:center;gap:9px;height:44px;font-size:20px;font-variant-numeric:lining-nums tabular-nums;transition:color .3s}#sail .wind i{transition:transform .3s}#sail .wind.g{color:#ffdf9f}#sail .wind.g i{transform:scale(1.25)}
+#sail .skip{pointer-events:auto;position:absolute;right:max(14px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));display:flex;align-items:center;gap:11px;min-height:44px;padding:0;font:500 18px/1 Grenze,Georgia,serif;color:var(--cream);text-shadow:var(--halo)}#sail .skip i{position:relative;width:44px;height:44px}#sail .skip:is(:hover,:focus-visible) .hoop g{stroke-width:1.5}
+#sail .sub,#sail .tip{position:absolute;left:50%;bottom:max(34px,calc(env(safe-area-inset-bottom) + 26px));transform:translateX(-50%);width:max-content;max-width:min(580px,calc(100vw - 48px));text-align:center;font-weight:400;font-size:clamp(20.5px,1.7vw,23px);line-height:1.25;opacity:0;transition:opacity .35s;text-wrap:balance}#sail .on{opacity:1}#sail .sub b{font:400 1.18em/1 "Pirata One",Georgia,serif;color:var(--gold);margin-right:.5em}
+#sail .tip{--x:64px;--y:30px;font-style:italic;font-size:19px;bottom:max(134px,calc(env(safe-area-inset-bottom) + 126px));transition:opacity .7s}#sail kbd{display:inline-grid;place-items:center;width:27px;height:27px;border:1.6px solid var(--gold);border-radius:50%;font:500 17px/1 Grenze,Georgia,serif;color:#ffe3ac}
+body.sailing #hud,body.sailing #labels{display:none}
+@media(max-width:760px){#sail{--h:215px}#sail::after{--h:270px}#sail .top{--w:min(310px,calc(100vw - 76px));top:calc(max(12px,env(safe-area-inset-top)) + 62px)}}
+@media(max-height:480px) and (orientation:landscape){#sail{--h:125px}#sail::after{--h:130px}#sail .tip,#sail .sub{bottom:max(20px,env(safe-area-inset-bottom))}#sail .tip{transition:opacity .15s}#sail .sub.on{transition-delay:.16s}#sail .tip.on{transition:opacity .5s .36s}#sail .top{--w:min(380px,calc(100vw - 440px));top:max(12px,env(safe-area-inset-top))}}
+</style><div class="wind"><i data-ic="windy" data-size="28"></i><span></span></div>
+<div class="top"><b class="nm" data-t="L.vedra"></b><span class="dist"></span><div class="bar"><canvas class="ln plan"></canvas><canvas class="ln ink"></canvas><i class="rock" data-ic="rock" data-size="40"></i><i class="boat" data-ic="sail" data-size="30"></i></div></div>
+<button class="skip" type="button"><span data-t="T.skip"></span><i data-ic="run" data-ring="44" data-size="25"></i></button><p class="tip soft"></p><p class="sub" aria-live="polite"></p>`;
 
 /* ================= the trip ================= */
 // where everybody sits, in the frame of the boat: bow +z, the side to the wind +x
@@ -271,7 +275,8 @@ const SEATS = { player: { at: [.40, .283, -2.18], turn: 0 }, tomeu: { at: [-.20,
 
 export function createTrip(host) {
   const { t, world, camera, SEA, ENV, MOBILE, CALM, keys, joy, props, boat, buzz } = host, calm = () => !!(CALM && CALM.matches), S = { on: false, x: 0, z: 0, th: PI, v: 0, hour: .70, prog: 0, end: 0, time: 0, hits: 0, caught: 0, said: {} };
-  let kit = null, broken = null, after = null, people = null, keep = null;
+  const flat = matchMedia('(max-height:480px) and (orientation:landscape)');      // the same rule as in PAGE: here hint and words share one place, one after the other
+  let ready = null, kit = null, broken = null, after = null, people = null, keep = null;
 
   /* ---------- everything that is built once ---------- */
   function build() {
@@ -295,8 +300,8 @@ export function createTrip(host) {
     world.add(still, moving);
     const near = deep => {
     /* the cave of the island is the gate: skin with ledges, boulders at the foot, bushes, white water along the wall */
-    const face = isleMesh.material, skin = new THREE.Mesh(skinGeometry(deep), new THREE.ShaderMaterial({ name: 'vedra near', fog: true, side: THREE.DoubleSide, uniforms: { ...face.uniforms, uGlow: glow }, vertexShader: SKIN_V, fragmentShader: face.fragmentShader.replace('void main() {', 'varying float vShade; uniform float uGlow; void main() {').replace('/*[open]*/', `open_ *= vShade; sun_ *= smoothstep( .5, .85, vShade );
-  { float in_ = smoothstep( -433., -439., vWpos.z ) * smoothstep( 11., 8.5, abs( vWpos.x + 10.6 ) ) * smoothstep( 23., 20., y ); rock = mix( rock, vec3( .10, .098, .092 ), in_ ); open_ *= 1. - .85 * in_; sun_ *= 1. - in_; n = normalize( mix( n, vec3( 0., .2, 1. ), in_ ) ); }      // walls and roof of the cave: the picture knows nothing of them`).replace('/*[stone]*/', STREAKS).replace('/*[end]*/', CAVE_LIGHT) }));
+    const face = isleMesh.material, skin = new THREE.Mesh(skinGeometry(deep), new THREE.ShaderMaterial({ name: 'vedra near', fog: true, side: THREE.DoubleSide, uniforms: { ...face.uniforms, uGlow: glow }, vertexShader: SKIN_V, fragmentShader: face.fragmentShader.replace('void main() {', 'varying float vShade; varying vec3 vGeo; uniform float uGlow; void main() {').replace('abs( n.x ) / ( abs( n.x ) + abs( n.z ) + 1e-3 )', 'abs( vGeo.x ) / ( length( vGeo.yz ) + abs( vGeo.x ) + 1e-3 )').replace('sign( n.x )', 'sign( vGeo.x )').replace('/*[open]*/', `open_ *= vShade; sun_ *= smoothstep( .5, .85, vShade );
+  { float in_ = max( smoothstep( -433., -439., vWpos.z ), smoothstep( -423., -427., vWpos.z ) * smoothstep( .55, .3, abs( normalize( vGeo ).z ) ) * smoothstep( 1.4, .4, abs( vWpos.x + 10. - .15 * y ) - 7.5 * sqrt( max( 1. - y * .05, 0. ) ) ) ) * smoothstep( 11., 8.5, abs( vWpos.x + 10.6 ) ) * smoothstep( 23., 20., y ); rock = mix( rock, vec3( .10, .098, .092 ), in_ ); open_ *= 1. - .85 * in_; sun_ *= 1. - in_; n = normalize( mix( n, vec3( 0., .2, 1. ), in_ ) ); }      // walls and roof of the cave: the picture knows nothing of them. At the front only round the mouth (half ellipse), the ledges beside it are in the sun`).replace('/*[stone]*/', STREAKS).replace('/*[end]*/', CAVE_LIGHT) }));
     const foot = new Stone(); let n = 0; for (const [x, s, h] of [[-22.5, 2.6, 2.4], [-26, 1.8, 1.2], [-33, 3, 3.4], [-41, 2.4, 1.6], [-49, 3.4, 4.2], [-57, 2.2, 1.4], [-66, 3.2, 3], [3.5, 2.4, 1.8], [7, 1.7, 1], [13, 3.2, 3.6], [20, 2.2, 1.5], [27, 3, 2.8], [36, 2.6, 1.6], [46, 3.4, 3.6]]) foot.stack(x, deep(x, .5) + s * .55, s * 1.15, s * .9, h, 400 + n++, { beds: 2 + (h > 2.5), slim: .55 });
     let k = 0; for (let i = 0; i < 900 && k < (LITE ? 90 : 150); i++) { const x = lerp(-62, 44, R()), y = lerp(6, 42, R()), z = deep(x, y), back = deep(x, y - 1) - deep(x, y + 1.6), s = .45 + 1.0 * R() * R(); if (z < -470 || back < 1.5 + 2.2 * R() || abs(x + 10.6) < 11 && y < 21) continue; foot.bush(x, y - .1, z + .9, s, 900 + k++); }
     { const line = []; for (let x = -112; x <= 80; x += 1.1) { const z = deep(x, .3); line.push([x, max(z, -447) + .35]); } foot.edge.push({ ring: false, p: line.reverse(), k: 1 }); }
@@ -323,11 +328,14 @@ void main() { vec2 q = ( vWpos.xy - vec2( -10.8, .2 ) ) / vec2( 9.5, 11. ); floa
     { const P = [], I = []; for (let i = 0; i <= 40; i++) { const x = lerp(-110, 80, i / 40), z = min(max(deep(x, 3), -436) + 5, -411); P.push(x, -.4, z, x, 13, z); if (i) { const v = i * 2; I.push(v - 2, v, v - 1, v - 1, v, v + 1); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I);
       const veil = new THREE.Mesh(g, new THREE.ShaderMaterial({ name: 'veil', transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, fog: true, uniforms: envUniforms({}), vertexShader: VEIL_V, fragmentShader: VEIL_F })); veil.renderOrder = 5; veil.frustumCulled = false; moving.add(veil); }
       moving.traverse(o => o.layers.set(1)); };
-    const el = document.createElement('div'); el.id = 'sail'; el.hidden = true; el.innerHTML = PAGE; (document.getElementById('game') || document.body).appendChild(el); const $ = q => el.querySelector(q), ui = { el, bar: $('.bar i'), dot: $('.bar b'), sub: $('.sub'), tip: $('.tip'), dist: $('.dist'), wind: $('.wind'), n: $('.wind span'), nm: $('.nm'), skip: $('.skip') }; ui.skip.onclick = () => S.on && finish(true);
+    const el = document.createElement('div'); el.id = 'sail'; el.hidden = true; el.innerHTML = PAGE; (document.getElementById('game') || document.body).appendChild(el); const $ = q => el.querySelector(q), ui = { el, bar: $('.bar'), boat: $('.boat'), ink: $('.ink'), plan: $('.plan'), sub: $('.sub'), tip: $('.tip'), dist: $('.dist'), wind: $('.wind'), n: $('.wind span'), nm: $('.nm'), skip: $('.skip') }; ui.skip.onclick = () => S.on && finish(true); fill(el);
+    // the course is drawn twice, planned and sailed. On the way only its clipping and the place of the boat change
+    ui.draw = () => { const w = ui.w = ui.bar.offsetWidth - 34; if (w < 20) return; const way = [[0, 24], [w * .35, 23.2], [w * .7, 24.6], [w, 23.6]]; course(ui.plan, 0, 0, w, 32, [[way, { s1: 0, plan: .9, dash: [4.5, 6], dw: 1.6 }]]); course(ui.ink, 0, 0, w, 32, [[way, { w: 2.7, tin: 14, tout: 1 }]]); ui.at(ui.p || 0); };
+    ui.at = q => { ui.p = q; ui.ink.style.webkitClipPath = ui.ink.style.clipPath = `inset(0 ${(100 - q * 100).toFixed(1)}% 0 0)`; ui.boat.style.transform = `translateX(${(q * (ui.w || 0)).toFixed(1)}px)`; }; addEventListener('resize', () => { if (S.on) ui.draw(); });
     return { still, moving, wake, gustsOn, dol, du, swim, rig: props.rig(boat), ui, deep: null, near, glow, isle, reef: reef.geometry, rows, shore: [] };
   }
   try { const t0 = Date.now(); kit = build(); kit.ms = [Date.now() - t0];
-    front(host.renderer, world.getObjectByName('vedra')).then(deep => { const t1 = Date.now(); kit.near(deep); kit.deep = deep; if (S.on) kit.isle.uBack.value = 1; kit.ms.push(t1 - t0, Date.now() - t1); }).catch(e => console.warn('crossing: rock near by', e));      // without it the far rock has to do
+    ready = front(host.renderer, world.getObjectByName('vedra')).then(deep => { const t1 = Date.now(); kit.near(deep); kit.deep = deep; if (S.on) kit.isle.uBack.value = 1; kit.ms.push(t1 - t0, Date.now() - t1); }).catch(e => console.warn('crossing: rock near by', e));      // without it the far rock has to do
   } catch (e) { broken = e; console.warn('crossing: not built', e); }
 
   /* ---------- lines of Tomeu ---------- */
@@ -338,7 +346,7 @@ void main() { vec2 q = ( vWpos.xy - vec2( -10.8, .2 ) ) / vec2( 9.5, 11. ); floa
     const who = { player: host.player(), tomeu: host.tomeu(), dog: host.dog() }; keep = { boat: [boat.position.clone(), boat.rotation.clone()], sea: SEA.boat.clone(), wind: [ENV.windX, ENV.windZ], fov: camera.fov, wx: host.wx ? host.wx.choice : null, who: [], dry: [] }; people = {};
     for (const n in who) { const o = who[n], r = o.root, s = SEATS[n]; keep.who.push([o, r.parent, r.position.clone(), r.rotation.clone(), r.visible, o.home, o.sit, o.anim]); people[n] = { o, P: puppet(o), first: true }; r.traverse(c => { keep.dry.push([c, c.layers.mask]); if (!c.isLight) c.layers.set(1); }); boat.add(r); r.position.fromArray(s.at); r.rotation.set(s.tilt || 0, s.turn, 0); r.visible = true; }
     if ('home' in who.tomeu) who.tomeu.home = SEATS.tomeu.turn; who.tomeu.sit = 0; const was = who.tomeu.anim; who.tomeu.anim = (dt, sp) => { const p = people && people.tomeu; if (!p) return was(dt, sp); p.P.before(); was(dt, sp); try { poseTomeu(p); } catch (e) { fail(e); } };
-    ENV.windX = WIND[0]; ENV.windZ = WIND[1]; if (host.wx) host.wx.choose(host.wx.name === 'windy' ? 'windy' : 'clear', 0); kit.isle.uBack.value = kit.deep ? 1 : 0; kit.rig.on(true); kit.still.visible = kit.moving.visible = true; document.body.classList.add('sailing'); kit.ui.el.hidden = false;
+    ENV.windX = WIND[0]; ENV.windZ = WIND[1]; if (host.wx) host.wx.choose(host.wx.name === 'windy' ? 'windy' : 'clear', 0); kit.isle.uBack.value = kit.deep ? 1 : 0; kit.rig.on(true); kit.still.visible = kit.moving.visible = true; document.body.classList.add('sailing'); kit.ui.el.hidden = false; kit.ui.draw();
   }
   function ashore() {      // everything back to where it was
     if (!keep) return; const k = keep; keep = null; for (const [c, m] of k.dry) c.layers.mask = m; for (const n in people || {}) people[n].P.give(); people = null;
@@ -347,23 +355,33 @@ void main() { vec2 q = ( vWpos.xy - vec2( -10.8, .2 ) ) / vec2( 9.5, 11. ); floa
     kit.isle.uBack.value = 0; kit.rig.on(false); kit.still.visible = kit.moving.visible = false; document.body.classList.remove('sailing'); kit.ui.el.hidden = true;
   }
   const clean = () => { S.on = false; try { ashore(); } catch (e) { console.warn('crossing: clean', e); } }, result = skip => ({ skip: !!skip, time: S.time, hits: S.hits, caught: S.caught });
-  function finish(skip) { if (!S.on || S.end === 2) return; S.end = 2; const f = after; after = null; f && f(clean, result(skip)); }
+  function finish(skip) { if (!S.on || S.end === 2) return; S.end = 2; if (host.fx && host.fx()) host.fx().still = false; const f = after; after = null; f && f(clean, result(skip)); }
   function fail(e) { if (S.bad) return; S.bad = e; console.warn('crossing', e); finish(true); }
-  function words() { const u = kit.ui; S.lang = document.documentElement.lang; u.nm.textContent = t('L.vedra'); u.skip.textContent = t('T.skip'); u.tip.innerHTML = MOBILE ? t('T.tipTouch') : t('T.tipKeys'); }
-  function start(done) {
-    if (S.on) return; Object.assign(S, { on: true, bad: null, x: START[0], z: START[1], th: PI + .10, v: 1.6, heel: 0, rud: 0, drag: 0, boost: 0, bump: 0, time: 0, hits: 0, caught: 0, end: 0, yaw: 0, pitch: 0, said: {}, busy: 0, until: 0, prog: 0, steered: 0, push: 0, shown: -1, gaze: 0, away: null, flap: 0, hour: .70, look: -1, turnY: 0, spray: 0, cam: null, side: .2, dist0: hypot(START[0] - CAVE[0], START[1] - CAVE[1]) }); after = done;
+  function words() { const u = kit.ui; S.lang = document.documentElement.lang; u.nm.textContent = t('L.vedra'); u.skip.firstChild.textContent = t('T.skip'); u.tip.innerHTML = MOBILE ? t('T.tipTouch') : t('T.tipKeys'); }
+  // tour: { s: seconds, hour }: the way home after the last riddle. The boat comes back over the quiet sea, nobody steers and nobody speaks
+  function start(done, tour = null) {
+    if (S.on) return; Object.assign(S, { on: true, bad: null, x: START[0], z: START[1], th: PI + .10, v: 1.6, heel: 0, rud: 0, drag: 0, boost: 0, bump: 0, time: 0, hits: 0, caught: 0, end: 0, yaw: 0, pitch: 0, said: {}, busy: 0, until: 0, prog: 0, steered: 0, push: 0, shown: -1, gaze: 0, away: null, flap: 0, hour: .70, look: -1, shot: null, off: 0, ask: false, arr: 0, turnY: 0, spray: 0, cam: null, side: .2, dist0: hypot(START[0] - CAVE[0], START[1] - CAVE[1]), tour }); after = done; if (tour) Object.assign(S, { x: 10.6, z: -32, th: .2, v: 3, hour: tour.hour, prog: 1 });
     if (broken) { fail(broken); return; }
-    try { board(); const u = kit.ui; words(); u.tip.classList.add('on'); u.sub.classList.remove('on'); u.n.textContent = '0'; kit.gustsOn.value.fill(0); S.got = GUSTS.map(() => false); kit.wake.list.length = 0; kit.wake.gap = 0; rows(); step(.016, ENV.time || 0); } catch (e) { fail(e); }
+    try { board(); const u = kit.ui; words(); if (tour) { u.el.hidden = true; ENV.windX = -WIND[0]; ENV.windZ = -WIND[1]; } else shot('open'); u.tip.classList.toggle('on', !S.shot); u.sub.classList.remove('on'); u.n.textContent = '0/' + GUSTS.length; kit.gustsOn.value.fill(0); S.got = GUSTS.map(() => false); kit.wake.list.length = 0; kit.wake.gap = 0; rows(); step(.016, ENV.time || 0); } catch (e) { fail(e); }
   }
   // new game or title: the trip is called off, nobody arrives
   function stop() { after = null; if (S.on) clean(); }
   function update(dt, tt) { if (!S.on || S.bad) return; try { step(dt, tt); } catch (e) { fail(e); } }
 
+  /* ---------- directed moments: for a few seconds the camera leaves its place behind the stern, shows something and comes back. A new touch of the tiller ends the first one at once, the others as soon as there was something to see ---------- */
+  // seconds in all, on the way there, on the way back
+  const SHOTS = { open: [5.3, 0, 2.5], home: [4.8, 1.3, 1.4], dolphins: [5, 1.2, 1.5] };
+  function shot(name) { if (calm()) return; S.shot = name; S.look = 0; S.old = S.ask; S.fast = 1; }
+  function shotGoesOn(dt) {      // how far the camera has left its place, 0..1
+    if (S.look < 0) return 0; const [T, a, b] = SHOTS[S.shot]; if (!S.ask && !drag.on) S.old = false; else if (!S.old && S.look > (a && a + .8) && S.look < T - b) { S.look = T - b; S.fast = 1.9; }
+    S.look += dt * S.fast; if (S.look > T) { S.look = -1; S.shot = null; return 0; } return (a ? sstep(0, a, S.look) : 1) * sstep(T, T - b, S.look);
+  }
+
   /* ---------- the wake ---------- */
   function rows() { const { N, W, row, born, geo, list } = kit.wake; for (let i = 0; i < N; i++) { const r = list[min(i - 1, list.length - 1)] || [S.x, S.z, 0, 0, -1, 0], now = i === 0, end = i > list.length ? 0 : i > N - 6 ? (N - 1 - i) / 5 : 1; for (let j = 0; j < W.length; j++) { const o = i * W.length + j; row.set([r[0], r[1], r[2], r[3]], o * 4); born[o * 3] = now ? -1 : r[4]; born[o * 3 + 1] = r[5] * end; born[o * 3 + 2] = W[j]; } } geo.attributes.row.needsUpdate = geo.attributes.born.needsUpdate = true; }
 
   /* ---------- poses ---------- */
-  const v0 = V3(), v1 = V3(), v2 = V3(), clewAt = V3(), tackAt = V3(), handL = V3(), handR = V3(), gripAt = V3(), palm = V3(), along = V3(), foot = V3(), bow = V3(), qb = new THREE.Quaternion(), dir = (v, x, y, z) => v.set(x, y, z).applyQuaternion(qb), KNEE = V3(.0, .8, .6), KNEE_L = V3(.45, .8, .6), KNEE_R = V3(-.45, .8, .6);
+  const v0 = V3(), v1 = V3(), v2 = V3(), v3 = V3(), clewAt = V3(), tackAt = V3(), handL = V3(), handR = V3(), gripAt = V3(), palm = V3(), along = V3(), foot = V3(), bow = V3(), qb = new THREE.Quaternion(), dir = (v, x, y, z) => v.set(x, y, z).applyQuaternion(qb), KNEE = V3(.0, .8, .6), KNEE_L = V3(.45, .8, .6), KNEE_R = V3(-.45, .8, .6);
   function posePlayer(p) {
     const P = p.P, B = P.B; if (!B.pelvis || !B.hand_r) return; P.sit(0, .60, -.10); const h = S.heel, gu = S.boost > 0 ? 1 : 0;
     P.about(B.spine_01, AHEAD, -h * .55); P.about(B.spine_02, UP, -.16 - S.rud * .10); P.about(B.spine_01, RIGHT, .06 + gu * .05); P.about(B.neck_01, AHEAD, -h * .25); P.about(B.head, UP, .10 + S.gaze * .5); P.about(B.head, RIGHT, -.04);
@@ -387,20 +405,21 @@ void main() { vec2 q = ( vWpos.xy - vec2( -10.8, .2 ) ) / vec2( 9.5, 11. ); floa
 
   /* ---------- one frame ---------- */
   function step(dt, tt) {
-    S.time += dt; const { rig, wake, ui } = kit, fx = host.fx && host.fx(), quiet = calm(), free = S.end === 0, look = S.look >= 0; let turn = 0;
-    if (free && !look) { if (keys.a || keys.arrowleft) turn -= 1; if (keys.d || keys.arrowright) turn += 1; if (joy && joy.on) turn += clamp(joy.x * 1.25, -1, 1); turn += clamp(S.drag, -1, 1); if (S.time > 150) turn = 0; } S.hand = turn !== 0; if (turn) S.steered = (S.steered || 0) + dt;
+    S.time += dt; const { rig, wake, ui } = kit, fx = host.fx && host.fx(), quiet = calm(), tour = S.tour, free = S.end === 0 && !tour; let turn = 0;
+    if (keys.a || keys.arrowleft) turn -= 1; if (keys.d || keys.arrowright) turn += 1; if (joy && joy.on) turn += clamp(joy.x * 1.25, -1, 1); turn += clamp(S.drag, -1, 1); S.ask = turn !== 0; S.off = shotGoesOn(dt);
+    if (!free || S.time > 150 || S.shot === 'home' && S.off > .3) turn = 0; S.hand = turn !== 0; if (turn) S.steered = (S.steered || 0) + dt;
     // a second hand on the tiller: gentle help towards the island, a firm one for the last hundred metres
-    const dx = CAVE[0] - S.x, dz = CAVE[1] - S.z, dist = hypot(dx, dz), near = sstep(86, 34, dist), off = wrap(atan2(dx, dz) - S.th), stray = sstep(.95, 1.5, abs(off)); turn = turn * (1 - near * .85) - sign(off) * min(1, abs(off) * 2.2) * max(near, stray * .85, turn ? 0 : .10);
+    const dx = CAVE[0] - S.x, dz = CAVE[1] - S.z, dist = hypot(dx, dz), near = S.end ? 1 : sstep(86, 34, dist), off = wrap(atan2(dx, S.end ? dz - 40 : dz) - S.th), stray = sstep(.95, 1.5, abs(off)); turn = turn * (1 - near * .85) - sign(off) * min(1, abs(off) * 2.2) * max(near, stray * .85, turn ? 0 : .10); if (tour) turn = .08 * sin(S.time * .8);
     if (free) { const f0 = sin(S.th), f1 = cos(S.th); let av = 0; for (const [x, z, s] of SOLID) { const ox = x - S.x, oz = z - S.z, a = ox * f0 + oz * f1, b = oz * f0 - ox * f1, m = s * 1.3 + 3.4; if (a < 1 || a > 30 || abs(b) > m) continue; const k = (1 - abs(b) / m) * sstep(30, 9, a); if (k > abs(av)) av = -(sign(b) || 1) * max(.35, k); } turn += av * (abs(turn) > .5 && S.hand ? .25 : 1.5); }
     S.rud += (clamp(turn, -1, 1) - S.rud) * min(1, dt * 4.2); S.th -= S.rud * dt * (.34 + .055 * S.v);
     // half wind is fast, close to the wind slow
     const sx = sin(S.th), cx = cos(S.th), wa = acos(clamp(sx * WIND[0] + cx * WIND[1], -1, 1)), polar = .42 + .58 * sstep(2.75, 1.5, wa), gust = S.boost > 0 ? 1 : 0; S.boost = max(0, S.boost - dt); S.bump = max(0, S.bump - dt); S.push = (S.push || 0) + (gust - (S.push || 0)) * min(1, dt * 2.5);
-    const target = (S.end ? 2.6 : (6 * polar + gust * 4) * (1 - near * .35)) * (S.time < 2.5 ? .4 + S.time * .24 : 1); S.v += (target - S.v) * min(1, dt * (gust ? 1.1 : .65)); S.x = clamp(S.x + sx * S.v * dt, -120, 125); S.z += cx * S.v * dt;
+    const target = tour ? 3 : (S.end ? 3.2 : (6 * polar + gust * 4) * (1 - near * .35)) * (S.time < 2.5 ? .4 + S.time * .24 : 1); S.v += (target - S.v) * min(1, dt * (gust ? 1.1 : .65)); S.x = clamp(S.x + sx * S.v * dt, -120, 125); S.z += cx * S.v * dt;
     if (free) for (const [x, z, s] of SOLID) { const ox = S.x + sx * 1.6 - x, oz = S.z + cx * 1.6 - z, d = hypot(ox, oz) || 1, m = s * 1.18 + 1;
       if (d < m) { S.x += ox / d * (m - d); S.z += oz / d * (m - d); if (S.bump <= 0) { S.bump = 1.6; S.v = max(1.5, S.v * .35); S.hits++; S.boost = 0; host.sound('bump'); buzz(60); if (fx) burst(fx, S.x + sx * 2.6 - ox / d * .7, S.z + cx * 2.6 - oz / d * .7, 1); line(S.hits > 1 ? 'hit2' : 'hit', true); } S.away = [ox / d, oz / d]; } else if (d < m + 16 && ox * sx + oz * cx < 0) line('rocks'); }
     if (S.bump > 0 && S.away) { const k = S.bump / 1.6, t0 = wrap(atan2(S.away[0], S.away[1]) - S.th); S.th += sign(t0) * min(abs(t0), 1.25) * k * dt * .9; S.x += S.away[0] * k * dt * 2.2; S.z += S.away[1] * k * dt * 2.2; }
-    GUSTS.forEach(([x, z], i) => { const e = hypot((S.x - x) / GX, (S.z - z) / GZ), on = kit.gustsOn.value; if (free && !S.got[i] && e < .95) { S.got[i] = true; S.caught++; S.boost = 4.2; host.sound('gust'); buzz(20); line(S.caught > 1 ? 'gust2' : 'gust'); ui.n.textContent = S.caught; } on[i] = S.got[i] ? max(0, on[i] - dt * .35) : sstep(150, 95, hypot(S.x - x, S.z - z)); });
-    S.prog = clamp(1 - dist / S.dist0); S.hour = .70 + .24 * S.prog; if (dist < 15 && S.end === 0) S.end = 1; if (dist < 5 || S.time > 200) finish(false);
+    GUSTS.forEach(([x, z], i) => { const e = hypot((S.x - x) / GX, (S.z - z) / GZ), on = kit.gustsOn.value; if (free && !S.got[i] && e < .95) { S.got[i] = true; S.caught++; S.boost = 4.2; host.sound('gust'); buzz(20); line(S.caught > 1 ? 'gust2' : 'gust'); ui.n.textContent = S.caught + '/' + GUSTS.length; } on[i] = S.got[i] ? max(0, on[i] - dt * .35) : sstep(150, 95, hypot(S.x - x, S.z - z)); });
+    if (tour) { if (fx) fx.still = true; if (S.time > tour.s) finish(true); } else { S.prog = max(S.end ? S.prog : 0, clamp(1 - dist / S.dist0)); S.hour = .70 + .19 * S.prog; if (dist < 15 && S.end === 0) S.end = 1; if (S.end) S.arr += dt; if (S.z < CAVE[1] - 7 || S.arr > 10 || S.time > 200) finish(false); }
 
     /* the hull on the waves: height at bow, stern and both sides */
     const sea = (a, b) => SEA.heightAt(S.x + sx * a + cx * b, S.z + cx * a - sx * b), hf = sea(2.2, 0), hb = sea(-2.2, 0), hl = sea(0, .8), hr = sea(0, -.8), sp = min(1, S.v / 9), ease = quiet ? .5 : 1, swell = (sin(tt * 1.35 + S.x * .05) * .08 * sp + sin(tt * 2.1) * .03) * ease; S.heel += (.045 + .10 * polar * sp + S.push * .10 - S.rud * .05 - S.heel) * min(1, dt * 2);
@@ -413,28 +432,38 @@ void main() { vec2 q = ( vWpos.xy - vec2( -10.8, .2 ) ) / vec2( 9.5, 11. ); floa
 
     /* wake and spray */
     wake.u.uBow.value.set(S.x - sx * 2.3, S.z - cx * 2.3, cx, -sx); wake.u.uSpeed.value = min(1, S.v / 5.5); wake.gap -= dt * S.v; if (wake.gap <= 0) { wake.gap = 1.15; wake.list.unshift([S.x - sx * 2.3, S.z - cx * 2.3, cx, -sx, ENV.time, min(1, S.v / 5.5)]); if (wake.list.length > wake.N - 1) wake.list.pop(); rows(); }
-    if (fx) { S.spray += dt * (S.v * .9 + S.push * 9) * (hf > hb ? 1.5 : .6) * (quiet ? .4 : 1); while (S.spray > 1) { S.spray -= 1; const q = Math.random() < .5 ? 1 : -1, bx = S.x + sx * 2.7 + cx * q * .34, bz = S.z + cx * 2.7 - sx * q * .34, y = hf + .06, w = S.v * .16; fx.bit(2, bx, y, bz, cx * q * (1 + w) + sx * w, .9 + w * 1.1, -sx * q * (1 + w) + cx * w, .010 + .006 * Math.random(), 1, .9, WET, .55); if (S.v > 4) fx.bit(0, bx + cx * q * .2, y + .05, bz - sx * q * .2, cx * q * (.7 + w), .35 + w * .5, -sx * q * (.7 + w), .16 + .14 * sp, .55, .22 * sp, SPRAY); if (S.push > .4 && Math.random() < .35) fx.bit(4, bx, y - .06, bz, 0, 0, 0, .34 + .2 * S.push, .5, .42, SPRAY); } }
+    if (fx) { S.spray += dt * (S.v * .9 + S.push * 9) * (hf > hb ? 1.5 : .6) * (quiet ? .4 : 1); while (S.spray > 1) { S.spray -= 1; const q = Math.random() < .5 ? 1 : -1, bx = S.x + sx * 2.7 + cx * q * .34, bz = S.z + cx * 2.7 - sx * q * .34, y = hf + .06, w = S.v * .16; fx.bit(2, bx, y, bz, cx * q * (1 + w) + sx * w, .9 + w * 1.1, -sx * q * (1 + w) + cx * w, .010 + .006 * Math.random(), 1, .9, WET, .55); if (S.v > 4) fx.bit(0, bx + cx * q * .2, y + .05, bz - sx * q * .2, cx * q * (.9 + w) + sx * S.v * .6, .35 + w * .5, -sx * q * (.9 + w) + cx * S.v * .6, .16 + .14 * sp, .55, .22 * sp, SPRAY); if (S.push > .4 && Math.random() < .35) fx.bit(4, bx, y - .06, bz, 0, 0, 0, .34 + .2 * S.push, .5, .42, SPRAY); } }
     /* dolphins half way */
-    const dk = sstep(.40, .46, S.prog) * sstep(.80, .74, S.prog), { dol, swim, du } = kit; du.value = tt % 1000; dol.visible = dk > 0; if (dk > .5 && !S.said.dolphins) { S.busy = 0; line('dolphins'); }
-    if (dk > 0) { swim.forEach((d, i) => { const slim = camera.aspect < 1 ? 1 : 0, ph = (tt / 2.7 + d.ph) % 1, u = ph / .46, air = ph < .46, y = air ? -.62 + 6.77 * u * (1 - u) : -.95, so = d.off * (1 - .26 * slim) + (1 - dk) * 9, f = d.fwd + slim * 6.4 + sin(tt * .5 + d.ph * 9) * 1.3 + (ph - .3) * 2.6, x = S.x + cx * d.side * so + sx * f, z = S.z - sx * d.side * so + cx * f, up = air && y > 0; _m.compose(_a.set(x, y, z), _q.setFromEuler(_eu.set(air ? -(1 - 2 * u) * .95 : .15, S.th + sin(tt * .7 + d.ph) * .05, 0, 'YXZ')), _s.setScalar(d.size)); dol.setMatrixAt(i, _m); if (up !== d.was) { d.was = up; if (fx) burst(fx, x, z, .55); if (Math.random() < .5) host.sound('splash'); } }); dol.instanceMatrix.needsUpdate = true; }
-    if (S.time > .8) line('go'); if (S.prog > .30 && !S.said.half && S.time >= S.busy) { line('half'); if (!quiet) S.look = 0; } if (S.prog > .82) line('close');
+    const dk = sstep(.40, .46, S.prog) * sstep(.80, .74, S.prog), { dol, swim, du } = kit; du.value = tt % 1000; dol.visible = dk > 0; if (dk > .5 && !S.said.dolphins && S.look < 0 && abs((tt / 2.7 + swim[0].ph) % 1 - .56) < .06) { S.busy = 0; line('dolphins'); shot('dolphins'); }      // they jump just when the camera is there
+    // they leap towards the bow and swim back below the water; while the camera looks at them they cross the picture, so that the bow of the leap is seen from the side; those of the far side then jump ahead of the boat, not behind the heads
+    if (dk > 0) { const slim = camera.aspect < 1, show = S.shot === 'dolphins' ? S.off : 0, slant = lerp(.3, 1.02, show), far = lerp(2.7, 3.1, show); swim.forEach((d, i) => { const ph = (tt / 2.7 + d.ph) % 1, u = ph / .46, air = ph < .46, v = (ph - .46) / .54, way = (air ? u - .5 : .5 - sstep(0, 1, v)) * far, y = air ? -.62 + (6.77 + .7 * show) * u * (1 - u) : -.95 - .7 * show * sin(PI * v),
+      side = slim ? 1 : d.side, so = lerp(slim ? 2.6 + i * .6 : d.off, (slim ? 2.4 : 3.2) + i * .3, show) + (1 - dk) * 9 - way * sin(slant), f = lerp(d.fwd + (slim ? 6.4 : 0) + sin(tt * .5 + d.ph * 9) * 1.3, side < 0 ? 9.6 - i * .5 : 4.4 - i * .8, show) + way * cos(slant), x = S.x + cx * side * so + sx * f, z = S.z - sx * side * so + cx * f, up = air && y > 0;
+      _m.compose(_a.set(x, y, z), _q.setFromEuler(_eu.set(air ? -(1 - 2 * u) * .95 : .15, S.th - side * slant + sin(tt * .7 + d.ph) * .05, 0, 'YXZ')), _s.setScalar(d.size)); dol.setMatrixAt(i, _m); if (up !== d.was) { d.was = up; if (fx) burst(fx, x, z, .55); if (Math.random() < .5) host.sound('splash'); } }); dol.instanceMatrix.needsUpdate = true; }
+    if (tour) return view(dt, sp, gust); if (S.time > .8) line('go'); if (S.prog > .30 && !S.said.half && S.time >= S.busy) { line('half'); shot('home'); } if (S.prog > .82) line('close');
 
     /* display */
-    if (S.lang !== document.documentElement.lang) words(); if (S.time > S.until) ui.sub.classList.remove('on'); const low = camera.aspect > 1.9, talk = S.time < S.until; ui.tip.classList.toggle('on', low ? !talk && S.time > 1 && S.time < 13 && S.steered < 1.5 : S.time < 6 || S.time < 10 && S.steered < 1.5); const m = max(0, Math.round((dist - 10) / 5) * 5); if (m !== S.shown) { S.shown = m; ui.dist.textContent = m + ' m'; ui.bar.style.width = ui.dot.style.left = (S.prog * 100).toFixed(1) + '%'; } ui.wind.classList.toggle('g', !!gust);
+    if (S.lang !== document.documentElement.lang) words(); if (S.time > S.until) ui.sub.classList.remove('on'); const low = flat.matches, talk = S.time < S.until; ui.tip.classList.toggle('on', low ? !talk && S.time > 1 && S.time < 13 && S.steered < 1.5 : S.off < .5 && (S.time < 9 || S.time < 13 && S.steered < 1.5)); ui.el.classList.toggle('low', talk || ui.tip.classList.contains('on')); const m = max(0, Math.round((dist - 10) / 5) * 5); if (m !== S.shown) { S.shown = m; ui.dist.textContent = m + ' m'; ui.at(S.prog); } ui.wind.classList.toggle('g', !!gust);
     view(dt, sp, gust);
   }
   function burst(fx, x, z, k) { const y = SEA.heightAt(x, z); fx.bit(3, x, y + .02, z, 0, 0, 0, .5 + .6 * k, 1.3 + .5 * k, .55, WET); for (let i = 0; i < 2 + 3 * k; i++) fx.bit(4, x + (Math.random() - .5) * .5 * k, y - .03, z + (Math.random() - .5) * .5 * k, 0, 0, 0, .26 + .3 * k, .5 + .2 * k, .5, SPRAY); for (let i = 0; i < 2 + 4 * k; i++) fx.bit(2, x, y + .05, z, (Math.random() - .5) * 1.6 * k, 1.8 + 1.6 * k * Math.random(), (Math.random() - .5) * 1.6 * k, .010 + .005 * Math.random(), 1.1, .9, WET, 1.1); fx.bit(0, x, y + .2, z, 0, .8, 0, .3 + .3 * k, .9, .3, SPRAY); }
 
   /* ---------- camera: behind the stern on the side of the wind, so the sail never covers the way ahead ---------- */
-  const eye = V3(), aim = V3();
+  // the way home: the camera stands on the wet sand where it stood when they left, and looks up to the stars at the end
+  function homeward() { const k = clamp((camera.aspect - .5) / 1.2), q = S.time / S.tour.s, up = sstep(.6, 1.06, q), x = lerp(17.5, 21, k), h = .8 + .25 * q, a = lerp(.116, .236, k); camera.position.set(x, h, 1.6 - .5 * q); camera.lookAt(x - sin(a) * 40, h + lerp(5.2, 3.9, k) + up * lerp(44, 34, k), 1.6 - cos(a) * 40); camera.fov = lerp(46, 38, k); camera.updateProjectionMatrix(); }
+  const eye = V3(), aim = V3(), at = (v, r, f, y) => v.set(S.x - cos(S.th) * r + sin(S.th) * f, y, S.z + sin(S.th) * r + cos(S.th) * f);      // a place seen from the boat: right, ahead, height above the sea
   function view(dt, sp, gust) {
-    const tall = camera.aspect < 1, wide = camera.aspect > 1.9; let side = -.20, up = tall ? 3.15 : 2.85, D = (tall ? 7.4 : 7.2) + sp * 1.1, back = 0;
-    if (S.look >= 0) { S.look += dt; const T = 4.4; back = sstep(0, 1.3, S.look) * sstep(T, T - 1.3, S.look); if (S.look > T) S.look = -1; }
+    if (S.tour) return homeward();
+    // under the wall the camera sinks, stays back and looks up: the boat gets small. At the gate it stops and lets the boat go in
+    const tall = camera.aspect < 1, wide = camera.aspect > 1.9, under = sstep(.70, .85, S.prog), w = S.off, back = S.shot === 'home' ? w : 0, slack = 1 - .6 * sstep(0, 3, S.arr); let up = lerp(tall ? 3.15 : 2.85, 1.5, under), D = (tall ? 7.4 : 7.2) + sp * 1.1 + under * (tall ? 3.6 : 2.4), side = -.20 * slack, fov = (tall ? 62 : wide ? 44 : 50) + (calm() ? 0 : sp * 4 + gust * 3) + under * 3;
     if (!drag.on) { S.yaw *= exp(-dt * .9); S.pitch *= exp(-dt * .9); }
-    const home = atan2(HOME[0] - S.x, HOME[1] - S.z), ya0 = S.th + PI + side + S.yaw; let turn = wrap(home + .245 + PI - ya0); if (turn > 0) turn -= TAU; D = lerp(D, tall ? 14.6 : 11.2, back); const ya = ya0 + turn * back, sx = sin(S.th), cx = cos(S.th), y = max(.9, up + S.pitch * 6 - back * 1.45); v0.set(S.x + sin(ya) * D, y, S.z + cos(ya) * D); v1.set(S.x + sx * lerp(6, 0, back) - cos(home) * back, lerp(tall ? 2.5 : 2.2, 1.55, back), S.z + cx * lerp(6, 0, back) + sin(home) * back);
+    const home = atan2(HOME[0] - S.x, HOME[1] - S.z), ya0 = S.th + PI + side + S.yaw; let turn = wrap(home + .245 + PI - ya0); if (turn > 0) turn -= TAU; D = lerp(D, tall ? 14.4 : 11.2, back); const ya = ya0 + turn * back, sx = sin(S.th), cx = cos(S.th), y = max(.9, lerp(up + S.pitch * 6, tall ? 1.7 : 1.4, back)), left = tall ? 0 : back; v0.set(S.x + sin(ya) * D, y, S.z + cos(ya) * D); v1.set(S.x + sx * lerp(6, 0, back) - cos(home) * left, lerp(lerp(tall ? 2.5 : 2.2, tall ? 6.2 : 5.2, under), tall ? 2.4 : 1.55, back), S.z + cx * lerp(6, 0, back) + sin(home) * left);
+    if (S.end) v0.z = max(v0.z, CAVE[1] + 11.5);
     for (const [x, z, s] of SOLID) { const ox = v0.x - x, oz = v0.z - z, d = hypot(ox, oz) || 1, m = s * 1.35 + 1.3; if (d < m) { v0.x = x + ox / d * m; v0.z = z + oz / d * m; } }
-    if (!S.cam) { S.cam = 1; eye.copy(v0); aim.copy(v1); } const a = min(1, dt * (back ? 6 : 3.2)), b = min(1, dt * (back ? 7 : 4.5)); eye.lerp(v0, a); aim.lerp(v1, b); camera.position.copy(eye); camera.lookAt(aim); if (!calm()) camera.rotateZ(S.heel * .16 + S.rud * .012);
-    const fov = (tall ? 62 : wide ? 44 : 50) + (calm() ? 0 : sp * 4 + gust * 3); S.fov = S.time < .05 || !S.fov ? fov : S.fov + (fov - S.fov) * min(1, dt * 2); if (abs(camera.fov - S.fov) > .02) { camera.fov = S.fov; camera.updateProjectionMatrix(); }
+    // from the wet sand after the boat, the rock behind it; then low beside the dolphins, the bow at the edge of the picture
+    if (S.shot === 'open') { const k = clamp((camera.aspect - .5) / 1.2), a = lerp(.116, .236, k) + .05 * sstep(2.6, 0, S.look), x = lerp(17.5, 21, k), h = .85 + .1 * S.look; v0.lerp(v2.set(x, h, 1.6 - .3 * S.look), w); v1.lerp(v3.set(x - sin(a) * 40, h + lerp(5.2, 3.9, k), 1.6 - cos(a) * 40), w); fov = lerp(fov, lerp(46, 38, k), w); }
+    else if (S.shot === 'dolphins') { v0.lerp(tall ? at(v2, -4.2, -8.6, 1.05) : at(v2, -6.4, -6.2, 1.05), w); v1.lerp(tall ? at(v3, -.95, 5.4, 2.4) : at(v3, 0, 5.8, 2.4), w); fov = lerp(fov, tall ? 54 : 46, w); }
+    if (!S.cam) { S.cam = 1; eye.copy(v0); aim.copy(v1); } const quick = S.shot ? 6 : 3.2, a = min(1, dt * quick), b = min(1, dt * (quick + 1.2)); eye.lerp(v0, a); aim.lerp(v1, b); camera.position.copy(eye); camera.lookAt(aim); if (!calm()) camera.rotateZ((S.heel * .16 + S.rud * .012) * (S.shot === 'open' ? 1 - w : 1));
+    S.fov = S.time < .05 || !S.fov ? fov : S.fov + (fov - S.fov) * min(1, dt * (S.shot ? 4 : 2)); if (abs(camera.fov - S.fov) > .02) { camera.fov = S.fov; camera.updateProjectionMatrix(); }
     // reefs that are behind are not drawn, and the wall of the island is mirrored only when it is near
     const { rows, reef, shore } = kit; let i = 0; if (camera.getWorldDirection(v0).z < -.64) while (i < rows.length - 1 && rows[i][0] > eye.z + 12) i++; if (reef.drawRange.start !== rows[i][1]) reef.setDrawRange(rows[i][1], Infinity); for (const m of shore) m.layers.mask = S.z < -250 ? 3 : 2;
   }
@@ -444,6 +473,6 @@ void main() { vec2 q = ( vWpos.xy - vec2( -10.8, .2 ) ) / vec2( 9.5, 11. ); floa
   function down(e) { if (!S.on) return; drag.id = e.pointerId; drag.x = drag.x0 = e.clientX; drag.y = e.clientY; drag.steer = e.pointerType !== 'mouse'; drag.on = !drag.steer; }
   function move(e) { if (!S.on || e.pointerId !== drag.id) return; if (drag.steer) { const full = 62 / clamp(host.sensitivity ? host.sensitivity() || 1 : 1, .5, 2), d = e.clientX - drag.x0; if (abs(d) > full * 1.15) drag.x0 = e.clientX - sign(d) * full * 1.15; S.drag = clamp((e.clientX - drag.x0) / full, -1, 1); return; } S.yaw = clamp(S.yaw - (e.clientX - drag.x) * .005, -1.5, 1.2); S.pitch = clamp(S.pitch + (e.clientY - drag.y) * .003, -.3, .8); drag.x = e.clientX; drag.y = e.clientY; }
   function up(e) { if (e.pointerId === drag.id) { drag.on = false; drag.id = null; S.drag = 0; } }
-  return { get active() { return S.on; }, get hour() { return S.hour; }, start, update, finish, stop, down, move, up, idle() {}, S, boat, host, get kit() { return kit; }, get people() { return people; } };
+  return { get active() { return S.on; }, get hour() { return S.hour; }, start, update, finish, stop, down, move, up, idle() {}, ready, S, boat, host, get kit() { return kit; }, get people() { return people; } };
 }
 const WET = [1, 1, 1], SPRAY = [.92, .95, .96], _eu = new THREE.Euler();

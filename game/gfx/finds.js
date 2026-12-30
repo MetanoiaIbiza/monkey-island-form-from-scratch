@@ -5,7 +5,7 @@ import { ENV, GFX, GROUND, addTile, envUniforms, every } from './core.js';
 import { H, QPOS, lerp, noise2, shorePoint, sstep } from './terrain.js';
 import { solid } from './solid.js';
 import { makeCove } from './cove.js';
-import { BARK, Batch, CLAY, CLOTH, CORE, CUT, DRY, FINE, IRON, LIME, R, SANDS, SHADE, STRAW, V3, WOOD, bottle, bush, jit, lashing, limb, masonry, pick, piece, rope, shade, skinned, sow, tone, touch } from './props.js';
+import { BARK, Batch, CLAY, CLOTH, CORE, CUT, DRY, FINE, IRON, LIME, R, SANDS, SHADE, STRAW, V3, WOOD, bottle, bunch, bush, jit, lashing, limb, masonry, pick, piece, rope, shade, skinned, sow, tone, touch } from './props.js';
 
 const { sin, cos, abs, min, max, floor, round, PI, sqrt, exp } = Math, TAU = PI * 2, clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x;
 export const cloud = (x, y) => .5 + .5 * noise2(x, y), mix = (p, q, k) => p.map((c, i) => lerp(c, q[i], clamp(k)));
@@ -20,6 +20,12 @@ function drawn(X, Z, x0, x1, z0, z1, s = .2) {
   const ray = new THREE.Raycaster(), from = V3(0, 0, 0), down = V3(0, -1, 0), nx = Math.ceil((x1 - x0) / s), nz = Math.ceil((z1 - z0) / s), T = [];
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { ray.set(from.set(X + x0 + i * s, 99, Z + z0 + j * s), down); const h = ray.intersectObjects(GROUND, false)[0]; T.push(h ? h.point.y : H(from.x, from.z)); }
   return (x, z) => { const a = min(nx - .001, max(0, (x - x0) / s)), c = min(nz - .001, max(0, (z - z0) / s)), i = Math.floor(a), j = Math.floor(c), k = j * (nx + 1) + i; return lerp(lerp(T[k], T[k + 1], a - i), lerp(T[k + nx + 1], T[k + nx + 2], a - i), c - j); };
+}
+// Small things lie on the ground as it is drawn and lean with it. turn: how quests.js turns the thing, face: how it shall lie in the world, sink: how deep in the sand
+const _y = V3(0, 1, 0), _q = new THREE.Quaternion(), _ray = new THREE.Raycaster(), under = (x, z) => { _ray.set(V3(x, 99, z), V3(0, -1, 0)); return _ray.intersectObjects(GROUND, false)[0]; };
+function lay(o, [x, z], turn, face, sink = 0) {
+  const h = under(x, z), g = o.children[0]; g.position.y = (h ? h.point.y - H(x, z) : 0) - sink; g.quaternion.setFromAxisAngle(_y, -turn);
+  if (h) g.quaternion.multiply(_q.setFromUnitVectors(_y, V3().copy(h.face.normal).transformDirection(h.object.matrixWorld))); g.quaternion.multiply(_q.setFromAxisAngle(_y, face)); return o;
 }
 export function tile(root, [x, z], r, far) { const g = new THREE.Group(); g.geometry = { boundingSphere: { center: { x, z }, radius: r } }; addTile(root, g, far); delete g.geometry; return g; }
 // a flat stone with an uneven outline
@@ -65,23 +71,24 @@ function makeKiln() {
   const holes = (y0, y1) => { const m = (y0 + y1) / 2, L = [], up = y0 + (y1 - y0) * .55, w = y0 < MH ? MO : up < MH + MO ? sqrt(MO * MO - max(0, up - MH) ** 2) - .03 : 0; let from = null;
     for (let x = -END; x < END + .01; x += .15) { const low = rim(x) < m; if (low && from === null) from = x; if (!low && from !== null) { L.push([from, x]); from = null; } } if (from !== null) L.push([from, END]); if (w > .1) L.push([-w, w]); return L; };
   // what is seen between the stones
-  b.use(LIME, { tint: '#5a4835', l: .5, vary: 0 }); for (const s of [-1, 1]) b.sheet(16, 1, (u, v) => { const x = s > 0 ? lerp(MO - .12, END, u) : lerp(-END, .12 - MO, u); return put(x, v ? rim(x) - .1 : -.25, -.04); });
+  const WARM = ['#f2cb8c', '#e4b878', '#fbdca4', '#d8a868', '#edc484', '#dfb27a', '#f8d49a'];      // it mostly lies in the shade of the hill: there the blue of the sky needs a warm stone
+  b.use(LIME, { tint: '#a78f69', l: .62, vary: 0 }); for (const s of [-1, 1]) b.sheet(16, 1, (u, v) => { const x = s > 0 ? lerp(MO - .12, END, u) : lerp(-END, .12 - MO, u); return put(x, v ? rim(x) - .1 : -.25, -.04); });
   b.sheet(8, 1, (u, v) => { const x = lerp(-MO, MO, u); return put(x, v ? rim(x) - .1 : arch(x, .7), -.04); });
-  masonry(b, put, -END, END, -.16, 2.5, { hh: [.14, .28], ww: [.2, .58], d: .09, gap: .007, j: .034, edge: .75, tints: DRY, pen: { ...LIME, vary: .2 }, holes,
-    stain: (x, y) => (.76 + .24 * sstep(0, .8, y) + (cloud(x * .8 + 7, y * .8) - .5) * .4) * (1 - .55 * exp(-((x / .6) ** 2)) * sstep(1.2, 1.7, y)) });
+  masonry(b, put, -END, END, -.16, 2.5, { hh: [.15, .30], ww: [.24, .66], d: .062, gap: .002, j: .017, edge: .84, soft: .06, tints: WARM, pen: { ...LIME, vary: .14 }, holes,
+    stain: (x, y) => (.9 + .16 * sstep(0, .8, y) + (cloud(x * .8 + 7, y * .8) - .5) * .3) * (1 - .55 * exp(-((x / .6) ** 2)) * sstep(1.2, 1.7, y)) });
   // the gate: wedge stones and its two posts, then the passage through the thick wall
-  const pol = (r, a) => [cos(a) * r, MH + sin(a) * r]; for (let i = 0; i < 9; i++) { const p = i / 9 * PI + .012, q = (i + 1) / 9 * PI - .012; b.use(LIME, { tint: pick(DRY), vary: .16 }).face(put, [pol(MW, p), pol(MO + jit(.03), p), pol(MO + jit(.03), q), pol(MW, q)], .12, { l: .66 + R() * .12 }); }
-  for (const s of [-1, 1]) for (let i = 0, y = -.16; i < 3; i++, y += .32) { const [p, q] = s > 0 ? [MW, MO] : [-MO, -MW]; b.use(LIME, { tint: pick(DRY), vary: .16 }).face(put, [[p, y + .008], [q, y + .008], [q, y + .312], [p, y + .312]], .11, { l: .8 }); }
+  const pol = (r, a) => [cos(a) * r, MH + sin(a) * r]; for (let i = 0; i < 9; i++) { const p = i / 9 * PI + .012, q = (i + 1) / 9 * PI - .012; b.use(LIME, { tint: pick(WARM), vary: .16 }).face(put, [pol(MW, p), pol(MO + jit(.03), p), pol(MO + jit(.03), q), pol(MW, q)], .12, { l: .66 + R() * .12 }); }
+  for (const s of [-1, 1]) for (let i = 0, y = -.16; i < 3; i++, y += .32) { const [p, q] = s > 0 ? [MW, MO] : [-MO, -MW]; b.use(LIME, { tint: pick(WARM), vary: .16 }).face(put, [[p, y + .008], [q, y + .008], [q, y + .312], [p, y + .312]], .11, { l: .8 }); }
   const prof = u => { const k = u * 16; return k <= 4 ? [MW, lerp(-.16, MH, k / 4)] : k >= 12 ? [-MW, lerp(MH, -.16, (k - 12) / 4)] : pol(MW, (k - 4) / 8 * PI); };
   b.use(LIME, PLAIN, { skin: 'stone', rough: 1 }).sheet(16, 3, (u, v) => { const [x, y] = prof(u); return [...put(x, y, .07 - .75 * v), 1 - .3 * v, mix(LOAM, SOOT, sstep(-.15, .55, v + .5 * cloud(u * 9, v * 5) - .3))]; }, { tu: 4, tv: 1 });
   // inside: burnt black below, glazed white by the lime above
-  const inner = (a, y) => [sin(a) * IN, y, cos(a) * IN, .9, mix(SOOT, mix(LOAM, WHITE, cloud(a * 5, y * 2)), sstep(.35, 1.7, y + cloud(a * 4 + 5, y * 3) * .8 - .3))];
+  const inner = (a, y) => [sin(a) * IN, y, cos(a) * IN, .9, mix(SOOT, mix(LOAM, CREAM, .5 * cloud(a * 9, y * 5)), sstep(.5, 2.2, y + cloud(a * 7 + 5, y * 3) * .9 - .3))];
   b.sheet(30, 5, (u, v) => { const a = lerp(GATE, TAU - GATE, u); return inner(a, lerp(-.1, rim((a > PI ? a - TAU : a) * RB) - .06, v)); }, { flip: true, tu: 7, tv: 1.6 });
   b.sheet(4, 2, (u, v) => { const a = lerp(-GATE, GATE, u), x = a * RB; return inner(a, lerp(arch(x, MW), rim(x) - .06, v)); }, { flip: true, tu: 1, tv: 1 });
   b.sheet(48, 2, (u, v) => { const a = (u - .5) * TAU, x = a * RB, y = rim(x) - .07 + .05 * (v === .5), r = v ? v < 1 ? (IN + RB) / 2 : RB - .07 * y + .02 : IN; return [sin(a) * r, y, cos(a) * r, .85, LOAM]; }, { flip: true, tu: 9, tv: .6 });
   mound(b, () => 0, 0, 0, IN + .1, IN + .1, .3, (x, z, k) => mix(SOOT, tone('#7d756a'), sstep(.55, .85, cloud(x * 2.3, z * 2.3 + 4)) * (1 - k * .6)), { k: 20, n: 6 });
   // loose stones: along the broken rim, and what has rolled down
-  for (let i = 0; i < 44; i++) { const a = (i + jit(.4)) / 44 * TAU - PI, x = a * RB, s = .08 + .12 * R(), r = lerp(IN + .12, RB - .2, R()); b.use(LIME, { tint: pick(DRY), vary: .2 }).rock(sin(a) * r, rim(x) + s * .25, cos(a) * r, s * 1.35, s * .8, s); }
+  for (let i = 0; i < 44; i++) { const a = (i + jit(.4)) / 44 * TAU - PI, x = a * RB, s = .08 + .12 * R(), r = lerp(IN + .12, RB - .2, R()); b.use(LIME, { tint: pick(WARM), vary: .2 }).rock(sin(a) * r, rim(x) + s * .12, cos(a) * r, s * 1.5, s * .62, s * 1.15, { dent: .34 }); }
   for (let i = 0; i < 18; i++) { const a = -1.85 + jit(.5), r = 2.5 + R() ** 1.4 * 1.5, s = .08 + .16 * R(), x = sin(a) * r, z = cos(a) * r; b.use(LIME, { tint: pick(DRY), vary: .2 }).rock(x, land(x, z) + s * .3, z, s * 1.4, s * .8, s); }
   // charcoal raked out of the gate, burnt lime, firewood, a shovel
   b.use(PLAIN, { rough: 1, skin: 'stone', su: .6, sv: .6 }); mound(b, land, 0, 2.5, .56, .78, .055, (x, z, k) => mix(mix(SOOT, tone('#443a31'), cloud(x * 5, z * 5)), tone('#7d654a'), sstep(.35, .95, k + .3 * cloud(x * 7, z * 7) - .15)), { k: 24, n: 7 });
@@ -104,12 +111,12 @@ function makeBeacon() {
   b.use(LIME, { tint: '#54432f', l: .5, vary: 0 }).lathe([[RB - .05, -.3], [RB - .08, TOP - .02], [0, TOP - .02]], 24);
   masonry(b, put, -PI * RB, PI * RB, -.18, TOP, { hh: [.15, .22], ww: [.24, .5], d: .07, gap: .008, j: .012, tints: DRY, pen: { ...LIME, vary: .18 }, stain: (x, y) => .8 + .2 * sstep(-.1, .2, y) + (cloud(x * 2, 3) - .5) * .3 });
   const sector = (n, r0, r1, tints, l, a0) => { for (let i = 0; i < n; i++) { const p = a0 + i / n * TAU + .02, q = a0 + (i + 1) / n * TAU - .02, P = (r, a) => [cos(a) * r, sin(a) * r]; b.use(LIME, { tint: pick(tints), vary: .16 }).face(flat, [P(r0, p), P(r1 + jit(.03), p), P(r1 + jit(.03), q), P(r0, q)], .035, { l, flat: true, edge: .45 }); } };
-  sector(12, .72, 1.12, DRY, .9, 0); sector(7, .3, .71, ['#5b4d40', '#6d5c4b', '#4a3e34'], .6, .3);
+  sector(17, .72, 1.05, DRY, .9, 0); sector(7, .3, .71, ['#5b4d40', '#6d5c4b', '#4a3e34'], .6, .3);
   b.use(PLAIN, { skin: 'stone', rough: 1 }); mound(b, () => TOP, 0, 0, .66, .66, .07, (x, z, k) => mix(ASH, SOOT, sstep(.2, .9, k * .8 + .7 * cloud(x * 5, z * 5) - .25)), { k: 18, n: 6 });
   // the ring: natural stones, black where the fire has licked them for centuries. One has fallen over the edge
-  for (let i = 0; i < 11; i++) { const a = (i + jit(.14)) / 11 * TAU, s = .19 + R() * .04, r = .85 + jit(.025), h = .12 + .09 * R(), from = b.n; b.use(LIME, { tint: pick(['#b9a288', '#a68f76', '#c4b096', '#93806c']), vary: .16 }).rock(cos(a) * r, TOP + h * .72, sin(a) * r, .135 + R() * .03, h, s * 1.12, { ry: -a, n: 3, dent: .34 });
-    for (let k = from; k < b.n; k++) { const x = b.p[k * 3], y = b.p[k * 3 + 1] - TOP, z = b.p[k * 3 + 2], q = Math.hypot(x, z), soot = clamp(sstep(.92, .72, q + .10 * cloud(x * 9, z * 9 + y * 6)) + .75 * sstep(.10, .26, y) * sstep(1.0, .8, q)); for (let e = 0; e < 3; e++) b.c[k * 12 + e] *= 1 - .74 * soot; } }
-  b.use(LIME, { tint: '#6d5c49' }).rock(1.34, land(1.34, .5) + .09, .5, .2, .13, .15);
+  for (let i = 0; i < 11; i++) { const a = (i + jit(.14)) / 11 * TAU, s = .20 + R() * .04, r = .85 + jit(.02), h = .095 + .05 * R(), from = b.n; b.use(LIME, { tint: pick(['#d6bd98', '#c4a882', '#e0c9a6', '#b59b7a']), vary: .16 }).rock(cos(a) * r, TOP + h * .6, sin(a) * r, .15 + R() * .03, h, s * 1.14, { ry: -a + jit(.2), n: 3, dent: .42 });
+    for (let k = from; k < b.n; k++) { const x = b.p[k * 3], y = b.p[k * 3 + 1] - TOP, z = b.p[k * 3 + 2], q = Math.hypot(x, z), soot = clamp(sstep(.92, .72, q + .10 * cloud(x * 9, z * 9 + y * 6)) + .4 * sstep(.10, .26, y) * sstep(.92, .74, q)); for (let e = 0; e < 3; e++) b.c[k * 12 + e] *= 1 - .66 * soot; } }
+  b.use(LIME, { tint: '#b39a7c' }).rock(1.34, land(1.34, .5) + .05, .5, .21, .11, .16, { n: 3, dent: .4 });
   for (let i = 0; i < 9; i++) { const a = R() * TAU, r = 1.2 + R() * .5, s = .04 + R() * .06, x = cos(a) * r, z = sin(a) * r; b.use(LIME, { tint: pick(DRY) }).rock(x, land(x, z) + s * .3, z, s * 1.4, s * .8, s, { n: 1 }); }
   for (let i = 0; i < 7; i++) { const a = i * 2.4, r = .1 + R() * .2, l = .2 + R() * .2; b.use(BARK, { tint: '#2a221d', rough: .7 }).tube([[cos(a) * r, TOP + .07, sin(a) * r], [cos(a) * (r + l), TOP + .1 + jit(.02), sin(a + .3) * (r + l)]], q => .034 - .012 * q, { k: 5, cap: .8 }); }
   b.part = FINE; for (let i = 0; i < 30; i++) { const a = R() * TAU, r = sqrt(R()) * .66, s = .018 + R() * .03; b.use({ skin: 'plain', tint: pick(['#1c1917', '#2a231d', '#141211']), rough: .5, su: 3, sv: 3 }).rock(cos(a) * r, TOP + .055, sin(a) * r, s * 1.4, s, s, { n: 1 }); } b.part = CORE;
@@ -149,17 +156,21 @@ function makeCairn(i) {
 // a seam of red earth in the wall of the quarry, with the hollow where the painters have dug
 function makeOchre() {
   sow(241); const [X, Z] = QPOS.ochre, root = new THREE.Group(), g = tile(root, QPOS.ochre, 2.4, 120), b = new Batch(3600), base = H(X + 1.5, Z), seen = drawn(X, Z, -3.2, 2.8, -2.4, 2.4), land = (x, z) => seen(x, z) - base;
-  const C = ['#eebd6a', '#e39a3c', '#d9702a', '#c84c22', '#a83c22', '#b07a4a'].map(tone), LAYERS = [[-.6, 4], [.05, 3], [.34, 2], [.55, 3], [.86, 4], [1.02, 1], [1.2, 0], [1.42, 2], [1.62, 5], [2.6, 5]];
-  const layer = h => { let i = 0; while (i < LAYERS.length - 2 && h > LAYERS[i + 1][0]) i++; const k = sstep(.55, 1, (h - LAYERS[i][0]) / (LAYERS[i + 1][0] - LAYERS[i][0])); return mix(C[LAYERS[i][1]], C[LAYERS[i + 1][1]], k); };
-  // a shoulder of the wall, steeper than the slope behind it, above it the ground closes again. Hard layers stand out, soft ones have crumbled away
-  const wall = (y, z) => { let x = .8; while (x > -3 && land(x, z) < y) x -= .05; return x; };
-  b.use(PLAIN, { skin: 'stone', rough: .96, su: .9, sv: .9 }).sheet(40, 30, (u, v) => { const t = abs(2 * u - 1), z = lerp(-1.75, 1.75, u), e = 1 - t ** 3.2, f = min(1, v / .74), k = max(0, (v - .74) / .26), top = 1.25 + .5 * cloud(z * .9 + 4, 1.7) - .35 * t, y = lerp(-.1, top, f), h = y + .13 * sin(z * 1.4 + 1) + (cloud(z * 1.3, y * 2 + 5) - .5) * .2;
-    const step = .5 + .5 * sin(h * 13 + sin(z * 2) * .6), pit = exp(-(((z + .1) / .50) ** 2) - ((y - .72) / .33) ** 2), n = cloud(z * 2.4 + 9, y * 2.2) - .5, face = lerp(wall(.3, z), wall(y, z), .55) + .24 * e - .5 * (1 - e) + .15 * step ** 3 + .24 * n * e - .30 * pit + .07 * cloud(z * 8, y * 8);
-    const x1 = wall(top + .3, z) - .35, X1 = lerp(face, x1, k ** .8), Y1 = k ? lerp(top, land(x1, z) - .2, k ** 1.4) + .14 * sin(k * PI) * e + .05 * cloud(z * 5, k * 4) : y; return [X1, Y1, z, (.70 + .34 * step) * (1 - .3 * pit), mix(mix(layer(h + k * .4), C[3], .85 * pit), tone('#a5835a'), min(1, k * 1.6))]; }, { flip: true, tu: 3, tv: 2.4 });
-  for (let i = 0; i < 26; i++) { const z = jit(1.4), x = .5 + R() ** 1.5 * 1.3, s = .03 + R() ** 3 * .17; b.use(PLAIN, { skin: 'stone', tint: pick(['#c85a22', '#b5431b', '#dc8a3a', '#a23a1c', '#e3b468']), rough: .95, vary: .2, su: 1.2, sv: 1.2 }).rock(x, land(x, z) + s * .35, z, s * 1.3, s * .85, s, { n: s > .12 ? 3 : 1 }); }
-  b.use(PLAIN, { skin: 'stone', rough: 1, su: .5, sv: .5 }); mound(b, land, .74, -.12, .42, .52, .17, (x, z, k) => mix(C[3], C[2], cloud(x * 5, z * 5) * .8 + k * .4), { k: 18, n: 6 });
+  // the beds from below: where each begins, its colour, how far it stands out (hard ones do, soft ones have crumbled away). rows: three heights in each bed, so their edges stay sharp
+  const C = ['#dcb77c', '#d39a48', '#c97b3a', '#b8602d', '#a34d27', '#a5814f'].map(tone), BEDS = [[-.6, 3, 0], [.12, 4, -.05], [.34, 3, -.01], [.62, 2, -.05], [.80, 1, .05], [.90, 2, -.04], [1.08, 0, .06], [1.20, 1, -.02], [1.44, 5, .05], [1.9]], rows = [];
+  for (let i = 0; i < BEDS.length - 1; i++) { const [h, c, o] = BEDS[i], H1 = BEDS[i + 1][0], over = (BEDS[i + 1][2] ?? 0) > o; for (const [y, q, l] of [[h + .012, o - .012, o > (BEDS[i - 1] || [0, 0, 0])[2] ? .86 : .98], [lerp(h, H1, .5), o, 1], [H1 - .012, o - .004, over ? .74 : 1.1]]) rows.push([max(y, -.12), C[c], q, l]); }
+  // a shoulder of the wall, steeper than the slope behind it, above it the ground closes again
+  const wall = (y, z) => { let x = .8; while (x > -3 && land(x, z) < y) x -= .05; return x; }, N = rows.length;
+  b.use(PLAIN, { skin: 'stone', rough: .96, su: .9, sv: .9 }).sheet(40, N + 5, (u, v) => { const t = abs(2 * u - 1), z = lerp(-1.75, 1.75, u), e = 1 - t ** 3.2, i = round(v * (N + 5)), k = max(0, i - N + 1) / 6, [h, c, o, l] = rows[min(i, N - 1)], top = 1.32 + .4 * cloud(z * .9 + 4, 1.7) - .35 * t, wave = .10 * sin(z * 1.4 + 1) + .05 * sin(z * 3.7) + .03 * (cloud(z * 6, h * 9) - .5), y = min(h - wave, top);
+    const pit = exp(-(((z + .1) / .46) ** 2) - ((y - .5) / .30) ** 2), n = cloud(z * 2.4 + 9, y * 2.2) - .5, face = lerp(wall(.3, z), wall(y, z), .55) + .24 * e - .5 * (1 - e) + o * (1 - .8 * pit) + .22 * n * e - .26 * pit + .05 * (cloud(z * 9, h * 14) - .5) + .035 * (cloud(z * 21, h * 6) - .5);
+    const x1 = wall(top + .06, z) - .16, X1 = lerp(face, x1, k ** .8), Y1 = k ? lerp(top, land(x1, z) - .08, k ** 1.4) + .06 * sin(k * PI) * e + .05 * cloud(z * 5, k * 4) : y; return [X1, Y1, z, (y < top ? l : 1) * (.9 + .2 * cloud(z * 5, h * 7)) * (1 - .25 * pit), mix(mix(c, C[4], .8 * pit), tone('#9a7443'), min(1, k * 1.6))]; }, { flip: true, tu: 3, tv: 2.4 });
+  // clods and crumbs: a few big ones, many along the foot of the wall. In front of the hollow a heap of loose earth
+  const CLOD = ['#c5722e', '#b05a28', '#d39546', '#a04c22', '#dba650'], clod = (x, z, s) => b.use(PLAIN, { skin: 'stone', tint: pick(CLOD), rough: .95, vary: .2, su: 1.2, sv: 1.2 }).rock(x, land(x, z) + s * .3, z, s * 1.3, s * .8, s, { n: s > .1 ? 2 : 1 });
+  for (let i = 0; i < 22; i++) clod(.5 + R() ** 1.5 * 1.3, jit(1.4), .03 + R() ** 3 * .14); for (let i = 0; i < 34; i++) { const z = lerp(-1.62, 1.62, (i + R()) / 34), t = abs(z / 1.75), x = lerp(wall(.3, z), wall(0, z), .55) + .24 - .74 * t ** 3.2; clod(x + jit(.07), z, .035 + .05 * R()); }
+  b.use(PLAIN, { skin: 'stone', rough: 1, su: 1.7, sv: 2.6 }); mound(b, land, .74, -.12, .42, .52, .17, (x, z, k) => mix(C[3], C[2], clamp(cloud(x * 7, z * 7) * 1.1 - .2 + k * .3)), { k: 20, n: 7 });
+  for (let i = 0; i < 26; i++) { const a = R() * TAU, k = .25 + .8 * sqrt(R()), x = .74 + cos(a) * .42 * k, z = -.12 + sin(a) * .52 * k; b.use(PLAIN, { skin: 'stone', tint: pick(CLOD), rough: .95, vary: .2, su: 1.2, sv: 1.2 }).rock(x, land(x, z) + .14 * max(0, 1 - k * k), z, .03 + .04 * R(), .025 + .025 * R(), .03 + .03 * R(), { n: 1 }); }
   // what the last painter left: a bowl with pigment and a small scraper
-  const y = land(1.2, .62) + .01; b.at(1.2, y, .62).use(CLAY, { tint: '#b06a44' }).lathe([[.08, 0], [.125, .05], [.145, .1], [.135, .105], [.115, .06]], 12); b.use(PLAIN, { tint: '#c2401a', rough: 1 }).lathe([[.118, .068], [.06, .1], [0, .115]], 10).back();
+  const y = land(1.2, .62) + .01; b.at(1.2, y, .62).use(CLAY, { tint: '#b06a44' }).lathe([[.08, 0], [.125, .05], [.145, .1], [.135, .105], [.115, .06]], 12); b.use(PLAIN, { tint: '#a8482a', rough: 1 }).lathe([[.118, .068], [.06, .1], [0, .115]], 10).back();
   b.use(WOOD, { tint: '#a37b50' }).tube([[1.36, land(1.36, .3) + .03, .3], [1.12, land(1.12, .24) + .05, .24]], .014, { k: 5, cap: 1.3 }); b.use(IRON).board([1.12, land(1.12, .24) + .05, .24], [.98, land(.98, .2) + .03, .205], .07, .008, { to: 1.3, e: .002 });
   shade([b], { cell: .12, ground: land, low: .3 }); piece(b, M.solid, g); return root;
 }
@@ -284,35 +295,49 @@ function woodShape() {
   shade([b, t], { cell: .04, soft: [t], lift: .5, low: .3 }); return [b, t];
 }
 const sign1 = x => x < 0 ? -1 : 1;
-// a gull feather: white, grey towards the edge, with a black tip. A few barbs have come apart
+// a gull feather: pale, grey towards the edge, with a black tip that has a white spot. Its barbs run out and forward from the quill, a few have come apart, at its foot there is down
 function featherShape() {
-  sow(311); const b = new Batch(1500), t = new Batch(10), WHITE = tone('#fbf8f0'), GREY1 = tone('#aeb6bd'), INK = tone('#2c2b30'), L = .62, cut = [[.34, 1], [.52, -1], [.7, 1], [.8, -1]]; b.at(0, .05, .02, 0, .52, .62);      // its quill sticks in the ground, so it can be seen above the grass
+  sow(311); const t = new Batch(900), WHITE = tone('#d8d5cd'), GREY1 = tone('#87919b'), INK = tone('#2b2a30'), L = .62, cut = [[.34, 1], [.52, -1], [.70, 1]]; t.at(0, .05, .02, 0, .52, .62);      // its quill sticks in the ground, so it can be seen above the grass
   const spine = v => { const s = v * L; return [.05 * sin(v * 2.3) - .02, .012 + .1 * v ** 1.6 * (1 - .35 * v), .16 - s]; };
-  for (const s of [-1, 1]) b.use(PLAIN, { rough: .7, su: 2, sv: 2, skin: 'cloth' }).sheet(5, 34, (u, v) => { const p = spine(.13 + v * .87), fluff = v < .14 ? .8 + .4 * R() : 1; let w = (s > 0 ? .078 : .046) * min(1, (v + .06) * 5) ** .7 * sqrt(max(0, 1 - v ** 5)) * fluff; for (const [c, q] of cut) if (q === s) w *= 1 - .62 * exp(-(((v - c - u * .05) / .014) ** 2)) * u;
-    const tip = sstep(.7, .84, v + u * .1), c = mix(mix(WHITE, GREY1, sstep(.2, 1, u) * (s > 0 ? .9 : .35)), INK, tip); return [p[0] + s * w * u, p[1] + .022 * sin(u * PI * .75) - .012 * u, p[2] + w * u * .85, .93 + .07 * sin(v * 150), c]; }, { back: .0016, flip: s < 0, tu: .4, tv: 3 });
-  b.use(PLAIN, { tint: '#f0e6d0', rough: .4 }).tube(Array.from({ length: 12 }, (_, i) => { const p = spine(i / 11 * .97); return [p[0], p[1] + .004, p[2]]; }), q => .0068 * (1 - q * .85), { k: 5, cap: .8 }); shade([b], { cell: .03, low: .62 }); return [b, t];
+  // every row of corners is one barb, no two are quite equally light
+  for (const s of [-1, 1]) { const barb = Array.from({ length: 53 }, () => .86 + .2 * R()); t.use(PLAIN, { rough: .7 }).sheet(4, 52, (u, v) => { const p = spine(.13 + v * .87); let w = (s > 0 ? .080 : .048) * min(1, (v + .05) * 5) ** .7 * sqrt(max(0, 1 - v ** 6)); for (const [c, q] of cut) if (q === s) w *= 1 - .55 * exp(-(((v - c) / .012) ** 2)) * u;
+    const tip = sstep(.70, .76, v + u * .06) * (1 - .97 * exp(-(((v - .885) / .032) ** 4) - ((u - .5) / .38) ** 4)), c = mix(mix(WHITE, GREY1, sstep(.15, .95, u) * (s > 0 ? .9 : .45)), INK, tip), X = w * u; return [p[0] + s * X, p[1] + .022 * sin(u * PI * .75) - .012 * u, p[2] + X * .85, (1.08 - .16 * u) * barb[round(v * 52)], c]; }, { flip: s < 0, off: 0 }); }
+  for (let i = 0; i < 9; i++) { const v = .10 + i * .012, l = .05 + R() * .03; spray(t.use({ skin: 'thread', tint: '#e6e2d8', rough: 1, sway: .12, phase: R(), vary: .1, su: 1, sv: 1 }), spine(v), [i % 2 ? 1 : -1, .4 + jit(.5), .3 + jit(.5)], l, l, [0, 1, 0], { lo: 1.1, hi: 1.2 }); }
+  t.use(PLAIN, { tint: '#d5c8aa', rough: .4 }).tube(Array.from({ length: 12 }, (_, i) => { const p = spine(i / 11 * .97); return [p[0], p[1] + .004, p[2]]; }), q => .0072 * (1 - q * .85), { k: 5 }); const foot = V3(...spine(0)).applyMatrix4(t.m); shade([t], { cell: .03, low: .62, soft: [t] }); return [t, foot];
 }
-// a cowrie: polished back with dark spots, pale rim. It lies on its side, so the slit with its teeth can be seen
-function cowrieShape() {
-  sow(321); const b = new Batch(900), BACK = tone('#c07f40'), DEEP = tone('#6f3c1c'), CREAM = tone('#fff0d8'), GOLD = tone('#ecbf80'), P = { ...PLAIN, rough: .13, su: .4, sv: .4 };
-  const dots = Array.from({ length: 34 }, () => [R() * TAU, sqrt(R()) * .84, .045 + R() * .055]), out = (a, k) => { const c = cos(a), s = sin(a); return [c * .083 * (1 + .1 * c) * k, s * .057 * (1 - .14 * c) * k]; };
-  b.at(0, .042, 0, .3, PI - .85, .08).use(P).sheet(26, 13, (u, v) => { const a = u * TAU, t = v * 2.05, k = sin(min(t, PI / 2)) * (t > PI / 2 ? 1 - .55 * (t - PI / 2) : 1), [x, z] = out(a, k), y = .047 * cos(t) * (t > PI / 2 ? .6 : 1); let spot = 0; for (const [p, r, q] of dots) { const dx = cos(a) * v - cos(p) * r, dz = sin(a) * v - sin(p) * r; spot = max(spot, 1 - sstep(q * .55, q, Math.hypot(dx, dz))); }
-    return [x, y, z, 1, mix(mix(mix(BACK, GOLD, exp(-((z - .01) ** 2) / .00012) * .85 * (1 - v)), DEEP, spot * .8), CREAM, sstep(.62, .8, v))]; });
-  b.use(P, { tint: '#fff4e0' }).sheet(18, 2, (u, v) => { const [x, z] = out(-u * TAU, .735 * v); return [x, -.0128 - .005 * (1 - v * v), z]; }); b.use(P, { tint: '#8a5636', rough: .6 }); const low = x => -.0129 - .005 * (1 - min(1, abs(x) / .061) ** 2); for (let i = 0; i < 6; i++) { const x = -.045 + i * .0153, z = -.001 + i * .0007; b.board([x, low(x), z], [x + .0156, low(x + .0156), z + .0007], .0050, .0012, { e: .0003 }); }
-  b.use(P, { tint: '#f1dcb8' }); for (let i = 0; i < 15; i++) for (const s of [-1, 1]) { const x = -.044 + i * .0064, y = low(x); b.stick([x, y - .0005, .001 + s * .0022], [x, y + .0013, .001 + s * .0125], .0012, 3); } b.back(); shade([b], { cell: .02, low: .6 }); return [b];
+// A cowrie: high polished back with dark spots, pale sides, and below the long slit between two rows of teeth. The skin is painted once around (lower half of `shell` in props.js).
+// It leans on its side in the sand, so the back and the slit can be seen together
+const COWRIE = [[.02, .30, 0, '#2a1208', .4], [.05, .10, 5, '#8a4f28', .7], [.11, .01, 10, '#eab583'], [.36, -.015, 20, '#f6d9b6'], [.66, .02, 33, '#fdeace'], [.90, .14, 46, '#fde6c4'], [1, .33, 59, '#f2c388'], [.97, .54, 73, '#d08a45'], [.84, .74, 87, '#b9682a'], [.60, .90, 101, '#ab5a20'], [.31, .98, 115, '#a8571f'], [0, 1, 127.5, '#b06024']];
+function cowrie(b, L, nv, side = COWRIE) {      // L: half its length. x: along the slit, y: up
+  const n = side.length - 1, W = L * .65, HH = L; b.use(PLAIN, { skin: 'shell', rough: .1 }).sheet(n * 2, nv, (u, v) => {
+    const i = Math.round(u * n * 2), k = i > n ? n * 2 - i : i, sg = i > n ? -1 : 1, s = -cos(v * PI), e = max(0, 1 - s * s), wide = W * e ** .42 * (1 - .15 * s), high = HH * e ** .46 * (1 - .1 * s), [z, y, px, hex, l = 1] = side[k], tip = sstep(.86, 1, abs(s)) * sstep(40, 80, px);
+    return [L * s, HH * .3 * (1 - e ** .5) + y * high, sg * z * wide + L * (.05 * s + .09 * s * s) * (1 - sstep(.2, .8, z)) * e ** .4 * (y < .5 ? 1 : 0), l, mix(tone(hex), tone('#6b3216'), tip * .6), (i > n ? 255 - px : px + .5) / 256, (1 + 125 * (s + 1) / 2) / 256]; }, { off: 0, flip: true });
 }
-// a murex: whorls that get wider, rows of spines on their shoulders, a long straight beak, the mouth violet inside
+function cowrieShape() { sow(321); const b = new Batch(700); b.at(0, .012, 0, 0, -.92, .07); cowrie(b, .083, 22); b.back(); shade([b], { cell: .02, low: .6 }); return [b]; }
+// A murex (Bolinus brandaris): a round last whorl under a low spire with steps, a long straight beak, firm spines on every rib, the mouth violet inside.
+// Built like the animal does it: a line from seam to beak runs round and round and grows. The axis lies along x, the tip of the spire at the back
 function murexShape() {
-  sow(331); const b = new Batch(3600), PALE = tone('#f2d9b0'), BROWN = tone('#9c683e'), ROSE = tone('#efb6ac'), P = { ...PLAIN, skin: 'stone', rough: .46, su: 2.4, sv: 2.4 }, N = 46, K = 30;
-  // radius along the axis (0 tip of the spire .. 1 end of the beak); the whorls wind around it as steps
-  const turn = v => 3.4 * (v / .62) ** .62, body = v => v < .62 ? .1 * (v / .62) ** .95 + .004 : v < .78 ? lerp(.104, .022, sstep(.60, .80, v)) : lerp(.022, .008, (v - .78) / .22), at = (a, v, more = 0) => {
-    const w = v < .62 ? (turn(v) + a / TAU + 10) % 1 : 0, step = v < .62 ? .80 + .22 * sstep(0, .30, w) - .10 * sstep(.45, 1, w) : 1, rib = 1 + .055 * cos(a * 6 + turn(v) * 6.28) * sstep(.1, .3, v) * sstep(.78, .62, v), r = body(v) * step * rib + more; return [lerp(-.17, .285, v), sin(a) * r, cos(a) * r]; };
-  b.at(-.01, .060, 0, 0, .3, -.10).use(P).sheet(K, N, (u, v) => { const a = u * TAU, p = at(a, v), w = (turn(v) + u + 10) % 1; return [...p, v < .62 ? .62 + .38 * sstep(0, .22, w) : 1, mix(mix(PALE, BROWN, .55 * sstep(.35, .75, cloud(v * 26, u * 7)) + .25 * (sin(w * 40) > .4)), PALE, sstep(.6, .8, v))]; }, { tu: 1, tv: 4, flip: true });
-  // spines: six on each turn, long ones on the shoulder, short ones below, a few along the beak
-  const spine = (a, v, l, w) => { const p = at(a, v, -.004), q = at(a + .1, v - .012, l * .55), e = at(a + .26, v - .05, l); if (e[1] < -.066) return; b.use(P, { tint: pick(['#f6e8cf', '#ead2ae']), rough: .4 }).tube([p, q, e], z => max(.0007, w * (1 - z) ** .8), { k: 5 }); };
-  for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + .3; spine(a, .50, .062 + jit(.008), .011); spine(a + .2, .585, .042 + jit(.006), .009); spine(a + .1, .35, .03, .007); spine(a + .3, .22, .015, .005); } for (const [a, v] of [[1.2, .70], [2.6, .73], [.4, .76], [3.6, .69], [1.9, .82], [5.4, .71]]) spine(a, v, .03, .006);
-  // the mouth with its thick lip, on the side that looks up and to the front
-  b.use(PLAIN, { rough: .14 }).at(.075, .018, .078, .1, -.5).sheet(18, 5, (u, v) => { const a = u * TAU, o = v > .75 ? (v - .75) * 4 : 0; return [cos(a) * .064 * v, sin(a) * .042 * v * (1 + .2 * cos(a)), -.03 * (1 - v * v) + .008 * o, .5 + .5 * v, mix(tone('#6d2a63'), v > .7 ? tone('#fff0e2') : ROSE, v ** 1.6)]; }).back(); b.back(); shade([b], { cell: .028, low: .45 }); return [b];
+  sow(331); const b = new Batch(2600), G = 1.6, NT = 5, RIBS = 7, X0 = -.185, A0 = 1.15, OPEN = 1 / RIBS, SAND = tone('#f8cd8e'), PALE = tone('#fff2da'), EARTH = tone('#b0602a'), P = { ...PLAIN, skin: 'shell', rough: .34 };
+  // the line: along the axis, radius, how much of it stays the same all around, place in the skin
+  const LINE = [[.085, .044, 0, 2], [.096, .064, 0, 38], [.108, .083, 0, 70], [.128, .087, 0, 96], [.152, .080, .1, 128], [.176, .062, .3, 156], [.196, .042, .6, 178], [.214, .027, .85, 196], [.240, .0195, 1, 212], [.290, .0155, 1, 226], [.345, .0125, 1, 240], [.402, .007, 1, 254]], last = LINE.length - 1;
+  const size = t => G ** (t - NT), rib = t => { const q = ((t - NT) * RIBS % 1 + 1) % 1, d = min(q, 1 - q); return exp(-((d / .2) ** 2)); }, gap = k => lerp(OPEN, .06, sstep(6, 9, k));
+  const at = (t, k, wide = 1) => { const [x, r, c] = LINE[k], a = A0 + (NT - t) * TAU, q = r * lerp(size(t), 1, c) * (1 + (.1 * rib(t) - .03) * (1 - c)) * wide; return [X0 + x * lerp(size(t), 1, min(1, c * 1.2)), sin(a) * q, cos(a) * q]; };
+  const skin = (t, k) => { const q = (((t - NT) * RIBS % 2) + 2) % 2; return [LINE[k][3] / 256, (130 + 123 * abs(q - 1)) / 256]; }, colour = (t, k) => mix(mix(SAND, EARTH, k === 0 ? .6 : .35 * cloud(t * 9, k * 1.7)), PALE, max(rib(t) * .6, sstep(8, 11, k)));
+  b.at(0, .055, 0, -.72, -.2, -.25).use(P).sheet((RIBS - 1) * 3, last, (u, v) => { const k = round(v * last), t = NT - u * (1 - gap(k)); return [...at(t, k), k ? 1 : .5, colour(t, k), ...skin(t, k)]; }, { off: 0, flip: true });
+  // the turns above it: only from the seam to a little below the shoulder, the rest is inside the next turn
+  b.sheet(RIBS * 9, 3, (u, v) => { const k = round(v * 3), t = NT - 1 - u * 3; return [...(k < 3 ? at(t, k) : at(t + 1, 0)), k % 3 ? 1 : .5, colour(t, k), ...skin(t, k)]; }, { off: 0, flip: true });
+  b.use(P, { tint: '#eebf84' }).ball(X0 + .006, 0, 0, .008, 6);
+  // the mouth: a hollow from the lip to the turn before, below it narrows to the open channel of the beak
+  const DEEP = tone('#3d1450'), ROSE = tone('#d58aa6'), LIP = tone('#ffe3cc'), hollow = (v, k) => { const p = at(NT, k), q = at(NT - 1 + gap(k), k), d = 1 - .5 * sin(v * PI); return [lerp(p[0], q[0], v), lerp(p[1], q[1], v) * d, lerp(p[2], q[2], v) * d]; };
+  b.use(PLAIN, { rough: .16 }).sheet(5, last, (u, v) => { const k = round(v * last), e = abs(2 * u - 1); return [...hollow(u, k), .4 + .6 * e * e, mix(mix(DEEP, ROSE, sstep(.1, .75, e)), LIP, max(sstep(.75, 1, e), .5 * sstep(7, 9, k)))]; });
+  b.use(PLAIN, { tint: '#fff0dc', rough: .2 }).tube(Array.from({ length: 9 }, (_, i) => at(NT, i, 1.01)), s => .003 + .0042 * sin(min(1, s * 1.15) * PI), { k: 5 });
+  // spines: rooted wide in the ribs, straight and firm, pale at the tip. p: root, d: direction, l: length, w: thickness
+  const spine = (p, d, l, w) => { const D = V3(...d), N = V3(1, 0, 0).cross(D).normalize(), B = D.clone().cross(N), T = pick([SAND, PALE]); b.use(PLAIN, { rough: .3 }).sheet(5, 3, (u, v) => { const j = round(v * 3), m = [0, .2, .55, 1][j], r = w * [1.5, .8, .42, .05][j], c = cos(u * TAU) * r, s = sin(u * TAU) * r;
+    return [p[0] + d[0] * l * m - l * .12 * m * m + N.x * c + B.x * s, p[1] + d[1] * l * m + N.y * c + B.y * s, p[2] + d[2] * l * m + N.z * c + B.z * s, 1, mix(mix(T, SAND, .5), PALE, m)]; }); };
+  const row = (t, k, l, w, back) => { const a = A0 + (NT - t) * TAU, c = cos(back), g = size(t); spine(at(t, k, .95), [-sin(back), sin(a) * c, cos(a) * c], l * g + jit(.004), w * g); };      // back: how far they lean towards the spire
+  for (let i = 0; i < RIBS; i++) { const t = NT - (i + .02) / RIBS; row(t, 2, .066, .0112, .42); if (i < RIBS - 1) row(t, 4, .044, .0092, .05); row(t - 1, 2, .044, .0085, .5); if (i % 2) row(t - 2, 2, .026, .008, .5); }
+  for (const [i, x, l] of [[1, .222, .026], [2.6, .226, .024], [4.6, .22, .026], [1.7, .262, .017], [3.6, .266, .016], [5.7, .258, .017]]) { const a = A0 + i / RIBS * TAU, c = [sin(a), cos(a)]; spine([X0 + x, c[0] * .014, c[1] * .014], [-.29, c[0] * .957, c[1] * .957], l + .005, .0045); }
+  b.back(); shade([b], { cell: .028, low: .45 }); return [b];
 }
 // twigs and dry grass, down, two speckled eggs. charm: the carved fish of Tomeu
 function makeNest() {
@@ -345,50 +370,61 @@ function daisy(b, t, x, y, z, s, lean, turn) {
   b.at(x, y, z, turn, lean).use(PLAIN, { tint: pick(['#f5c21e', '#eeb014']), rough: .8 }).lathe([[s * .34, -.002], [s * .3, s * .16], [s * .14, s * .27], [0, s * .29]], 7, { round: true }); const n = 9, droop = -.1 - R() * .35; t.stack.push(t.m); t.m = b.m;
   for (let i = 0; i < n; i++) { const a = i / n * TAU + jit(.08), c = cos(a), d = sin(a), w = s * .42, l = s * (.92 + .16 * R()); t.use({ skin: 'petal', tint: '#fffdf6', ...LEAF, vary: .05, sway: 0 }).card([c * s * .26 + d * w / 2, s * .05, d * s * .26 - c * w / 2], [-d * w, 0, c * w], [c * l, droop * l, d * l], [c * .25, .95, d * .25], { lo: .86, hi: 1.08 }); } t.back(); b.back();
 }
+// one twig or leaf on a card. p: its foot, d: where it grows to, l: length, w: width, n: where it looks to (its front is always the side that is seen from outside)
+function spray(t, p, d, l, w, n, o) {
+  const L = Math.hypot(...d) || 1, [x, y, z] = d.map(e => e / L), q = o.roll ?? R() * TAU, h = Math.hypot(x, z), ax = h > .05 ? -z / h : 1, az = h > .05 ? x / h : 0, bx = y * az, by = z * ax - x * az, bz = -y * ax, c = cos(q) * w, s = sin(q) * w; let u = [ax * c + bx * s, by * s, az * c + bz * s];
+  if ((u[1] * z - u[2] * y) * n[0] + (u[2] * x - u[0] * z) * n[1] + (u[0] * y - u[1] * x) * n[2] < 0) u = u.map(e => -e); t.card(p.map((e, i) => e - u[i] / 2), u, [x * l, y * l, z * l], n, o);
+}
 const HERBS = {
   // a low cushion of thyme in bloom between stones
   herb_thyme(b, t, land) {
     for (let i = 0; i < 9; i++) { const a = i * 2.4, r = .1 + R() * .22; b.use(BARK, { tint: '#8a6d50' }).tube([[0, land(0, 0) - .04, 0], [cos(a) * r * .5, .07 + R() * .03, sin(a) * r * .5], [cos(a) * r, .13, sin(a) * r]], q => .012 - .007 * q, { k: 4 }); }
-    b.use({ skin: 'straw', tint: '#ffffff', rough: 1 }); mound(b, land, 0, 0, .39, .37, .17, (x, z, k) => mix(tone('#5f7040'), tone('#46542f'), k), { k: 16, n: 5 });
-    const put = (n, s, up, tints, skin, long) => { for (let i = 0; i < n; i++) { const e = sqrt((i + .5) / n), a = i * 2.4 + jit(.5), r = .40 * e, x = cos(a) * r, z = sin(a) * r, y = land(x, z) + .165 * (1 - e * e) + up + R() * .015, q = s * (.75 + .5 * R()), c = cos(a + jit(.8)), d = sin(a + jit(.8)), l = .15 + .75 * e;
-      t.use({ skin, tint: pick(tints), ...LEAF, sway: .06, phase: R(), vary: .2 }).card([x - d * q * .5, y - q * .2, z + c * q * .5], [d * q, jit(.02), -c * q], [c * q * l * long, q * (1 - .55 * e) * long, d * q * l * long], [c * .45 * e, .9, d * .45 * e], { lo: up > .02 ? .92 : .62, hi: 1.12 }); } };
-    put(150, .085, 0, ['#93a86a', '#83985a', '#a8b981', '#728a50'], 'sprig', 1.1); put(150, .034, .05, ['#eda6e4', '#dd8fdb', '#f5c4ec', '#cf7fd4', '#f2b4e6'], 'petal', 1);
+    b.use({ skin: 'straw', tint: '#ffffff', rough: 1 }); mound(b, land, 0, 0, .40, .37, .19, (x, z, k) => mix(tone('#5f6a40'), tone('#46502f'), k), { k: 16, n: 5 });
+    // e: 0 on top .. 1 at the rim, lift: how high over the cushion its foot sits
+    const put = (n, l, lift, out, tints, o) => { for (let i = 0; i < n; i++) { const e = sqrt((i + .5) / n), a = i * 2.4 + jit(.5), r = .39 * e, c = cos(a), d = sin(a), x = c * r, z = d * r, q = l * (.75 + .5 * R()); t.use({ tint: pick(tints), ...LEAF, sway: .05, phase: R(), vary: .2, ...o });
+      spray(t, [x, land(x, z) + .19 * (1 - e * e) + lift, z], [c * e * out + jit(.35), 1, d * e * out + jit(.35)], q, q * (o.wide || 1), [c * .55 * e, .85, d * .55 * e], { lo: o.lo ?? .55, hi: 1.12, uv: o.uv, kite: o.kite }); } };
+    put(130, .15, -.05, 1.1, ['#97a67e', '#83946c', '#a8b492', '#74865c'], { skin: 'twig' });
+    // over it the blossom: small round heads at the tips of the twigs, each of two cards that cross, some still in bud and darker
+    for (let i = 0; i < 210; i++) { const e = sqrt((i + .5) / 210), a = i * 2.4 + jit(.6), c = cos(a), d = sin(a), r = .40 * e, x = c * r, z = d * r, h = .19 * (1 - e * e) + .075 + .05 * R(), q = .040 + .022 * R(), m = pick(['#d79fdc', '#c287cf', '#e3b9e6', '#b27cc4', '#cf95d6', '#9f6fb0']);
+      for (const n of [[c * e, .9, d * e], [c * .9 + jit(.5), .35, d * .9 + jit(.5)]]) bunch(t, 'ball', [x + c * e * .04, land(x, z) + h, z + d * e * .04], n, q, m, .86 + .22 * (1 - e), .05); }
     for (const [x, z, q] of [[.42, .14, .1], [-.36, -.24, .12], [.1, .44, .07]]) b.use(LIME, { tint: pick(DRY) }).rock(x, land(x, z) + q * .3, z, q * 1.3, q * .8, q);
-    return [1.0, .4, 1.0];
+    return [1.0, .5, 1.0];
   },
-  // fennel, taller than a child: soft feathery leaves, flat yellow umbels
+  // fennel, as tall as a man: bare stems with flat yellow umbels, far below them leaves like green smoke
   herb_fennel(b, t, land) {
-    for (let i = 0; i < 7; i++) { const a = i * 2.4 + jit(.3), lean = .12 + .18 * R(), h = i ? .84 + R() * .42 : 1.42, x0 = cos(a) * .07, z0 = sin(a) * .07, P = q => [x0 + cos(a) * lean * h * q ** 1.4, land(x0, z0) - .03 + h * q, z0 + sin(a) * lean * h * q ** 1.4];
-      b.use(PLAIN, { tint: pick(['#a9ba5f', '#97ab54', '#b7c26c']), rough: .6 }).tube([0, .25, .5, .75, 1].map(P), q => .013 - .008 * q, { k: 5 });
-      // each leaf is a bow with hair-thin threads on both sides
-      for (let k = 0; k < 7; k++) { const q = .10 + k * .10, p = P(q), e = k * 2.4 + i, s = .32 * (1.1 - q * .7), c = cos(e), d = sin(e), tip = [p[0] + c * s, p[1] + s * .62, p[2] + d * s], mid = [p[0] + c * s * .5, p[1] + s * .42, p[2] + d * s * .5]; b.use(PLAIN, { tint: '#a7b962' }).tube([p, mid, tip], u => .004 - .003 * u, { k: 3 });
-        for (let m = 0; m < 4; m++) { const u = .3 + m * .2, o = [lerp(p[0], tip[0], u), lerp(p[1], tip[1], u) + s * .11 * (1 - (2 * u - 1) ** 2), lerp(p[2], tip[2], u)], w = s * (.62 - .3 * u); for (const g of [-1, 1]) t.use({ skin: 'sprig', tint: pick(['#b6cc6a', '#a3bd5c', '#c8d884', '#93ad50']), ...LEAF, sway: .15 + q * .5, phase: i * .13 + k * .05 }).card([o[0] - c * w * .22, o[1], o[2] - d * w * .22], [c * w * .44, s * .06, d * w * .44], [-d * g * w * .8 + c * w * .5, w * (.35 + jit(.2)), c * g * w * .8 + d * w * .5], [0, 1, 0], { lo: .8, hi: 1.12 }); } }
-      const T = P(1), umbel = (x, y, z, r, n) => { for (let m = 0; m < n; m++) { const e = m * 2.4, o = r * sqrt((m + .5) / n), c = cos(e) * o, d = sin(e) * o, Y = y + .085 - o * o / r * .34; b.use(PLAIN, { tint: '#b9c258' }).stick([x, y, z], [x + c, Y, z + d], .0018, 3); b.use({ skin: 'straw', tint: pick(['#f6cf2c', '#eebd1c', '#ffe05c', '#e2ae16']), rough: .9, su: 3, sv: 3, vary: .16 }).at(x + c, Y, z + d, R() * 6, jit(.3), jit(.3)).lathe([[r * .07, -.004], [r * .17, .008], [r * .12, .018], [0, .021]], 6, { wob: .2, round: true }).back(); } };
-      umbel(...T, .125 + R() * .03, 19); if (i % 2 === 0) { const p = P(.8), e = a + 2, q = [p[0] + cos(e) * .13, p[1] + .17, p[2] + sin(e) * .13]; b.use(PLAIN, { tint: '#a9ba5f' }).stick(p, q, .0045, 4); umbel(...q, .085, 11); } }
-    return [.9, 1.6, .9];
+    for (let i = 0; i < 8; i++) { const a = i * 2.4 + jit(.3), lean = .10 + .20 * R(), h = i ? 1.02 + R() * .5 : 1.66, x0 = cos(a) * .08, z0 = sin(a) * .08, P = q => [x0 + cos(a) * lean * h * q ** 1.4, land(x0, z0) - .03 + h * q, z0 + sin(a) * lean * h * q ** 1.4];
+      b.use(PLAIN, { tint: pick(['#a3b562', '#90a556', '#b3bf70']), rough: .6 }).tube([0, .25, .5, .75, 1].map(P), q => .013 - .008 * q, { k: 5 });
+      // each leaf is a cloud of threads on cards that cross. Low down they are long and arch to the outside, further up they get smaller
+      for (let k = i % 2; k < 7; k++) { const q = (.02 + k * .105) * (i ? 1 : .9), p = P(q), e = k * 2.4 + i * 1.3, l = (k < 2 ? .46 : .42 - .038 * k) * (.88 + .24 * R()), c = cos(e), d = sin(e), up = k < 2 ? 1.1 + .5 * R() : .55 + .12 * k, w = l * (k < 2 ? .62 : .82), sw = { skin: 'thread', tint: pick(['#9cbc6a', '#88a85a', '#aec97e', '#7c9a52']), ...LEAF, sway: .12 + q * .4, phase: i * .13 + k * .05 };
+        b.use(PLAIN, { tint: '#a2b465' }).stick(p, [p[0] + c * l * .5, p[1] + l * .5 * up, p[2] + d * l * .5], .0035, 3, .0015); for (const roll of k < 5 ? [0, 1.35] : [.4]) { t.use(sw); spray(t, p, [c, up, d], l, w, [c * .35, .9, d * .35], { lo: .62, hi: 1.12, roll: roll + jit(.25) }); } }
+      const T = P(1), umbel = (x, y, z, r, n) => { for (let m = 0; m < n; m++) { const e = m * 2.4, o = r * sqrt((m + .5) / n), c = cos(e) * o, d = sin(e) * o, Y = y + .085 - o * o / r * .34; b.use(PLAIN, { tint: '#b9c258' }).stick([x, y, z], [x + c, Y, z + d], .0018, 3); b.use({ skin: 'straw', tint: pick(['#f6cf2c', '#eebd1c', '#ffe05c', '#e2ae16']), rough: .9, su: 3, sv: 3, vary: .16 }).at(x + c, Y, z + d, R() * 6, jit(.3), jit(.3)).lathe([[r * .07, -.004], [r * .17, .008], [r * .12, .018], [0, .021]], 5, { wob: .2, round: true }).back(); } };
+      umbel(...T, .125 + R() * .03, 17); if (i % 2 === 0) { const p = P(.8), e = a + 2, q = [p[0] + cos(e) * .13, p[1] + .17, p[2] + sin(e) * .13]; b.use(PLAIN, { tint: '#a9ba5f' }).stick(p, q, .0045, 4); umbel(...q, .085, 11); } }
+    return [.9, 1.8, .9];
   },
-  // a young sabina, the juniper of the coast, heavy with blue berries
+  // an old sabina, the juniper of the coast: a twisted trunk, the crown in clouds that the wind has pushed to one side, a dead branch bleached by the salt, brown berries
   herb_sabina(b, t, land) {
-    b.use(BARK, { tint: '#ffffff', rough: .9 }); limb(b, [[0, land(0, 0) - .15, 0], [.06, .3, .03], [-.05, .75, .05], [.02, 1.3, 0]], .085, .02, { k: 7, n: 9 }); for (const [a, h] of [[.6, .35], [2.7, .5], [4.6, .42]]) limb(b, [[.02, h - .15, .02], [cos(a) * .22, h + .14, sin(a) * .22], [cos(a) * .42, h + .5, sin(a) * .42]], .045, .012, { k: 6, n: 6 });
-    // several round cushions of twigs that grow into each other
-    const PUFFS = [[0, .62, 0, .50, .42], [.27, .82, .12, .36, .36], [-.26, .88, .14, .37, .38], [.02, .92, -.28, .37, .38], [.06, 1.22, .10, .36, .40], [-.10, 1.40, -.05, .30, .36], [.05, 1.68, .02, .20, .34], [.30, .50, -.22, .30, .28], [-.28, .48, -.18, .30, .28], [.05, .46, .36, .30, .26]];
-    for (const [x, y, z, r, h] of PUFFS) { b.use({ skin: 'straw', tint: pick(['#5b6e44', '#52643d']), rough: 1, l: .8 }).at(x, y, z, R() * 6).lathe([[r * .3, -h * .62], [r * .68, -h * .3], [r * .76, h * .1], [r * .52, h * .5], [0, h * .72]], 8, { wob: .12, round: true }).back();
-      const n0 = round(150 * r); for (let i = 0; i < n0; i++) { const up = 1 - (i + .5) / n0 * 1.7, o = sqrt(max(0, 1 - up * up)), a = i * 2.4 + jit(.3), c = cos(a) * o, d = sin(a) * o, s = .19 + R() * .05, sx = -sin(a), sz = cos(a), X = x + c * r * .74, Y = y + up * h * .74, Z = z + d * r * .74; t.use({ skin: 'sprig', tint: pick(['#7f9a5c', '#6d8750', '#8ba769']), ...LEAF, sway: .05, phase: R(), vary: .2 }).card([X - sx * s * .5 - cos(a) * up * s * .3, Y - s * .5 * (1 - abs(up) * .6), Z - sz * s * .5 - sin(a) * up * s * .3], [sx * s, 0, sz * s], [cos(a) * up * s * .8 + c * .05, s * (1.05 - abs(up) * .6), sin(a) * up * s * .8 + d * .05], [c * .85, .3 + up * .6, d * .85], { lo: .7, hi: 1.05 }); }
-      const n = round(190 * r); for (let i = 0; i < n; i++) { const up = 1 - (i + .5) / n * 1.62, o = sqrt(max(0, 1 - up * up)), a = i * 2.4 + jit(.4), c = cos(a) * o, d = sin(a) * o, s = .135 + R() * .06, q = .80 + jit(.08), X = x + c * r * q, Y = y + up * h * q, Z = z + d * r * q, sx = -sin(a), sz = cos(a);
-        t.use({ skin: 'sprig', tint: pick(['#8aa566', '#789257', '#9db877', '#6a834c']), ...LEAF, sway: .08 + .1 * Y, phase: R(), vary: .2 }).card([X - sx * s * .5, Y - s * .25, Z - sz * s * .5], [sx * s, jit(.03), sz * s], [c * s * .9, s * (.55 + .5 * up), d * s * .9], [c * .8, .45 + up * .5, d * .8], { lo: .58, hi: 1.12 });
-        if (i % 6 === 0 && up > -.4) for (let k = 0; k < 3; k++) { const g = .014 + R() * .005; b.use(PLAIN, { tint: pick(['#8a4a34', '#6e3a30', '#9a5a3c', '#5f5a72']), rough: .6, vary: .1 }).ball(X + c * s * .55 + jit(.035), Y + s * .3 + jit(.035), Z + d * s * .55 + jit(.035), g, 7); } } }
+    const wood = { light: tone('#e2c9ab'), dark: tone('#7a5a44') }, dead = { light: tone('#f3ece0'), dark: tone('#a89c8b') }; b.use(BARK, { tint: '#ffffff', rough: .9 });
+    limb(b, [[0, land(0, 0) - .15, 0], [.12, .24, -.04], [-.04, .52, .10], [.10, .86, .22], [.02, 1.22, .26]], .10, .025, { k: 7, n: 12, flare: .5, ...wood });
+    // boughs, each begins in the middle of the trunk
+    for (const [a, l, x, y, z] of [[.2, .46, .09, .32, -.01], [3.0, .44, .03, .39, .03], [1.6, .5, -.03, .48, .08]]) limb(b, [[x, y, z], [cos(a) * l * .5, y + .16, .1 + sin(a) * l * .5], [cos(a) * l, y + .40, .12 + sin(a) * l]], .05, .012, { k: 6, n: 7, ...wood });
+    limb(b, [[.04, .30, -.02], [.10, .50, -.26], [-.02, .74, -.44], [.06, 1.02, -.56]], .034, .005, { k: 5, n: 9, ...dead }); limb(b, [[.07, .58, -.34], [.2, .74, -.46], [.24, .92, -.52]], .015, .003, { k: 4, n: 5, ...dead });
+    const CLOUDS = [[.04, 1.32, .30, .42, .24], [.36, 1.04, .22, .34, .22], [-.32, 1.02, .26, .36, .23], [.02, .98, .60, .37, .23], [.34, .76, .50, .29, .19], [-.28, .74, .56, .30, .19], [-.46, .74, .04, .25, .17], [.46, .70, -.02, .24, .16], [.02, 1.50, .16, .25, .19], [.0, .86, -.14, .24, .16]];
+    for (const [x, y, z, r, h] of CLOUDS) { b.use({ skin: 'straw', tint: pick(['#4a5a35', '#42502e']), rough: 1, l: .7 }).at(x, y, z, R() * 6).lathe([[0, -h * .5], [r * .5, -h * .42], [r * .72, h * .05], [r * .5, h * .5], [0, h * .66]], 8, { wob: .14, round: true }).back();
+      const n = round(250 * r); for (let i = 0; i < n; i++) { const up = 1 - (i + .5) / n * 1.66, o = sqrt(max(0, 1 - up * up)), a = i * 2.4 + jit(.5), c = cos(a) * o, d = sin(a) * o, l = .17 + R() * .11, g = .5 + .14 * R();
+        t.use({ skin: 'twig', tint: pick(['#7f9860', '#6b8652', '#92a86c', '#5a7448', '#758e58']), ...LEAF, sway: .03 + .05 * y, phase: R(), vary: .22 }); spray(t, [x + c * r * g, y + up * h * g, z + d * r * g], [c + jit(.45), up * .8 + .42 + jit(.3), d + jit(.45)], l, l * .95, [c * .8, .42 + up * .5, d * .8], { lo: .55, hi: 1.14 });
+        if (i % 9 === 0 && up > -.3) for (let k = 0; k < 3; k++) b.use(PLAIN, { tint: pick(['#a4532c', '#8b4326', '#b8683a', '#9a4a30']), rough: .5, vary: .1 }).ball(x + c * r * .98 + jit(.05), y + up * h * .98 + .05 + jit(.04), z + d * r * .98 + jit(.05), .013 + R() * .005, 5); } }
     return [1.4, 1.9, 1.4];
   },
   // chamomile: white stars over feathery green
   herb_chamomile(b, t, land) {
-    for (let i = 0; i < 150; i++) { const e = sqrt((i + .5) / 150), a = i * 2.4 + jit(.3), r = .46 * e, x = cos(a) * r, z = sin(a) * r, s = .15 + R() * .09, c = cos(a), d = sin(a); t.use({ skin: 'sprig', tint: pick(['#9dba62', '#86a653', '#b1c877', '#76974a']), ...LEAF, sway: .12, phase: R() }).card([x - d * s * .4, land(x, z), z + c * s * .4], [d * s * .8, 0, -c * s * .8], [c * s * (.15 + .4 * e), s * (.95 - .3 * e), d * s * (.15 + .4 * e)], [c * .4, .9, d * .4], { lo: .45, hi: 1.1 }); }
+    for (let i = 0; i < 140; i++) { const e = sqrt((i + .5) / 140), a = i * 2.4 + jit(.15), r = .44 * e, c = cos(a), d = sin(a), x = c * r, z = d * r, l = .20 + R() * .10; t.use({ skin: 'thread', tint: pick(['#a8c56a', '#8fb058', '#bcd282', '#7fa04e']), ...LEAF, sway: .1, phase: R() }); spray(t, [x, land(x, z) - .01, z], [c * e * .75 + jit(.3), 1 - .35 * e, d * e * .75 + jit(.3)], l, l * .9, [c * .4, .9, d * .4], { lo: .42, hi: 1.12 }); }
     for (let i = 0; i < 38; i++) { const e = sqrt((i + .5) / 38), a = i * 2.4 + 1 + jit(.3), r = .45 * e, x0 = cos(a) * r * .8, z0 = sin(a) * r * .8, x = cos(a) * r * 1.08, z = sin(a) * r * 1.08, h = land(x0, z0) + .36 - .14 * e * e + jit(.035); b.use(PLAIN, { tint: '#8fa957' }).tube([[x0, land(x0, z0), z0], [(x0 + x) / 2 + jit(.01), h * .6, (z0 + z) / 2], [x, h, z]], .0032, { k: 3 }); daisy(b, t, x, h, z, .034 + R() * .01, .1 + .5 * e, PI / 2 - a); }
     return [1.1, .5, 1.1];
   }
 };
 function makeHerb(k) {
   sow(361 + k.length * 7); const land = lie(QPOS[k], k.length), b = new Batch(5200), t = new Batch(6400), box = HERBS[k](b, t, land); shade([b, t], { cell: .08, ground: land, soft: [t], lift: .5, low: .34 });
-  return small([[b, M.solid, { far: 60 }], [t, M.thin]], QPOS[k], 85, box);
+  const o = small([[b, M.solid, { far: 60 }], [t, M.thin]], QPOS[k], 85, box), h = under(...QPOS[k]); if (h) o.children[0].position.y = h.point.y - H(...QPOS[k]); return o;
 }
 
 export function buildFinds() {
@@ -396,9 +432,10 @@ export function buildFinds() {
   return {
     herb: makeHerb, kiln: makeKiln, beacon: makeBeacon, nest: makeNest, ochre: makeOchre, mark: makeMark, chest: makeChest, flag: makeFlag, light: makeLight, ring: makeRing, necklace: makeNecklace,
     cairn: () => makeCairn(next('cairn')), cove: makeCove,
-    wood() { const [b, t] = once('wood', woodShape); return small([[b, M.solid], [t, M.thin]], QPOS.wood[next('wood') % 3], 75, [1.2, .45, .6]); },
-    feather() { const [b] = once('feather', featherShape); return small([[b, M.solid]], QPOS.feathers[next('feather') % 3], 60, [.4, .55, .6]); },
-    cowrie() { const [b] = once('cowrie', cowrieShape); return small([[b, M.solid]], shore(QPOS.cowrieX[next('cowrie') % 8]), 45, [.4, .25, .4]); },
-    murex() { const [b] = once('murex', murexShape); return small([[b, M.solid]], shore(QPOS.murexX), 55, [.6, .35, .5]); }
+    wood() { const [b, t] = once('wood', woodShape), i = next('wood') % 3; return lay(small([[b, M.solid], [t, M.thin]], QPOS.wood[i], 75, [1.2, .45, .6]), QPOS.wood[i], i * 1.3, i * 1.3, .03); },
+    // quests.js turns each feather by 2 and lifts it by 4 cm. The quill sticks in the ground where its foot is
+    feather() { const [t, foot] = once('feather', featherShape), i = next('feather') % 3, p = QPOS.feathers[i], o = small([[t, M.thin]], p, 60, [.4, .55, .6]), c = cos(i * 2), s = sin(i * 2), h = under(p[0] + foot.x * c + foot.z * s, p[1] - foot.x * s + foot.z * c); if (h) o.children[0].position.y = h.point.y - H(...p) - .06 - foot.y; return o; },
+    cowrie() { const [b] = once('cowrie', cowrieShape), i = next('cowrie') % 8, at = shore(QPOS.cowrieX[i]); return lay(small([[b, M.solid]], at, 45, [.4, .25, .4]), at, i, [.5, -.2, .9, -.7, .3, 1.1, -.5, .2][i], .01); },      // each has its own turn, but the slit looks to the land, where people come from
+    murex() { const [b] = once('murex', murexShape), at = shore(QPOS.murexX); return lay(small([[b, M.solid]], at, 55, [.6, .35, .5]), at, 1, 1, .03); }
   };
 }

@@ -1,0 +1,17 @@
+# tex_hair.py : one picture (1024 x 512, colour + mask) for hair, moustache, chin beard, brows and lashes of Bruno. root = bottom, tip = top.
+# columns of 1/10 width: 0-2 full locks (light, middle, shaded), 3-4 loose locks with open tips, 5 thin wisps, 6 smooth waxed moustache, 7 closed inner volume, 8 single brow hairs, 9 dark lashes
+import sys; sys.dont_write_bytecode=True
+import numpy as np, cv2; from paths import A; W,H,Q=102,512,4; rng=np.random.default_rng(21); ss=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1)); w_,h_=W*Q,H*Q; v=1-(np.arange(h_)+.5)/h_
+RO,MI,TI,GR=(np.array(c,'f4') for c in ((27,21,19),(52,39,32),(82,61,46),(100,92,85)))
+def tone(t): t=np.asarray(t,'f4')[...,None]; a,b=ss(0,.36,t),ss(.36,1.,t); return (RO*(1-a)+MI*a)*(1-b)+TI*b
+def column(n,wd,ncl,Lm,br,edge=.80,solid=True,spread=1.,wild=.10,wav=.012,base=None,rag=.0,even=None,grey=.022,bend=0.):
+    rgb=np.repeat((tone(v if even is None else 0*v+even)*br*(.80 if base is None else base))[:,None],w_,1).copy(); al=np.zeros((h_,w_),'f4'); xt=(np.arange(ncl)+.5+rng.uniform(-.25,.25,ncl))/ncl; order=rng.permutation(n)
+    for i in order:
+        x0=(i+rng.uniform(.1,.9))/n*.94+.03; c=np.argmin(np.abs(xt-x0+rng.normal(0,.06))); x1=.5+(xt[c]-.5)*spread+rng.normal(0,.022)+(rng.normal(0,.09) if rng.random()<wild else 0); e=1-abs(2*x0-1); L=rng.uniform(*Lm)*(.80+.20*min(1,e*3)); st=rng.uniform(0,rag)*(.35+.65*rng.random()) if solid else rng.uniform(0,.12); g=ss(.12,1.,v/L); ph=rng.uniform(0,6.28); x=(x0*(1-g)+np.clip(x1,.04,.96)*g+bend*(v/L)**2+wav*np.sin(v*9+ph)*ss(0,.4,v))*w_; r=wd*Q/2*rng.uniform(.75,1.3)*(1-.70*ss(.45,1.,v/L)); b=br*rng.uniform(.80,1.22)*(edge+(1-edge)*ss(0,.34,e)); ok=(v<L)&(v>=st); y=np.flatnonzero(ok); hw=int(np.ceil(wd*Q*1.4/2))+1; off=np.arange(-hw,hw+1); px=np.round(x[y]).astype(int)[:,None]+off[None]; d=np.abs(px-x[y][:,None])/np.maximum(r[y],.6)[:,None]; m=(d<1)&(px>=0)&(px<w_); sh=1.08-.42*d**2; yy=np.repeat(y[:,None],len(off),1); col=tone(v[y]/L*.97 if even is None else 0*y+even)*b
+        if rng.random()<grey: col=col*.45+GR*.55*b
+        rgb[yy[m],px[m]]=(col[:,None]*sh[...,None])[m]; al[yy[m],px[m]]=1
+    return rgb,al
+cols=[column(66,3.3,4,(.80,1.0),1.16,rag=.13),column(66,3.3,3,(.78,1.0),1.0,rag=.13),column(66,3.3,4,(.80,1.0),.82,rag=.13),column(42,3.0,3,(.60,1.0),1.14,spread=1.1,wild=.28,rag=.15,wav=.018),column(42,3.0,4,(.58,1.0),.98,spread=1.1,wild=.28,rag=.15,wav=.018),column(13,2.7,2,(.55,1.0),1.10,solid=False,wild=.4,wav=.03),column(60,3.2,1,(.90,1.0),1.10,spread=.5,wild=.02,wav=.004,rag=.22,grey=.06),column(84,3.2,6,(1.3,1.6),.80,base=.84,even=.45,grey=.0),column(6,6.6,6,(.72,1.0),.94,solid=False,wild=.0,wav=.012,grey=.02,bend=.10),column(15,3.7,15,(.58,1.0),.80,solid=False,wild=.25,wav=.0,grey=0)]
+rng=np.random.default_rng(8); cols[8]=column(5,6.0,5,(.72,1.0),1.55,solid=False,wild=.0,wav=.012,grey=.04,bend=.10)                                       # brows: lighter than the hair, a few separate hairs, else they turn into a black bar in the sun
+im=np.concatenate([np.dstack([c,a]) for c,a in cols],1); im=np.concatenate([im,im[:,-Q*(1024-10*W):]],1); a=im[...,3:]; dn=lambda q:q.reshape(H,Q,1024,Q,-1).mean((1,3)); A_=dn(a); C=dn(im[...,:3]*a)/np.maximum(A_,1e-3); base=dn(im[...,:3]); C=np.where(A_>.04,C,base); A_=A_[...,0]
+A_[:,7*W:8*W]=1; out=np.dstack([np.clip(C,0,255)[...,::-1],np.maximum(A_*255,17)]); cv2.imwrite(A+'/tex/hair.png',out.round().astype('u1')); print('hair picture, covered',[round(float(A_[:,k*W:(k+1)*W].mean()),2) for k in range(10)])

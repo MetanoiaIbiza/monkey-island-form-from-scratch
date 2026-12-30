@@ -11,7 +11,7 @@ Pictures of the game that are calculated by scripts, and the lighter files for p
 | `gx_sky_*.webp` of old | `sky/` | The painted clouds. The game does not use them any more | 1.5 minutes |
 | `gx_cave_*.webp` | `cave/` | Rock, net of light on the water, stone door and paving of the cave, and its light | 1.5 minutes |
 | `gx_flora_leaves.webp` | `flora/` | The calculated leaves. The game does not use them any more | 15 seconds |
-| `tomeu_m`, `pepa_m`, `bruno_m`, `tower_m`, `vedra_m` (`.gltf.json`), `hero_A_24_m`, `hero_A_35_m`, `dog_2_m`, `tomeu_8_m`, `bruno_0_m`, `pepa_4_m` (`.webp`) | `phone/` | Smaller models and textures. `main.js` and `duo.js` load them on phones, except `tower_m` and `vedra_m`, see below | 5 seconds |
+| `tower_m`, `vedra_m` (`.gltf.json`), `hero_A_24_m`, `hero_A_35_m`, `dog_2_m` (`.webp`) | `phone/` | Smaller models and textures. `main.js` and `duo.js` load them on phones, except `tower_m` and `vedra_m`, see below | 5 seconds |
 | `icon_ball.webp` | `ball/` | The leather ball in the bag | 10 seconds |
 | (colours in `game/gfx/looks.js`) | `colours/` | Helper: which colour has to be written there to get a wanted one on the screen | – |
 

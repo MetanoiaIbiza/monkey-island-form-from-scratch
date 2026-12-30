@@ -6,7 +6,7 @@ import * as THREE from '../lib/three.js';
 import { H, SPOTS, HUTS, JETTY, noise2, lerp, sstep } from './terrain.js';
 import { solid, deck } from './solid.js';
 import { chimney } from './fire.js';
-import { Batch, shade, piece, glows, tone, pick, jit, crook, trunk, rope, lashing, coil, basket, fish, crate, barrel, lampion, bush, plantPot, table, chair, stool, masonry, reseed, chance, CORE, FINE, SHADE,
+import { Batch, shade, piece, glows, tone, pick, jit, crook, trunk, rope, lashing, coil, basket, fish, crate, barrel, lampion, bunch, plantPot, footed, footing, table, chair, stool, masonry, reseed, chance, CORE, FINE, SHADE,
   WOOD, GREY, DARK, REED, STRAW, ROPE, CLAY, GLAZE, IRON, RUST, CLOTH, LIME, CUT, DRY } from './props.js';
 
 const { PI, sin, cos, abs, min, max, sqrt, hypot, ceil, atan2, round } = Math, TAU = PI * 2;
@@ -30,6 +30,7 @@ function finish(P, mats, b, t, o = {}) {
   shade(t ? [b, t] : [b], { cell: o.cell || .2, ground: P.land, lamps: P.lamps, low: .2, soft: t ? [t] : [], lift: .3 });
   const m = piece(b, mats.solid, P.root, { near: o.near || 30, far: o.far || 48 }), far = [];
   if (t && t.n) { const l = piece(t, mats.thin, P.root, { shadow: false }); l.userData.till = o.till || 52; far.push(l); }
+  const feet = footing(b, P.root); if (feet) { feet.userData.till = 32; far.push(feet); }
   for (const [x, y, z, s] of P.halos) { glows(P.root, x, y - .1, z, s, '#ff9a3c'); far.push(P.root.children[P.root.children.length - 1]); }
   return { root: P.root, mesh: m, far };
 }
@@ -155,7 +156,7 @@ function lowWall(b, P, a, c, h = .62, t = .42) {
   const X = far ? A.all : lines(A.arcs(2), 1.1); if (far) loft(b, put, X, [[-.6, 0], [h, 0], [h, -t / 2]]); else loft(b, put, X, [[-.6, 0], [.0, 0], [.25, 0], [h - .12, 0], [h - .04, -.03], [h, -.1], [h + .012, -t / 2]]); if (!far) P.fence(a, c, t, h);
 }
 // clay jar with a neck and two handles
-function jar(b, x, y, z, h, o = {}) { const r = h * .3; b.at(x, y, z, chance() * 6, o.rx || 0, o.rz || 0).use(CLAY, { tint: o.tint || pick(['#b9713f', '#c4834f', '#a8623a']) }).lathe([[r * .5, 0], [r * .82, h * .25], [r, h * .5], [r * .8, h * .74], [r * .42, h * .86], [r * .4, h * .94], [r * .52, h]], 10, { round: true, wob: .01 }); b.lathe([[r * .44, h], [r * .34, h * .9], [0, h * .86, .3]], 10, { l: .5 });
+function jar(b, x, y, z, h, o = {}) { const r = h * .3; if (!o.rx && !o.rz) footed(b, x, y, z, r * .6); b.at(x, y, z, chance() * 6, o.rx || 0, o.rz || 0).use(CLAY, { tint: o.tint || pick(['#b9713f', '#c4834f', '#a8623a']) }).lathe([[r * .5, 0], [r * .82, h * .25], [r, h * .5], [r * .8, h * .74], [r * .42, h * .86], [r * .4, h * .94], [r * .52, h]], 10, { round: true, wob: .01 }); b.lathe([[r * .44, h], [r * .34, h * .9], [0, h * .86, .3]], 10, { l: .5 });
   for (const s of [-1, 1]) b.tube([[s * r * .4, h * .93, 0], [s * r * .95, h * .9, 0], [s * r * .88, h * .66, 0]], h * .028, { k: 5 }); b.back(); }
 function oven(b, P, x, z, r, ry) { b.at(x, P.land(x, z), z, ry); const far = b.part === SHADE; b.use(CHALK, { wear: .3 }).lathe(far ? [[r, -.3], [r * .98, r * .55], [r * .6, r * 1.15], [0, r * 1.36]] : [[r, -.4, .9], [r, .1, .86], [r * 1.0, r * .5], [r * .92, r * .8], [r * .72, r * 1.08], [r * .4, r * 1.28], [0, r * 1.36]], far ? 7 : 16, { round: true, wob: far ? 0 : .012 });
   if (!far) { const q = [{ x: 0, y: .5, w: .52, h: .5, arch: .24, deep: .5 }], put = (u, y, o) => [u, y, r * .98 + .14 + o]; b.use(CHALK); wall(b, put, [-.5, .5], [-.3, 0, 1.22], { holes: q, step: .5 }); b.sheet(4, 1, (u, v) => { const s = u * 2 - 1; return [s * .5, 1.22 + .0 * s, r * .98 + .14 - v * .6]; }); for (const s of [-1, 1]) b.sheet(1, 2, (u, v) => [s * .5, -.3 + v * 1.52, r * .98 + .14 - (s > 0 ? u : 1 - u) * .6]);
@@ -220,7 +221,7 @@ export function church(world, mats) {
   b.use(CUT, { tint: '#d2bf9b' }).box(0, -.2, .55, 2.6, .3, .95, { e: .03 }).box(0, -.25, 1.0, 3.3, .2, 1.0, { e: .03 }); flags(b, -4.2, 4.2, 1.35, 6.3, 1.32, P.land); P.floor(0, .7, 1.4, .6, .1); flags(b, -6.05, -3.65, -6.9, -.3, 1.15, P.land);
   b.use(CHALK).box(-3.86, 0, -3.6, .5, .44, 5.2, { e: .06, n: 5 }); P.wall(-3.86, -3.6, .25, 2.6, .44); const walls = [[[-6.8, 6.4], [-1.6, 7.1]], [[1.6, 7.1], [6.8, 6.4]], [[6.8, 6.4], [7.4, .4]], [[-6.8, 6.4], [-7.4, .4]]]; for (const [a, c] of walls) lowWall(b, P, a, c); b.part = SHADE; for (const [a, c] of walls) lowWall(b, P, a, c); b.part = CORE;
   for (const p of [CORE, SHADE]) { b.part = p; b.use(CUT, { tint: '#cbb894' }).box(4.6, -.2, 4.2, 1.3, .42, 1.3, { e: .04 }).box(4.6, .2, 4.2, .85, .3, .85, { e: .04 }).board([4.6, .48, 4.2], [4.6, 2.9, 4.2], .22, .2, { up: [0, 0, 1], e: .04, n: 3 }).board([4.05, 2.35, 4.2], [5.15, 2.35, 4.2], .2, .19, { up: [0, 1, 0], e: .04, n: 2 }); } b.part = CORE; P.wall(4.6, 4.2, .62, .62, 2.6);
-  for (const s of [-1, 1]) { plantPot(b, t, s * 1.72, .1, .95, .26, { leaf: ['#5f7a45', '#6e8a50', '#4f6a3c'], n: 20, big: 1.9, bloom: ['#d8553f', '#e4705a', '#c9402f'], blooms: 10 }); P.post(s * 1.72, .95, .3, .8); } plantPot(b, t, -3, 0, 5.9, .32, { leaf: ['#7d8f78', '#8fa088', '#6d8169'], n: 15, big: 1.8, skin: 'sprig', long: 1.9, size: .5, flat: .9, sway: .03 }); P.post(-3, 5.9, .34, .8);
+  for (const s of [-1, 1]) { plantPot(b, t, s * 1.72, .1, .95, .26, { leaf: ['#5f7a45', '#6e8a50', '#4f6a3c'], n: 20, big: 1.9, bloom: ['#d8553f', '#e4705a', '#c9402f'], blooms: 10 }); P.post(s * 1.72, .95, .3, .8); } plantPot(b, t, -3, 0, 5.9, .32, { leaf: ['#a3ad8c', '#8f9b78'], spikes: ['#9a7fc9', '#8468b8', '#b39ada'], big: 2.0 }); P.post(-3, 5.9, .34, .8);
   lamp(b, P, -4.95, 2.25, -2.4, 1.05, 1.1); b.use(IRON).stick([-4.95, 2.7, -2.4], [-4.95, 3, -2.4], .008, 4); lamp(b, P, 1.35, 2.42, .34, .9, .9); b.use(IRON).tube([[1.35, 3.0, .06], [1.35, 3.08, .24], [1.35, 2.9, .34]], .013, { k: 4 });
   for (const [x, z, k] of [[-9.4, -2, 8.5], [-9.7, -5.4, 7.2], [-9.2, -8.8, 9], [8.6, 4.2, 7.6]]) cypress(b, t, P, x, z, k);
   // walls of the game
@@ -230,12 +231,18 @@ export function church(world, mats) {
 
 /* ================= the farm houses ================= */
 const smokes = (r, o) => { o.userData.till = 130; r.far.push(o); return r; };
-const LEAF = ['#7d9a4e', '#6b8843', '#8fab5a', '#5f7a3c'], MAGENTA = ['#c93a78', '#d6528c', '#b52c68', '#e06a9c'];
-// Climbing plants: a stem and n small leaves around it, those in the middle darker. r: how far they reach, as a function of the way 0..1
+const LEAF = ['#7d9a4e', '#6b8843', '#8fab5a', '#5f7a3c'], MAGENTA = ['#e0368f', '#c92a84', '#ee5aa8', '#b52478', '#f27fbd'];
+// Climbing plants: a stem and n bunches of leaves around it, those in the middle darker. r: how far they reach, as a function of the way 0..1
 function creeper(b, t, pts, r, n, tints, o = {}) {
-  const C = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), rad = typeof r === 'function' ? r : () => r, from = o.from ?? .15, size = o.size || .13; b.use(DARK, { skin: 'bark', tint: '#83694c' }).tube(C.getPoints(12), q => .034 * (1.35 - q), { k: 5 });
-  for (let i = 0; i < n; i++) { const k = from + (1 - from) * (i + chance()) / n, q = C.getPoint(k), a = chance() * TAU, y = chance() * 2 - 1, h = sqrt(1 - y * y), d = chance() ** .6 * rad(k), nx = cos(a) * h, nz = sin(a) * h, s = size * (.7 + .6 * chance()), u = chance() * TAU, ux = cos(u) * s, uz = sin(u) * s, l = 1 / hypot(nx, y + .6, nz);
-    t.use({ skin: o.skin || 'petal', tint: pick(tints), rough: .8, sway: .07, phase: chance() * .3, vary: .18, su: 1, sv: 1, l: .55 + .5 * d / (rad(k) || 1) }); const x = q.x + nx * d, Y = q.y + y * d * (o.flat ?? .8), z = q.z + nz * d * (o.thin ?? 1); t.card([x - ux / 2, Y, z - uz / 2], [ux, jit(.5) * s, uz], [-uz * (.3 + .5 * chance()), -s * (.5 + .5 * chance()), ux * (.3 + .5 * chance())], [nx * l, (y + .6) * l, nz * l + .35], { lo: 1.05, hi: .85 }); } }
+  const C = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), from = o.from ?? .12, size = o.size || .3; for (const s of [0, 3]) b.use(DARK, { skin: 'bark', tint: '#8a7055' }).tube(C.getPoints(14).map((p, i) => [p.x + cos(s + i * .6) * .035, p.y, p.z + sin(s + i * .6) * .035]), q => .03 * (1.3 - q), { k: 5 });
+  for (let i = 0; i < n; i++) { const k = from + (1 - from) * (i + chance()) / n, q = C.getPoint(k), a = chance() * TAU, y = chance() * 2 - 1, h = sqrt(1 - y * y), e = chance() ** .6, d = e * r(k), nx = cos(a) * h, nz = sin(a) * h; bunch(t, 'leaf', [q.x + nx * d, q.y + y * d * (o.flat ?? .8), q.z + nz * d], [nx, y + .7, nz + .3], size * (.75 + .5 * chance()), pick(tints), .5 + .55 * e * (.75 + .25 * y), .07); } }
+// Bougainvillea: woody stems, a cushion of leaves, over it the papery blossoms, and loose shoots that bow down under their weight. It leans on a wall behind it (-z)
+function bougain(b, t, pts, r, n, shoots) {
+  const C = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))); for (const s of [0, 2.1, 4.2]) b.use(DARK, { skin: 'bark', tint: '#94785a' }).tube(C.getPoints(14).map((p, i) => [p.x + cos(s + i * .55) * .055, p.y, p.z + sin(s + i * .55) * .045]), q => .032 * (1.25 - q), { k: 5 });
+  for (let i = 0; i < n; i++) { const k = .13 + .87 * (i + chance()) / n, q = C.getPoint(k), a = chance() * TAU, y = chance() * 2 - 1, h = sqrt(1 - y * y), nx = cos(a) * h, nz = sin(a) * h, z = nz < -.25 ? -nz : nz, leafy = i % 5 < 2, d = r(k) * (leafy ? .42 + .4 * chance() : .74 + .36 * chance());
+    bunch(t, leafy ? 'leaf' : 'bract', [q.x + nx * d, q.y + y * d * .85, q.z + z * d * .62 + .04], [nx * .9, y * .5 + .45, z * .7 + .5], leafy ? .34 : .25 + .1 * chance(), pick(leafy ? LEAF : MAGENTA), leafy ? .5 + .2 * chance() : .8 + .16 * y + .14 * chance(), .06); }
+  for (let j = 0; j < shoots; j++) { const k = .32 + .66 * (j + chance()) / shoots, q = C.getPoint(k), dx = jit(.9), L = .5 + .4 * chance(), R = r(k) * .7, P = u => [q.x + dx * (R + L * u), q.y + .45 * R + L * (.5 * u - .85 * u * u), q.z + .62 * (R + L * u)]; b.use(DARK, { skin: 'bark', tint: '#7f8a55' }).tube([0, .35, .7, 1].map(P), .006, { k: 3 });
+    for (let m = 1; m < 7; m++) bunch(t, m === 1 ? 'leaf' : 'bract', P(m / 6), [dx * .7 + jit(.4), .7, .7], .27 * (1.1 - .08 * m), pick(m === 1 ? LEAF : MAGENTA), .9 + .2 * chance(), .14); } }
 export function finca(world, mats) {
   reseed(223); const P = place(world, ...SPOTS.finca), b = new Batch(20000), t = new Batch(5000), BLUE = '#4b7fa6', BROWN = '#7d5638';
   const shell = () => {
@@ -251,12 +258,13 @@ export function finca(world, mats) {
   // table under the porch, pots and jars, peppers drying at the door, a bench
   table(b, 1.6, 4.1, .6, .74, .02); P.post(1.6, 4.1, .6, .74); chair(b, 2.5, 4.15, -1.7, '#4b7fa6', .02); chair(b, .74, 4.35, 1.3, '#4b7fa6', .02); chair(b, 1.7, 5.0, PI, '#b99a72', .02); for (const [x, z] of [[2.5, 4.15], [.74, 4.35], [1.7, 5]]) P.post(x, z, .24, .9);
   jar(b, 1.5, .76, 4.02, .34); b.use(GLAZE).at(1.8, .76, 4.2).lathe([[.1, 0], [.17, .05], [.2, .09], [.17, .1], [.1, .05], [0, .03]], 9).back(); for (const [x, z, h] of [[-3.15, 2.95, .72], [-2.72, 3.2, .52], [3.05, 3.0, .66]]) { jar(b, x, .02, z, h); P.post(x, z, h * .32, h); }
-  for (const [x, z, r] of [[-1.3, 2.95, .2], [.88, 2.95, .2], [-3.35, 5.75, .27], [3.3, 5.75, .27]]) { plantPot(b, t, x, .01, z, r, { leaf: LEAF, n: 16, big: 1.8, bloom: r > .22 ? ['#e8e0f0', '#f3e8f6'] : ['#d8453a', '#e4604c'], blooms: 9 }); P.post(x, z, r + .05, .6); }
+  for (const [x, z, r] of [[-1.3, 2.95, .2], [.88, 2.95, .2], [-3.35, 5.75, .27], [3.3, 5.75, .27]]) { plantPot(b, t, x, .01, z, r, { leaf: LEAF, n: 16, big: 1.8, bloom: r > .22 ? ['#f2e2ec', '#f4b9cf'] : ['#d8332a', '#e44a3a'], blooms: 9 }); P.post(x, z, r + .05, .6); }
   b.use({ skin: 'plain', tint: '#b22f22', rough: .5, su: 3, sv: 3, vary: .2 }); for (const x of [-1.22, .72, .95]) { for (let i = 0; i < 9; i++) for (const s of [-1, 1]) { const y = 2.02 - i * .085; b.tube([[x + s * .015, y, 2.74], [x + s * .05, y - .03, 2.77], [x + s * .06, y - .1, 2.76]], q => .017 * (1 - q * .7), { k: 4 }); } b.also({}); }
   b.use(CHALK).box(-2.35, 0, 2.86, 1.5, .42, .42, { e: .05, n: 2 }); P.wall(-2.35, 2.9, .75, .22, .42);
-  creeper(b, t, [[-3.5, 0, 5.5], [-3.36, 1.4, 5.38], [-3.1, 2.5, 5.2], [-1.6, 2.86, 5.0], [.6, 2.92, 4.9]], k => .12 + .3 * sstep(.3, .7, k), 150, LEAF, { size: .27, flat: .6 });
-  // bougainvillea in the corner between the two cubes
-  creeper(b, t, [[3.55, 0, 2.2], [3.45, 1.2, 2.08], [3.55, 2.3, 2.0], [3.75, 3.2, 1.85], [4.4, 3.95, 1.72], [5.3, 4.2, 1.66]], k => .16 + .42 * sin(min(1, k * 1.15) * PI) ** .7, 230, [...MAGENTA, ...MAGENTA, '#6b8843'], { size: .3, thin: .6 }); creeper(b, t, [[3.6, 1.0, 2.1], [2.9, 2.2, 2.75], [2.0, 2.75, 3.0]], k => .28 * (1 - .5 * k), 60, [...MAGENTA, '#6b8843'], { size: .26 }); bush(t, 3.6, .02, 2.25, .3, .4, 12, { tints: LEAF });
+  creeper(b, t, [[-3.5, 0, 5.5], [-3.36, 1.4, 5.38], [-3.1, 2.5, 5.2], [-1.6, 2.86, 5.0], [.6, 2.92, 4.9]], k => .12 + .3 * sstep(.3, .7, k), 200, LEAF, { flat: .6 });
+  // bougainvillea in the corner between the two cubes. Its stems stand outside of the wall (it ends at x 3.7, z 2.6)
+  bougain(b, t, [[4.02, 0, 2.3], [3.9, 1.1, 2.2], [3.88, 2.3, 2.05], [3.95, 3.2, 1.88], [4.4, 3.95, 1.72], [5.2, 4.25, 1.66]], k => .14 + .46 * sin(min(1, k * 1.12) * PI) ** .7, 250, 9); bougain(b, t, [[3.98, .1, 2.42], [3.84, 1.3, 2.74], [3.0, 2.1, 2.84], [2.0, 2.5, 3.0]], k => .32 * (1.05 - .5 * k), 70, 3);
+  for (let i = 0; i < 9; i++) bunch(t, 'bract', [2.5 + chance() * 1.5, .045, 2.8 + chance() * 1.1], [jit(.1), 1, jit(.1)], .16 + .12 * chance(), pick(MAGENTA), .85, 0);      // fallen blossoms
   // the well: a white ring, a frame with a wheel, rope and bucket
   const gy = P.land(6.4, 5.4); b.at(6.4, gy, 5.4).use(CHALK, { wear: .3 }).lathe([[.86, -.3, .8], [.84, .3], [.82, .78], [.76, .84], [.62, .84], [.56, .78], [.54, .2, .4]], 16, { wob: .012 }); b.use(HOLLOW).lathe([[.56, .22], [0, .22]], 10); for (const s of [-1, 1]) trunk(b, s * .74, .4, 0, 2.05, .06, { stumps: 1 }); b.use(DARK).tube(crook([-1, 2.02, 0], [1, 2.05, 0], 3, .01), .06, { k: 7, cap: 1.3 });
   b.use(WOOD).at(0, 1.72, 0, 0, 0, PI / 2).lathe([[.05, -.05], [.16, -.05], [.12, 0], [.16, .05], [.05, .05]], 12).back(); rope(b, [[.0, 1.9, .0], [0, 1.72, .16], [.02, 1.02, .16]], .013); rope(b, [[0, 1.72, -.16], [0, .5, -.16]], .013); b.use(WOOD, { tint: '#a27c54' }).at(.02, .78, .16).lathe([[.1, 0], [.13, .24], [.115, .24], [.09, .03]], 9, { wrap: 3 }).back(); b.back(); b.part = SHADE; b.use(CHALK).at(6.4, gy, 5.4).lathe([[.84, -.3], [.8, .84], [0, .84, .5]], 7).back(); b.part = CORE; P.post(6.4, 5.4, .9, 2); 
@@ -274,7 +282,7 @@ export function small(world, mats) {
     cube(b, 2.4, -1.2, .72, .62, 4.2, { foot: 2.9, r: .06, rim: .02, lean: 0 }); b.use(CLAY, { tint: '#bd7a4f' }).box(2.4, 4.2, -1.2, .9, .1, .8, { e: .03 }); porch(b, P, -2.7, 2.7, 2.55, 4.75, 2.44, [-2.5, .05, 2.5]); oven(b, P, 5, .6, 1, 0); };
   shell(); b.part = SHADE; shell(); b.part = CORE; flags(b, -2.7, 2.7, 2.6, 4.8, 1.1, P.land); for (const [x, z, r] of [[1.0, 2.95, .22], [-3.2, 3, .26]]) { plantPot(b, t, x, .01, z, r, { leaf: LEAF, n: 16, big: 1.8, bloom: ['#e4604c', '#d8453a'], blooms: 9 }); P.post(x, z, r + .05, .6); } jar(b, -1.6, .02, 3.05, .66); P.post(-1.6, 3.05, .24, .66); chair(b, 1.9, 3.8, 2.6, GREEN, .02); P.post(1.9, 3.8, .24, .9); stool(b, 2.2, 3.0, .45, .02);
   const stones = [[[-6.5, 5.8], [-.4, 5.95]], [[1.3, 5.95], [6.5, 6]]]; for (const [a, c] of stones) dryWall(b, P, [a, c], .7); b.part = SHADE; for (const [a, c] of stones) dryWall(b, P, [a, c], .7); b.part = CORE;
-  creeper(b, t, [[2.6, 0, 4.9], [2.5, 1.4, 4.8], [2.2, 2.5, 4.6], [.6, 2.82, 4.4]], k => .12 + .3 * sstep(.3, .7, k), 120, LEAF, { size: .27, flat: .6 }); lamp(b, P, -1.1, 1.75, 2.86, .95, 1); b.use(IRON).tube([[-1.1, 2.3, 2.6], [-1.1, 2.36, 2.76], [-1.1, 2.16, 2.86]], .012, { k: 4 }); P.wall(0, 0, 3.7, 2.6, 3.3);
+  creeper(b, t, [[2.6, 0, 4.9], [2.5, 1.4, 4.8], [2.2, 2.5, 4.6], [.6, 2.82, 4.4]], k => .12 + .3 * sstep(.3, .7, k), 160, LEAF, { flat: .6 }); lamp(b, P, -1.1, 1.75, 2.86, .95, 1); b.use(IRON).tube([[-1.1, 2.3, 2.6], [-1.1, 2.36, 2.76], [-1.1, 2.16, 2.86]], .012, { k: 4 }); P.wall(0, 0, 3.7, 2.6, 3.3);
   return smokes(finish(P, mats, b, t, { cell: .22, far: 46 }), chimney(P.root, 2.4, 4.3, -1.2, .38, 7));
 }
 

@@ -125,7 +125,9 @@ bool hides( float low ) {
   float far_ = 1. / gl_FragCoord.w; if ( far_ > E_SEE.w * .95 ) return false;
   float r_ = length( ( gl_FragCoord.xy - E_SEE.xy ) * vec2( E_SEEWIDE, 1. ) ) * E_SEE.z * min( 1., far_ * .45 + .1 ), k_ = ( 1. - smoothstep( .6, 1., r_ ) ) * ( 1. - smoothstep( .85, .95, far_ / E_SEE.w ) ) * low;
   return k_ * 1.02 > fract( 52.9829189 * fract( dot( floor( gl_FragCoord.xy ), vec2( .06711056, .00583715 ) ) ) );
-}`;
+}
+// a twig right in front of the camera is only a blot: it is gone before one gets there
+bool tooNear() { float n_ = 1. / gl_FragCoord.w; return n_ < 1.5 && smoothstep( .55, 1.5, n_ ) < fract( 52.9829189 * fract( dot( floor( gl_FragCoord.xy ), vec2( .06711056, .00583715 ) ) ) ); }`;
 export const SEE = { eye: new THREE.Vector3(), at: new THREE.Vector3() };      // both ends of the line of sight, valid while ENV.see[3] > 0
 const eyeAt = new THREE.Vector3(), inPicture = new THREE.Vector2();
 // at: middle of what must be seen (null: nothing), wide and high: half its size in metres, low: height in the world below which floors and steps stay. Once per frame, when the camera stands

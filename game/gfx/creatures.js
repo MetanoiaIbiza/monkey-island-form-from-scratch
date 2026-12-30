@@ -318,7 +318,8 @@ export function makeKeeper({ GLB, std, mesh }) {
   const home = {}; for (const n of ['throat', 'tongue1', 'ribL', 'ribR']) home[n] = B[n].position.clone();
 
   let yaw = 0, pitch = 0, eyeX = 0, eyeY = 0, near1 = 0, last = 0, jaw = 0;
-  function update(_, tt, { look, talk = false, mouth = null }) {
+  // wake: 0..1 while it comes out of the golden light: first there are only two eyes
+  function update(_, tt, { look, talk = false, mouth = null, wake = 1 }) {
     if (++rig.seen > 40) return; const dt = clamp(tt - last, .001, .1); last = tt;        // own step: the caller always says .016
     const t = CALM ? tt * .6 : tt, breath = sin(t * .95), k = 1.15;
     // the eyes find the visitor first, the heavy head follows
@@ -336,7 +337,7 @@ export function makeKeeper({ GLB, std, mesh }) {
     const drum = pulse(t, 16.1, 2.0, 61); B.handR.rotation.x = -abs(sin(t * 5.2)) * .10 * drum; B.handL.rotation.x = 0;
     for (let i = 0; i < tail.length; i++) { const w = i / (tail.length - 1); tail[i].rotation.y = (sin(t * .62 - i * .42) * .030 + sin(t * .27 - i * .2) * .022) * (.15 + w * 1.5) + (i > 8 ? pulse(t, 7.9, 1.4, 71) * sin(t * 7 - i) * .22 : 0); }
     // slow blink
-    const shut = max(sst(0, .75, pulse(t, 6.7, 1.05, 81)), sst(0, .8, pulse(t, 13.9, .5, 82))), lazy = .27 + .12 * ponder; look4.value.set(clamp(eyeX * .28, -.09, .09), clamp(-eyeY * .30, -.06, .06) - .015, max(shut, lazy), max(shut, lazy)); iris.value.set(.150 + .015 * sin(t * .5) - .02 * near1, .50);
+    const shut = max(sst(0, .75, pulse(t, 6.7, 1.05, 81)), sst(0, .8, pulse(t, 13.9, .5, 82))), lazy = 1 - (.73 - .12 * ponder) * sst(.03, .16, wake); look4.value.set(clamp(eyeX * .28, -.09, .09), clamp(-eyeY * .30, -.06, .06) - .015, max(wake < 1 ? 0 : shut, lazy), max(wake < 1 ? 0 : shut, lazy)); iris.value.set(.150 + .015 * sin(t * .5) - .02 * near1, .50 + 2.6 * sst(.75, .3, wake));
   }
   update(.016, 0, { look: new THREE.Vector3(0, 1.9, 5) }); return { root, head: B.head, tail, chart, update };
 }

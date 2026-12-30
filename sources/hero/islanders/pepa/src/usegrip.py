@@ -1,0 +1,3 @@
+# usegrip.py : writes the values that grip2.py found into acts.py (LADG)
+import json,os; A=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); x=json.load(open(A+'/wip/grip2.json'))['x']; r=lambda q,k=1:round(float(q),k); s=open(A+'/src/acts.py').read(); i=s.index('LADG=dict('); j=s.index('\n',i)
+s=s[:i]+f"LADG=dict(c1=({r(x[0])},{r(x[1])}),c2=({r(x[2])},{r(x[3])}),c3=({r(x[4])},{r(x[5])}),sp={r(x[6])},fan={r(x[7],2)},th=({r(x[8])},{r(x[9])},{r(x[10])},{r(x[11])}),out={r(x[12],4)},fwd={r(x[13],4)},tilt={r(x[14],3)},lean={r(x[15],3)})          # found by grip2.py: fingers and palm close round the handle, the thumb goes across it and lies on the fingers (wear.py puts the ladle there)"+s[j:]; open(A+'/src/acts.py','w').write(s); print(s[i:i+260])

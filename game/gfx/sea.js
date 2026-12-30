@@ -135,8 +135,8 @@ void main() {
   // where a wave has just left the sand the surface stays on the ground as a thin film
   float beach = ( 1. - g.y ) * smoothstep( .4, .1, w.x - g.x ), y = mix( w.x, max( w.x, min( g.x, reachTop() ) + .012 ), step( .01, beach ) );
   vec4 mvPosition = viewMatrix * vec4( p.x, y, p.y, 1. ); gl_Position = projectionMatrix * mvPosition;
-  if ( beach > 0. && mvPosition.z < -.5 ) {     // the ground is drawn with coarse triangles: water less than a few centimetres below it still counts as above
-    vec3 to = mvPosition.xyz; float l = length( to ); vec4 q = projectionMatrix * vec4( to * ( 1. - beach * min( .05 / max( cameraPosition.y - y, .05 * l ), .5 ) ), 1. ); gl_Position.z = q.z / q.w * gl_Position.w;
+  if ( beach > 0. && mvPosition.z < -.5 ) {     // the ground is drawn with coarse triangles: water less than a hand below it still counts as above, so the edge of the water is where the shader wants it and not where two triangles meet
+    vec3 to = mvPosition.xyz; float l = length( to ); vec4 q = projectionMatrix * vec4( to * ( 1. - beach * min( .12 / max( cameraPosition.y - y, .05 * l ), .5 ) ), 1. ); gl_Position.z = q.z / q.w * gl_Position.w;
   }
   #include <fog_vertex>
 }`;
@@ -150,6 +150,11 @@ varying vec4 vA, vB, vC; varying float vLobe;
 ${GLSL_TOP}
 // way along the beach in metres for a height above the sea: steep below the lip, nearly flat above it
 float run( float h ) { return min( h + .4, 0. ) * 4. + clamp( h, -.4, .25 ) * 2.6 + max( h - .25, 0. ) * 15.; }
+// height of the ground once more, but rounded: four readings make a curved surface out of the straight triangles of the land, so the edge of the water has no corners
+float softLand( vec2 p ) {
+  vec2 n = vec2( textureSize( uLand, 0 ) ), q = ( p - vec2( ${AREA.x0}., ${AREA.z0}. ) ) / vec2( ${AREA.x1 - AREA.x0}., ${AREA.z1 - AREA.z0}. ) * n - .5, f = fract( q ), u = 1. - f, i = q - f + .5, w0 = u * u * u / 6., w1 = ( 4. - 3. * f * f * ( 2. - f ) ) / 6., w3 = f * f * f / 6., g = w0 + w1;
+  vec4 a = vec4( i - 1. + w1 / g, i + 1. + w3 / ( 1. - g ) ) / n.xyxy; return mix( mix( texture2D( uLand, a.zw ).x, texture2D( uLand, a.xw ).x, g.x ), mix( texture2D( uLand, a.zy ).x, texture2D( uLand, a.xy ).x, g.x ), g.y );
+}
 const mat2 M1 = ${layerM(LAYERS[0])}, M2 = ${layerM(LAYERS[1])}, M3 = ${layerM(LAYERS[2])};
 
 vec3 hash3( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * vec3( .1031, .1030, .0973 ) ); q += dot( q, q.yxz + 33.33 ); return fract( ( q.xxy + q.yzz ) * q.zyx ); }
@@ -173,7 +178,9 @@ float figure( vec3 c, float wide, float tall, vec2 p, vec3 r ) {
 
 void main() {
   vec2 p = vWpos.xz; vec3 eye = cameraPosition - vWpos; float dist = length( eye ); vec3 v = eye / dist;
-  float s = vB.x, cliff = vC.y, ruf = vC.x, ground = s < 45. ? landAt( p ).x : vC.z, level = vA.z, dep = level - ground, px = dist * .0016 / max( v.y, .06 );     // px: how many metres of water one dot of the screen covers
+  float s = vB.x, cliff = vC.y, ruf = vC.x, level = vA.z, tongue = 0., ground = vC.z;
+  if ( s < 16. && cliff < .5 && dist < 90. ) { ground = softLand( p ); tongue = ( texture2D( uNoise, p * .19 + vLobe * .06 ).r - .5 ) * ( 1.3 + 3.2 * E_WAVES * E_WAVES ); } else if ( s < 45. ) ground = landAt( p ).x;      // tongue: the edge of the water runs out in small tongues, some a hand, some a step further than the rest
+  float dep = level - ground, px = dist * .0016 / max( v.y, .06 );     // px: how many metres of water one dot of the screen covers
   // the boat in its own frame (x across, y along). off: metres to its hull, which is pointed at both ends
   vec2 hull = p - uBoat.xy; hull = vec2( hull.x * uBoat.z - hull.y * uBoat.w, hull.x * uBoat.w + hull.y * uBoat.z ); float off = 9.;
   if ( dot( hull, hull ) < 49. ) { vec2 q = abs( hull ); float e = min( q.y / 3.02, 1. ), w = pow( max( 1. - pow( e + 1e-4, 2.6 ), 0. ), .77 ); off = q.y > 3.02 ? length( vec2( q.x, q.y - 3.02 ) ) : ( q.x - w ) * mix( 1., .72, e * e ); }
@@ -199,17 +206,22 @@ void main() {
   r.y = max( r.y, mix( .07, .01, smoothstep( 10., 60., dist ) ) ) + rough * 1.7;       // of a rough sea the eye sees the sides that are turned towards it: they mirror higher parts of the sky
   #if SEA_Q > 0
     vec4 mq = uMirrorM * vec4( vec3( p.x, 0., p.y ) + r * ( 5. + dist * 1.1 ), 1. ); vec2 mu = clamp( mq.xy / max( mq.w, .01 ), .004, .996 );
-    vec3 sky = textureLod( uMirror, mu, min( rough * 26., 3.5 ) ).rgb;
+    vec3 sky = textureLod( uMirror, mu, min( rough * 26. + 1.4 * smoothstep( 2., 24., dist ), 3.5 ) ).rgb;
+    // the many small ripples mix cloud and blue sky: a white cloud never lies in the water as a hard white patch. Only while the sun is low the bright sky keeps its glow
+    float lum = dot( sky, vec3( .3, .5, .2 ) ), most = dot( E_HOR, vec3( .3, .5, .2 ) ) * mix( .6, 1., E_GILD ); sky *= ( min( lum, most ) + .3 * max( lum - most, 0. ) ) / max( lum, .01 );
   #else
     r = normalize( r ); vec3 sky = envSky( r );
-    { float t = ( -485. - p.y ) / min( r.z, -.02 ); vec2 q = vec2( p.x + r.x * t, max( r.y, .8 * v.y ) * t ); float top = texture2D( uCoast, vec2( ( q.x - ( ${X0}. ) ) / ${X1 - X0}., .5 ) ).a; sky = mix( sky, envAir( uRock, vec3( q.x, q.y, -485. ) ), .85 * ( 1. - smoothstep( top * .6, top * 1.1 + 6., q.y ) ) * step( .5, top ) * step( r.z, -.02 ) * smoothstep( -484., -420., p.y ) ); }      // not for the sea behind the rock
+    { float t = ( -485. - p.y ) / min( r.z, -.02 ); vec2 q = vec2( p.x + r.x * t, max( r.y, .8 * v.y ) * t ); float top = texture2D( uCoast, vec2( ( q.x - ( ${X0}. ) ) / ${X1 - X0}., .5 ) ).a; sky = mix( sky, envAir( uRock, vec3( q.x, q.y, -485. ) ), .85 * ( 1. - smoothstep( top * .6, top * 1.1 + 6., q.y ) ) * smoothstep( .5, 16., top ) * step( r.z, -.02 ) * smoothstep( -484., -420., p.y ) ); }      // not for the sea behind the rock
   #endif
   if ( dist < 30. && min( E_YOU.y, E_DOG.y ) < 1. ) { float f = figure( E_YOU, .26, 1.8, p, r ) * step( E_YOU.y, 1. ), g = figure( E_DOG, .24, .68, p, r ) * step( E_DOG.y, 1. ); sky *= 1. - .75 * max( f, g ); }
 
   /* ---- inside the water: red goes first, the ground shows through at the edge ---- */
-  float way = max( dep, 0. ) * ( 1. + .45 / max( v.y, .3 ) ) * ( 1. + 1.2 * E_STORM ); vec3 through = exp( -vec3( .46, .125, .12 ) * way );
+  // behind the lip of the beach a flat look goes past the sand and never meets the sea floor that is drawn: the bright sky behind it must not shine through the water. k: metres below the surface along the look
+  float past = 0.; if ( s < 16. && cliff < .5 && dep > -.15 && dep < 1.2 && v.y < .4 ) {
+    vec2 w = v.xz / max( v.y, .04 ); float k = max( dep, 0. ) + .1; past = smoothstep( 0., .03, vWpos.y - k - landAt( p - w * k ).x ) * smoothstep( 0., .25, vWpos.y - max( landAt( p - w ).x + 1., landAt( p - w * 2.4 ).x + 2.4 ) ); }
+  float way = max( dep, .5 * past ) * ( 1. + .45 / max( v.y, .3 ) ) * ( 1. + 1.2 * E_STORM ); vec3 through = exp( -vec3( .46, .125, .12 ) * way );
   float weed = smoothstep( .5, .62, vC.w + .1 * ( w2.b - .5 ) ) * smoothstep( 1.5, 3., dep ); vec3 bed = mix( uBed, uWeed, weed );
-  float keep = through.r * ( 1. - smoothstep( .75, 1.2, dep ) );
+  float keep = through.r * ( 1. - smoothstep( .75, 1.2, dep ) ) * ( 1. - past );
   vec3 body = uDeep * ( .82 + .36 * vC.w ) * ( 1. - through ) + bed * ( through - keep );
   body *= 1. + clamp( ( w2.b - .5 ) * 2. + ( w3.b - .5 ) * 2.5, -.7, .9 ) * ( .12 + .6 * E_WAVES ) * smoothstep( .2, 1.5, dep );      // the small waves: light tops, dark valleys
   if ( dep < 7. && dist < 70. && uNet > .01 ) {     // net of light on the sea floor: where the eye really looks at the floor
@@ -225,14 +237,14 @@ void main() {
   float far = smoothstep( 17., 25., dist ), blur = smoothstep( .015, .16, px ), wide_ = texture2D( uFoam, p3 * vec2( .13, .10 ) + uFlow[ 2 ].zw ).r, lace = wide_;      // two sizes of lace: the large one tears holes into the small one
   if ( dist > 25. ) lace = wide_ = mix( wide_, texture2D( uFoam, p3 * vec2( .052, .043 ) ).r, smoothstep( 25., 60., dist ) );      // far away the cells are larger
   if ( far < 1. ) lace = mix( texture2D( uFoam, p * .4 + uFlow[ 2 ].zw ).r * ( .52 + .8 * wide_ ), wide_, far );
-  float cut = ( .018 + .055 * E_WAVES ) * smoothstep( .32, .7, vLobe ), edge = dep - cut, out_ = mix( run( level - cut ) - run( ground ), edge * 1.4, cliff );      // out_: metres to the edge of the water, which has tongues
+  float cut = ( .018 + .055 * E_WAVES ) * smoothstep( .32, .7, vLobe ), edge = dep - cut, out_ = mix( run( level - cut ) - run( ground ) + tongue, edge * 1.4, cliff );      // out_: metres to the edge of the water, which has tongues
   // sand that a wave has just left. since: time after the water ran back, from the same curve as shoreReach
   float film = 0.; if ( out_ < .3 && s < 14. && cliff < .5 ) {
-    float q = ( ground + cut ) / reachTop(), k = clamp( q, 0., 1. ); k = sqrt( k ) * ( .79 + .21 * pow( k + 1e-4, .78 ) ); float since = mod( vB.w - 3.1415927 + asin( clamp( 2. * k - 1., -1., 1. ) ), 6.2831853 );
+    float q = ( ground + cut - tongue * .06 ) / reachTop(), k = clamp( q, 0., 1. ); k = sqrt( k ) * ( .79 + .21 * pow( k + 1e-4, .78 ) ); float since = mod( vB.w - 3.1415927 + asin( clamp( 2. * k - 1., -1., 1. ) ), 6.2831853 );
     film = exp( -since * 1.1 ) * smoothstep( 1.02, .94, q ) * ( 1. - 2. * cliff );
   }
   float rise = smoothstep( -.5, .7, cos( vB.w ) ), line = max( .06 + .16 * E_WAVES + .05 * rise, px * 2.2 );      // rise: 1 while the water runs up
-  float cov = max( ( 1. - smoothstep( line * .35, line, out_ ) ) * ( .74 + .26 * rise ), ( 1. - smoothstep( 0., 1.6 + 3. * E_WAVES + px, out_ ) ) * ( .30 + .42 * rise ) ), wetIn = smoothstep( 0., max( .24, px * .5 ), out_ );      // wetIn: 1 in the water, 0 on the sand
+  float cov = max( ( 1. - smoothstep( line * .35, line, out_ ) ) * ( .74 + .26 * rise ), ( 1. - smoothstep( 0., 1.6 + 3. * E_WAVES + px, out_ ) ) * ( .30 + .42 * rise ) ), wetIn = max( past, smoothstep( 0., max( .24, px * .5 ), out_ ) );      // wetIn: 1 in the water, 0 on the sand
   // breaking waves: a thin bright lip in front, behind it lace that melts away
   float age = fract( ( vB.y - 1.12 ) * .15915 ), lip = abs( fract( age + .5 ) - .5 ) * 2.513 * sqrt( max( s, 0. ) + .4 ), big = smoothstep( .25, .8, vB.z / ( .09 + .5 * E_WAVES * E_WAVES ) );
   cov = max( cov, big * ( 1. - smoothstep( 1.4 + 3.4 * E_WAVES, 3.2 + 8. * E_WAVES, s ) ) * pow( 1. - age, 2.2 ) * ( .82 + .25 * blur ) );
@@ -270,9 +282,9 @@ void main() {
   /* ---- together. The part of the ground that is still seen comes from the blending: darker under water, because low sun hardly gets in ---- */
   float a = 1. - ( 1. - fr ) * keep * mix( 1., .5, smoothstep( .0, .22, dep ) ), shade = 1. - .45 * ( 1. - smoothstep( 0., .7, off ) ); 
   // blue sky over brown sand would come out as lilac; the eye and the camera see silver there. So very thin water mirrors without much colour
-  vec3 pale = mix( vec3( dot( sky, vec3( .3, .5, .2 ) ) ), sky, .06 ) * vec3( 1., 1., .88 ); sky = mix( pale, sky, wetIn * smoothstep( .04, .5, dep ) );
+  vec3 pale = mix( vec3( dot( sky, vec3( .3, .5, .2 ) ) ), sky, .04 ) * vec3( 1.04, 1., .74 ); sky = mix( pale, sky, wetIn * smoothstep( .04, .5, dep ) );
   vec3 c = ( ( 1. - fr ) * body + fr * sky ) * shade * ( 1. + E_WAVES * .3 * clamp( vA.z / ( .13 * E_WAVES + .42 * E_WAVES * E_WAVES ), -1., 1. ) ) + glint;      // valleys between the waves are darker
-  c = mix( c, vec3( dot( c, vec3( .3, .55, .15 ) ) ) * vec3( 1.03, 1., .90 ), .9 * ( 1. - smoothstep( .10, .50, dep ) ) );      // a hand's depth of water has no colour of its own yet
+  c = mix( c, vec3( dot( c, vec3( .3, .55, .15 ) ) ) * vec3( 1.06, 1., .76 ), .92 * ( 1. - smoothstep( .10, .50, dep ) ) );      // a hand's depth of water has no colour of its own yet
   // on the sand only the film: it mirrors the sky, the ground under it is darker
   float gloss = fr * film, dark = 1. - ( 1. - gloss ) * ( 1. - .3 * film * ( 1. - E_WET ) * smoothstep( .1, .3, ground ) );
   c = mix( pale * gloss * .8, c, wetIn ); a = mix( dark, a, wetIn );

@@ -4,8 +4,8 @@ The two main figures of the game with everything they wear and all their movemen
 
 | File | What | Contents |
 |---|---|---|
-| `hero.gltf.json` | the player | 25 parts, 53 bones, 59,481 triangles, 27 clips |
-| `hero_A_0.webp` … `hero_A_38.webp` | its 39 textures | |
+| `hero.gltf.json`, `hero_m.gltf.json` | the player, and the lighter model for phones | 28 parts, 53 bones, 62,383 triangles (phones 29,809), 40 clips |
+| `hero_A_0.webp` … `hero_A_39.webp` | its 39 textures (there is no number 9) | |
 | `dog.gltf.json` | the dog | 6 parts, 30 bones, 24,895 triangles, 6 clips |
 | `dog_0.webp` … `dog_10.webp` | its 11 textures | |
 
@@ -21,6 +21,7 @@ The islanders have their own folder and description, see [islanders/](islanders/
 | `clothes_island` | shirt, T-shirt, harness, chain, and trousers and boots for both outfits. Sewn from patterns and draped by a cloth simulation |
 | `clothes_gala` | white jacket, black shirt, pendant, watch, rings; glasses, cap and hat. Modelled by scripts |
 | `poses` | the movements of the player: stand, walk, run, crouch, pet, throw |
+| `face` | the living face of the player: 14 face shapes, inside of the mouth, eyes that turn, ten clips for conversations, standing at ease and three short rests; also makes `hero_m.gltf.json`. `face/src/build.sh` does it all, last of all steps |
 | `poses/moves` | jumping, climbing and swimming: 17 more movements of the player, see below |
 | `dog/A`, `dog/clips.py` | the dog: sculpture, coat, collar, bow tie; its movements. `dog/clips_work` holds two helpers that `poses/publish.sh` uses |
 | `src_bruno` | bones and clips of a figure from an earlier version of the game. The player takes the legs of walk and run from it |

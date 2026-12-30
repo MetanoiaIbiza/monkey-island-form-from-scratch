@@ -2,7 +2,7 @@
 
 The game is plain JavaScript. There is no build step and no framework: the browser loads the files in `game/` as they are. Change a file, reload the page, done.
 
-Start it in the main folder with `node tools/serve.js` and open http://localhost:8080. This server sends the same security rules as the page the game is played on, see [page.md](page.md). How the picture is made is in [picture.md](picture.md). Pieces that were started but are not in the game are in [drafts/](../drafts/README.md).
+Start it in the main folder with `node tools/serve.js` and open http://localhost:8080. This server sends the same security rules as the page the game is played on, see [page.md](page.md). How the picture is made is in [picture.md](picture.md), how a conversation is shown in [conversations.md](conversations.md), how the display and the menus are drawn in [display.md](display.md). Pieces that were started but are not in the game are in [drafts/](../drafts/README.md).
 
 - [The files](#the-files)
 - [Start, main loop, state](#start-main-loop-state)
@@ -17,27 +17,33 @@ Start it in the main folder with `node tools/serve.js` and open http://localhost
 
 | File | What is in it |
 |---|---|
-| `main.js` | Start, main loop, saving, walking, camera, cards and conversations, menus, the main story, places, goals |
+| `main.js` | Start, main loop, saving, walking, camera, menus, the main story, places, goals |
+| `talk.js`, `talkview.js`, `course.js`, `plates.js` | The page of a conversation: what stands there, where and how it comes, its golden line, the engravings of the old stories |
+| `display.js`, `leaf.js`, `marks.js` | The display over the picture, the menus as leaves of the grandfather's log, and the small drawings of both: rings, marks, lines. See [display.md](display.md) |
+| `beat.js`, `cues.js` | The clock of a spoken line, and the shot list: gestures, looks, views and engravings, each of them hangs on a word |
+| `gfx/stage.js`, `shots.js`, `acting.js`, `face.js` | The camera of a conversation, short views of things and places, gestures and faces |
 | `story.js`, `story_quests.js` | All words of the game itself, in English and Spanish |
 | `quests.js` | The quests: what there is to do, the things that belong to them, marks over heads, the race, the quest log |
 | `duo.js` | The player and the dog: figures, clothes, movements, names, the paw menu, the two on the title and in the ending |
-| `moods.js` | What people say about the weather, the wet dog |
+| `moods.js` | What people say about the weather, wet clothes, the wet dog |
 | `way.js` | The way round a house to a place that was tapped |
 | `lib/three.js`, `lib/three/` | Where three.js comes from, and its four helper files (figures, joining shapes) with their licences |
-| `audio.js`, `voice.js` | Sound and music, spoken lines |
+| `audio.js`, `voice.js` | Sound and music, spoken lines and when which word of them is heard |
 | `gfx/core.js`, `looks.js`, `weather.js`, `sky.js`, `air.js`, `surface.js`, `grade.js`, `post.js` | Light, weather and the finished picture |
 | `parkour.js` | Jumping, climbing, swimming: everything in which the player leaves the ground |
-| `gfx/tops.js`, `straw.js` | Roofs and blocks one can stand on, and the heaps of straw one can leap into |
+| `gfx/tops.js`, `straw.js`, `crag.js` | Roofs and blocks one can stand on, the heaps of straw one can leap into, and where the visible rock of a cliff stands for somebody who climbs it |
 | `gfx/terrain.js`, `solid.js` | The shape of the island, walls and floors. Pure maths, no drawing |
 | `gfx/vedra.js`, `scans.js` | The rock Es Vedrà, the scanned pictures of the ground |
 | `gfx/land.js`, `sea.js`, `pools.js`, `flora.js`, `cave.js`, `fx.js`, `fire.js`, `signs.js` | Ground, water, plants, cave, dust and sparks, fire, the signs of light |
+| `gfx/trail.js` | The golden line on the ground that a hint draws to the next goal |
 | `gfx/props.js`, `houses.js`, `village.js`, `boats.js`, `finds.js`, `cove.js` | Things and buildings |
 | `gfx/people.js`, `creatures.js`, `cats.js` | Skin and cloth, the goat and the Keeper, the cats |
 | `gfx/crossing.js`, `gfx/map.js` | The boat trip, the map |
+| `gfx/scenes.js` | The directed moments: the first look into the cave, the wall that sinks, the way home and the fire at the end |
 
 Every file except `main.js` says in its first lines what it does. `main.js` is divided by headings such as `/* ===== player, camera, input ===== */`.
 
-`duo.js`, `quests.js` and `gfx/crossing.js` know nothing about `main.js`. It hands each of them one object with everything they may see and use: `host`, `questHost()` and `tripHost()`, all three just above `boot()`. If a module needs something new from the game, add it there.
+`duo.js`, `quests.js`, `gfx/crossing.js` and `gfx/scenes.js` know nothing about `main.js`. It hands each of them one object with everything they may see and use: `host`, `questHost()`, `tripHost()` and `sceneHost()`, all of them just above `boot()`. If a module needs something new from the game, add it there.
 
 ## Start, main loop, state
 
@@ -81,7 +87,7 @@ t('S.pageTitle', { n: 3 })       // fills in {n}
 - If a Spanish text is missing, the English one is shown.
 - Texts of the page itself have no code: `<h2 data-t="U.settings">`, `data-t-aria` for the name read out by screen readers, `data-t-ph` for the grey text in an empty field.
 - Neither language ever gives the player a gender. The dog is always he / él.
-- Many lines of the four people of the island are spoken. A changed line stays silent until it is spoken again, see [sources/voice](../sources/voice/README.md).
+- Many lines of the four people of the island are spoken. A changed line stays silent until it is spoken again, see [sources/voice](../sources/voice/README.md). Its notes in `cues.js` have to be found in the new text too: `node tests/game/check_cues.mjs` names those that got lost.
 
 ### Something to look at or to take: a spot
 
@@ -118,7 +124,7 @@ spot({ id: 'rose', label: 'rose', obj: roseBush, pos: roseBush.position, r: 2, s
 { t: t('D.b1'), a: () => say('Bruno', t('D.b1r'), brunoTalk) },
 ```
 
-`say(who, text, next)` shows the answer, moves the mouth and plays the recording if there is one. With `next` a button leads on, here back to the questions. `who` is `null` when nobody speaks. Lines that belong to side quests are in `talk()` in `quests.js` and are put in front of these.
+`say(who, text, next)` shows the answer, moves the mouth and plays the recording if there is one. With `next` a ring leads on, here back to the questions. What the picture does meanwhile stands in `cues.js` under the name of the text, see [conversations.md](conversations.md). `who` is `null` when nobody speaks. Lines that belong to side quests are in `talk()` in `quests.js` and are put in front of these.
 
 ### An item for the bag
 
@@ -168,9 +174,9 @@ New sounds and pictures belong into `game/CREDITS.txt` with their source and lic
 
 ### A setting or a screen
 
-A setting needs four things: its default in `SET` (`main.js`), a row in the section `settings` of `index.html`, a line in `renderSettings()` that shows its state, and a handler that changes `SET` and calls `saveSet()`. The goal sign (`SET.wp`, `#sWp`) is a good one to copy.
+A setting needs four things: its default in `SET` (`main.js`), a row in the section `settings` of `index.html`, a line in `renderSettings()` that shows its state, and a handler that changes `SET` and calls `saveSet()`. The goal sign (`SET.wp`, `#sWp`) is a good one to copy. The ring around the chosen word comes by itself.
 
-A screen is a `<div class="screen" id="…" hidden>` in `index.html` and its id in the list `SCREENS`. A button with `data-open="id"` opens it, one with `data-back` goes back.
+A screen is a `<div class="screen" id="…" hidden>` in `index.html` and its id in the list `SCREENS`. A button with `data-open="id"` opens it, one with `data-back` goes back. How such a leaf is built stands in [display.md](display.md#a-new-leaf).
 
 ## A complete example: a new side quest
 

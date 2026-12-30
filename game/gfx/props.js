@@ -8,11 +8,11 @@ import { H, TIDE, noise2, seeded, sstep, lerp } from './terrain.js';
 import { STONE } from './scans.js';
 import { ENV, GFX, SEA, envUniforms, every, noiseTex, GLSL_SEE, SEE } from './core.js';
 
-const { sin, cos, abs, min, max, floor, PI, sqrt, hypot, sign } = Math, TAU = PI * 2, clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x;
+const { sin, cos, abs, min, max, floor, round, PI, sqrt, hypot, sign } = Math, TAU = PI * 2, clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x;
 
 /* ================= skins ================= */
 // each skin has four channels. First two: relief (slope), third: light and dark, fourth: where paint chips off first; for the skins from `fringe` on it is the outline
-const SKINS = ['plain', 'plank', 'bark', 'reed', 'rope', 'weave', 'stone', 'cloth', 'straw', 'metal', 'cut', 'lime', 'fringe', 'net', 'sprig', 'petal'], SKIN = Object.fromEntries(SKINS.map((n, i) => [n, i])),
+const SKINS = ['plain', 'plank', 'bark', 'reed', 'rope', 'weave', 'stone', 'cloth', 'straw', 'metal', 'cut', 'lime', 'fringe', 'net', 'sprig', 'petal', 'twig', 'thread', 'shell', 'posy'], SKIN = Object.fromEntries(SKINS.map((n, i) => [n, i])),
   OUTLINED = SKIN.fringe;
 function makeSkins() {
   const W = 256, M = 255, S = W * W, all = new Uint8ClampedArray(S * 4 * SKINS.length), h = new Float32Array(S), l = new Float32Array(S), a = new Float32Array(S), R = seeded(31),
@@ -29,11 +29,12 @@ function makeSkins() {
         h[i] = lift + c * r;
         l[i] = tone * (.55 + .5 * c); a[i] = 1; } }
   };
-  const store = (name, relief) => {
+  // full: how opaque the inside of an outline is. Far away the smaller copies of a picture melt twigs and gaps into one; with 1 the gaps close first and a twig becomes a flat leaf, with about .57 both stay as wide as they are
+  const store = (name, relief, full = 1) => {
     let o = SKIN[name] * S * 4; const soft = SKIN[name] >= OUTLINED, k = relief * 127.5;
     for (let y = 0, i = 0; y < W; y++) { const row = y << 8, up = ((y + 1) & M) << 8, dn = ((y - 1) & M) << 8; for (let x = 0; x < W; x++, i++) { const l0 = (x - 1) & M, r0 = (x + 1) & M;
       all[o] = 127.5 - (h[row | r0] - h[row | l0]) * k; all[o + 1] = 127.5 - (h[up | x] - h[dn | x]) * k; all[o + 2] = l[i] * 127.5;
-      all[o + 3] = (soft ? (a[i] * 2 + a[row | l0] + a[row | r0] + a[up | x] + a[dn | x]) / 6 : a[i]) * 255; o += 4; } }
+      all[o + 3] = (soft ? (a[i] * 2 + a[row | l0] + a[row | r0] + a[up | x] + a[dn | x]) / 6 * full : a[i]) * 255; o += 4; } }
   };
   const blank = (v = 0) => { h.fill(v); l.fill(1); a.fill(0); };
 
@@ -99,6 +100,28 @@ function makeSkins() {
       if (d2 > 1) continue;
       const X = cx + x | 0, Y = cy + y | 0; if (X < 1 || Y < 1 || X > 254 || Y > 254) continue; const i = (Y << 8) | X, z = up + (1 - d2) * 5; if (z < h[i]) continue; h[i] = z; a[i] = 1;
       l[i] = tone * (.8 + .3 * u + .15 * (1 - d2)) - (abs(v) < .1 ? .16 : 0); } } store('petal', .16);
+  // a spray that forks again and again. an: direction, d: which fork, o: how it goes on from fork to fork
+  const spray = (x, y, an, L, r, d, o) => { const X = x + sin(an) * L, Y = y + cos(an) * L; if (X < 5 || X > 250 || Y > 250 || Y < 2) return; strand(x, y, X, Y, r, (.3 + .5 * Y / 255) * (.7 + .6 * R()), d * .6 + R() * 5, (R() - .5) * L * .2); if (d >= o.deep) return;
+    for (let k = 1, n = Math.round(L / o.gap[d]); k <= n; k++) for (let m = 0; m <= o.pair; m++) { const q = (k - .3 * R()) / (n + .3), s = (k + m) & 1 ? 1 : -1; spray(x + (X - x) * q, y + (Y - y) * q, an + s * (o.open[d] + o.wild * (R() - .5)), L * o.arm[d] * o.shape(q, d) * (.8 + .4 * R()), r * o.thin, d + 1, o); } };
+  const close = () => each((x, y, i) => { if (a[i] || !x || !y || x > 254 || y > 254) return; let n = 0, t = 0; for (const q of [i - 1, i + 1, i - W, i + W]) if (a[q] === 1) { n++; t += l[q]; } if (n > 2) { a[i] = .99; l[i] = t / n * .9; h[i] = h[i - 1] > -9 ? h[i - 1] : h[i + 1]; } });
+  // twigs of cords full of tiny scales, as thyme and the juniper of the coast have them. The gaps between them are wide enough to be still there far away
+  blank(-9); for (let k = 0; k < 6; k++) spray(128 + (k - 2.5) * 5, 2, (k - 2.5) * .225 + (R() - .5) * .1, 236 - 14 * abs(k - 2.5) - 26 * R(), 4.4, 0, { deep: 2, gap: [27, 17], arm: [.25, .5], shape: q => 1.25 - .7 * q, open: [.62, .6], wild: .3, thin: .86, pair: 0 });
+  each((x, y, i) => { l[i] *= .72 + .56 * nz(3, x * 2, y * 2); }); store('twig', .24, .57);
+  // a leaf of threads, thin as hair: fennel and chamomile. Feathers of threads left and right of a rib
+  blank(-9); spray(128, 2, 0, 246, 3, 0, { deep: 2, gap: [18, 8], arm: [.36, .27], shape: (q, d) => d ? 1.2 - .7 * q : (sin(min(1, q * .75 + .28) * PI) + .12) * 1.05, open: [.86, .62], wild: .22, thin: .72, pair: 0 }); store('thread', .2, .56);
+  // shells. Lower half: a cowrie unrolled, x: once around it from lip to lip (128: the middle of its back), y: from end to end. Upper half: a turn of a sea snail, x: from the seam down to the beak, y: from one rib to the next
+  blank(); each((x, y, i) => { const s = nz(0, x, y); if (y < 128) { const n = min(x, 255 - x), tooth = .5 + .5 * cos(y * TAU * 17 / 128), on = sstep(6, 11, n) * (1 - sstep(24, 38, n)), back = sstep(56, 92, n);
+      h[i] = on * tooth * 3; l[i] = (.34 + .66 * sstep(3, 11, n)) * (1 - .46 * on * (1 - tooth)) + back * (.24 * Math.exp(-((((y + 36) % 40 - 20) / 7) ** 2)) + .4 * Math.exp(-(((x - 128 - 5 * sin(y * .07)) / 4) ** 2)) + .16 * (s - .5));
+    } else { const c = .5 + .5 * cos(x * TAU / 12.8), g = line(y * .5 + s * 3, 251); h[i] = c * 2.6 + g * 1.6; l[i] = (.76 + .16 * c + .24 * g) * (1 - (.5 * s + .1) * (Math.exp(-(((x - 84) / 15) ** 2)) + .8 * Math.exp(-(((x - 150) / 12) ** 2)))); } });
+  for (let k = 0; k < 74; k++) { const X = 58 + 140 * ((k * .618) % 1) + R() * 5, Y = 4 + 120 * (k + R()) / 74, r = (1.5 + 3.6 * R() * R()) * (abs(X - 128) > 56 ? .6 : 1); for (let y = -7; y <= 7; y++) for (let x = -7; x <= 7; x++) { const d = hypot(x, y * 1.1), j = Y + y | 0; if (j < 0 || j > 127) continue; l[(j << 8) | (X + x | 0)] *= (1 - .74 * sstep(r + .8, r - 1, d)) * (1 + .12 * Math.exp(-((d - r - 1.6) ** 2))); } }
+  store('shell', .2);
+  // four small bunches, one in each quarter (see POSY): round leaves with a dark ring | pointed leaves of a climber | papery blossoms, three to a flower | a ball of little flowers
+  blank(-9); const leaf = (X, Y, ro, rx, ry, tone, up, tip, ring) => { const co = cos(ro), si = sin(ro), n = Math.ceil(rx) + 1, x0 = X > 127 ? 130 : 2, y0 = Y > 127 ? 130 : 2; for (let y = -n; y <= n; y++) for (let x = -n; x <= n; x++) { const u = (x * co + y * si) / rx, w = 1 - u * u, v = (y * co - x * si) / (ry * (1 - tip * max(0, u))), q = w > 0 ? v * v / w : 9; if (q > 1) continue;
+      const cx = X + x | 0, cy = Y + y | 0; if (cx < x0 || cy < y0 || cx > x0 + 123 || cy > y0 + 123) continue; const i = cy << 8 | cx, d = sqrt(u * u + v * v), z = up + (1 - q) * 3; if (z < h[i]) continue; h[i] = z; a[i] = 1; l[i] = tone * (.78 + .16 * u + .16 * (1 - q) - .2 * sstep(.8, 1, d) - ring * Math.exp(-(((d - .56) / .15) ** 2))) + (abs(v * ry) < .8 ? .1 : 0); } };
+  const bunch = (n, r, f) => { for (let k = 0; k < n; k++) { const an = k * 2.4 + R(), d = r * sqrt((k + .3) / n); f(cos(an) * d, sin(an) * d, an, k * 7 % n / n); } };
+  bunch(19, 47, (x, y, an, q) => leaf(64 + x, 64 + y, an + R() - .5, 15 + 3 * R(), 14 + 3 * R(), .52 + .6 * q, q * 12, -.12, .24)); bunch(27, 50, (x, y, an, q) => leaf(192 + x, 64 + y, an + 1.6 * (R() - .5), 14 + 4 * R(), 8 + 2 * R(), .46 + .7 * q, q * 12, .7, 0));
+  bunch(15, 48, (x, y, an, q) => { const o = R() * 6; for (let j = 0; j < 3; j++) { const b = o + j * TAU / 3; leaf(64 + x + cos(b) * 8, 192 + y + sin(b) * 8, b, 12 + 2 * R(), 10 + R(), (.55 + .5 * q) * (.86 + .3 * R()), q * 14 + j * 2, .62, 0); } leaf(64 + x, 192 + y, o, 2.4, 2.4, 1.7, 40, 0, 0); });
+  bunch(25, 45, (x, y, an, q) => { const o = R() * 6, m = 1 - .3 * hypot(x, y) / 45; for (let j = 0; j < 5; j++) leaf(192 + x + cos(o + j * 1.257) * 6, 192 + y + sin(o + j * 1.257) * 6, o + j * 1.257, 7, 5.6, (.62 + .5 * q) * m * (.9 + .2 * R()), q * 14 + j, -.1, 0); leaf(192 + x, 192 + y, 0, 2, 2, .5, 40, 0, 0); }); store('posy', .16, .72);
 
   const t = new THREE.DataArrayTexture(new Uint8Array(all.buffer), W, W, SKINS.length);
   // Photographed surfaces take the place of eight calculated ones as soon as their picture is here (upper half: relief and light, lower half: where paint chips off first, or the outline of a twig). Without it the calculated ones stay
@@ -200,9 +223,10 @@ function skinned(kind = '', extra = {}, own = U) {
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), C3 = new THREE.Color(), tones = {};
 // colours are written the way they look on the screen; the root of the linear value goes into the corners of the triangles
 // stone: the tints were chosen for the evening sun, in daylight limestone is nearly grey. Bright colours (a starfish wears the skin of stone too) stay as they are
-const greyed = {}, stony = hex => greyed[hex] || (greyed[hex] = (c => { const [r, g, b] = c.map(v => v * v), m = .3 * r + .59 * g + .11 * b, k = Math.max(r, g, b) - Math.min(r, g, b) > .8 * Math.max(r, g, b) ? 1 : .42; return [r, g, b].map(v => sqrt((m + (v - m) * k) * (k < 1 ? .92 : 1))); })(tone(hex)));
+// stone is greyer than its tint says; how much of the colour stays: .42, sandstone more
+const greyed = {}, stony = (hex, keep = .42) => greyed[hex + keep] || (greyed[hex + keep] = (c => { const [r, g, b] = c.map(v => v * v), m = .3 * r + .59 * g + .11 * b, k = Math.max(r, g, b) - Math.min(r, g, b) > .8 * Math.max(r, g, b) ? 1 : keep; return [r, g, b].map(v => sqrt((m + (v - m) * k) * (k < 1 ? .92 : 1))); })(tone(hex)));
 const tone = hex => tones[hex] || (tones[hex] = C3.set(hex) && [sqrt(C3.r), sqrt(C3.g), sqrt(C3.b)]);
-const PEN = { skin: 'plain', tint: '#ffffff', rough: .85, metal: 0, wear: 0, glow: 0, sway: 0, phase: 0, su: 1.6, sv: 1.6, vary: .12, l: 1 };
+const PEN = { skin: 'plain', tint: '#ffffff', rough: .85, metal: 0, wear: 0, glow: 0, sway: 0, phase: 0, su: 1.6, sv: 1.6, vary: .12, l: 1, keep: .42 };
 const CORE = 0, FINE = 1, SHADE = 2;                         // parts of a batch: always drawn | only when near | simple shape that throws the shadow
 let R = seeded(97);
 const cloud = (x, y) => .5 + .5 * noise2(x, y);            // soft noise 0..1
@@ -217,7 +241,7 @@ class Batch {
   // the pen: colour, skin and so on of everything that follows
   use(...o) { const p = Object.assign(this.pen, PEN, ...o); this.look(p); return this; }
   also(o) { this.look(Object.assign(this.pen, o)); return this; }
-  look(p) { this.t = p.skin === 'stone' || p.skin === 'cut' ? stony(p.tint) : tone(p.tint); this.k = SKIN[p.skin] << 24; this.w1 = 255 | p.rough * 255 << 8 | p.metal * 255 << 16; this.w2 = p.phase * 255 << 8 | p.glow * 255 << 16 | p.wear * 255 << 24;
+  look(p) { this.t = p.skin === 'stone' || p.skin === 'cut' ? stony(p.tint, p.keep) : tone(p.tint); this.k = SKIN[p.skin] << 24; this.w1 = 255 | p.rough * 255 << 8 | p.metal * 255 << 16; this.w2 = (p.phase * 255 & 255) << 8 | p.glow * 255 << 16 | p.wear * 255 << 24;
     this.sway = p.sway; }
   // everything that follows is placed here; back() returns
   at(x = 0, y = 0, z = 0, ry = 0, rx = 0, rz = 0, s = 1) { this.stack.push(this.m); const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ'));
@@ -361,9 +385,9 @@ class Batch {
       l * (.86 + .16 * p[1])));
     for (const [a, b, c] of F) this.f(V[a], V[b], V[c]); return this.back();
   }
-  // a flat picture card with the light of a round body (n), for leaves and hanging ends. o0, u, v: corner and the two sides
+  // a flat picture card with the light of a round body (n), for leaves and hanging ends. o0, u, v: corner and the two sides. kite: with a point at its foot and one at its end, for buds
   card(o0, u, v, n, o = {}) { const l = this.lot(), [u0, v0, u1, v1] = o.uv || [0, 0, 1, 1], lo = o.lo ?? 1, hi = o.hi ?? 1, sw = this.sway,
-      C = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([a, b]) => { this.sway = sw * (o.hang ? 1 - b : b);
+      C = (o.kite ? [[.5, 0], [1, .42], [.5, 1], [0, .42]] : [[0, 0], [1, 0], [1, 1], [0, 1]]).map(([a, b]) => { this.sway = sw * (o.hang ? 1 - b : b);
       return this.v(o0[0] + u[0] * a + v[0] * b, o0[1] + u[1] * a + v[1] * b, o0[2] + u[2] * a + v[2] * b, n[0], n[1], n[2], lerp(u0, u1, a), lerp(v0, v1, b), l * lerp(lo, hi, b)); });
     this.sway = sw; this.q(...C); return this; }
 }
@@ -507,12 +531,37 @@ function letter(g, X, Y, W, H) {
   g.beginPath(); g.arc(222, 122, 6, 0, TAU); for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; g.moveTo(222 + cos(a) * 9, 122 + sin(a) * 9); g.lineTo(222 + cos(a) * 13, 122 + sin(a) * 13);
   } g.stroke(); g.restore();
 }
+// the painter's picture of the island: the rock is done, the sky is done, only the pink of the sunset is missing. There the canvas is still bare
+function oil(g, X, Y, W, H) {
+  const R = seeded(23), r2 = a => (R() - .5) * 2 * a, css = (c, k, a = 1) => `rgba(${[1, 3, 5].map(i => clamp(parseInt(c.slice(i, i + 2), 16) * k, 0, 255) | 0)},${a})`, any = l => l[floor(R() * l.length)];
+  // one stroke of a flat brush: its body, and two hairs in it that are lighter or darker
+  const stroke = (x, y, dx, dy, w, c, a = .94) => { x *= W; y *= H; dx *= W; dy *= H; const L = hypot(dx, dy), nx = -dy / L, ny = dx / L, k = .92 + .16 * R(), bow = r2(.1) * L; [[0, w, css(c, k, a)], [r2(w * .34), w * .2, css(c, k * 1.16, .55)], [r2(w * .34), w * .2, css(c, k * .82, .5)]].forEach(([o, q, s]) => { const ox = nx * o, oy = ny * o;
+    g.strokeStyle = s; g.lineWidth = q; g.beginPath(); g.moveTo(x + ox - dx / 2, y + oy - dy / 2); g.quadraticCurveTo(x + ox + nx * bow, y + oy + ny * bow, x + ox + dx / 2, y + oy + dy / 2); g.stroke(); }); };
+  const shape = (l, c) => { g.beginPath(); l.forEach(([x, y]) => g.lineTo(x * W, y * H)); g.closePath(); g.fillStyle = c; g.fill(); };
+  g.save(); g.translate(X, Y); g.beginPath(); g.rect(0, 0, W, H); g.clip(); g.fillStyle = '#e8dcc2'; g.fillRect(0, 0, W, H); g.lineCap = 'round'; const SEA = .67;
+  const wash = (y0, y1, list) => { const q = g.createLinearGradient(0, y0 * H, 0, y1 * H); for (const [t, c] of list) q.addColorStop(t, c); g.fillStyle = q; g.fillRect(0, y0 * H, W, (y1 - y0) * H); };      // first thin colour, over it the strokes
+  wash(0, SEA, [[0, '#4270ae'], [.3, '#6b9ac3'], [.52, '#b4cbc8'], [.62, '#ecd9b6'], [.84, '#efd6ac'], [1, '#f2c46c']]); wash(SEA, 1, [[0, '#6798b0'], [.3, '#41789a'], [1, '#235878']]);
+  for (let i = 0; i < 620; i++) { const y = .02 + .63 * (i / 620), t = (y + r2(.03)) / SEA, x = .04 + .92 * R(); if (t > .52 && t < .84 && R() < .93 - 2.2 * max(0, t - .76) - 3 * max(0, .60 - t)) continue; stroke(x, y, .05 + .06 * R(), r2(.06), 3.5 + 4 * R(), t < .2 ? any(['#3a68aa', '#4676b4', '#3f6fa8']) : t < .4 ? any(['#5a8cbd', '#6d9cc4', '#5586b8']) : t < .56 ? any(['#8db2c8', '#a9c4c9', '#c3d0c0']) : t < .84 ? '#efd9b4' : any(['#f0bd62', '#f4cc78', '#eaae54', '#f8dc92']), .6); }
+  for (let i = 0; i < 20; i++) stroke(.1 + .8 * R(), .17 + .16 * R(), .10, r2(.01), 5, any(['#e9ecdf', '#d3dfe0', '#f3ead2']), .8);
+  g.strokeStyle = 'rgba(80,66,60,.32)'; g.lineWidth = 1; for (let i = 0; i < 7; i++) { const y = (.40 + i * .024) * H, x = (.06 + .1 * R()) * W; g.beginPath(); g.moveTo(x, y); g.lineTo(x + W * (.2 + .1 * R()), y - 2 + r2(3)); g.moveTo(W * (.70 + .1 * R()), y); g.lineTo(W * .95, y + r2(3)); g.stroke(); }      // pencil: here it goes on
+  g.fillStyle = '#ffeeb4'; g.beginPath(); g.arc(.83 * W, .60 * H, .034 * W, 0, 7); g.fill();
+  shape([[.03, SEA], [.06, .64], [.1, .615], [.14, .60], [.17, .625], [.2, SEA]], '#7d6c98'); for (let i = 0; i < 14; i++) stroke(.06 + .11 * R(), .645, .012, .03, 3, any(['#8f7ba2', '#685885', '#a78a9d']));
+  const rock = [[.2, SEA], [.235, .60], [.262, .555], [.283, .47], [.318, .415], [.338, .30], [.37, .24], [.392, .145], [.418, .09], [.44, .13], [.46, .112], [.488, .175], [.515, .25], [.545, .30], [.585, .345], [.612, .425], [.65, .475], [.688, .545], [.73, .585], [.775, SEA]];
+  shape(rock, '#584775'); g.save(); g.beginPath(); rock.forEach(([x, y]) => g.lineTo(x * W, y * H)); g.closePath(); g.clip();
+  for (let i = 0; i < 330; i++) { const y = .1 + .58 * sqrt(R()), x = .2 + .57 * R(), ridge = .43 + .035 * sin(y * 19) + .02 * sin(y * 47), lit = x > ridge + r2(.045), d = lit ? .30 + r2(.25) : -.28 + r2(.25), l = .05 + .06 * R(); stroke(x, y, d * l * .8, l, 4 + 4 * R(), lit ? any(['#b67f8a', '#c89a8a', '#a26d88', '#d9b394', '#8e6286', '#c58a82']) : any(['#453868', '#564a80', '#392f58', '#65578f', '#4b4376'])); }
+  for (let i = 0; i < 26; i++) { const x = .25 + .47 * R(), y = .3 + .33 * R(); stroke(x, y, r2(.02), .09, 2.2, '#2d2547', .75); } for (let i = 0; i < 16; i++) { const x = .44 + .22 * R(), y = .16 + .9 * (x - .42) + .2 * R(); stroke(x, y, .016, .035, 3, '#ecd0ac', .85); }
+  for (let i = 0; i < 26; i++) stroke(.2 + .57 * R(), .648 + .02 * R(), .06, 0, 5, '#9a8bb0', .35); g.restore();
+  for (let i = 0; i < 520; i++) { const q = i / 520, y = SEA + .012 + .285 * q, x = .04 + .92 * R(), sun = abs(x - .83) < .015 + .09 * q, isle = x > .24 - .02 * q && x < .72 + .02 * q && q < .55; if (q > .12 && q < .62 && x > .44 && !sun && R() < .5) continue;
+    stroke(x, y, .03 + .05 * R(), r2(.006), 2 + 3.6 * q, sun && R() < .7 ? any(['#f6d684', '#efbd5e', '#fbe9b0']) : isle && R() < .8 ? any(['#4b4678', '#5c568c', '#3d4574']) : q < .3 ? any(['#5d93ae', '#4a84a4', '#74a6b8']) : any(['#2a678a', '#21587c', '#357898', '#1c4c6e']), .7); }
+  g.strokeStyle = '#f8f2e2'; g.lineWidth = 3; g.beginPath(); g.moveTo(.135 * W, .735 * H); g.lineTo(.150 * W, .66 * H); g.lineTo(.168 * W, .728 * H); g.closePath(); g.fillStyle = '#f8f2e2'; g.fill(); g.strokeStyle = '#6d3428'; g.lineWidth = 4; g.beginPath(); g.moveTo(.122 * W, .748 * H); g.quadraticCurveTo(.15 * W, .762 * H, .182 * W, .745 * H); g.stroke();      // a llaut on its way home
+  g.strokeStyle = 'rgba(40,28,40,.8)'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(.905 * W, .965 * H); g.lineTo(.91 * W, .925 * H); g.quadraticCurveTo(.935 * W, .925 * H, .915 * W, .944 * H); g.quadraticCurveTo(.945 * W, .955 * H, .905 * W, .965 * H); g.quadraticCurveTo(.93 * W, .975 * H, .96 * W, .955 * H); g.stroke(); g.restore();
+}
 // the drawn signs, the plaque, the painting and the letter share one texture
 function pictures(TX) {
   const c = document.createElement('canvas'), W = c.width = 768, HH = c.height = 512, g = c.getContext('2d'),
-    at = { sign: [0, 0, 512, 160], happySign: [0, 160, 256, 96], plaque: [0, 256, 256, 256], painting: [256, 256, 256, 200], paper: [512, 0, 256, 192] },
-    given = Object.keys(at).filter(k => TX[k] && TX[k].image);
-  g.fillStyle = '#6b4a2c'; g.fillRect(0, 0, W, HH); letter(g, ...at.paper); const copy = () => { for (const k of given) if (k !== 'paper') g.drawImage(TX[k].image, ...at[k]); }; copy();
+    at = { sign: [0, 0, 512, 160], happySign: [0, 160, 256, 96], plaque: [0, 256, 256, 256], painting: [384, 212, 384, 299], paper: [512, 0, 256, 192] },
+    given = Object.keys(at).filter(k => k !== 'paper' && k !== 'painting' && TX[k] && TX[k].image);
+  g.fillStyle = '#6b4a2c'; g.fillRect(0, 0, W, HH); letter(g, ...at.paper); oil(g, ...at.painting); const copy = () => { for (const k of given) g.drawImage(TX[k].image, ...at[k]); }; copy();
   PIC = {}; for (const [k, [x, y, w, h]] of Object.entries(at)) PIC[k] = [(x + 1) / W, 1 - (y + h - 1) / HH, (x + w - 1) / W, 1 - (y + 1) / HH];
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   // when main.js draws a sign again (its lettering may arrive late), the copy follows
@@ -587,8 +636,9 @@ void main() {
   // where two slow patterns are equal, light gathers in lines; they lie on the ground, so they move against the surface when you walk
   vec2 s = q - v.xz / up * vDeep * .75 + g * .5; float a = texture2D( uNoise, s * .63 + E_TIME * vec2( .019, .013 ) ).r, b = texture2D( uNoise, s.yx * .71 - E_TIME * vec2( .014, -.018 ) ).r, web = smoothstep( 0., 1., 1. - abs( a - b ) * 4. ); web *= .3 + .7 * web * web;
   vec3 sun = E_SUNCOL * E_SUNVIS, sky = envSky( r ); sky += sun * pow( max( dot( r, E_SUNDIR ), 0. ), 260. ) * 3. * envCloud( vWpos );
+  // turquoise only while the sun shines into it (dull 0), grey and darker under clouds and in the evening
   float murk = 1. - exp( -vDeep / up * 1.5 ), body = ( 1. - fr ) * murk, light = web * smoothstep( 0., .16, vDeep ) * ( 1. - fr ) * ( .05 + .11 * E_SUNVIS ) * ( 1. - .7 * E_STORM );
-  vec3 sea = ( E_MID * .55 + E_TOP * .25 + sun * .06 ) * vec3( .24, .78, .74 ); float al = min( 1., fr + body * .62 + light * .5 + ring * .1 );
+  float dull = 1. - E_SUNVIS * smoothstep( .05, .45, E_SUNDIR.y ) * ( 1. - .5 * E_STORM ) * ( 1. - .6 * min( 1., E_MIST * 60. ) ); vec3 sea = ( E_MID * .55 + E_TOP * .25 + sun * .06 ) * mix( vec3( .22, .66, .62 ), vec3( .15, .27, .25 ), dull ); float al = min( 1., fr + body * .62 + light * .5 + ring * .1 );
   gl_FragColor = vec4( ( sky * fr + sea * body * .62 + ( sea * 1.1 + E_MID * .7 + sun * .3 ) * light + sky * ring * .1 ) / max( al, .002 ), al * smoothstep( -.001, .02, vDeep + .01 ) );
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -652,7 +702,7 @@ function crate(b, x, y, z, ry, w, h, d, o = {}) { b.at(x, y, z, ry).use(o.pen ||
     b.board([s * (w / 2 - .01), Y, -d / 2], [s * (w / 2 - .01), Y, d / 2], .016, bh, { e: .004, j: .004 }); } }
   for (const s of [-1, 1]) for (const q of [-1, 1]) b.board([s * (w / 2 - .03), 0, q * (d / 2 - .025)], [s * (w / 2 - .03), h, q * (d / 2 - .025)], .035, .03, { e: .004 });
   b.board([0, .012, -d / 2], [0, .012, d / 2], w - .02, .016, { many: 4, l: .7 }); b.back(); }
-function barrel(b, x, y, z, r, h, o = {}) { b.at(x, y, z, R() * 6).use(DARK, { tint: o.tint || '#9a7550', su: .55, sv: .9 });
+function barrel(b, x, y, z, r, h, o = {}) { footed(b, x, y, z, r * .9); b.at(x, y, z, R() * 6).use(DARK, { tint: o.tint || '#9a7550', su: .55, sv: .9 });
   b.lathe([[r * .84, 0], [r * .96, h * .25], [r, h * .5], [r * .96, h * .75], [r * .84, h], [r * .78, h], [r * .78, h - .04], [0, h - .04, .8]], 12, { wrap: 3 }); b.use(IRON);
   for (const t of [.06, .28, .72, .94]) { const q = r * (1 - .16 * (2 * t - 1) ** 2) + .006; b.lathe([[q, h * t - .022], [q + .004, h * t], [q, h * t + .022]], 12); } b.back(); }
 // tin lantern with a warm heart. glass goes into its own batch
@@ -668,10 +718,36 @@ function bush(t, x, y, z, r, h, n, o = {}) { for (let i = 0; i < n; i++) { const
   t.use({ skin: o.skin || 'petal', tint: pick(o.tints), rough: .8, sway: o.sway ?? .12, phase: R(), vary: .16, su: 1, sv: 1 });
   const ux = sx * s, uz = sz * s, vx = dx * s * L * .8, vy = (.25 + up * .75) * s * L, vz = dz * s * L * .8, l = 1 / hypot(dx, up + .35, dz);
   t.card([cx - ux / 2, cy, cz - uz / 2], [ux, jit(.1) * s, uz], [vx, vy, vz], [dx * l, (up + .35) * l, dz * l], { lo: .62, hi: 1.12 }); } }
-function plantPot(b, t, x, y, z, r, o = {}) { b.at(x, y, z, R() * 6).use(CLAY, { tint: o.tint || pick(['#b9683e', '#c27a4c', '#a55a38']) }).lathe([[r * .62, 0], [r * .8, r * .9], [r * .98, r * 1.5],
-  [r * 1.08, r * 1.52], [r * 1.08, r * 1.72], [r * .94, r * 1.72], [r * .9, r * 1.5], [0, r * 1.5, .4]], 10);
-  b.back(); if (t) { bush(t, x, y + r * 1.4, z, r * (o.big || 1.7), r * (o.big || 1.7), o.n || 16, { tints: o.leaf || ['#6f8a4c', '#5d7a44', '#82985a'], ...o });
-    if (o.bloom) bush(t, x, y + r * 1.75, z, r * (o.big || 1.7) * 1.05, r * (o.big || 1.7) * 1.15, o.blooms || 9, { tints: o.bloom, size: .42, long: 1, ...o.bl }); } }
+// one of the four bunches of the skin `posy` on a card. p: its middle, n: where it looks to, s: size; how it is turned is left to chance
+const POSY = { round: [.004, .004, .496, .496], leaf: [.504, .004, .996, .496], bract: [.004, .504, .496, .996], ball: [.504, .504, .996, .996] };
+function bunch(t, uv, p, n, s, tint, l = 1, sway = .1) {
+  const L = hypot(...n) || 1, [x, y, z] = n.map(e => e / L), q = R() * TAU, h = hypot(x, z), ax = h > .05 ? -z / h : 1, az = h > .05 ? x / h : 0, c = cos(q) * s, d = sin(q) * s, bx = y * az, by = z * ax - x * az, bz = -y * ax,
+    u = [ax * c + bx * d, by * d, az * c + bz * d], v = [bx * c - ax * d, by * c, bz * c - az * d];
+  t.use({ skin: 'posy', tint, rough: .75, sway, phase: R(), vary: .16, su: 1, sv: 1, l }).card(p.map((e, i) => e - (u[i] + v[i]) / 2), u, v, [x, y, z], { uv: POSY[uv] });
+}
+// The soft dark under pots, jars and barrels where the sun does not reach. They write themselves down in b.feet [x, y, z, radius]; footing makes one mesh of all of them, a disc with a dark middle for each. It takes light away and never adds any
+const FOOTING = new THREE.ShaderMaterial({ name: 'foot shade', transparent: true, depthWrite: false, blending: THREE.MultiplyBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  vertexShader: 'attribute float dark; varying float vK; void main() { vec4 p = modelMatrix * vec4( position, 1. ); vec3 e = cameraPosition - p.xyz; float d = length( e ); vK = dark * ( 1. - smoothstep( 16., 30., d ) ); gl_Position = projectionMatrix * viewMatrix * vec4( p.xyz + e / d * .03, 1. ); }',
+  fragmentShader: 'varying float vK; void main() { gl_FragColor = vec4( mix( vec3( 1. ), vec3( .34, .33, .36 ), vK * vK * ( 3. - 2. * vK ) ), 1. ); }' });
+const footed = (b, x, y, z, r) => { if (y < .15) (b.feet = b.feet || []).push([x, y, z, r]); };
+function footing(b, root) {
+  if (!b.feet) return; const P = [], D = [], I = [], N = 14;
+  for (const [x, y, z, r] of b.feet) { const o = D.length; P.push(x, y + .012, z); D.push(1); for (const [q, k] of [[.85, .95], [1.25, .5], [1.9, 0]]) for (let i = 0; i < N; i++) { const a = i / N * TAU; P.push(x + cos(a) * r * q, y + .012, z + sin(a) * r * q); D.push(k); }
+    for (let i = 0; i < N; i++) { const j = (i + 1) % N; I.push(o, o + 1 + j, o + 1 + i); for (let k = 0; k < 2; k++) { const u = o + 1 + k * N; I.push(u + i, u + j, u + N + i, u + j, u + N + j, u + N + i); } } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('dark', new THREE.Float32BufferAttribute(D, 1)); g.setIndex(I); const m = new THREE.Mesh(g, FOOTING); m.raycast = () => {}; root.add(m); return m;
+}
+// a clay pot full of earth and what grows in it: a geranium with balls of blossom on long stems (o.bloom), the same without flowers, or lavender (o.spikes)
+function plantPot(b, t, x, y, z, r, o = {}) {
+  footed(b, x, y, z, r * .66); if (t) { const part = b.part; b.part = SHADE; const w = r * (o.big || 1.7); b.at(x, y, z).use(CLAY).lathe([[r * .6, 0], [r * 1.05, r * 1.7], [0, r * 1.7]], 7); b.use({ skin: 'plain', tint: '#4c6136' }).lathe(o.spikes ? [[r * .7, r * 1.6], [w * .62, r * 1.6 + w * .75], [0, r * 1.6 + w * .85]] : [[r * .7, r * 1.6], [w * .92, r * 1.6 + w * .3], [w * .7, r * 1.6 + w * .85], [0, r * 1.6 + w]], 7).back(); b.part = part; }      // its shadow: the leaves throw none
+  b.at(x, y, z, R() * 6).use(CLAY, { tint: o.tint || pick(['#b9683e', '#c27a4c', '#a55a38']) }).lathe([[r * .6, 0], [r * .84, r * 1.0], [r * .93, r * 1.36], [r * 1.09, r * 1.39], [r * 1.12, r * 1.65], [r * 1.05, r * 1.73], [r * .96, r * 1.7], [r * .93, r * 1.45, .5]], 14);
+  b.use({ skin: 'stone', tint: '#5a4636', rough: 1 }).lathe([[r * .95, r * 1.53, .7], [0, r * 1.6]], 10).back(); if (!t) return; const W = r * (o.big || 1.7), Y = y + r * 1.62, green = o.leaf || ['#6f8a4c', '#5d7a44', '#82985a'];
+  if (o.spikes) { for (let i = 0; i < 46; i++) { const e = sqrt((i + .5) / 46), a = i * 2.4 + jit(.4), c = cos(a), d = sin(a), l = W * (1.5 - .45 * e) * (.8 + .3 * R()), k = .2 + .75 * e, g = 1 / hypot(1, k), p = [x + c * e * r * .8, Y - .02, z + d * e * r * .8], q = [p[0] + c * k * g * l, Y + g * l, p[2] + d * k * g * l], w = i % 2 ? .1 : .13, f = [-d * w, 0, c * w];
+      if (i % 2) { b.use({ skin: 'plain', tint: '#93a078', rough: .8 }).stick(p, q, .003, 3); for (const s of [1, 0]) { const m = s ? [-d * .035, 0, c * .035] : [c * .035, 0, d * .035]; t.use({ skin: 'twig', tint: pick(o.spikes), rough: .8, sway: .2, phase: a, vary: .2, su: 1, sv: 1 }).card(q.map((v, j) => v - m[j] / 2), m, [c * k * .1, .13, d * k * .1], [c * .5, .8, d * .5], { uv: [.3, .3, .72, .98], lo: .8, hi: 1.15 }); } }
+      else t.use({ skin: 'twig', tint: pick(green), rough: .8, sway: .14, phase: a, vary: .2, su: 1, sv: 1 }).card(p.map((v, j) => v - f[j] / 2), f, [c * k * g * l * .8, g * l * .8, d * k * g * l * .8], [c * .7, .7, d * .7], { lo: .5, hi: 1.12 }); } return; }
+  for (let i = 0, n = round((o.n || 16) * 1.6); i < n; i++) { const up = 1 - (i + .5) / n * 1.2, q = sqrt(max(0, 1 - up * up)), a = i * 2.4 + jit(.4), c = cos(a) * q, d = sin(a) * q; bunch(t, o.kind || 'round', [x + c * W * .62, Y + W * (.12 + .62 * up), z + d * W * .62], [c, .4 + up * .7, d], W * (.72 + .3 * R()), pick(green), .66 + .42 * (up * .5 + .5)); }
+  if (o.bloom) for (let i = 0, n = o.blooms || 8; i < n; i++) { const e = sqrt((i + .4) / n), a = i * 2.4 + 1 + jit(.4), c = cos(a), d = sin(a), q = [x + c * W * .86 * e, Y + W * (1.12 - .5 * e * e) + jit(.02), z + d * W * .86 * e], s = max(.085, W * (.3 + .1 * R())), m = pick(o.bloom);
+      b.use({ skin: 'plain', tint: '#8fa35c', rough: .7 }).stick([x + c * W * .3 * e, Y, z + d * W * .3 * e], q, .0035, 3); for (const f of [[c, .5, d], [-d, .4, c], [.2 * c, 1, .2 * d]]) bunch(t, 'ball', q, f, s, m, 1.02, .16); }
+}
 // a wall of single stones in rows, from x0 to x1 and y0 to y1. o: hh, ww smallest and largest size, d how far they stand out, tints (or a function of the height), gap joint, holes(y0, y1) -> list of [from, to] that stay free, stain(x, y) -> lightness
 function masonry(b, put, x0, x1, y0, y1, o) {
   const { hh = [.3, .44], ww = [.45, .95], d = .05, gap = .012, j = .02, tints, holes, stain } = o; const r = a => a[0] + (a[1] - a[0]) * R();
@@ -702,7 +778,7 @@ function chair(b, x, z, ry, tint, y = 0) { b.at(x, y, z, ry); const P = { ...WOO
 function stool(b, x, z, h, y = 0) { b.at(x, y, z, R() * 3).use(WOOD, { tint: '#a27c54' }); for (let i = 0; i < 4; i++) { const a = i * PI / 2 + .78;
   b.stick([cos(a) * .2, 0, sin(a) * .2], [cos(a) * .12, h - .03, sin(a) * .12], .024); const c = a + PI / 2;
   for (const q of [.28, .56]) b.stick([cos(a) * (.2 - .08 * q), h * q, sin(a) * (.2 - .08 * q)], [cos(c) * (.2 - .08 * q), h * q, sin(c) * (.2 - .08 * q)], .014, 4); }
-  b.use(STRAW, { tint: '#c79d5c', su: 3, sv: 3 }).lathe([[.17, h - .05], [.19, h - .03], [.18, h], [0, h + .012]], 9, { wrap: 4 }); b.back(); }
+  b.use(STRAW, { tint: '#c79d5c', su: 3, sv: 3 }).lathe([[.165, h - .055], [.186, h - .044], [.195, h - .024], [.186, h - .004], [.15, h + .007], [0, h + .014]], 20, { wrap: 4, round: true }); b.back(); }
 
 /* ================= the beach bar ================= */
 // Space of the bar: z runs away from the beach, the counter stands at z 1.2 and is 1.2 high; jar and pot stand on boxes, so that their place is y 1.5. Guests stay on boards that lie in the sand, behind the counter the floor is a step higher.
@@ -797,15 +873,18 @@ function makeBar(M) {
   /* on the counter. In front of the cook (x 1.2) nothing stands in the way */
   const Y = 1.2; crate(b, -.6, Y, 1.2, 0, .4, .3, .36, { rows: 2, pen: { ...WOOD, tint: '#c59a5e' } }); b.use(WOOD, { tint: '#c59a5e' }).box(-.6, 1.47, 1.2, .42, .03, .38, { e: .006 });
   b.at(-.6, 1.5, 1.2); g.at(-.6, 1.5, 1.2);
-  g.use({ skin: 'plain', tint: '#cfe4d8', rough: .06, su: .4, sv: .4 }).lathe([[.13, 0], [.155, .02], [.16, .24], [.13, .3], [.115, .32]], 11);
-  b.use({ skin: 'plain', tint: '#c98f4e', rough: .8, su: 3, sv: 3 });
-  for (let i = 0; i < 15; i++) { const a = i * 2.4, d = i % 6 ? .085 : 0; b.at(cos(a) * d, .02 + (i / 15) * .2, sin(a) * d, R() * 6, jit(.7), jit(.7)).lathe([[.05, -.009], [.05, .009], [0, .012]],
-    6).back();
-  } b.use({ skin: 'plain', tint: '#b98d5c', rough: .9 }).lathe([[.118, .315], [.122, .36], [0, .365]], 10); b.back(); g.back();
-  b.at(3.4, Y, 1.2).use(CLAY, { tint: '#a8603a' }).lathe([[.25, 0], [.23, .05], [.27, .2], [.3, .28], [.27, .29], [.2, .2, .3]], 12); b.back(); b.at(3.4, 1.44, 1.2);
-  b.use({ skin: 'metal', tint: '#3f7fa6', rough: .22, metal: .05, vary: 0, su: 1, sv: 1 }).lathe([[.24, .06], [.3, .1], [.31, .34]], 16);
-  b.also({ tint: '#f0ead8' }).lathe([[.31, .34], [.335, .37], [.32, .378], [.302, .35]], 16);
-  b.also({ tint: '#3f7fa6' }).lathe([[.302, .35], [.285, .3], [0, .3]], 16, { l: .5 }); b.use({ skin: 'plain', tint: '#d9762c', rough: .22, su: 3, sv: 3 }).lathe([[.292, .325], [0, .33]], 14);
+  g.use({ skin: 'plain', tint: '#cfe4d8', rough: .06, su: .4, sv: .4 }).lathe([[.125, 0], [.152, .012], [.16, .04], [.16, .235], [.148, .275], [.119, .298], [.117, .318], [.127, .324]], 20);
+  // round biscuits with raisins, piled up in threes, the last one leans against the glass
+  for (let i = 0; i < 17; i++) { const n = i / 3 | 0, up = i > 15, a = i * 2.094 + n * .55 + jit(.15), d = up ? .078 : .066; b.at(cos(a) * d, up ? .224 : .02 + n * .036 + jit(.004), sin(a) * d, -a, 0, up ? 1.0 : jit(.16)).use({ skin: 'plain', tint: pick(['#d9974a', '#cb863c', '#e0a75c']), rough: .85, su: 5, sv: 5, vary: .1 })
+      .lathe([[0, -.011, .7], [.044, -.011, .7], [.056, -.003, .66], [.057, .003, .78], [.047, .010, 1], [0, .012, 1.06]], 14, { round: true }); b.use({ skin: 'plain', tint: '#5a3423', rough: .6, vary: .2 }); for (let k = 0; k < 6; k++) { const e = k * 2.4 + i, r = .012 + .029 * sqrt(k / 6); for (const m of [1, -1]) b.also({}).at(cos(e) * r, m * .0095, sin(e) * r, e, m > 0 ? 0 : PI).lathe([[.0065, 0], [0, .0045]], 4).back(); } b.back(); }
+  b.use({ skin: 'plain', tint: '#c08f58', rough: .95, su: 3, sv: 3 }).lathe([[.108, .30, .7], [.119, .322, .8], [.129, .328], [.131, .356], [.122, .369], [0, .374]], 20, { round: true }); rope(b, Array.from({ length: 17 }, (_, i) => [cos(i / 8 * PI) * .124, .309 + .003 * sin(i * 2), sin(i / 8 * PI) * .124]), .0065, { k: 4 }); b.back(); g.back();
+  b.at(3.4, Y, 1.2).use(CLAY, { tint: '#b0683f' }).lathe([[.245, 0, .8], [.255, .012], [.235, .045], [.232, .08], [.262, .17], [.30, .225], [.312, .245], [.312, .268], [.302, .278], [.27, .274], [.2, .2, .3], [0, .19, .16]], 26, { round: true });
+  // its mouth, with embers in it
+  { const mouth = (h0, h1, w, d, pen) => b.use(pen).sheet(8, 2, (u, v) => { const y = lerp(h0, h1, v), a = (u - .5) * w * sqrt(max(.02, 1 - max(0, v - .5) ** 2 * 3.6)), r = .232 + max(0, y - .08) * .34 + d; return [sin(a) * r, y, -cos(a) * r]; }, { flip: true }); mouth(.05, .165, 1.05, .010, { skin: 'plain', tint: '#1b100a', rough: 1, vary: 0 }); mouth(.056, .092, .80, .014, { ...GLOW, tint: '#ff7a30', glow: .75 }); }
+  b.back(); b.at(3.4, 1.44, 1.2);
+  b.use({ skin: 'metal', tint: '#3f7fa6', rough: .22, metal: .05, vary: 0, su: 1, sv: 1 }).lathe([[.22, .045], [.27, .06], [.3, .1], [.31, .34]], 30);
+  b.also({ tint: '#f0ead8' }).lathe([[.31, .335], [.332, .35], [.337, .366], [.326, .377], [.31, .374], [.302, .35]], 30, { round: true });
+  b.also({ tint: '#3f7fa6' }).lathe([[.302, .35], [.285, .3], [0, .3]], 24, { l: .5 }); b.use({ skin: 'plain', tint: '#d9762c', rough: .22, su: 3, sv: 3 }).lathe([[.294, .325], [0, .33]], 24);
   for (const s of [-1, 1]) b.use(IRON).tube([[s * .3, .27, -.07], [s * .39, .3, -.04], [s * .39, .3, .04], [s * .3, .27, .07]], .016, { k: 5 });
   b.part = FINE; for (let i = 0; i < 11; i++) { const a = i * 2.4, d = .06 + .19 * sqrt(i / 11);
     b.use({ skin: 'plain', tint: pick(['#e8b04a', '#f0d9b0', '#c9482c', '#e9a07a', '#5f7d3a']), rough: .4 }).ball(cos(a) * d, .335, sin(a) * d, .035 + R() * .02, 6, .7); } b.part = CORE;
@@ -826,11 +905,12 @@ function makeBar(M) {
   b.at(.22, Y, 1.42, .3).use(WOOD, { tint: '#b98a58' }).box(0, 0, 0, .46, .025, .27); b.use({ skin: 'plain', tint: '#c98a48', rough: .8, su: 4, sv: 4 }).ball(-.09, .085, 0, .115, 9, .62);
   b.use({ skin: 'plain', tint: '#efcf74', rough: .5 }).lathe([[.07, .026], [.072, .08], [0, .082]], 9); b.back(); b.at(2.98, Y, 1.55);
   for (let i = 0; i < 5; i++) b.use(GLAZE, { tint: ['#e9dfc8', '#7fb0b4', '#e9dfc8', '#d9a04a', '#e9dfc8'][i] }).at(0, i * .018, 0).lathe([[.07, 0], [.13, .016], [.128, .021], [0, .01, .8]],
-    10).back(); b.back();
+    18).back(); b.back();
   for (let i = 0; i < 5; i++) g.use({ skin: 'plain', tint: '#dfeee6', rough: .05, su: .3, sv: .3 }).at(1.95 + (i % 3) * .1, Y, 1.5 + (i > 2 ? .1 : 0)).lathe([[.028, 0], [.036, .11]], 7).back();
   lampion(b, g, 4.42, Y, 1.05, 1.05);
   b.use(GLAZE, { tint: '#d8c8a8' }); b.at(-2.6, Y, .95).lathe([[.05, 0], [.075, .06], [.05, .13], [.06, .16]], 8).back();
-  bush(t, -2.6, Y + .14, .95, .13, .24, 8, { tints: ['#7f9a5a', '#e8c94a', '#efe6d4'], size: .7 });
+  for (let i = 0; i < 16; i++) { const e = sqrt((i % 9 + .5) / 9), k = i * 2.4 + 1, c = cos(k), d = sin(k), low = i > 8, q = [-2.6 + c * .12 * e, Y + (low ? .20 : .37 - .10 * e), .95 + d * .12 * e]; if (low) { bunch(t, 'leaf', q, [c, .7, d], .17, pick(['#7f9a5a', '#6d8a4c']), .8); continue; }
+    b.use({ skin: 'plain', tint: '#8fa35c', rough: .7 }).stick([-2.6, Y + .12, .95], q, .0025, 3); const m = pick(['#e8c94a', '#f0e6d2', '#e8c94a', '#c77fb5']); for (const f of [[c, .4, d], [.2 * c, 1, .2 * d]]) bunch(t, 'ball', q, f, .085, m, 1.05); }
 
   /* behind the counter: a wall of reed with shelves, a free place behind the head of the cook */
   b.use(REED, { tint: '#c99f60', su: 1 }).sheet(14, 6, (u, v) => [lerp(-2.45, 4.55, u), lerp(.3, 3.32, v), 3.3 + jit(.012)], { back: .03, flip: true, tu: 7.2, tv: 2.2 });
@@ -900,11 +980,12 @@ function makeBar(M) {
   fruit(b, 5.85, 1.0, -2.3, .2, 9, ['#ee9a2e', '#f0c23c', '#ee9a2e']);
   crate(b, 5.8, .03, -3.5, .2, .72, .3, .48); crate(b, 5.85, .33, -3.46, -.1, .68, .3, .46, { pen: { ...WOOD, tint: '#d9a35a', wear: .4 } }); lampion(b, g, 5.7, .64, -3.4, 1);
   fruit(b, 5.95, .5, -3.5, .17, 9, ['#7a4a78', '#5d3a62', '#8a5a80']); coil(b, 5.1, .05, -4.05, .24, 4, .024);
-  b.use(CLAY, { tint: '#b98560' }).at(6.1, .02, -4.95, 1, .05).lathe([[.05, 0], [.17, .2], [.21, .45], [.14, .66], [.07, .74], [.09, .84], [.075, .86]], 11);
+  b.use(CLAY, { tint: '#b98560' }).at(6.1, -.04, -4.95, 1, .05).lathe([[.05, 0], [.17, .2], [.21, .45], [.14, .66], [.07, .74], [.09, .84], [.075, .86]], 11);
   for (const s of [-1, 1]) b.tube([[s * .07, .8, 0], [s * .18, .76, 0], [s * .17, .6, 0]], .018, { k: 5 }); b.back();
-  plantPot(b, t, -6.95, 0, -5.15, .24, { n: 18, bloom: ['#d8447a', '#e2628e'], big: 1.9 }); plantPot(b, t, -6.3, 0, -5.35, .16, { n: 11, leaf: ['#8a9a6a', '#76885a'], skin: 'sprig', long: 1.6 });
-  plantPot(b, t, -2.62, .02, -5.12, .17, { n: 12, bloom: ['#e8503a', '#f06a4a'] }); plantPot(b, t, 6.75, 0, -5.4, .22, { n: 16, bloom: ['#efe6da', '#f4d8c8'], big: 1.9 });
-  plantPot(b, t, 4.95, .3, 2.35, .16, { n: 11 });
+  // in front of the boards the sand falls away: the outer pots stand a hand lower
+  plantPot(b, t, -6.95, -.095, -5.15, .24, { n: 18, bloom: ['#d8447a', '#e2628e'], big: 1.9 }); plantPot(b, t, -6.3, -.06, -5.35, .16, { leaf: ['#a3ad8c', '#8f9b78'], spikes: ['#9a7fc9', '#8468b8', '#b39ada'], big: 2.1 });
+  plantPot(b, t, -2.62, -.005, -5.12, .17, { n: 12, bloom: ['#e8503a', '#f06a4a'] }); plantPot(b, t, 6.75, -.095, -5.4, .22, { n: 16, bloom: ['#efe6da', '#f4d8c8'], big: 1.9 });
+  plantPot(b, t, 4.95, .3, 2.35, .16, { n: 14, kind: 'leaf', leaf: ['#7fa048', '#6b8f3c', '#93b258'] });
   b.use(GREY, { tint: '#8f7f68' }); for (const [x0, x1] of [[-6.9, -3], [3.9, 6.4]]) b.use(BARK, { tint: '#b3a084' }).tube(crook([x0, .03, -5.02], [x1, .02, -5.05], 5, .03), .075, { k: 7, cap: 1.5 });
   b.use(REED, { tint: '#b99158' }).sheet(8, 3, (u, v) => [-6.82 + jit(.01), lerp(.02, 1.9, v) + (v === 1 ? jit(.05) : 0), lerp(4.5, .2, u)], { back: .03, tu: 4.6, tv: 1.6 });
   b.sheet(12, 3, (u, v) => [lerp(-2.6, -6.6, u), lerp(.02, 2.1, v) + (v === 1 ? jit(.05) : 0), 4.72 + jit(.01)], { back: .03, tu: 4.3, tv: 1.6, flip: true });
@@ -926,6 +1007,7 @@ function makeBar(M) {
 
   shade([b, t, g, pic], { cell: .19, ground: () => .0, lamps, soft: [t, g, pic], low: .2 });
   const wood = piece(b, M.solid, root, { near: 40, far: 110 }), twin = new THREE.Mesh(wood.geometry, M.solid.userData.open); twin.visible = false; root.add(twin);      // never drawn: so the shader of the twin is built with all others while the game loads
+  footing(b, root);
   piece(t, M.thin, root, { shadow: false, near: 26 }); piece(g, M.glass, root, { shadow: false }).renderOrder = 11;
   for (const [x, y, z] of [[-4.2, .96, 2.6], [-1.5, .96, -2.8], [4.42, 1.36, 1.05], [5.7, .8, -3.4]]) glows(root, x, y, z, .7); piece(pic, M.picture, root, { shadow: false });
 
@@ -951,9 +1033,9 @@ const HULL = (t, u, s, inn = 0) => { const k = 2 * t - 1, a = abs(k), e = u * PI
     p = lerp(.7, 1.25, a ** 3), x = max(0, b * sin(e) ** p - inn);
   return [s * x, keel + (sheer - keel) * lerp(1 - cos(e), u, a * a * .8) + inn * (1 - u) * .8, (3.1 - inn) * k * (1 - .08 * (1 - u) ** 2)]; };
 let BOAT;                                                   // built once: the boat in the cave has the same shape
-// o: made = own kind of batch, lite = fewer corners and no small things, for boats that lie further away. off(...): parts that the boat under way (makeRig) does not have
+// o: made = own kind of batch, lite = fewer corners and no small things, for boats that lie further away. off(...): parts that the boat under way (makeRig) does not have; set: neither has the one with its sail rolled up
 function boatShape(o = {}) {
-  R = seeded(41); const { made: B = Batch, lite = false } = o, b = new B(9000), t = new Batch(700), g = new Batch(80), cut = [[], [], []], off = f => { const a = b.tri.map(l => l.length); f(); b.tri.forEach((l, i) => l.length > a[i] && cut[i].push([a[i], l.length])); }, NT = lite ? 14 : 24, HUE = { hull: '#d8694a', low: '#6d3a30', band: '#efe4cc', top: '#3f8d97', wood: '#b98d5c' };
+  R = seeded(41); const { made: B = Batch, lite = false } = o, b = new B(9000), t = new Batch(700), g = new Batch(80), cut = [[], [], []], off = (f, set = false) => { const a = b.tri.map(l => l.length); f(); b.tri.forEach((l, i) => l.length > a[i] && cut[i].push([a[i], l.length, set])); }, NT = lite ? 14 : 24, HUE = { hull: '#d8694a', low: '#6d3a30', band: '#efe4cc', top: '#3f8d97', wood: '#b98d5c' };
   /* skin of the boat: planks with seams; paint in stripes, worn */
   const strakes = (u0, u1, rows, tint, pen, inn = 0) => { for (const s of [-1, 1]) b.use(WOOD, { tint, rough: .5, wear: .24, vary: 0, ...pen }).sheet(NT, lite ? rows + 1 >> 1 : rows,
     (u, v) => { const p = HULL(.004 + u * .992, lerp(u0, u1, v), s, inn); return [...p, inn ? .9 : 1]; }, { flip: inn ? s < 0 : s > 0, turn: true, tu: rows / 4, tv: 4.4, off: 0 });
@@ -998,7 +1080,9 @@ function boatShape(o = {}) {
   } }); b.part = CORE;
   const line = (a, c, sag = .02, r = .009) => rope(b, crook(a, c, 5, 0, sag), r, { k: 4 }); line([0, 3.58, .94], [0, 1.6, 3.12], .03); line([.02, 3.55, .93], [.72, .74, -.35], .04);
   line([-.02, 3.55, .93], [-.78, .74, -.2], .04);
-  off(() => { line(C, [.28, .98, -2.75], .05, .011); line(P, [-.3, .95, -2.7], .25, .007); rope(b, crook([0, 1.1, 3.25], [.3, -.6, 6.4], 6, 0, .22), .016, { k: 4 }); });
+  off(() => line(C, [.28, .98, -2.75], .05, .011), true); off(() => { line(P, [-.3, .95, -2.7], .25, .007); rope(b, crook([0, 1.1, 3.25], [.3, -.6, 6.4], 6, 0, .22), .016, { k: 4 }); });
+
+  const set = t.tri.map(l => l.length);      // up to here: the sail
 
   /* rudder, pegs for the oars, the broken oar, net with corks, crate, basket */
   off(() => { b.use(WOOD, { tint: HUE.hull, wear: .34, rough: .55 }).board([0, -.5, -3.3], [0, 1.02, -3.36], .05, .34, { up: [0, 0, -1], n: 2, many: 2, to: .7 });
@@ -1024,12 +1108,12 @@ function boatShape(o = {}) {
 
   /* simple shape for the shadow */
   b.part = SHADE; b.use(WOOD, { tint: HUE.hull }); for (const s of [-1, 1]) b.sheet(10, 3, (u, v) => HULL(.01 + u * .98, lerp(.2, .98, v), s, .03), { flip: s > 0 });
-  if (!lite) off(() => b.use(CLOTH).sheet(8, 3, (s, v) => sail(.01 + s * .98, .02 + v * .96, -.14))); b.use(WOOD).stick([0, .2, .86], [0, 3.6, .94], .05, 4); b.part = CORE;
+  if (!lite) off(() => b.use(CLOTH).sheet(8, 3, (s, v) => sail(.01 + s * .98, .02 + v * .96, -.14)), true); b.use(WOOD).stick([0, .2, .86], [0, 3.6, .94], .05, 4); b.part = CORE;
   shade([b, t, g], { cell: .13, ground: null, soft: [t, g], low: .24, lamps: [[0, 1.5, -3.66, .7]] });
   // an unseen lid over the opening keeps the sea out: it only writes depth, after the solid things and before the water
   const lid = new THREE.BufferGeometry(), L = []; for (let i = 0; i < 20; i++) { const a = HULL(.02 + i / 20 * .96, .97, 1), c = HULL(.02 + (i + 1) / 20 * .96, .97, 1);
     L.push(-a[0], a[1], a[2], a[0], a[1], a[2], c[0], c[1], c[2], -a[0], a[1], a[2], c[0], c[1], c[2], -c[0], c[1], c[2]); } lid.setAttribute('position', new THREE.Float32BufferAttribute(L, 3));
-  return { b, t, g, lid, cut };
+  return { b, t, g, lid, cut, set, yard };
 }
 // the lamp of the boat in the dark: a glow around it and its light on the water, a broken path that always leads to the eye
 let shineM = null, shineG = null;
@@ -1060,9 +1144,14 @@ void main() { float s = 1. - min( 1., length( vec2( vQ.x, vQ.y * 2. - 1. ) ) ), 
 }` }); }
   const m = new THREE.Mesh(shineG, shineM); m.position.set(x, y, z); m.renderOrder = 13; m.raycast = () => {}; parent.add(m);
 }
-function makeBoat(M) {
-  const { b, t, g, lid } = BOAT || (BOAT = boatShape()), root = new THREE.Group(), lm = new THREE.Mesh(lid, M.lid); root.rotation.order = 'YXZ'; piece(b, M.solid, root, { near: 26, far: 1e9 });
-  piece(t, M.thin, root, { shadow: false }); piece(g, M.glass, root, { shadow: false }).renderOrder = 6; lm.renderOrder = .5; lm.raycast = () => {}; root.add(lm); shine(root, 0, 1.5, -3.66);
+// furled: at rest, the sail is rolled up on its yard. It shares its corners with the other one
+function makeBoat(M, furled = false) {
+  const { b, t, g, lid, cut, set, yard } = BOAT || (BOAT = boatShape()), root = new THREE.Group(), lm = new THREE.Mesh(lid, M.lid); root.rotation.order = 'YXZ';
+  const less = (b, keep) => { const full = geometry(b), g = new THREE.BufferGeometry(), tri = b.tri.map((l, i) => l.filter((_, k) => keep(i, k))); for (const k in full.attributes) g.setAttribute(k, full.attributes[k]); g.setIndex(tri.flat()); g.boundingSphere = full.boundingSphere.clone(); g.userData = { core: tri[0].length, fine: tri[1].length, shade: tri[2].length }; return { geo: g }; };
+  piece(furled ? less(b, (i, k) => !cut[i].some(([a, e, set]) => set && k >= a && k < e)) : b, M.solid, root, { near: 26, far: 1e9 }); piece(furled ? less(t, (i, k) => k >= set[i]) : t, M.thin, root, { shadow: false });
+  if (furled) { const r = new Batch(900), at = s => { const p = yard(s); return [p[0] + .035, p[1] - .075 - .018 * sin(s * 19), p[2] - .035]; }; R = seeded(43);
+    r.use(CLOTH, { tint: '#eadfc4', vary: 0 }).tube(Array.from({ length: 27 }, (_, i) => at(.035 + i / 26 * .93)), q => (.05 + .05 * sin(PI * clamp(q * .94 + .06)) ** .5) * (1 + .16 * sin(q * 41) + .08 * sin(q * 97)), { k: 9, wrap: 1, cap: 1.1 });
+    for (let i = 0; i < 10; i++) { const s = .08 + i * .094, p = at(s); for (const d of [-.016, .016]) r.use(ROPE).tube(Array.from({ length: 9 }, (_, k) => { const a = k / 8 * TAU; return [p[0] - .012 + cos(a) * .108, p[1] + .03 + sin(a) * .108 + d, p[2] + .012 + d]; }), .008, { k: 4 }); } piece(r, M.solid, root); } piece(g, M.glass, root, { shadow: false }).renderOrder = 6; lm.renderOrder = .5; lm.raycast = () => {}; root.add(lm); shine(root, 0, 1.5, -3.66);
   return root;
 }
 // The same boat under way (gfx/crossing.js): the yard swings round the mast, the sail fills and flaps, the rudder turns with the tiller, up to four ropes run between any two places.
@@ -1349,16 +1438,16 @@ function makePost(M) {
 
 /* ================= the old quarry in the sea, the painter's place ================= */
 // A tongue of sandstone runs from the cliff into the water. Stonemasons have cut it into steps, square rooms and gates. The low sun stands behind it and shines through the gates
-const SANDS = ['#e6c898', '#dfbf8c', '#ead09f', '#dab985', '#e2c391', '#dcbd8e'];
+const SANDS = ['#e6c898', '#dfbf8c', '#ead09f', '#dab985', '#e2c391', '#dcbd8e'], MARES = { ...CUT, keep: .64 };      // the sandstone of the island is as warm as the terraces on the land
 function makeQuarry(M, x, z, turn) {
   R = seeded(71); const root = new THREE.Group(), b = new Batch(12000), t = new Batch(700), A = turn + .42, ca = cos(A), sa = sin(A),
     land = (lx, lz) => H(x + lx * ca + lz * sa, z - lx * sa + lz * ca); root.position.set(x, 0, z);
   root.rotation.y = A;
   const C = .55, wet = y => y < .3, tint = y => wet(y) ? pick(['#8a7a56', '#7c7350', '#958260']) : pick(SANDS),
-    O = { hh: [C, C], ww: [1.3, 3.4], d: .03, gap: -.012, j: .01, edge: .74, soft: .03, tints: tint, pen: { ...CUT, vary: .1 },
+    O = { hh: [C, C], ww: [1.3, 3.4], d: .03, gap: -.012, j: .01, edge: .74, soft: .03, tints: tint, pen: { ...MARES, vary: .1 },
     stain: (s, y) => (wet(y) ? .7 : 1) + (cloud(s * .35 + 3, y * .5) - .5) * .5 };
   const front = f => (s, y, d) => [s, y, f + d], right = e => (s, y, d) => [e + d, y, -s], left = e => (s, y, d) => [e - d, y, s],
-    block = (x0, x1, y0, y1, z0, z1, o = {}) => b.use(CUT, { tint: o.tint || pick(SANDS), vary: .08 }).box((x0 + x1) / 2, y0, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, { e: o.e ?? .05, n: 1, j: .012 });
+    block = (x0, x1, y0, y1, z0, z1, o = {}) => b.use(MARES, { tint: o.tint || pick(SANDS), vary: .08 }).box((x0 + x1) / 2, y0, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, { e: o.e ?? .05, n: 1, j: .012 });
   // the masses from the cliff outwards: from x, to x, height, front, back
   const MASS = [[-17, -12, 16, 1.5, -5], [-12, -7.2, 13, .5, -4], [-7.2, 3.4, 11, 0, -1.5], [3.4, 6.4, 7, .4, -2], [6.4, 8.6, 4, .9, -1.8],
     [8.6, 10.4, 2, .3, -1.6]].map(([a, c, n, f, g]) => [a, c, n * C, f, g]);
@@ -1371,10 +1460,12 @@ function makeQuarry(M, x, z, turn) {
       if (nx[3] < f) masonry(b, right(x1), -f, -nx[3], -2 * C, nx[2], O); } else masonry(b, right(x1), -f, -g, -2 * C, y1, O); if (pv && pv[3] < f) masonry(b, left(x0), pv[3], f, -2 * C, y1, O);
     const top = (u, v) => { const X = lerp(x0, x1, u), Z = lerp(g, f, v); return [X, y1 + .012 + (cloud(X * .8, Z * .8 + 5) - .5) * (i < 2 ? .5 : .06) * min(1, (1 - v) * 3), Z,
       .95 + (cloud(X * 1.3 + 9, Z * 1.3) - .5) * .4]; };
-    b.use(CUT, { tint: '#e3c797', vary: 0 }).sheet(i < 2 ? 5 : 3, 3, top, { flip: true, tu: (x1 - x0) * .6, tv: (f - g) * .6 });
-    b.use(CUT, { tint: '#c9a878', vary: 0 }).sheet(1, 1, (u, v) => [lerp(x1, x0, u), lerp(-1.1, y1, v), g], { tu: 4, tv: 4 }); });
+    b.use(MARES, { tint: '#e3c797', vary: 0 }).sheet(i < 2 ? 5 : 3, 3, top, { flip: true, tu: (x1 - x0) * .6, tv: (f - g) * .6 });
+    b.use(MARES, { tint: '#c9a878', vary: 0 }).sheet(1, 1, (u, v) => [lerp(x1, x0, u), lerp(-1.1, y1, v), g], { tu: 4, tv: 4 });
+    // the masses are not equally deep: the sides that stand out at the back, or one could look through the wall from the sea
+    for (const [n, x, z0, z1] of [[nx, x1, nx && nx[4], g], [pv, x0, g, pv && pv[4]]]) if (n && n[4] > g) b.sheet(1, 1, (u, v) => [x, lerp(-1.1, min(y1, n[2]), v), lerp(z0, z1, u)], { tu: n[4] - g, tv: 4 }); });
   // rooms cut into the rock: side walls, floor, ceiling, back
-  const inside = (x0, x1, y0, y1, f, g, open) => { const S = (n, F, w, h, li) => b.use(CUT, { tint: pick(SANDS), vary: .05, l: li }).sheet(n, 1, F, { tu: w * .8, tv: h * .8 }), w = f - g, h = y1 - y0;
+  const inside = (x0, x1, y0, y1, f, g, open) => { const S = (n, F, w, h, li) => b.use(MARES, { tint: pick(SANDS), vary: .05, l: li }).sheet(n, 1, F, { tu: w * .8, tv: h * .8 }), w = f - g, h = y1 - y0;
     S(2, (u, v) => [x0, lerp(y0, y1, v), lerp(f, g, u)], w, h, .92); S(2, (u, v) => [x1, lerp(y0, y1, v), lerp(g, f, u)], w, h, .92);
     S(2, (u, v) => [lerp(x0, x1, u), y1, lerp(f, g, v)], x1 - x0, w, .8);
     S(2, (u, v) => [lerp(x0, x1, u), y0, lerp(f, g, v)], x1 - x0, w, 1.02); if (!open) S(2, (u, v) => [lerp(x0, x1, u), lerp(y0, y1, v), g], x1 - x0, h, .62); };
@@ -1383,17 +1474,23 @@ function makeQuarry(M, x, z, turn) {
   rooms.forEach(([a, c, p, q, w]) => { const f = MASS.find(m => a >= m[0] && c <= m[1])[3]; inside(a, c, p * C, q * C, f, f - w); });
   /* steps and basins at the foot, blocks that were never fetched */
   const basin = (x0, x1, z0, z1, y, wall) => { masonry(b, front(z1), x0, x1, -C, y, O); masonry(b, right(x1), -z1, -z0, -C, y, O); masonry(b, left(x0), z0, z1, -C, y, O);
-    const p = [x0 + wall, x1 - wall * 1.3, z0 + wall, z1 - wall], T = (a, c, d, e) => b.use(CUT, { tint: '#e6cd9f', vary: .04 }).sheet(1, 1, (u, v) => [lerp(a, c, u), y + .01, lerp(e, d, v)],
+    const p = [x0 + wall, x1 - wall * 1.3, z0 + wall, z1 - wall], T = (a, c, d, e) => b.use(MARES, { tint: '#e6cd9f', vary: .04 }).sheet(1, 1, (u, v) => [lerp(a, c, u), y + .01, lerp(e, d, v)],
       { tu: (c - a) * .8, tv: (e - d) * .8 });
-    T(x0, x1, z0, p[2]); T(x0, x1, p[3], z1); T(x0, p[0], p[2], p[3]); T(p[1], x1, p[2], p[3]); const d = y - .28; b.use(CUT, { tint: '#b9a574', l: .8 });
+    T(x0, x1, z0, p[2]); T(x0, x1, p[3], z1); T(x0, p[0], p[2], p[3]); T(p[1], x1, p[2], p[3]); const d = y - .28; b.use(MARES, { tint: '#b9a574', l: .8 });
     b.sheet(1, 1, (u, v) => [lerp(p[0], p[1], u), lerp(d, y, v), p[2]]);
     b.sheet(1, 1, (u, v) => [p[0], lerp(d, y, v), lerp(p[3], p[2], u)]); b.sheet(1, 1, (u, v) => [p[1], lerp(d, y, v), lerp(p[2], p[3], u)]);
     b.also({ tint: '#7fa79a' }).sheet(1, 1, (u, v) => [lerp(p[0], p[1], u), d, lerp(p[3], p[2], v)]); return [(p[0] + p[1]) / 2, y - .1, (p[2] + p[3]) / 2, p[1] - p[0], p[3] - p[2]]; };
   const pools = [basin(3.0, 7.6, .4, 3.7, .32, .5), basin(-11.6, -7.0, .5, 4.6, .87, .55)]; masonry(b, front(6.2), -14.5, -9.4, -C, .4, O); masonry(b, right(-9.4), -6.2, -4.4, -C, .4, O);
-  b.use(CUT, { tint: '#e3c797' }).sheet(3, 2, (u, v) => [lerp(-14.5, -9.4, u), .41, lerp(6.2, 4.4, v)], { tu: 4, tv: 1.5 });
+  b.use(MARES, { tint: '#e3c797' }).sheet(3, 2, (u, v) => [lerp(-14.5, -9.4, u), .41, lerp(6.2, 4.4, v)], { tu: 4, tv: 1.5 });
   for (const [X, Y, Z, w, h, d, r] of [[8.9, -.45, 2.6, 1.3, .75, .8, .3], [10.4, -.5, 1.2, 1.1, .85, .9, -.5], [6.7, .32, 1.1, .9, .5, .6, .1], [-5.6, -.7, 3.4, 1.4, .8, .85, .5],
     [-1.6, -.75, 2.6, 1.2, .72, .8, -.24], [-1.0, -.1, 2.75, 1.05, .6, .7, .3], [-12.8, .41, 5.3, 1.1, .56, .7, .16], [-11.5, .41, 5.4, 1.1, .56, .7, -.1], [-12.2, .97, 5.35, 1.1, .56, .7, .4],
-    [12.6, -1, -.4, 1.2, 2.9, 1.2, .2], [2.1, G0, -.6, .7, .55, .6, .4]]) b.use(CUT, { tint: Y < -.2 ? '#cdb184' : pick(SANDS) }).at(X, Y, Z, r).box(0, 0, 0, w, h, d, { e: .05, j: .02 }).back();
+    [2.1, G0, -.6, .7, .55, .6, .4]]) b.use(MARES, { tint: Y < -.2 ? '#cdb184' : pick(SANDS) }).at(X, Y, Z, r).box(0, 0, 0, w, h, d, { e: .05, j: .02 }).back();
+  // one pillar was left standing when everything around it had been taken away: thin where the waves work on it, a groove for every layer that was cut, a corner of the top broken off
+  { const P = [[-1, 1.34, 1.3], [-.1, 1.2, 1.16], [.2, .98, .95], [.5, .97, .93], [.8, 1.1, 1.05], [.99, 1.12, 1.07], [1.01, 1.08, 1.03], [1.05, 1.13, 1.08], [1.48, 1.12, 1.06], [1.5, 1.07, 1.02], [1.54, 1.12, 1.07], [1.93, 1.09, 1.03], [1.97, 1.0, .94]], N = 14;
+    const at = (q, k) => { const [y, w, d] = P[k], t = q * TAU, cx = cos(t), cz = sin(t), r = 1 / max(abs(cx), abs(cz)), e = 1 - .1 * (r - 1) / .414, n = 1 + (cloud(cx * 2.1 + 7, y * 2.3 + cz * 1.7) - .5) * .1, X = cx * r * e * w / 2 * n, Z = cz * r * e * d / 2 * n;
+      return [X, y - (k > 9 ? .3 * max(0, X + Z - .55) * (k - 9) : 0) + (cloud(X * 2 + 3, Z * 2) - .5) * .04, Z]; };
+    b.at(12.6, 0, -.4, .2, .02, -.03); for (let k = 0; k < P.length - 1; k++) b.use(MARES, { tint: P[k][0] < .1 ? '#8a7a56' : P[k][0] < .4 ? '#b39a6c' : SANDS[k % 6], vary: .06, l: k === 5 || k === 8 ? .72 : 1 }).sheet(N * 2, 1, (u, v) => at(1 - u, k + v), { tu: 4, tv: (P[k + 1][0] - P[k][0]) * .9 });
+    b.use(MARES, { tint: SANDS[2] }).sheet(N * 2, 1, (u, v) => { const p = at(1 - u, P.length - 1); return [p[0] * (1 - v), p[1] + (v ? .015 : 0), p[2] * (1 - v)]; }, { tu: 2, tv: .5 }).back(); }
   // a row of holes for the wedges and a rusty pick that was left there
   for (let i = 0; i < 9; i++) b.use({ skin: 'plain', tint: '#3a2b1d', vary: 0, l: .8 }).box(-14 + i * .42, .405, 4.72, .16, .012, .07, { e: .004 });
   b.use(WOOD, { tint: '#a98a66' }).tube([[-9.9, .41, 5.9], [-9.72, 1.1, 5.0]], .022, { k: 5, cap: 1.2 });
@@ -1403,7 +1500,7 @@ function makeQuarry(M, x, z, turn) {
   b.tube(crook([D[0] + 1.5, D[1], D[2] - 1], T, 4, .03), q => .095 - .035 * q, { k: 7, cap: 1.3 }); b.tube([[D[0] - .2, 5.0, -.86], [D[0] + 1.25, 5.05, -.96]], .05, { k: 6, cap: 1.3 });
   lashing(b, T[0], T[1] - .22, T[2] - .05, .1, 5, .02); rope(b, [T, [6.3, 6.2, 1.55], [6.3, 3.5, 1.55]], .022, { k: 4 });
   rope(b, crook([T[0], T[1] - .05, T[2]], [-.6 + D[0], D[1] + .02, -1.7], 5, 0, .5), .018, { k: 4 });
-  rope(b, crook(T, [6.6, 7 * C - 1.6, -1.9], 3, 0, .1), .018, { k: 4 }); b.use(CUT, { tint: '#ecd6ac' }).at(6.3, 2.55, 1.55, .5, .03, .05).box(0, 0, 0, .95, .55, .62, { e: .035 });
+  rope(b, crook(T, [6.6, 7 * C - 1.6, -1.9], 3, 0, .1), .018, { k: 4 }); b.use(MARES, { tint: '#ecd6ac' }).at(6.3, 2.55, 1.55, .5, .03, .05).box(0, 0, 0, .95, .55, .62, { e: .035 });
   rope(b, [[0, 1.0, 0], [-.3, .56, .1], [-.49, .2, .1], [-.3, -.02, .1], [.3, -.02, .1], [.49, .2, .1], [.3, .56, .1], [0, 1.0, 0]], .018, { k: 4 }); b.back();
   /* natural rock and bushes on the crown */
   for (let i = 0; i < 9; i++) { const u = R(), X = lerp(-16.4, -7.6, u), Y = X < -12 ? 16 * C : 13 * C, s = .5 + R() * .7;
@@ -1452,7 +1549,7 @@ void main() {
 // main.js turns the whole thing; inside it is turned again, so that the picture looks at the painter and at whoever comes along the shore
 function makeEasel(M) {
   R = seeded(83); const root = new THREE.Group(), b = new Batch(3200), t = new Batch(200), lit = new Batch(80), pic = new Batch(60), T = -2.33, g = new THREE.Group(); g.rotation.y = T; root.add(g);
-  const X0 = -269.5, Z0 = -3.6, a = 2.9 + T, land = (x, z) => H(X0 + x * cos(a) + z * sin(a), Z0 - x * sin(a) + z * cos(a)) - H(X0, Z0), W = { ...WOOD, tint: '#b98f5e', rough: .7 };
+  const X0 = -268.4, Z0 = -2.88, a = 2.9 + T, land = (x, z) => H(X0 + x * cos(a) + z * sin(a), Z0 - x * sin(a) + z * cos(a)) - H(X0, Z0), W = { ...WOOD, tint: '#b98f5e', rough: .7 };
   const F = [0, 1.86, .02], leg = (x, z) => { b.use(W).board([x, land(x, z) - .02, z], [F[0] + sign(x) * .05, F[1] - (z < 0 ? .1 : 0), F[2] - (z < 0 ? .06 : 0)], .045, .026,
     { e: .006, up: [0, 0, 1] }); }; leg(-.42, .3);
   leg(.42, .3); leg(0, -.62);
@@ -1484,8 +1581,9 @@ function makeEasel(M) {
     b.use(WOOD, { tint: pick(['#c8553a', '#e0b04c', '#3f6f8c', '#c79f68']), rough: .4 }).stick([-cos(q) * .012, .02, -sin(q) * .012], m, .004, 4); b.stick(m, e, .0045, 4);
     b.use({ skin: 'bark', tint: pick(['#4a3524', '#8c6a40', '#2f5f80']) }).tube([e, [e[0] * 1.12, e[1] + .035, e[2] * 1.12]], u => .0085 - .006 * u, { k: 5 }); } b.back();
   // the palette hangs on the easel; a rag over the bar
-  b.at(-.3, .9, .3, .1, -.35, .2).use(W, { tint: '#a4703f', rough: .45 }).sheet(12, 3, (u, v) => { const q = u * TAU, r = v * (.17 + .03 * cos(q * 2) - (cos(q - .6) > .86 ? .045 : 0));
-    return [cos(q) * r * 1.2, sin(q) * r, 0]; }, { back: .008, tu: 1, tv: .3 });
+  b.at(-.3, .9, .3, .1, -.35, .2).use(W, { tint: '#b07c48', rough: .45 }).sheet(10, 10, (u, v) => { const x = u * 2 - 1, y = v * 2 - 1, X = x * sqrt(1 - y * y / 2), Y = y * sqrt(1 - x * x / 2), q = Math.atan2(Y, X), r = .18 + .024 * cos(q * 2 - .3) - .035 * Math.exp(-(((q + 2.2) / .32) ** 2));
+    return [X * r * 1.2, Y * r, 0]; }, { back: .008, tu: .5, tv: .4 });
+  b.use({ skin: 'plain', tint: '#2a1c12', rough: .9, vary: 0 }); b.sheet(12, 1, (u, v) => [-.115 + cos(u * TAU) * .024 * v, -.03 + sin(u * TAU) * .031 * v, .004]);
   HUES.forEach((h, i) => { const q = .9 + i * .56; b.use({ skin: 'plain', tint: h, rough: .3 }).ball(cos(q) * .15, sin(q) * .118, .004, .019, 6, .55); }); b.back();
   t.use(CLOTH, { tint: '#8fb0b8', sway: .1, phase: .4 }).sheet(4, 4, (u, v) => [.24 + u * .16 + .012 * sin(v * 5), 1.03 - v * .3 + .02 * sin(u * 9),
     .285 + .02 * sin(u * 7 + v * 2) - .05 * (1 - v) ** 4], { tu: .4, tv: .6 });
@@ -1535,19 +1633,20 @@ function makeDriftwood(M) {
 // a pink scallop that stands in the sand and leans back a little, with a small snail shell beside it
 function makeShell(M) {
   R = seeded(91);
-  const root = new THREE.Group(), b = new Batch(1300), P = { skin: 'plain', rough: .3, su: 1, sv: 1, vary: 0 }, RIBS = 9, ROSE = tone('#f7907f'), PALE = tone('#ffe0d2'), DEEP = tone('#d8665f'),
+  const root = new THREE.Group(), b = new Batch(1300), P = { skin: 'plain', rough: .24, su: 1, sv: 1, vary: 0 }, RIBS = 9, ROSE = tone('#fb8b7b'), PALE = tone('#ffe6da'), DEEP = tone('#d4585a'),
     mix = (p, q, k) => p.map((c, i) => lerp(c, q[i], k));
   // u: across the fan, v: from the hinge to the wavy rim, d: how far behind the outside
   const fan = d => (u, v) => {
-    const a = lerp(-1.2, 1.2, u), rib = .5 + .5 * cos(u * TAU * RIBS), r = .185 * v * (.955 + .045 * rib) * (1 - .13 * (a / 1.2) ** 4), h = .07 * sin(min(1, v * 1.04) * PI * .6) + .011 * rib * v - d,
+    const a = lerp(-1.2, 1.2, u), rib = .5 + .5 * cos(u * TAU * RIBS), r = .198 * v * (.955 + .045 * rib) * cos(a) ** .36, h = (.07 * sin(min(1, v * 1.04) * PI * .6) + .012 * rib * v) * (1 - .3 * (a / 1.2) ** 2) - d,
       ring = abs(sin(v * 9.5)) ** 6;
-    return [sin(a) * r * 1.06, cos(a) * r, h, .8 + .3 * rib, d ? PALE : mix(mix(ROSE, PALE, rib * .75 + .25 * (1 - v)), DEEP, ring * .45), sin(a) * v, cos(a) * v];
+    return [sin(a) * r * 1.1, cos(a) * r, h, .78 + .32 * rib, d ? PALE : mix(mix(ROSE, PALE, rib * .6 + .4 * (1 - v)), DEEP, ring * .6), sin(a) * v, cos(a) * v];
   };
   b.at(0, -.05, .03, .25, -.5).use(P, { tint: '#ffffff' }).sheet(RIBS * 4, 7, fan(0)); b.sheet(18, 4, fan(.007), { flip: true });
   b.use(P, { tint: '#f0988a' }).board([-.062, .02, .012], [.062, .02, .012], .036, .02, { e: .006, up: [0, 0, 1] }); b.back();
-  b.at(.2, .014, .07, 1.1, 0, 1.25).use(P, { tint: '#f7e2cd' }); const coilS = Array.from({ length: 26 },
-    (_, i) => { const q = i / 25, a = q * TAU * 3, r = .03 * (1 - q) ** 1.1; return [cos(a) * r, q * .075, sin(a) * r]; });
-  b.tube(coilS, q => .021 * (1 - q) + .002, { k: 6, cap: .5 }); b.back();
+  // beside it a moon snail: a round line that runs around the axis and grows. t: turns, f: from the seam (over the outside) down to the navel
+  const TURNS = 3.3, grow = t => 2.3 ** (t - TURNS), snail = (t, f, k = 1) => { const g = grow(t), a = t * TAU, r = g * (.021 + .027 * k * cos(f)); return [cos(a) * r, g * (.027 * k * sin(f) - .041), sin(a) * r]; }, CREAM = tone('#f2bf86'), NUT = tone('#94502a'), DARKM = tone('#4a2416');
+  b.at(.2, .045, .08, -.5, .95, .1).use(P, { skin: 'shell', rough: .16 }).sheet(43, 6, (u, v) => { const t = u * TURNS, f = lerp(1.9, -2.3, v); return [...snail(t, f), 1, mix(CREAM, NUT, .8 * (1 - u)), (8 + 240 * v) / 256, (130 + 123 * abs((t * 5) % 2 - 1)) / 256]; }, { off: 0 });
+  b.use(P, { rough: .3 }).sheet(10, 2, (u, v) => { const p = snail(TURNS, u * TAU, 1 - v), q = snail(TURNS - .12 * v, u * TAU, 1 - v); return [...(v ? q : p), 1 - .5 * v, mix(CREAM, DARKM, v ** .5)]; }); b.back();
   shade([b], { cell: .02, low: .45 }); piece(b, M.solid, root); touch(root, 0, .1, 0, .4, .25, .4); return root;
 }
 // a page of the old letter that floats in the air and shines a little. main.js turns and lifts the first child
@@ -1586,25 +1685,18 @@ void main() { float d = 1. - min( 1., length( vQ ) ); d *= d; gl_FragColor = vec
 function makeLantern(M, lit) { R = seeded(95); const root = new THREE.Group(), b = new Batch(500), g = new Batch(60); lampion(b, g, 0, 0, 0, 1);
   shade([b, g], { cell: .03, ground: null, soft: [g], low: .5, lamps: lit ? [[0, .16, 0, .3]] : [] }); piece(b, M.solid, root); piece(g, M.glass, root, { shadow: false }).renderOrder = 6;
   if (lit) halo(root, 1.1, '#ffb45a', .6).position.y = .16; return root; }
-// rosemary in full bloom: a woody foot, long shoots full of needles, violet blossoms along their upper half
+// rosemary in full bloom: crooked wood that comes up from one foot, on it slim shoots full of needles, all of them striving upwards, small pale blossoms close to their stems
 function makeRosemary(M) {
   R = seeded(97);
-  const root = new THREE.Group(), b = new Batch(900), t = new Batch(1800), GREEN = ['#97a384', '#848f72', '#a8ae90', '#747f66'], BLOOM = ['#a79cc9', '#9489ba', '#bdb4d8', '#8a7fb0'], s = V3(),
-    d = V3(), n = V3(), f = V3();
-  for (let i = 0; i < 9; i++) { const a = i * 2.4, q = .2 + R() * .3;
-    b.use(BARK, { tint: '#94795c' }).tube([[cos(a) * .05, -.05, sin(a) * .05], [cos(a) * q * .5, .16 + R() * .08, sin(a) * q * .5], [cos(a) * q, .4 + R() * .2, sin(a) * q]], u => .028 - .018 * u,
-      { k: 5 }); }
-  const N = 70; for (let i = 0; i < N; i++) {
-    const a = i * 2.4 + jit(.3), e = sqrt((i + .5) / N), lean = .08 + 1.12 * e ** 1.3 + jit(.12), L = (.8 - .24 * e) * (.82 + .36 * R()), r0 = .04 + .2 * e * R(), x = cos(a) * r0,
-      y = .03 + .14 * (1 - e) + .05 * R(), z = sin(a) * r0, w = .2 + .08 * R();
-    d.set(cos(a) * sin(lean), cos(lean), sin(a) * sin(lean)); s.set(-sin(a + jit(.5)), jit(.2), cos(a + jit(.5))).normalize(); n.set(cos(a) * .8, .55, sin(a) * .8).normalize();
-    t.use({ skin: 'sprig', tint: pick(GREEN), rough: .8, sway: .16, phase: R(), vary: .18, su: 1, sv: 1 }).card([x - s.x * w / 2, y - s.y * w / 2, z - s.z * w / 2], [s.x * w, s.y * w, s.z * w],
-      [d.x * L, d.y * L, d.z * L], [n.x, n.y, n.z], { lo: .5, hi: 1.15 });
-    for (let k = 0; k < 3; k++) { const q = L * (.56 + .46 * R()), h = .032 + .026 * R(), c = [x + d.x * q + n.x * .03 + jit(.03), y + d.y * q + n.y * .03, z + d.z * q + n.z * .03 + jit(.03)];
-      f.copy(n).cross(s).normalize();
-      t.use({ skin: 'petal', tint: pick(BLOOM), rough: .7, sway: .16, phase: R(), vary: .14, su: 1, sv: 1 }).card([c[0] - (s.x + f.x) * h / 2, c[1] - (s.y + f.y) * h / 2, c[2] - (s.z + f.z) * h / 2],
-        [s.x * h, s.y * h, s.z * h], [f.x * h, f.y * h, f.z * h], [n.x, n.y, n.z], { lo: .9, hi: 1.1 });
-  } }
+  const root = new THREE.Group(), b = new Batch(900), t = new Batch(1800), GREEN = ['#90a47c', '#7c9068', '#a2b38e', '#6d825c'], BLOOM = ['#b4a9ea', '#9d92dc', '#c8bff3', '#8d82ce'], d = V3(), s = V3(), n = V3(), arms = [];
+  for (let i = 0; i < 11; i++) { const a = i * 2.4 + jit(.25), q = .04 + .40 * sqrt(i / 10), h = .52 - .26 * i / 10 + jit(.06), p = [[cos(a) * .04, -.05, sin(a) * .04], [cos(a + .3) * q * .62, h * .36, sin(a + .3) * q * .62], [cos(a) * q, h, sin(a) * q]]; arms.push([a, i / 10, p]);
+    b.use(BARK, { tint: '#94795c' }).tube(p, u => .026 - .021 * u, { k: 5 }); }
+  for (let i = 0; i < 200; i++) {   // the first ones, at the ends of the branches, are two cards that cross; the others only fill the bush
+    const [a, e, p] = arms[i % 11], q = i < 22 ? 1 : .12 + .88 * R(), k = q < .5 ? 0 : 1, f = q * 2 - k, o = p[k].map((v, j) => lerp(v, p[k + 1][j], f)), g = a + jit(i < 22 ? .8 : 2.4), lean = (.10 + .62 * e + .75 * (1 - q)) * (.65 + .6 * R()), L = (.40 - .10 * e) * (.70 + .5 * R()), w = .088 + .034 * R();
+    d.set(cos(g) * sin(lean), cos(lean), sin(g) * sin(lean)); s.set(-sin(g + jit(1.4)), jit(.2), cos(g + jit(1.4))); n.copy(s).cross(d).normalize(); s.copy(d).cross(n); const up = [cos(g) * .6, .75, sin(g) * .6];
+    t.use({ skin: 'thread', tint: pick(GREEN), rough: .8, sway: .14, phase: R(), vary: .18, su: 1, sv: 1 }); for (const c of i < 30 ? [s, n] : [i % 2 ? s : n]) t.card([o[0] - c.x * w / 2, o[1] - c.y * w / 2, o[2] - c.z * w / 2], [c.x * w, c.y * w, c.z * w], [d.x * L, d.y * L, d.z * L], up, { lo: .5, hi: 1.2, uv: [0, .04, 1, max(1, Math.round(L / w * .45)) - .02] });
+    if (i < 96) for (let m = 0; m < 2; m++) { const v = L * (.44 + .28 * m + .18 * R()), h = .036 + .018 * R(), z = m ? 1 : -1; bunch(t, 'ball', [o[0] + d.x * v + s.x * z * .012, o[1] + d.y * v + .006, o[2] + d.z * v + s.z * z * .012], [cos(g) * .7 + jit(.8), .55, sin(g) * .7 + jit(.8)], h, pick(BLOOM), 1, .14); }
+  }
   shade([b, t], { cell: .1, ground: () => 0, soft: [t], lift: .45, low: .3 }); piece(b, M.solid, root); const m = piece(t, M.thin, root); m.raycast = () => {}; touch(root, 0, .45, 0, 1.3, 1, 1.3);
   return root;
 }
@@ -1627,7 +1719,7 @@ function makePool(M) {
   const pits = (x, z) => { const c = cloud(x * 1.15 + 4, z * 1.15) * 3.2, f = floor(c); return (f + sstep(.62, .95, c - f)) * .1 - .15 + (cloud(x * 4.4, z * 4.4 + 9) - .5) * .13; };
   const rock = (i, j) => { const a = i / N * TAU, s = shore(a), ca = cos(a), sa = sin(a), in_ = j < ring.length, q = in_ ? ring[j] : out[j - ring.length],
       r = in_ ? q[0] * s : lerp(s * 1.04, outer(a), q[0]), x = ca * r, z = sa * r + cz, low = in_ && j < 7, m = pits(x, z) * lerp(1, .35, near(a));
-    return [x + (low ? 0 : (cloud(z * 2, x * 2) - .5) * .22), low ? q[1] + (cloud(x * 2.4, z * 2.4) - .5) * .05 * (1 - near(a)) : max(q[1] * rim(a) + m * max(0, q[1]), q[1] > .5 ? W + .045 : -9),
+    return [x + (low ? 0 : (cloud(z * 2, x * 2) - .5) * .22), low ? q[1] + (j ? (cloud(x * 2.4, z * 2.4) - .5) * .05 * (1 - near(a)) : 0) : max(q[1] * rim(a) + m * max(0, q[1]), q[1] > .5 ? W + .045 : -9),
       z + (low ? 0 : (cloud(z * 2 + 7, x * 2) - .5) * .22), q[2] * (.84 + .3 * cloud(x * 2.4 + 5, z * 2.4)) * (low ? 1 : 1 + m * .8), T[q[3]], x * .95 + q[1] * .6, z * .95 - q[1] * .6];
   };
   b.use(LIME, { tint: '#ffffff', vary: 0, su: 1, sv: 1, rough: .9 }); const NR = ring.length + out.length; b.sheet(N, NR - 1, (u, v) => rock(Math.round(u * N) % N, Math.round(v * (NR - 1))));
@@ -1706,7 +1798,7 @@ function makePool(M) {
 }
 // for the village (houses.js, boats.js) and the things of the quests (finds.js). reseed(n), sow(n): from here on the same chance every time
 export const reseed = n => { R = seeded(n); }, sow = reseed, chance = () => R();
-export { Batch, geometry, boatShape, shade, piece, skinned, steam, glows, tone, cloud, pick, jit, crook, trunk, rope, lashing, coil, basket, bowl, bottle, cork, fish, crate, barrel, lampion, bush, plantPot, table, chair, stool, masonry, limb, HULL, U as SKINNED, CORE, FINE, SHADE,
+export { Batch, geometry, boatShape, shade, piece, skinned, steam, glows, tone, cloud, pick, jit, crook, trunk, rope, lashing, coil, basket, bowl, bottle, cork, fish, crate, barrel, lampion, bush, bunch, plantPot, footed, footing, table, chair, stool, masonry, limb, HULL, U as SKINNED, CORE, FINE, SHADE,
   WOOD, GREY, DARK, BARK, REED, STRAW, ROPE, WICKER, CLAY, GLAZE, TIN, IRON, RUST, CLOTH, LIME, GLOW, CUT, DRY, PAINT, R, V3, touch, SANDS };
 const acosish = x => Math.acos(clamp(x, -1, 1));
 export function buildProps({ TX }) {
@@ -1725,7 +1817,7 @@ export function buildProps({ TX }) {
     boat.position.y = y + (bow + stern + right + left) * .25 + sin(tt * 1.1) * amp * .5; boat.rotation.x = clamp((stern - bow) / 4.4, -.2, .2) + sin(tt * .7) * .012;
     boat.rotation.z = clamp((right - left) / 1.8 * .7, -.2, .2) + sin(tt * .9) * .02;
   };
-  return { lantern: lit => makeLantern(M, lit), boat: () => makeBoat(M), rig: boat => makeRig(M, boat), page: () => makePage(M), float, driftwood: () => makeDriftwood(M), shell: () => makeShell(M), bar: () => makeBar(M),
+  return { lantern: lit => makeLantern(M, lit), boat: furled => makeBoat(M, furled), rig: boat => makeRig(M, boat), page: () => makePage(M), float, driftwood: () => makeDriftwood(M), shell: () => makeShell(M), bar: () => makeBar(M),
     shed: () => makeShed(M), post: () => makePost(M),
     tower: () => makeTower(M), rosemary: () => makeRosemary(M), quarry: (x, z, turn) => makeQuarry(M, x, z, turn), easel: () => makeEasel(M), tidePool: () => makePool(M) };
 }

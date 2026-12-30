@@ -209,7 +209,7 @@
 
   /* ================= the line: the first seconds of the film, then the island ================= */
   // the figures are the largest files of the island and are always needed. They are asked for while its code is still being read, that wins back the time the film takes
-  const hints = () => { if (hints.done || !el('link').relList.supports('preload')) return; hints.done = true; for (const n of ['hero', 'dog', 'keeper', 'goat']) { const l = el('link'); l.rel = 'preload'; l.as = 'fetch'; l.crossOrigin = 'anonymous'; l.fetchPriority = 'low'; l.href = `assets/${n}.gltf.json`; D.head.append(l); } };
+  const hints = () => { if (hints.done || !el('link').relList.supports('preload')) return; hints.done = true; const phone = matchMedia('(pointer:coarse)').matches || innerWidth < 700; for (const n of [phone ? 'hero_m' : 'hero', 'dog', 'keeper', 'goat']) { const l = el('link'); l.rel = 'preload'; l.as = 'fetch'; l.crossOrigin = 'anonymous'; l.fetchPriority = 'low'; l.href = `assets/${n}.gltf.json`; D.head.append(l); } };
 
   // what lies behind the film is out of reach for keys and screen readers; the answer opens it again
   const shutOut = (...keep) => { const l = [...D.body.children].filter(e => !/^(SCRIPT|STYLE|LINK)$/.test(e.tagName) && !keep.includes(e) && !e.inert); l.forEach(e => { e.inert = true; }); return () => l.forEach(e => { e.inert = false; }); };

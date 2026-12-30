@@ -9,6 +9,7 @@ The scripts, models, textures and recordings behind the film, the music, the fig
 | [film/parts/page/](film/parts/page/README.md) | Puts a new film into the game |
 | [hero/](hero/README.md) | The player and the dog: heads, clothes, coat, movements |
 | [hero/islanders/](hero/islanders/README.md) | Tomeu, Pepa and Bruno |
+| [engravings/](engravings/README.md) | The copper engravings that show the old stories |
 | [models/](models/README.md) | The goat, the Keeper and the cats |
 | [scenery/](scenery/README.md) | Clouds, cave, leaves, the ball, and the lighter files for phones |
 | [voice/](voice/README.md) | The spoken lines |

@@ -1,7 +1,8 @@
-/* What the weather does to the people and the dog: a remark of the islanders, a wet dog who shakes himself dry.
+/* What the weather and the sea do to the people and the dog: a remark of the islanders, wet clothes, a wet dog who shakes himself dry.
    Only small talk: nothing here changes puzzles or saved games. */
 import * as THREE from './lib/three.js';
 import { ENV } from './gfx/core.js';
+import { SOAKED } from './duo.js';
 
 const CALM = matchMedia('(prefers-reduced-motion: reduce)');
 const BAR = { x: 84, z: 14, cos: Math.cos(.22), sin: Math.sin(.22), w: 7.6, d: 5.6 };
@@ -13,7 +14,7 @@ const ROLL = [['hips', 3, 2.1], ['spine', 5, 1.7], ['chest', 7, 1.3], ['neck', 1
 
 export function createMoods({ host, wx, duo, t, drops, mayTalk }) {
   const told = new Set(), q = new THREE.Quaternion(), ax = new THREE.Vector3(), fwd = new THREE.Vector3(), was = ROLL.map(() => new THREE.Quaternion());
-  let soak = 0, shake = 0, calm = 0, rolled = false, lineIn = 0, line = '', lines = 0, owner = null, bones = [];
+  let soak = 0, wet = 0, shake = 0, calm = 0, rolled = false, lineIn = 0, line = '', lines = 0, owner = null, bones = [];
   const later = (key, sec) => { if (lines < 4) { line = key; lineIn = sec; } };
   if (wx.onChange) wx.onChange(name => { if (name === 'rain' || name === 'storm') later('duo.rainLines', 14); else if (line === 'duo.rainLines') lineIn = 0; });
 
@@ -29,6 +30,8 @@ export function createMoods({ host, wx, duo, t, drops, mayTalk }) {
     update(dt) {
       const dog = host.dog, p = dog.root.position, wade = host.active !== host.cave && p.y < -.02, dry = !wade && (host.active === host.cave || sheltered(p.x, p.z) || ENV.rain < .08);      // wade: he stands in the sea
       soak = Math.min(1, soak + dt * (wade ? .4 : dry ? 0 : ENV.rain / 9));
+      // who has been swimming comes out dark and shining, and is dry again after half a minute (GLSL_WET does the rain). Nobody is wet in the pictures of the stage
+      wet = Math.max(0, Math.min(1, wet + dt * (host.swims ? 2.5 : -1 / 32))); const stage = duo.stage && duo.stage.on; SOAKED.hero.value = stage ? 0 : wet * wet * (3 - 2 * wet); SOAKED.dog.value = stage || shake ? SOAKED.dog.value * (stage ? 0 : Math.exp(-dt * 2.5)) : Math.max(SOAKED.dog.value - dt / 20, wade ? soak : 0);
       calm = !dog.pose && host.speed < .3 ? calm + dt : 0;
       if (!shake && soak > .55 && dry && calm > 1.4 && host.state === 'play') { shake = SHAKE; soak = 0; if (drops) drops(dog); later('duo.shakeLines', 1.6); }
       if (shake) {

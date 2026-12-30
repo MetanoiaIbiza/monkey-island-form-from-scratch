@@ -129,7 +129,7 @@ en: {
   riddleR2: '“A chart. Your grandfather said you would know.” It looks at {dog}. “And you did not come alone. That was the part he worried about.” With its snout it nudges a rolled chart towards you.',
   riddleR3: '“A net holds plenty of water, just never for long.” It blinks. Try again.',
   depart: 'Tomeu pushes off. {dog} plants himself in the bow like a figurehead. “You’ve got the better eyes. Take the tiller.”',
-  fishTitle: 'Fishing', fishText: 'Something tugs the line! Tap <b>Reel</b> when the needle is inside the gold zone. Reels: <b id="fh">0</b>/3 · Slips: <b id="fm">0</b>/3', reel: 'Reel!',
+  fishTitle: 'Fishing', fishText: 'Something tugs the line! Tap <b>Reel</b> while the float is on the golden water. Three good pulls land the fish, three slips lose it.', fishScore: '{n} good pulls, {m} slips', reel: 'Reel!',
   fishWin: 'With a final heave you land a big red scorpionfish! It glares at you with all its spines. {dog} wanted to say hello and leaves it for another day. Pepa is going to be thrilled.',
   fishLose: 'The line goes slack. The fish has eaten your mussel and left you a polite ripple. You’ll need fresh bait from the tide pool.',
   fishFar: 'Walk down to the water’s edge to cast your line.'
@@ -334,7 +334,7 @@ es: {
   riddleR2: '«Una carta. Tu abuelo dijo que lo sabrías». Mira a {dog}. «Y vienes en buena compañía. Con eso se habría quedado tranquilo». Con el hocico, empuja hacia ti una carta enrollada.',
   riddleR3: '«En una red cabe mucha agua, pero dura poco». Parpadea. Inténtalo otra vez.',
   depart: 'Tomeu empuja la barca. {dog} se planta en la proa como un mascarón. «Tú tienes mejor vista. Coge la caña».',
-  fishTitle: 'Pesca', fishText: '¡Algo tira del sedal! Pulsa <b>Recoger</b> cuando la aguja esté dentro de la zona dorada. Aciertos: <b id="fh">0</b>/3 · Fallos: <b id="fm">0</b>/3', reel: 'Recoger',
+  fishTitle: 'Pesca', fishText: '¡Algo tira del sedal! Pulsa <b>Recoger</b> cuando el flotador esté sobre el agua dorada. Con tres tirones buenos sacas el pez; con tres fallos, se escapa.', fishScore: 'Aciertos: {n}. Fallos: {m}.', reel: 'Recoger',
   fishWin: '¡Con un último tirón sacas un cabracho rojo enorme! Te fulmina con la mirada y con todas sus espinas. {dog} iba a saludarlo, pero lo deja para otro día. Pepa va a estar encantada.',
   fishLose: 'El sedal se afloja. El pez se ha comido tu mejillón y te ha dejado unas ondas muy educadas. Necesitarás cebo fresco de la poza.',
   fishFar: 'Baja hasta la orilla para lanzar el sedal.'
@@ -416,7 +416,7 @@ es: {
 
 // ---- interface + objectives ----
 Object.assign(TXT.en, {
- U: { play: 'Play', cont: 'Continue', newGame: 'New voyage', intro: 'Opening', introAgain: 'Watch the intro again', settings: 'Settings', howTo: 'How to play', language: 'Language', resume: 'Resume', mainMenu: 'Main menu', paused: 'Paused',
+ U: { play: 'Play', wayOld: 'already asked', waySide: 'new quest', wayQuest: 'quest under way', cont: 'Continue', newGame: 'New voyage', intro: 'Opening', introAgain: 'Watch the intro again', settings: 'Settings', howTo: 'How to play', language: 'Language', resume: 'Resume', mainMenu: 'Main menu', paused: 'Paused',
   journal: 'Journal', map: 'Map', objective: 'Objective', side: 'Side quest', quality: 'Graphics', weather: 'Weather', wxAuto: 'Changing', wxClear: 'Clear', wxWindy: 'Windy', wxMist: 'Mist', wxRain: 'Rain', wxStorm: 'Storm', wxAfter: 'Rainbow', light: 'Time of day', liAuto: 'Story', liDay: 'Day', liGold: 'Golden', liDusk: 'Dusk', liNight: 'Night', voices: 'Voices', low: 'Low', med: 'Medium', high: 'High', sens: 'Camera speed', invert: 'Invert camera', marker: 'Show waypoint', on: 'On', off: 'Off', back: 'Back',
   travel: 'Tap a place you have discovered to travel there.', notFound: 'Not discovered yet', youAreHere: 'You are here', interact: 'Interact', jump: 'Jump and climb', climbDown: 'Climb down', letGo: 'Let go', ouch: 'Ouch. The knees will remember that one.', leapT: 'A leap of courage', leapB: 'Not a scratch', run: 'Run', close: 'Close', newPlace: 'New place discovered', catsT: 'Three friends', catsB: 'You know every cat in the bay', gotItem: 'Added to your bag', bag: 'Your bag', view3d: '3D view of the island', pageFound: 'Journal page found', tagline: 'A sun-baked adventure on six legs. Ibiza, 1712',
   confirmNew: 'Start a new voyage? Your current progress will be lost.', yes: 'Yes, start over', no: 'Cancel', m: 'm',
@@ -429,7 +429,7 @@ Object.assign(TXT.en, {
   cave1: 'Light up the dark wall', cave2: 'Press the stones in the right order', cave3: 'Talk to the Keeper' }
 });
 Object.assign(TXT.es, {
- U: { play: 'Jugar', cont: 'Continuar', newGame: 'Nueva travesía', intro: 'Introducción', introAgain: 'Ver de nuevo la introducción', settings: 'Ajustes', howTo: 'Cómo jugar', language: 'Idioma', resume: 'Reanudar', mainMenu: 'Menú principal', paused: 'Pausa',
+ U: { play: 'Jugar', wayOld: 'ya preguntado', waySide: 'misión nueva', wayQuest: 'misión en curso', cont: 'Continuar', newGame: 'Nueva travesía', intro: 'Introducción', introAgain: 'Ver de nuevo la introducción', settings: 'Ajustes', howTo: 'Cómo jugar', language: 'Idioma', resume: 'Reanudar', mainMenu: 'Menú principal', paused: 'Pausa',
   journal: 'Diario', map: 'Mapa', objective: 'Objetivo', side: 'Misión secundaria', quality: 'Gráficos', weather: 'Tiempo', wxAuto: 'Variable', wxClear: 'Despejado', wxWindy: 'Viento', wxMist: 'Niebla', wxRain: 'Lluvia', wxStorm: 'Tormenta', wxAfter: 'Arcoíris', light: 'Hora del día', liAuto: 'Historia', liDay: 'Día', liGold: 'Dorada', liDusk: 'Ocaso', liNight: 'Noche', voices: 'Voces', low: 'Bajos', med: 'Medios', high: 'Altos', sens: 'Velocidad de cámara', invert: 'Invertir cámara', marker: 'Mostrar indicador', on: 'Sí', off: 'No', back: 'Volver',
   travel: 'Toca un lugar que hayas descubierto para viajar allí.', notFound: 'Aún sin descubrir', youAreHere: 'Estás aquí', interact: 'Interactuar', jump: 'Saltar y trepar', climbDown: 'Bajar trepando', letGo: 'Soltarse', ouch: 'Ay. Las rodillas se van a acordar de esto.', leapT: 'Un salto de valor', leapB: 'Ni un rasguño', run: 'Correr', close: 'Cerrar', newPlace: 'Nuevo lugar descubierto', catsT: 'Tres amigos', catsB: 'Conoces a todos los gatos de la bahía', gotItem: 'Añadido a tu zurrón', bag: 'Tu zurrón', view3d: 'Vista 3D de la isla', pageFound: 'Página del diario encontrada', tagline: 'Sol, salitre y seis patas. Ibiza, 1712',
   confirmNew: '¿Empezar una nueva travesía? Perderás tu progreso actual.', yes: 'Sí, empezar de nuevo', no: 'Cancelar', m: 'm',

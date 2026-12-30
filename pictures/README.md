@@ -15,3 +15,5 @@ Made in December 2026, in this order. All of them are pictures of the game or of
 | `16_intro_final_picture.jpg` | The last picture of the intro film with the title |
 | `17_intro_film_preview.mp4` | An early version of the intro film |
 | `18_intro_film_finished.mp4` | The finished intro film with music |
+| `19_conversations_on_the_phone.jpg`, `20_conversation_on_the_computer.jpg` | The new conversations: Tomeu, Pepa and Bruno as new figures with moving faces, and an engraving for an old story |
+| `21_menus.jpg` | The menus as leaves of the grandfather's log |

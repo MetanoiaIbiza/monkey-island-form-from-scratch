@@ -1,0 +1,6 @@
+// reduce.mjs <jobs.json> <out.json>: mesh reduction with meshoptimizer for phone.py. jobs.json/.bin come from store.py; per job P (metres), A (other values per point), w (their weights), lock, idx, target (triangles), error (metres)
+import fs from 'fs'; import path from 'path'; import { pathToFileURL } from 'url';
+const { MeshoptSimplifier: M } = await import(pathToFileURL(path.join(process.env.NPMTOOLS || '/tmp/vedra/npmtools', 'node_modules/meshoptimizer/index.js'))); await M.ready;
+const j = JSON.parse(fs.readFileSync(process.argv[2], 'utf8')), raw = fs.readFileSync(process.argv[2].replace(/\.json$/, '.bin')), T = { f4: Float32Array, u1: Uint8Array, u4: Uint32Array }, get = k => { const a = j.arrays[k], n = a.shape.reduce((x, y) => x * y, 1), C = T[a.dt]; return new C(raw.buffer.slice(raw.byteOffset + a.off, raw.byteOffset + a.off + n * C.BYTES_PER_ELEMENT)); }, out = {};
+for (const q of j.jobs) { const P = get(q.P), A = get(q.A), I = get(q.idx), [r, e] = M.simplifyWithAttributes(I, P, 3, A, q.w.length, q.w, get(q.lock), Math.min(q.target * 3, I.length), q.error, ['ErrorAbsolute', ...(q.flags || [])]); out[q.name] = [...r]; console.log(q.name.padEnd(24), String(I.length / 3).padStart(6), '->', String(r.length / 3).padStart(6), 'error mm', (e * 1000).toFixed(2)); }
+fs.writeFileSync(process.argv[3], JSON.stringify(out));

@@ -1,0 +1,3 @@
+// node webp.mjs <in.png> <out.webp> <longest side> <quality> : one picture for the game (colour under clear pixels is kept)
+import { createRequire } from 'module'; const sharp = createRequire(process.env.NPMTOOLS + '/')('sharp'); const [,, inp, out, side, q] = process.argv; const im = sharp(inp), md = await im.metadata(), s = Math.min(1, +side / Math.max(md.width, md.height));
+const r = await im.resize(Math.round(md.width * s), Math.round(md.height * s), { kernel: 'lanczos3' }).webp({ quality: +q, alphaQuality: 90, effort: 6, smartSubsample: true }).toFile(out); console.log(out.split('/').pop(), r.width + 'x' + r.height, Math.round(r.size / 1024) + ' KB');

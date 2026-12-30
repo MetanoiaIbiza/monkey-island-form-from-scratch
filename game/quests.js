@@ -2,6 +2,7 @@
 // main.js hands over G, a few functions of the game. How the things look is in gfx/finds.js, where they are in gfx/terrain.js.
 import * as THREE from './lib/three.js';
 import { H, QPOS as POS, shorePoint } from './gfx/terrain.js';
+import { hoop, icon } from './marks.js';
 
 const SIGNS = [      // the symbols on the lock of the smugglers' chest, same order as QS.markShort
   '<path d="M24 14v27M15 20h18M8 28c1 9 8 14 16 14s15-5 16-14M8 28l-3 5M8 28l5 4M40 28l3 5M40 28l-5 4"/><circle cx="24" cy="9.5" r="4.5"/>',
@@ -10,7 +11,7 @@ const SIGNS = [      // the symbols on the lock of the smugglers' chest, same or
   '<path d="M33 7a18 18 0 1 0 8 25A15 15 0 0 1 33 7z"/>'
 ];
 const COMBO = [2, 0, 1], MARK_NUM = [2, 3, 1];      // star, anchor, fish: the numbers beside the mason's marks say which comes when
-const RANKS = [0, 200, 500, 900, 1400, 2000], CATCOL = { main: '#f2c46d', villager: '#ff8a65', explore: '#7fd3c4', mystery: '#b89cff', challenge: '#a6dd6a' };
+const RANKS = [0, 200, 500, 900, 1400, 2000], CATCOL = { main: '#f2c46d', villager: '#ff8a65', explore: '#7fd3c4', mystery: '#b89cff', challenge: '#a6dd6a' }, CATINK = { main: '#7a4a12', villager: '#93291a', explore: '#1d5c57', mystery: '#553788', challenge: '#466416' };      // light for the picture; inks for the chart, the same as in the log
 const REWARD = { hierbas: 'hierbas', colours: 'chart', charm: 'spyglass', fire: 'treasure', fishing: 'hook', cowries: 'necklace' };
 const HERBS = ['herb_thyme', 'herb_fennel', 'herb_sabina', 'herb_chamomile'], MEDALS = [22, 29, 38], TOO_LONG = 55;
 
@@ -82,7 +83,7 @@ export function initQuests(G) {
       if (!s.q[d.id] && d.auto && d.auto()) { start(d.id, true); if (!quiet && !d.quiet) { G.toast(t('QU.newQ'), t(`Q.${d.id}.t`)); sfx('upd', .5); } }
       const st = s.q[d.id]; if (!st || st.st !== 'active') continue; const i = stepIndex(d);
       if (i >= d.steps.length && d.autoDone) { complete(d.id, quiet); continue; } if (i === st.step) continue;
-      const more = i - st.step; st.step = i; if (more > 0) { if (!quiet) { banner('upd', t('QU.updQ'), t(`Q.${d.id}.t`), d.cat, stepText(d, i)); sfx('upd', .8); } giveXp((d.stepXp || 20) * more, quiet); } G.save();
+      const more = i - st.step; st.step = i; if (more > 0) { if (!quiet) { banner('upd', t('QU.updQ'), t(`Q.${d.id}.t`), d.cat, stepText(d, i), () => s.q[d.id] === st && st.st === 'active' && st.step === i); sfx('upd', .8); } giveXp((d.stepXp || 20) * more, quiet); } G.save();
     }
   }
   function stepText(d, i = stepIndex(d)) {
@@ -141,8 +142,10 @@ export function initQuests(G) {
   /* ================= marks over people who have something to say ================= */
   const marks = {}, badges = {}, _v = V(0, 0, 0);
   const badge = (sign, cat) => badges[sign + cat] || (badges[sign + cat] = G.canvasTex(128, 160, g => {
-    g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 10; g.fillStyle = CATCOL[cat]; g.beginPath(); g.arc(64, 64, 46, 0, 7); g.fill(); g.beginPath(); g.moveTo(44, 100); g.lineTo(84, 100); g.lineTo(64, 132); g.closePath(); g.fill();
-    g.shadowBlur = 0; g.strokeStyle = '#fff8e4'; g.lineWidth = 6; g.beginPath(); g.arc(64, 64, 46, 0, 7); g.stroke(); g.fillStyle = '#2a1d12'; g.font = 'bold 66px Nunito, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(sign, 64, 68);
+    const c = CATCOL[cat], dark = g.createRadialGradient(64, 58, 30, 64, 58, 62); dark.addColorStop(0, 'rgba(5,20,30,.78)'); dark.addColorStop(.42, 'rgba(5,20,30,.74)'); dark.addColorStop(1, 'rgba(5,20,30,0)'); g.fillStyle = dark; g.fillRect(0, 0, 128, 128);
+    g.shadowColor = 'rgba(5,20,30,.8)'; g.shadowBlur = 7; g.strokeStyle = g.fillStyle = c; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); g.arc(64, 58, 43, 0, 7); g.stroke(); g.beginPath(); g.moveTo(60.4, 101); g.lineTo(67.600, 101); g.lineTo(64.600, 152); g.lineTo(63.400, 152); g.closePath(); g.fill();      // a harbour of the display, its line leads to the head
+    g.strokeStyle = g.fillStyle = '#fff3da'; if (sign === '?') { g.lineWidth = 8.500; g.beginPath(); g.moveTo(49, 47); g.bezierCurveTo(50, 27, 80, 27, 80, 47); g.bezierCurveTo(80, 59, 64, 58, 64, 68); g.stroke(); } else { g.beginPath(); g.moveTo(57.500, 33); g.quadraticCurveTo(64, 27, 70.500, 33); g.lineTo(66.200, 67); g.quadraticCurveTo(64, 70, 61.800, 67); g.closePath(); g.fill(); }
+    g.beginPath(); g.arc(64, 80, 5.200, 0, 7); g.fill();
   }));
   function buildMarks() {
     for (const id of ['tomeu', 'pepa', 'bruno', 'carve']) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: badge('!', 'main'), transparent: true, depthTest: false, fog: false, toneMapped: false })); sp.renderOrder = 10; sp.visible = false; G.world.add(sp); marks[id] = sp; }
@@ -166,7 +169,7 @@ export function initQuests(G) {
   const say = (who, key, vars) => G.say(who, t(key, vars));
   // further things to say to somebody; they stand before the goodbye
   function talk(npc) {
-    const o = [], ask = (id, line, who) => { if (!q(id) && BY[id].avail()) o.push({ t: t('DQ.' + line), a: () => { start(id); say(who, `DQ.${line}R`); } }); }, line = (on, key, a) => { if (on) o.push({ t: t('DQ.' + key), a }); };
+    const o = [], ask = (id, line, who) => { if (!q(id) && BY[id].avail()) o.push({ t: t('DQ.' + line), kind: 'side', a: () => { start(id); say(who, `DQ.${line}R`); } }); }, line = (on, key, a) => { if (on) o.push({ t: t('DQ.' + key), kind: 'quest', a }); };
     if (npc === 'pepa') { ask('hierbas', 'pepaHelp', 'Pepa'); line(active('hierbas') && count(HERBS) >= 4, 'pepaHerbs', pepaHerbs); ask('cowries', 'pepaCowrie', 'Pepa'); line(active('cowries') && count(COWRIES) >= 8, 'pepaCowrieGive', pepaCowries); }
     if (npc === 'bruno') { ask('colours', 'brunoPaint', 'Bruno'); line(active('colours') && pigments() >= 3, 'brunoGive', brunoPigments); ask('fishing', 'brunoFish', 'Bruno'); line(active('fishing') && fishN() >= 3, 'brunoFishDone', () => { G.add('hook'); say('Bruno', 'DQ.brunoFishDoneR'); complete('fishing'); }); }
     if (npc === 'tomeu') { ask('charm', 'tomeuCharm', 'Tomeu'); line(active('charm') && G.has('charm'), 'tomeuCharmGive', tomeuCharm); line(active('fire') && !F().legend, 'tomeuFire', () => { F().legend = 1; say('Tomeu', 'DQ.tomeuFireR'); evaluate(); }); ask('race', 'tomeuRace', 'Tomeu'); line(G.has('hierbas'), 'tomeuHierbas', tomeuHierbas); }
@@ -198,7 +201,7 @@ export function initQuests(G) {
   // three dials with four symbols each
   function chestLock(dials = [0, 0, 0]) {
     const names = t('QS.markShort'), sign = d => `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SIGNS[d]}</svg>`;
-    G.custom(`<b class="who">${G.cap(t('L.smug'))}</b><p>${t('QS.chestDials')}</p><div class="dials">${dials.map((d, i) => `<button class="dial" data-i="${i}">${sign(d)}</button>`).join('')}</div><button class="cont" id="dialOpen">${t('QU.open')} ›</button>`, el => {
+    G.custom(`<b class="who">${G.cap(t('L.smug'))}</b><p>${t('QS.chestDials')}</p><div class="dials">${dials.map((d, i) => `<button class="dial" data-i="${i}">${sign(d)}</button>`).join('')}</div><button class="cont" id="dialOpen">${t('QU.open')}</button>`, el => {
       const label = b => b.setAttribute('aria-label', tRaw('QS.dial', { n: +b.dataset.i + 1, m: names[dials[b.dataset.i]] }));
       el.querySelectorAll('.dial').forEach(b => { label(b); b.onclick = () => { const i = +b.dataset.i; dials[i] = (dials[i] + 1) % 4; b.innerHTML = sign(dials[i]); label(b); sfx('pop', .7, 1 + i * .1); buzz(10); }; });
       el.querySelector('#dialOpen').onclick = () => {
@@ -229,15 +232,15 @@ export function initQuests(G) {
   /* ================= race ================= */
   function startRace() {
     if (!q('race')) { if (!BY.race.avail()) return say(null, 'QS.flagLook'); start('race'); } if (race) return; race = { t: 0, cp: 0 }; S().track = 'race'; G.hideSheet();
-    const m = $('#bigmsg'); m.textContent = tRaw('QU.raceGo'); m.classList.remove('go'); void m.offsetWidth; m.classList.add('go'); sfx('ding', 1); buzz(40); $('#racehud').hidden = false; document.body.classList.add('racing');
+    const m = $('#bigmsg'); m.textContent = tRaw('QU.raceGo'); m.classList.remove('go'); void m.offsetWidth; m.classList.add('go'); sfx('ding', 1); buzz(40); $('#racehud').hidden = false; document.body.classList.add('racing'); G.display.harbours();
   }
   function updateRace(dt, tt) {
-    if (!race) return; if (!outside()) return endRace(); if (G.state() === 'play') race.t += dt; const p = me(), T = race.t; $('#raceT').textContent = T.toFixed(1); $('#raceC').textContent = `${race.cp}/${rings.length}`;
+    if (!race) return; if (!outside()) return endRace(); if (G.state() === 'play') race.t += dt; const p = me(), T = race.t; G.display.racing(T, race.cp, rings.length);
     rings.forEach((m, i) => { m.visible = i >= race.cp; if (m.visible) { m.lookAt(G.camera.position.x, m.position.y, G.camera.position.z); m.userData.glow(i === race.cp ? 1 : .3, tt); } });
     const next = rings[race.cp]; if (Math.hypot(next.position.x - p.x, next.position.z - p.z) < 3.4) { race.cp++; sfx('ding', .9, 1 + race.cp * .06); buzz(18); if (race.cp >= rings.length) return finishRace(T); }
     if (T > TOO_LONG) { endRace(); sfx('fail', .8); say('Tomeu', 'QS.raceFail'); }
   }
-  function endRace() { race = null; rings.forEach(m => { m.visible = false; }); $('#racehud').hidden = true; document.body.classList.remove('racing'); }
+  function endRace() { race = null; rings.forEach(m => { m.visible = false; }); $('#racehud').hidden = true; document.body.classList.remove('racing'); G.display.harbours(); }
   function finishRace(T) {
     endRace(); const s = S(), m = MEDALS.findIndex(x => T <= x), sec = T.toFixed(1); if (m < 0) { sfx('fail'); return say('Tomeu', 'QS.raceDone', { s: sec, m: t('QS.raceFail') }); }
     if (!s.raceBest || T < s.raceBest) s.raceBest = +sec; s.raceMedal = Math.min(s.raceMedal ?? 9, m); sfx('win'); buzz([30, 40, 30]);
@@ -265,45 +268,54 @@ export function initQuests(G) {
   function hud() {
     const id = tracked(), d = BY[id], p = me(), tg = targetOf(id), dist = tg ? Math.hypot(tg.x - p.x, tg.z - p.z) : 0, st = d.steps[stepIndex(d)], sc = second();
     const sign = id + stepText(d) + sc; if (sign !== lastSign) { lastSign = sign; calm = 0; } $('#trk').parentElement.classList.toggle('slim', calm > 8);      // no news for a while: only one line stays, so the island can be seen
-    $('#trk').dataset.cat = d.cat; text('#trkCat', tRaw('QU.cats.' + d.cat)); text('#trkTitle', tRaw(`Q.${id}.t`)); text('#trkStep', stepText(d), true); text('#trkDist', tg && dist > 3 ? `${Math.round(dist)} ${tRaw('U.m')}` : '');
-    const bar = $('#trkBar'); bar.hidden = !(st && st.n); if (st && st.n) { const [a, b] = st.n(); bar.firstElementChild.style.width = a / b * 100 + '%'; }
-    const el = $('#trk2'); el.hidden = !sc; if (sc) { el.dataset.cat = BY[sc].cat; el.dataset.q = sc; text('#trk2T', tRaw(`Q.${sc}.t`)); text('#trk2S', stepText(BY[sc]), true); }
+    if (shown.cat !== d.cat) $('#trk').dataset.cat = shown.cat = d.cat; text('#trkCat', tRaw('QU.cats.' + d.cat)); text('#trkTitle', tRaw(`Q.${id}.t`)); text('#trkStep', stepText(d), true); text('#trkDist', tg && dist > 3 ? `${Math.round(dist)} ${tRaw('U.m')}` : '');
+    // how far it is: the steps behind you, and what is already counted of the present one
+    const n = d.steps.length, [a, b] = st && st.n ? st.n() : [0, 1], far = done(id) ? 1 : Math.min(1, (stepIndex(d) + Math.min(1, a / b)) / n), slim = calm > 8, line = id + far.toFixed(3) + slim; if (line !== shown.line) { shown.line = line; G.display.course(far, id === 'main'); }
+    const el = $('#trk2'), other = sc + slim; if (el.hidden === !!sc) el.hidden = !sc; if (sc && other !== shown.other) { shown.other = other; el.dataset.cat = BY[sc].cat; G.display.side(sc === 'main'); } if (sc) { if (el.dataset.q !== sc) el.dataset.q = sc; text('#trk2T', tRaw(`Q.${sc}.t`)); text('#trk2S', stepText(BY[sc]), true); }
     return { target: tg, dist };
   }
   const swap = () => { const id = $('#trk2').dataset.q; if (id && active(id)) { S().track = id; sfx('upd', .6); buzz(12); G.save(); hud(); } };
   function renderBadge() { const n = QUESTS.filter(d => active(d.id)).length; text('#qcount', String(n)); $('#qcount').hidden = !n; }
-  function renderRank() { const s = S(), r = rankOf(s.xp), lo = RANKS[r], hi = RANKS[r + 1]; text('#rankN', tRaw('QU.ranks')[r]); text('#rankL', String(r + 1)); $('#rankBar').style.width = hi ? (s.xp - lo) / (hi - lo) * 100 + '%' : '100%'; }
+  function renderRank() { const s = S(), r = rankOf(s.xp), lo = RANKS[r], hi = RANKS[r + 1]; text('#rankN', tRaw('QU.ranks')[r]); text('#rankL', String(r + 1)); G.display.rank(hi ? (s.xp - lo) / (hi - lo) : 1); }
   // on phones the rank only comes up for a moment when there is something new
   function showRank() { const el = $('#rankw'); el.classList.add('show'); clearTimeout(rankT); rankT = setTimeout(() => el.classList.remove('show'), 5200); }
   function floatXp(n) { showRank(); const f = document.createElement('span'); f.className = 'xpf'; f.textContent = `+${n} ${tRaw('QU.xp')}`; $('#rankw').appendChild(f); setTimeout(() => f.remove(), 1700); }
-  const line = []; let showing = false, onHold = 0;
-  function banner(kind, small, big, cat, sub) { line.push({ kind, small, big, cat, sub }); if (line.length > 4) line.shift(); nextBanner(); }
+  const line = []; let showing = null, onHold = 0, since = 0, out = 0;
+  function banner(kind, small, big, cat, sub, still) { line.push({ kind, small, big, cat, sub, still }); if (line.length > 4) line.shift(); nextBanner(); }
+  const reading = () => { const c = $('#sheet'); return !!c && !c.hidden && c.textContent.length > 170; };      // a letter or another long text is open
   function nextBanner() {
-    if (showing || !line.length) return; clearTimeout(onHold); if (document.body.classList.contains('talking')) { onHold = setTimeout(nextBanner, 300); return; } showing = true;      // not over the face of the one who talks
-    const b = line.shift(), el = $('#qbanner'); el.className = 'qb ' + b.kind; el.dataset.cat = b.cat; el.innerHTML = `<small>${b.small}</small><b>${b.big}</b>${b.sub ? `<em>${b.sub}</em>` : ''}`; el.hidden = false; void el.offsetWidth; el.classList.add('in');
-    setTimeout(() => { el.classList.remove('in'); setTimeout(() => { el.hidden = true; showing = false; nextBanner(); }, 380); }, b.kind === 'upd' ? 2300 : 3200);
+    if (showing || !line.length) return; clearTimeout(onHold); if (['talking', 'menu'].some(c => document.body.classList.contains(c)) || $('#toasts').children.length || reading()) { onHold = setTimeout(nextBanner, 300); return; }      // not over the face of the one who talks, and not while the log is open
+    while (line.length && line[0].still && !line[0].still()) line.shift(); if (!line.length) return;      // old news: the quest has gone on in the meantime
+    const b = showing = line.shift(); since = performance.now(); const el = G.display.banner(b.kind, b.small, b.big, b.cat, b.sub);
+    out = setTimeout(() => { el.classList.remove('in'); document.body.classList.remove('news'); out = setTimeout(() => { el.hidden = true; showing = null; nextBanner(); }, 300); }, b.kind === 'upd' ? 2300 : 3200);
   }
-  let capT = 0; function caption([a, b]) { const el = $('#caption'); clearTimeout(capT); el.innerHTML = `<b>${a}</b><span>${b}</span>`; el.hidden = false; void el.offsetWidth; el.classList.add('in'); }
+  // somebody begins to talk: the news makes room at once, and comes again afterwards when there was no time to read it
+  function hold() { if (!showing) return; clearTimeout(out); if (performance.now() - since < 1500) line.unshift(showing); const el = $('#qbanner'); el.classList.remove('in'); el.hidden = true; document.body.classList.remove('news'); showing = null; clearTimeout(onHold); onHold = setTimeout(nextBanner, 400); }
+  let capT = 0; function caption([a, b]) { clearTimeout(capT); G.display.caption(a, b); }
   function hideCaption() { const el = $('#caption'); el.classList.remove('in'); capT = setTimeout(() => { el.hidden = true; }, 400); }
 
   /* ================= quest log ================= */
-  let tab = 'active', open = null;
-  const rewardIcon = id => REWARD[id] ? `<img src="assets/icon_${REWARD[id]}.webp" alt="" width="44" height="44">` : '';
+  // upright the list and the details lie on the same leaf, one after the other. In the open book (wide screens) the list stays on the left page
+  // the quest that is followed stands first in the list. The order stays as it is while the log is open, so nothing jumps away under the finger
+  let tab = 'active', open = null, first = null; const two = matchMedia('(orientation:landscape)'); two.addEventListener('change', () => { if (!$('#quests').hidden) renderLog(); });
+  const rewardIcon = id => REWARD[id] ? `<img src="assets/icon_${REWARD[id]}.webp" alt="" width="52" height="52">` : '';
   function renderLog() {
-    const s = S(), box = $('#qlist'), det = $('#qdetail'), r = rankOf(s.xp), hi = RANKS[r + 1], ranks = t('QU.ranks'); $('#qtabs').querySelectorAll('[data-tab]').forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
-    $('#qrank').innerHTML = `<div class="rk"><span class="lv">${r + 1}</span><div><b>${ranks[r]}</b><small>${s.xp} ${t('QU.xp')}, ${hi ? `${t('QU.next').toLowerCase()}: ${ranks[r + 1]} (${hi})` : t('QU.maxRank').toLowerCase()}</small><div class="rbar"><i style="width:${hi ? (s.xp - RANKS[r]) / (hi - RANKS[r]) * 100 : 100}%"></i></div></div></div>`;
-    if (open && !(tab === 'active' ? active(open) : tab === 'done' && done(open))) open = null; det.hidden = !open; box.hidden = !!open; if (open) return renderDetail(open);
-    if (tab === 'journal') { box.innerHTML = `<ul class="jl2">${G.PAGEKEYS.map(k => { const [a, b] = t('pages.' + k); return F()['pg_' + k] ? `<li><b>${a}</b>${b}</li>` : `<li class="miss"><b>${t('missing')}</b>${t('somewhere', { p: a })}</li>`; }).join('')}</ul>`; return; }
-    const now = tab === 'active', list = QUESTS.filter(d => now ? active(d.id) : done(d.id)).sort((a, b) => (b.id === 'main') - (a.id === 'main') || (q(b.id).at || 0) - (q(a.id).at || 0));
-    box.innerHTML = list.length ? list.map(d => { const i = stepIndex(d); return `<button class="qcard" data-q="${d.id}" data-cat="${d.cat}"><span class="qc-cat">${t('QU.cats.' + d.cat)}${now && tracked() === d.id ? `<i>${t('QU.tracking')}</i>` : ''}</span><b>${t(`Q.${d.id}.t`)}</b><span class="qc-step">${now ? stepText(d) : t(`Q.${d.id}.end`)}</span><span class="qc-prog">${d.steps.map((_, k) => `<i class="${!now || k < i ? 'ok' : k === i ? 'cur' : ''}"></i>`).join('')}</span></button>`; }).join('') : `<p class="empty">${t(now ? 'QU.none' : 'QU.noneDone')}</p>`;
-    box.querySelectorAll('[data-q]').forEach(b => { b.onclick = () => { open = b.dataset.q; sfx('paper', .7); renderLog(); $('#qback').focus({ preventScroll: true }); }; });
+    if ($('#quests').hidden) first = tracked(); const s = S(), box = $('#qlist'), r = rankOf(s.xp), hi = RANKS[r + 1], ranks = t('QU.ranks'), leaf = $('.qleaf'); $('#qtabs').querySelectorAll('[data-tab]').forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    $('#qrank').innerHTML = `<div class="rk"><span class="lv">${hoop(46)}<span>${r + 1}</span></span><div><b>${ranks[r]}</b><small>${s.xp} ${t('QU.xp')}<span class="nx">, ${hi ? `${t('QU.next').toLowerCase()}: ${ranks[r + 1]} (${hi})` : t('QU.maxRank').toLowerCase()}</span></small><i class="part" data-v="${hi ? (s.xp - RANKS[r]) / (hi - RANKS[r]) : 1}"></i></div></div>`;
+    const now = tab === 'active', notes = tab === 'journal', list = notes ? [] : QUESTS.filter(d => now ? active(d.id) : done(d.id)).sort((a, b) => (b.id === first) - (a.id === first) || (b.id === 'main') - (a.id === 'main') || (q(b.id).at || 0) - (q(a.id).at || 0)), tr = tracked();
+    if (open && !list.some(d => d.id === open)) open = null; const id = open || (two.matches && list.length ? (list.find(d => d.id === tr) || list[0]).id : null);
+    leaf.classList.toggle('open', !!open); leaf.classList.toggle('journal', notes); $('#qdetail').hidden = !id; box.hidden = !!open;
+    if (notes) box.innerHTML = `<ul class="jl2">${G.PAGEKEYS.map(k => { const [a, b] = t('pages.' + k); return F()['pg_' + k] ? `<li><b>${a}</b>${b}</li>` : `<li class="miss"><b>${t('missing')}</b>${t('somewhere', { p: a })}</li>`; }).join('')}</ul>`;
+    else box.innerHTML = list.length ? `<div class="qs down">${list.map(d => { const i = stepIndex(d); return `<button class="qcard${id === d.id && two.matches ? ' on' : ''}" data-q="${d.id}" data-cat="${d.cat}"><i class="mk${now && tr === d.id ? ' lit' : ''}">${hoop(30)}${now ? '' : icon('yes', 18)}</i><b>${t(`Q.${d.id}.t`)}</b><span class="qc-cat">${t('QU.cats.' + d.cat)}${now && tr === d.id ? `<em>${t('QU.tracking')}</em>` : ''}</span><span class="qc-step">${now ? stepText(d) : t(`Q.${d.id}.end`)}</span>${now && d.steps.length > 1 ? `<span class="qc-prog">${d.steps.map((_, k) => `<i class="${k < i ? 'ok' : k === i ? 'cur' : ''}"></i>`).join('')}</span>` : ''}</button>`; }).join('')}</div>` : `<p class="empty">${t(now ? 'QU.none' : 'QU.noneDone')}</p>`;
+    box.querySelectorAll('[data-q]').forEach(b => { b.onclick = () => { open = b.dataset.q; sfx('paper', .7); renderLog(); $('#qdetail').scrollTop = 0; (two.matches ? $(`#qlist [data-q="${open}"]`) : $('#qback')).focus({ preventScroll: true }); }; });
+    if (id) renderDetail(id); G.leaves.again();
   }
   function renderDetail(id) {
-    const d = BY[id], i = stepIndex(d), det = $('#qdetail'), over = done(id), step = (s, k) => `<li class="${over || k < i ? 'ok' : 'cur'}">${!over && k === i ? stepText(d) : t(`Q.${id}.s.${s.id}`)}</li>`; det.dataset.cat = d.cat;
-    det.innerHTML = `<button class="qback" id="qback">‹ ${t('U.back')}</button><span class="qc-cat">${t('QU.cats.' + d.cat)}</span><h3>${t(`Q.${id}.t`)}</h3><p class="qgiver">${t('QU.from')}: ${t(`Q.${id}.g`)}</p><p>${t(`Q.${id}.d`)}</p><h4>${t('QU.steps')}</h4><ol class="qsteps">${d.steps.filter((_, k) => over || k <= i).map(step).join('')}</ol>${!over && i < d.steps.length - 1 ? `<p class="qmore">${t('QU.later')}</p>` : ''}
-      <h4>${t('QU.reward')}</h4><p class="qrew"><span class="xpchip">+${d.xp} ${t('QU.xp')}</span>${rewardIcon(id)}</p>${over ? `<p class="qend">${t(`Q.${id}.end`)}</p>` : `<div class="prow"><button class="mb primary" id="qtrack">${t(tracked() === id ? 'QU.tracking' : 'QU.track')}</button><button class="mb glass" id="qmap">${t('QU.showMap')}</button></div>`}`;
+    const d = BY[id], i = stepIndex(d), det = $('#qdetail'), over = done(id), mine = tracked() === id, step = (s, k) => { const ok = over || k < i; return `<li class="${ok ? 'ok' : 'cur'}"><i class="mk" data-at="${ok ? 'ok' : 'cur'}">${hoop(22)}${ok ? icon('yes', 14) : ''}</i><span>${!ok && k === i ? stepText(d) : t(`Q.${id}.s.${s.id}`)}</span></li>`; }, more = !over && i < d.steps.length - 1; det.dataset.cat = d.cat;
+    det.innerHTML = `<button class="qback" id="qback">${icon('back', 24)}<span>${t('U.back')}</span></button><span class="qc-cat">${t('QU.cats.' + d.cat)}</span><h3>${t(`Q.${id}.t`)}</h3><p class="qgiver">${t('QU.from')}: ${t(`Q.${id}.g`)}</p><p>${t(`Q.${id}.d`)}</p><h4>${t('QU.steps')}</h4><ol class="qsteps down" data-sail="1"${more ? ' data-on="1"' : ''}>${d.steps.filter((_, k) => over || k <= i).map(step).join('')}</ol>${more ? `<p class="qmore">${t('QU.later')}</p>` : ''}
+      <h4>${t('QU.reward')}</h4><p class="qrew"><span class="xpchip">+${d.xp} ${t('QU.xp')}</span>${rewardIcon(id)}</p>${over ? `<p class="qend">${t(`Q.${id}.end`)}</p>` : `<div class="mbtns prow"><button class="mb${mine ? ' set' : ''}" id="qtrack"><i class="rb${mine ? ' on' : ''}" aria-hidden="true">${hoop(40)}${icon(mine ? 'yes' : 'sail', 24)}</i><span>${t(mine ? 'QU.tracking' : 'QU.track')}</span></button><button class="mb" id="qmap"><i class="rb" aria-hidden="true">${hoop(40)}${icon('chart', 24)}</i><span>${t('QU.showMap')}</span></button></div>`}`;
     $('#qback').onclick = () => { open = null; renderLog(); const b = $(`#qlist [data-q="${id}"]`); if (b) b.focus({ preventScroll: true }); }; if (over) return;
-    $('#qtrack').onclick = () => { S().track = id; G.save(); sfx('upd', .7); renderLog(); }; $('#qmap').onclick = () => { S().track = id; G.save(); G.openScreen('mapscreen'); };
+    $('#qtrack').onclick = () => { S().track = id; G.save(); sfx('upd', .7); open = id; renderLog(); $('#qtrack').focus({ preventScroll: true }); }; $('#qmap').onclick = () => { S().track = id; G.save(); G.openScreen('mapscreen'); };
   }
   function openLog(which) { if (which) { tab = which; open = null; } G.openScreen('quests'); }
   function bind() { $('#qtabs').querySelectorAll('[data-tab]').forEach(b => { b.onclick = () => { tab = b.dataset.tab; open = null; sfx('pop', .5); renderLog(); }; }); }
@@ -311,10 +323,13 @@ export function initQuests(G) {
   /* ================= map ================= */
   function mapMarks(cv, g, s, toMap) {
     const edge = () => { g.strokeStyle = 'rgba(20,14,10,.8)'; g.lineWidth = .8 * s; g.stroke(); }, dot = (p, c, r) => { const [a, b] = toMap(cv, p[0], p[1]); g.fillStyle = c; g.beginPath(); g.arc(a, b, r * s, 0, 7); g.fill(); edge(); }, at = k => [W[k].position.x, W[k].position.z];
-    if (q('miradors')) POS.cairns.forEach(([x, z], i) => { const [a, b] = toMap(cv, x, z); g.fillStyle = got('cairn' + i) ? '#8f8a80' : '#7fd3c4'; g.beginPath(); g.moveTo(a, b - 4 * s); g.lineTo(a + 3.5 * s, b + 3 * s); g.lineTo(a - 3.5 * s, b + 3 * s); g.closePath(); g.fill(); edge(); });
-    if (S().paintedMap) for (const [list, c, r, on] of [[HERBS, '#9be070', 2, !done('hierbas')], [COWRIES, '#ffc0d8', 1.6, true], [WOOD, '#c08a50', 1.8, !F().built], [FEATHERS, '#ffffff', 1.6, !got('charm')]]) if (on) for (const k of list) if (!got(k)) dot(at(k), c, r);
+    if (q('miradors')) POS.cairns.forEach(([x, z], i) => { const [a, b] = toMap(cv, x, z); g.fillStyle = got('cairn' + i) ? '#8f8a80' : s < 1.5 ? '#7fd3c4' : '#2d8178'; g.beginPath(); g.moveTo(a, b - 4 * s); g.lineTo(a + 3.5 * s, b + 3 * s); g.lineTo(a - 3.5 * s, b + 3 * s); g.closePath(); g.fill(); edge(); });
+    if (S().paintedMap) for (const [list, c, r, on] of [[HERBS, s < 1.5 ? '#9be070' : '#5f9a32', 2, !done('hierbas')], [COWRIES, s < 1.5 ? '#ffc0d8' : '#d9708f', 1.6, true], [WOOD, s < 1.5 ? '#c08a50' : '#8a5626', 1.8, !F().built], [FEATHERS, '#fffaf0', 1.6, !got('charm')]]) if (on) for (const k of list) if (!got(k)) dot(at(k), c, r);
     if (F().cove) dot(POS.chest, F().chest ? '#8f8a80' : '#ffd060', 2.6);
-    const tr = tracked(), tg = targetOf(tr); if (tg && outside()) { const [a, b] = toMap(cv, tg.x, tg.z); g.strokeStyle = CATCOL[BY[tr].cat]; g.lineWidth = 2.5 * s; g.beginPath(); g.arc(a, b, 6 * s, 0, 7); g.stroke(); }
+    const tr = tracked(), tg = targetOf(tr); if (!tg || !outside()) return; const [a, b] = toMap(cv, tg.x, tg.z, 14);
+    if (s < 1.5) { g.strokeStyle = CATCOL[BY[tr].cat]; g.lineWidth = 2.5 * s; g.beginPath(); g.arc(a, b, 6 * s, 0, 7); g.stroke(); return; }
+    // on the large chart the goal is a cross in the ink of the quest
+    const r = 6.4 * s; g.lineCap = 'round'; for (const [c, w] of [['rgba(255,244,214,.92)', 4.4], [CATINK[BY[tr].cat], 2.3]]) { g.strokeStyle = c; g.lineWidth = w * s; g.beginPath(); g.moveTo(a - r, b - r * .9); g.quadraticCurveTo(a - r * .1, b + r * .06, a + r, b + r * .96); g.moveTo(a + r * .94, b - r); g.quadraticCurveTo(a + r * .06, b - r * .1, a - r * .96, b + r); g.stroke(); }
   }
 
   /* ================= every frame ================= */
@@ -329,5 +344,5 @@ export function initQuests(G) {
   // after a new start or a loaded save
   function reset() { wake(); if (race) endRace(); endFilm(true); line.length = 0; for (const k in shown) delete shown[k]; refreshWorld(); evaluate(true); renderRank(); renderBadge(); }
   const relabel = () => { for (const k in shown) delete shown[k]; renderRank(); renderBadge(); if (!$('#quests').hidden) renderLog(); };
-  return { build, bind, update, hud, swap, talk, mapMarks, filmCamera, xp: giveXp, nDone: () => QUESTS.filter(d => d.id !== 'main' && done(d.id)).length, skip, onFish, onFetch, scent, goal, renderLog, openLog, hint, reset, relabel, wake, evaluate, start, complete, startRace, chestLock, visitCairn, get racing() { return !!race; }, get filming() { return !!shot; }, things: W };
+  return { build, bind, update, hud, swap, talk, mapMarks, filmCamera, xp: giveXp, nDone: () => QUESTS.filter(d => d.id !== 'main' && done(d.id)).length, skip, onFish, onFetch, scent, goal, renderLog, openLog, hint, reset, relabel, wake, hold, evaluate, start, complete, startRace, chestLock, visitCairn, get racing() { return !!race; }, get news() { return line.length > 0; }, get filming() { return !!shot; }, things: W };
 }

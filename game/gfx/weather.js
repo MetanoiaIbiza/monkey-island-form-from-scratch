@@ -15,13 +15,13 @@ const BAR = { x: 84, z: 14, turn: .22, w: 7.6, d: 5.6, ridge: 3.3, eave: 3.4, to
 /* ================= shader functions all parts share ================= */
 const U = {
   uLand: LAND, uFall: { value: new THREE.Vector3() }, uVel: { value: new THREE.Vector3(0, -14, 0) }, uBlow: { value: new THREE.Vector2() },
-  uLines: { value: 844 }, uSheets: { value: new THREE.Vector2() }, uStrike: { value: new THREE.Vector4(-120, -420, 300, 1) }, uSpark: { value: new THREE.Vector4() }, uSun: { value: new THREE.Color() }, uSky: { value: new THREE.Color() }, uBar: { value: 1.4 }
+  uLines: { value: 844 }, uSheets: { value: new THREE.Vector2() }, uStrike: { value: new THREE.Vector4(-120, -420, 300, 1) }, uSpark: { value: new THREE.Vector4() }, uSun: { value: new THREE.Color() }, uSky: { value: new THREE.Color() }, uSail: { value: 0 }, uBar: { value: 1.4 }
 };
 const GLSL_PLACE = `
 ${GLSL_LAND}
 uniform vec3 uFall, uVel;      // way of the rain so far in metres | speed of the drops now, m/s
 uniform vec2 uBlow;            // way of the wind so far in metres
-uniform float uLines, uBar;    // height of the picture in lines (pixels of the screen design, so thin things look alike on every phone) | height of the floor of the beach bar
+uniform float uLines, uBar, uSail;    // height of the picture in lines (pixels of the screen design, so thin things look alike on every phone) | height of the floor of the beach bar | ground under the sail of the smugglers
 uniform vec3 uSun, uSky;       // light of the sun and of the sky on a white surface
 // point on the ground, far metres in front of the camera
 vec2 ahead( float far ) { vec2 f = -vec2( viewMatrix[0].z, viewMatrix[2].z ); return cameraPosition.xz + f * far / max( length( f ), .25 ); }
@@ -34,8 +34,10 @@ float roofAt( vec2 at ) {
   vec2 q = at - vec2( ${BAR.x}., ${BAR.z}. ); q = abs( vec2( q.x * ${Math.cos(BAR.turn).toFixed(5)} - q.y * ${Math.sin(BAR.turn).toFixed(5)}, q.x * ${Math.sin(BAR.turn).toFixed(5)} + q.y * ${Math.cos(BAR.turn).toFixed(5)} ) );
   float s = max( q.y / ${BAR.d.toFixed(1)}, ( q.x - ${BAR.ridge.toFixed(1)} ) / ${(BAR.w - BAR.ridge).toFixed(1)} ); return s < 1. ? uBar + ${BAR.top.toFixed(1)} - ${(BAR.top - BAR.eave).toFixed(1)} * max( s, 0. ) : -50.;
 }
-// 1 where this roof keeps the rain away. Slanting rain is followed back to the height of the edge
-float underRoof( vec3 p ) { float y = max( p.y, uBar + ${BAR.eave.toFixed(1)} ); return step( y, roofAt( p.xz + uVel.xz * ( y - p.y ) / uVel.y ) ); }
+// the old sail over the camp in the smugglers' cove (corners: SAIL in cove.js), it rises from the front to the wall behind
+float underSail( vec3 p ) { float y = max( p.y, uSail + 2.4 ); vec2 q = abs( p.xz + uVel.xz * ( y - p.y ) / uVel.y - vec2( 126.95, -1.75 ) ); return step( q.x, 3.3 ) * step( q.y, 2.45 ) * step( p.y, uSail + 2.2 + .22 * ( p.z + 4.2 ) ); }
+// 1 where a roof keeps the rain away. Slanting rain is followed back to the height of the edge
+float underRoof( vec3 p ) { float y = max( p.y, uBar + ${BAR.eave.toFixed(1)} ); return max( step( y, roofAt( p.xz + uVel.xz * ( y - p.y ) / uVel.y ) ), underSail( p ) ); }
 // light that drops and spray throw to the eye when it looks in direction d: silver with a hint of the sky, golden only towards the sun
 vec3 waterLight( vec3 d ) { vec3 c = E_HOR * .5 + E_MID * 1.1 + E_TOP * .5; float s = max( dot( d, E_SUNDIR ), 0. ); return mix( vec3( dot( c, vec3( .3, .55, .15 ) ) ) * vec3( .97, 1., 1.06 ), c, .3 ) + E_SUNCOL * E_SUNVIS * ( .08 + 1.3 * s * s * s * s ) + E_FLASH * vec3( .3, .34, .45 ); }
 const vec4 NOWHERE = vec4( 2., 2., 2., 1. );   // outside of the picture: costs no pixel
@@ -151,7 +153,7 @@ function makeCurtains() {
     uniform vec3 uFall; varying vec4 vS; varying vec4 vC; varying float vRock;
     void main() {
       float broad = texture2D( uNoise, vec2( vS.x, .21 + .37 * vC.a + vS.z / 2600. ) ).r, fine = texture2D( uNoise, vec2( vS.y, ( vS.z - uFall.y ) / 384. ) ).r;
-      float a = smoothstep( .5 - .2 * E_STORM, .85 - .2 * E_STORM, broad + ( fine - .5 ) * .22 ) * ( .72 + .7 * ( fine - .5 ) ) * smoothstep( 0., .03, vS.w ) * ( 1. - smoothstep( .45, 1., vS.w ) );
+      float a = smoothstep( .5 - .2 * E_STORM, .85 - .2 * E_STORM, broad + ( fine - .5 ) * .22 ) * ( .72 + .7 * ( fine - .5 ) ) * smoothstep( 0., 1., vS.z / max( cameraPosition.y, 1. ) ) * ( 1. - smoothstep( .45, 1., vS.w ) );      // it falls into the sea: strong down to the horizon, and from there on it melts into the water in front of it
       gl_FragColor = vec4( vC.rgb, a * smoothstep( 0., .5, E_RAIN ) * mix( .62, .85, vC.a ) * ( 1. - .62 * vRock ) );
     ${END}
     }`), 7);
@@ -240,13 +242,13 @@ function makeStreamers() {
       float bend = ( sin( y * 4.5 + mod( E_TIME * 1.7, 6.2831853 ) + seed.w * 30. ) + .5 * sin( y * 11. - mod( E_TIME * 2.9, 6.2831853 ) + seed.z * 30. ) ) * .2; at += w * ( y - .5 ) * mix( 3.4 + 4. * seed.z, 1.7 + 1.5 * seed.z, sea ) + over * ( position.x * ( .22 + .5 * seed.x * seed.z ) * ( .5 + y ) + bend );
       a *= smoothstep( .3, 1.3, min( distance( at, E_YOU.xz ), distance( at, E_DOG.xz ) + .3 ) );      // the pair breaks the wind: around their feet the sand is thin, or they would seem to stand without shoes
       vec3 p = vec3( at.x, max( landAt( at ).x, sea * ( .05 + .5 * E_WAVES * E_WAVES ) ) + .05 + .1 * seed.w * y, at.y ), d = normalize( p - cameraPosition ); p -= d * .1; float s = max( dot( d, E_SUNDIR ), 0. );
-      vC = vec4( envAir( mix( vec3( .92, .74, .5 ), vec3( .95 ), sea ) * ( uSky * 1.25 + uSun * .75 ) + E_SUNCOL * E_SUNVIS * s * s * .3, p ), a * mix( .36, .7, smoothstep( 3., 9., far ) ) );
+      vC = vec4( envAir( mix( vec3( .92, .74, .5 ), vec3( .95 ), sea ) * ( uSky * 1.25 + uSun * ( .22 + .53 * smoothstep( .1, .5, E_SUNDIR.y ) ) ) + E_SUNCOL * E_SUNVIS * s * s * .3, p ), a * mix( .36, .7, smoothstep( 3., 9., far ) ) );
       vQ = vec2( position.x, y ); vT = seed.z * 9.; gl_Position = projectionMatrix * viewMatrix * vec4( p, 1. );
     }`, `#include <common>
     varying vec2 vQ; varying vec4 vC; varying float vT;
     void main() {
-      float n = texture2D( uNoise, vec2( vQ.y * .34 - fract( E_TIME * .42 ), vQ.x * .1 + vT ) ).r * .55 + texture2D( uNoise, vec2( vQ.y * .8 - fract( E_TIME * .8 ), vQ.x * .22 + vT ) ).b * .45;
-      gl_FragColor = vec4( vC.rgb, vC.a * ( 1. - vQ.x * vQ.x ) * smoothstep( 0., .3, vQ.y ) * ( 1. - smoothstep( .55, 1., vQ.y ) ) * smoothstep( .27, .6, n ) );
+      float n = texture2D( uNoise, vec2( vQ.y * .34 - fract( E_TIME * .42 ), vQ.x * .1 + vT ) ).r * .55 + texture2D( uNoise, vec2( vQ.y * .17 - fract( E_TIME * .2 ), vQ.x * .26 + vT ) ).b * .45;
+      gl_FragColor = vec4( vC.rgb, vC.a * ( 1. - vQ.x * vQ.x ) * smoothstep( 0., .3, vQ.y ) * ( 1. - smoothstep( .55, 1., vQ.y ) ) * smoothstep( .34, .7, n ) * .85 );
     ${END}
     }`), 8);
   GFX.on(() => { g.instanceCount = pickQ(28, 56, N); }); return m;
@@ -322,7 +324,7 @@ export function buildWeather({ world, camera, renderer }) {
   const now = PACKED.gold.clear.slice(), at = key => now[FIELD[key].at], listeners = [], thunder = [], HOUR = { gold: .68 };
   let name = 'clear', to = looks[0], k = 1, span = 30, when = WHEN.other, auto = true, step = 0, left = DAY[0][1], wet = 0, pool = 0, scene_ = 'world';
   let hour = HOUR.gold, goal = HOUR.gold, pace = 0, rush = 1;                                // time of day 0..1, where it is going, how fast it moves right now, how hard it is pulled
-  U.uBar.value = H(BAR.x, BAR.z); ENV.windX = .72; ENV.windZ = .694;
+  U.uBar.value = H(BAR.x, BAR.z); U.uSail.value = H(126.6, -3.4); ENV.windX = .72; ENV.windZ = .694;
   const rain = makeRain(), splashes = makeSplashes(), curtains = makeCurtains(), wisps = makeWisps(), flakes = makeFlakes(), streamers = makeStreamers(), bolt = makeBolt(); world.add(rain, splashes, curtains, wisps, flakes, streamers, bolt);
 
   /* ---------- the change ---------- */

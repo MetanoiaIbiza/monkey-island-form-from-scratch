@@ -31,51 +31,6 @@ export function asPeople(fragmentShader, kind) {
   return fragmentShader.replace('#include <lights_physical_pars_fragment>', c.replace(SPEC, kind === 'SKIN' ? SPEC : '').replace(DIFF, head + LOOK[kind]));
 }
 
-/* ================= beards and cropped hair that grow out of the skin ================= */
-let hairTex = null;
-function strands() {
-  if (hairTex) return hairTex;
-  let s = 31337; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, N = 256, h = new Float32Array(N * N), g = new Float32Array(N * N).fill(.5), R = 2.3;
-  for (let i = 0; i < 6200; i++) { const x = r() * N, y = r() * N, H = .45 + .55 * Math.sqrt(r()), tn = r(); for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const px = (Math.floor(x) + dx + N) % N, py = (Math.floor(y) + dy + N) % N, q = Math.hypot(Math.floor(x) + dx + .5 - x, Math.floor(y) + dy + .5 - y), v = H * (1 - q / R), k = py * N + px; if (v > h[k]) { h[k] = v; g[k] = tn; } } }
-  const d = new Uint8Array(N * N * 4); for (let i = 0; i < N * N; i++) { d[i * 4] = h[i] * 255; d[i * 4 + 1] = g[i] * 255; d[i * 4 + 3] = 255; }
-  hairTex = new THREE.DataTexture(d, N, N); hairTex.wrapS = hairTex.wrapT = THREE.RepeatWrapping; hairTex.magFilter = THREE.LinearFilter; hairTex.minFilter = THREE.LinearMipmapLinearFilter; hairTex.generateMipmaps = true; hairTex.anisotropy = 4; hairTex.needsUpdate = true; return hairTex;
-}
-
-// The skin mesh carries the hair length in its vertex colour (red = beard, green = head hair, full scale 5 cm).
-export function growHair(skin, { beard = ['#1d130c', '#4a3322'], hair = beard, shells = 16 } = {}) {
-  const src = skin.geometry, col = src.attributes.color; if (!col || !skin.isSkinnedMesh) return null;
-  const S = new THREE.Vector3().setFromMatrixColumn(skin.skeleton.boneInverses[0], 0).length() || 1;   // compressed meshes keep their scale in the bind matrices
-  const idx = src.index, use = new Map(), tris = [];
-  for (let i = 0; i < idx.count; i += 3) { const t = [idx.getX(i), idx.getX(i + 1), idx.getX(i + 2)]; if (t.some(v => col.getX(v) > .012 || col.getY(v) > .012)) tris.push(t.map(v => { if (!use.has(v)) use.set(v, use.size); return use.get(v); })); }
-  if (!tris.length) return null;
-  const list = [...use.keys()], n = list.length, order = []; for (let k = 0; k < shells; k++) if (k % 4 === 3) order.push(k); const coarse = order.length; for (let k = 0; k < shells; k++) if (k % 4 !== 3) order.push(k);
-  const stack = (a, size) => { const o = new Float32Array(n * shells * size); for (let k = 0; k < shells; k++) for (let i = 0; i < n; i++) for (let c = 0; c < size; c++) o[(k * n + i) * size + c] = a.getComponent(list[i], c); return new THREE.BufferAttribute(o, size); };
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', stack(src.attributes.position, 3)); g.setAttribute('normal', stack(src.attributes.normal, 3)); g.setAttribute('skinWeight', stack(src.attributes.skinWeight, 4));
-  { const si = new Uint16Array(n * shells * 4), a = src.attributes.skinIndex; for (let k = 0; k < shells; k++) for (let i = 0; i < n; i++) for (let c = 0; c < 4; c++) si[(k * n + i) * 4 + c] = a.getComponent(list[i], c); g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); }
-  { const f = new Float32Array(n * shells * 3); for (let k = 0; k < shells; k++) for (let i = 0; i < n; i++) { const o = (k * n + i) * 3; f[o] = col.getX(list[i]) * .05; f[o + 1] = col.getY(list[i]) * .05; f[o + 2] = (order[k] + 1) / shells; } g.setAttribute('aFur', new THREE.BufferAttribute(f, 3)); }
-  const ix = new Uint32Array(tris.length * 3 * shells); for (let k = 0; k < shells; k++) tris.forEach((t, i) => { for (let c = 0; c < 3; c++) ix[(k * tris.length + i) * 3 + c] = t[c] + k * n; }); g.setIndex(new THREE.BufferAttribute(ix, 1));
-  if (src.morphAttributes.position) { g.morphAttributes.position = src.morphAttributes.position.map(a => stack(a, 3)); g.morphTargetsRelative = src.morphTargetsRelative; }
-  const m = new THREE.MeshStandardMaterial({ roughness: .5, envMapIntensity: .8, defines: { ENV_NOOCC: '', ENV_SOAK: '.45' } }), c = h => ({ value: new THREE.Color(h) });
-  m.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, { uFur: { value: strands() }, uS: { value: S }, uB0: c(beard[0]), uB1: c(beard[1]), uH0: c(hair[0]), uH1: c(hair[1]) });
-    sh.vertexShader = 'attribute vec3 aFur; uniform float uS; varying vec3 vFP; varying vec3 vFN; varying vec3 vFur;\n' + sh.vertexShader.replace('#include <begin_vertex>', `
-      vec3 transformed = position; { vec3 n0 = normalize(normal); float isB = step(aFur.y, aFur.x), L = max(aFur.x, aFur.y), s = aFur.z;
-        vec3 off = mix(n0 * .72 * s + vec3(0., -.10, -.62) * s * s, n0 * .50 * s + vec3(0., -.70, .16) * (s * .45 + s * s * .55), isB) * L; transformed += off / uS; vFP = position * uS; vFN = normal; vFur = vec3(isB, L, s); }`);
-    sh.fragmentShader = 'uniform sampler2D uFur; uniform vec3 uB0, uB1, uH0, uH1; varying vec3 vFP; varying vec3 vFN; varying vec3 vFur; float hairV_ = .5;\n' + sh.fragmentShader.replace('#include <color_fragment>', `
-      vec3 an_ = abs(vFN); vec2 fu_ = an_.x > an_.y && an_.x > an_.z ? vFP.zy : (an_.y > an_.z ? vFP.xz : vFP.xy); vec2 hr_ = texture2D(uFur, fu_ * 13., -1.2).rg;
-      float s_ = vFur.z, dens_ = smoothstep(.0002, .0070, vFur.y) * 1.08; if (hr_.g > dens_ || hr_.r < s_ * .94 || vFur.y < .0004) discard; hairV_ = hr_.g;
-      vec3 c0_ = mix(uH0, uB0, vFur.x), c1_ = mix(uH1, uB1, vFur.x); diffuseColor.rgb = mix(c0_, c1_, clamp(pow(max(s_, 0.), .7) * (.45 + .95 * fract(hr_.g * 7.3)), 0., 1.));`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-      { vec3 dn_ = normalize((viewMatrix * vec4(0., -1., 0., 0.)).xyz); normal = normalize(normal + dn_ * (fract(hairV_ * 13.7) - .5) * .9); }`);
-    sh.fragmentShader = asPeople(sh.fragmentShader, 'HAIR');
-  };
-  m.customProgramCacheKey = () => 'hairshells';
-  const h = new THREE.SkinnedMesh(g, m); h.bind(skin.skeleton, skin.bindMatrix); h.frustumCulled = false; h.receiveShadow = true; h.castShadow = false; h.raycast = () => {}; h.name = 'hair_shells';
-  skin.parent.add(h); h.position.copy(skin.position); h.quaternion.copy(skin.quaternion); h.scale.copy(skin.scale);
-  const all = tris.length * 3 * shells, few = tris.length * 3 * coarse; let near = true;
-  return { mesh: h, detail(on) { if (on !== near) { near = on; g.setDrawRange(0, on ? all : few); } } };
-}
-
 /* ================= pores you can see up close (not on phones) ================= */
 let poreTex = null;
 function pores() {
@@ -94,22 +49,20 @@ export function withPores(sh) {
       #endif`);
 }
 
-/* ================= faces: blinking, talking, smiling ================= */
-// Expression targets exported from Blender, in this order when names were stripped by compression.
-const KEYS = ['blink', 'open', 'smile', 'brow'];
-export function faceOf(model) {
-  const ms = []; model.traverse(o => { if (o.isMesh && o.morphTargetInfluences && o.morphTargetInfluences.length) ms.push(o); }); if (!ms.length) return null;
-  const at = (m, k) => { const d = m.morphTargetDictionary; return d && d[k] !== undefined ? d[k] : KEYS.indexOf(k); };
-  const v = { blink: 0, open: 0, smile: 0, brow: 0 }; let next = 1 + Math.random() * 3, t0 = -9, ph = Math.random() * 9;
-  return {
-    v, add(m) { if (m.morphTargetInfluences) ms.push(m); },
-    // talk = 0..1, mood = resting smile
-    update(tt, dt, talk = 0, mood = .15, mouth = null) {
-      if (tt > next) { t0 = tt; next = tt + (Math.random() < .18 ? .28 : 2.2 + Math.random() * 4.2); }
-      const b = tt - t0; v.blink = b < .07 ? b / .07 : b < .11 ? 1 : b < .21 ? 1 - (b - .11) / .10 : 0;
-      const q = tt * 1.0 + ph, syl = Math.max(0, Math.sin(q * 15.7) * .55 + Math.sin(q * 9.3 + 1.3) * .45 + Math.sin(q * 23.1 + .4) * .25), pause = Math.max(0, Math.min(1, Math.sin(q * 1.9) * 1.6 + 1.05));
-      const k = 1 - Math.exp(-dt * (mouth ? 30 : 16)), want = mouth ? mouth.open * (.86 - .2 * mouth.wide) : talk * pause * (.10 + .62 * syl); v.open += (want - v.open) * k; v.smile += (mood + talk * .18 * Math.sin(q * 2.3) + (mouth ? mouth.wide * .25 : 0) - v.smile) * k * .3; v.brow += (talk * Math.max(0, Math.sin(q * 1.3 + 2)) * .75 - v.brow) * k * .3;
-      for (const m of ms) for (const key of KEYS) { const i = at(m, key); if (i >= 0 && i < m.morphTargetInfluences.length) m.morphTargetInfluences[i] = v[key]; }
-    }
-  };
+/* ================= a warm key light and a light from behind, only on people: title, talks and ending ================= */
+// built into their materials, so the world pays nothing for it and nothing has to be recompiled when it goes on or off
+export const KEY = { duoKeyDir: { value: new THREE.Vector3(.5, .55, .8).normalize() }, duoKeyCol: { value: new THREE.Color(0, 0, 0) }, duoRimDir: { value: new THREE.Vector3(-.75, .45, .15).normalize() }, duoRimCol: { value: new THREE.Color(0, 0, 0) } };
+// wet: 0 dry .. 1 just out of the water, for one figure: cloth and hair get darker and shine, skin only shines
+export function wetLook(sh, wet, kind) {
+  sh.uniforms.duoWet = wet; sh.fragmentShader = 'uniform float duoWet;\n' + sh.fragmentShader.replace('#include <lights_physical_fragment>', `diffuseColor.rgb *= 1. - ${kind === 'SKIN' ? '.12' : '.46'} * duoWet; roughnessFactor = mix( roughnessFactor, roughnessFactor * ${kind === 'SKIN' ? '.5' : '.42'} + .06, duoWet );
+#include <lights_physical_fragment>`);
+}
+export function keyLight(sh) {
+  Object.assign(sh.uniforms, KEY);
+  sh.fragmentShader = 'uniform vec3 duoKeyDir, duoKeyCol, duoRimDir, duoRimCol;\n' + sh.fragmentShader.replace('#include <lights_fragment_begin>', `#include <lights_fragment_begin>
+    #ifdef RE_Direct
+    { IncidentLight kl; kl.visible = true;
+      kl.color = duoKeyCol; kl.direction = normalize((viewMatrix * vec4(duoKeyDir, 0.)).xyz); RE_Direct( kl, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+      kl.color = duoRimCol; kl.direction = normalize((viewMatrix * vec4(duoRimDir, 0.)).xyz); RE_Direct( kl, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); }
+    #endif`);
 }

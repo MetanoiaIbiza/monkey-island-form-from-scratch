@@ -13,7 +13,7 @@ The key. Android only installs a new version over the old one if both are signed
 Without them the app is signed with a throw-away key made for this folder: good for trying things out, but phones refuse it as an update of the real one."""
 import json, argparse, glob, hashlib, os, re, secrets, shutil, subprocess, sys, tarfile, urllib.request, zipfile
 
-VERSION, CODE = '2026.12.29.2', 2026122902      # both have to grow with every app that is given to somebody: year, month, day, and which one of that day
+VERSION, CODE = '2026.12.30.1', 2026123001      # both have to grow with every app that is given to somebody: year, month, day, and which one of that day
 
 # The certificate (SHA-256) of the app that has been handed out. A build with another key stops: phones would refuse it as an update. For an app of your own put your certificate here, or None
 SIGNER = '363f235785c7abd377181bc8ee80d6e7b221b6fa8582bca89be7a5ef005f917c'
@@ -22,8 +22,6 @@ HERE = os.path.dirname(os.path.abspath(__file__)); GAME = os.path.join(HERE, '..
 NPM = 'https://registry.npmjs.org/'
 GET = {      # file: (address, sha256)
     'three.tgz': (NPM + 'three/-/three-0.170.0.tgz', '4a608a355dcaba72e0e5383cdc814303f5b6060b43c238cdf6932dceb699238d'),
-    'nunito.tgz': (NPM + '@fontsource-variable/nunito/-/nunito-6.0.0.tgz', 'cea91f362afa2988e4f4498559a43f4729e0bc54658f549a3b5e452f7ad0a2ea'),
-    'pirata-one.tgz': (NPM + '@fontsource/pirata-one/-/pirata-one-6.0.0.tgz', 'f4829301e6817f162742a177fa2ec3220b8f92dc9f54bf1cf234905e3f6d406f'),
     'd8.jar': ('https://storage.googleapis.com/r8-releases/raw/8.13.17/r8lib.jar', 'd31fd0dc751d48740009cdd9a485126acb1d0d14c59b9f05579479940f4adf74'),      # Google's compiler from Java to Android
     'android-34.jar': ('https://repo1.maven.org/maven2/org/robolectric/android-all/14-robolectric-10818077/android-all-14-robolectric-10818077.jar', '6be2218c6a53fe3c57bc22ebdc723edcb7270a8a6f187545708aa5c0ed813977'),      # what Android 14 offers to apps
 }
@@ -34,11 +32,8 @@ PACKED = {'webm', 'woff2', 'arsc'}      # these go into the app as they are: pac
 # What a phone never asks for stays at home: models the game does not load at all any more. The fuller figures and pictures for computers are left out too, their names stand in main.js and game/gfx/ (see phone())
 OLD = ['vedra', 'vedra_m', 'tower', 'tower_m', 'rocks', 'finds', 'happy']
 
-FONTS = 'https://fonts.googleapis.com/css2?family=Pirata+One&family=Nunito:wght@400;600;700;800&display=swap'
 PAGE = [      # (what stands in game/index.html, what stands there in the app)
-    ('<link rel="preconnect" href="https://fonts.googleapis.com">\n', ''),
-    (f'<link href="{FONTS}" rel="stylesheet" media="print" onload="this.media=\'all\'">\n', '<link href="vendor/fonts/fonts.css" rel="stylesheet">\n<script src="app.js"></script>\n'),
-    (f'<noscript><link href="{FONTS}" rel="stylesheet"></noscript>\n', ''),
+    ('grenze_400.woff2" as="font" type="font/woff2" crossorigin>\n', 'grenze_400.woff2" as="font" type="font/woff2" crossorigin>\n<script src="app.js"></script>\n'),      # before the first script of the page
     ('net=navigator.connection||{}', 'net={}'),      # the film lies in the app: how fast the line is does not matter
     ("/*PREF*/['webm','mp4']/*END*/", "/*PREF*/['webm']/*END*/"),      # the film as VP9 only: every Android phone has to play that (film/README.md)
     ("I.ext=list[0]||'mp4';", "I.ext=list[0]||'webm';if(I.way==='film'&&(!MS||!list.length))I.way='still';"),      # a phone that cannot play it gets the still picture at once: the whole film as one file (intro.js, 2.) is not in the app
@@ -99,7 +94,7 @@ def phone():
     figures, pictures = re.findall(r"'(\w+)'", a[0]), b[0].split('|'); there = set(os.listdir(os.path.join(GAME, 'assets'))); gone = [f'{n}.gltf.json' for n in figures + OLD] + [f'{n}.webp' for n in pictures] + ['happy_0.webp']
     need = [f'{n}_m.gltf.json' for n in figures] + [f'{n}_m.webp' for n in pictures]; miss = [n for n in need + gone if n not in there]
     if miss: sys.exit(f'not in game/assets: {miss}')
-    twice = {n for n in there if n.startswith('gx_') and re.sub(r'(\.\w+)$', r'_m\1', n) in there}      # pictures of the island that come in two sizes: game/gfx/ asks for the small one (_m) when LITE is set
+    twice = {n for n in there if '.' in n and re.sub(r'(\.\w+)$', r'_m\1', n) in there}      # all other pictures that come in two sizes: the island (game/gfx/), the engravings (plates.js) and the skins of the lighter figures ask for the small one (_m)
     return set(gone) | twice
 
 
@@ -126,6 +121,7 @@ def voices():
     """The spoken sentences in the smaller form of the app (voice/, see voice/make.py). They have to be the same sentences as in game/assets/voice."""
     mine, old = os.path.join(HERE, 'voice'), os.path.join(WEB, 'assets/voice'); blind = lambda x: None if isinstance(x, list) and len(x) == 3 and all(isinstance(n, (int, float)) for n in x) else [blind(y) for y in x] if isinstance(x, list) else {k: blind(y) for k, y in x.items()} if isinstance(x, dict) else x      # without the places in the files
     if blind(json.loads(read(os.path.join(mine, 'index.json')))) != blind(json.loads(read(os.path.join(old, 'index.json')))): sys.exit('android/voice is older than game/assets/voice: run android/voice/make.py')
+    if not os.path.exists(os.path.join(mine, 'timing.json')): sys.exit('android/voice/timing.json is missing (when is which word heard, and the mouths): run android/voice/make.py')
     shutil.rmtree(old); shutil.copytree(mine, old, ignore=lambda d, names: [n for n in names if not n.endswith(('.webm', '.json'))]); swap('voice.js', [("fetch(base + k + '.mp3', { cache })", "fetch(base + k + '.webm', { cache })")])
 
 
@@ -138,19 +134,6 @@ def web():
     if len(version) != 1: sys.exit('index.html: the line with the version was not found')
     swap('index.html', PAGE + [(version[0], f'{version[0]}, Android app {VERSION}')]); shutil.copy(os.path.join(APP, 'web', 'app.js'), WEB)
     write(os.path.join(WEB, 'lib/three/three.module.js'), package('three.tgz')['build/three.module.js'].decode()); swap('lib/three.js', [(CDN, './three/three.module.js')])      # its helper files and licences lie there already
-    css = ''
-    for name, family, title in (('pirata-one.tgz', "'Pirata One'", 'pirata-one'), ('nunito.tgz', "'Nunito Variable'", 'nunito')):
-        p = package(name); faces = re.findall(r'@font-face \{.*?\}', p['index.css'].decode(), re.S)
-        if not faces or not all(f'font-family: {family};' in f for f in faces): sys.exit(f'{name}: the list of fonts looks different')
-        for f in faces:
-            file = re.search(r'url\(\./files/([\w.-]+\.woff2)\)', f)[1]; os.makedirs(os.path.join(WEB, 'vendor/fonts'), exist_ok=True)
-            with open(os.path.join(WEB, 'vendor/fonts', file), 'wb') as o: o.write(p['files/' + file])
-            css += re.sub(r'src: .*?;', f"src: url({file}) format('woff2');", f).replace(' Variable', '') + '\n'
-        write(os.path.join(WEB, f'vendor/fonts/{title}-OFL.txt'), p['LICENSE'].decode())
-    write(os.path.join(WEB, 'vendor/fonts/fonts.css'), css)
-    credits = read(os.path.join(WEB, 'CREDITS.txt')); a = 'Pirata One and Nunito (SIL Open Font License), loaded from Google Fonts'
-    if credits.count(a) != 1: sys.exit('CREDITS.txt has changed: the line about the fonts was not found')
-    write(os.path.join(WEB, 'CREDITS.txt'), credits.replace(a, 'Pirata One and Nunito (SIL Open Font License, licence texts in vendor/fonts)'))
     check_web()
 
 

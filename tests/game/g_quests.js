@@ -6,8 +6,6 @@ const begin = async (name, s) => {
   const R = await robot({ name: `quests ${name} ${lang}`, lang, touch, save: s }), { B, ev, p } = R; await R.tap('#mContinue'); await R.until(() => __g.STATE === 'play', null, 'play'); await R.close();
   R.at = id => ev(id => { const s = __g.spots.find(s => s.id === id); if (!s) throw new Error('no spot ' + id); __g.put(s.pos.x + .5, s.pos.z + .6, 0); }, id);      // stands beside it
   R.st = id => ev(id => (__g.S.q[id] || {}).st || '', id); R.step = id => ev(id => (__g.S.q[id] || {}).step, id); R.col = () => ev(() => Object.keys(__g.S.col).length);
-  // somebody may first say a word about the weather or the clothes
-  R.talk = async id => { await R.verb(id, 'talk'); for (let i = 0; i < 4 && await p.isVisible('#msg .cont') && !await p.isVisible('#msg .opts'); i++) await R.tap('#msg .cont'); };
   R.pick = async id => { await R.at(id); const s = await R.verb(id, 'take'); await R.close(); return s; };
   R.banner = () => ev(() => document.querySelector('#qbanner').innerText.replace(/\s+/g, ' '));
   R.trk = () => ev(() => ['#trkCat', '#trkTitle', '#trkStep', '#trkDist'].map(q => document.querySelector(q).textContent).concat(document.querySelector('#trk2').hidden ? '-' : document.querySelector('#trk2T').textContent));
@@ -56,7 +54,8 @@ T.fire = async () => {
 /* race, lookouts, fetching */
 T.race = async () => {
   const R = await begin('race', save({ door: 1, oarGiven: 1, free: 1 }, ['ball'])), { B, ev } = R, Q = await ev(async () => { const m = await import('./gfx/terrain.js'); return { cps: m.QPOS.cps, end: m.QPOS.finish, start: m.QPOS.raceflag }; });
-  const run = async slow => { await R.at('q_flag'); await R.verb('q_flag', 'take'); B.is(await R.p.isVisible('#racehud'), 'the clock is there'); B.is(!await R.p.isVisible('#trk') || await ev(() => getComputedStyle(document.querySelector('.tl')).visibility) === 'hidden', 'nothing else in the way'); if (touch) { if (!slow) await R.tap('#run'); }
+  const run = async slow => { await R.at('q_flag'); await R.verb('q_flag', 'take'); B.is(await R.p.isVisible('#racehud'), 'the clock is there'); await R.p.waitForTimeout(600);      /* the other lines fade away */
+    B.is(!await R.p.isVisible('#trk') || await ev(() => getComputedStyle(document.querySelector('.tl')).visibility) === 'hidden', 'nothing else in the way'); if (touch) { if (!slow) await R.tap('#run'); }
     if (slow) { await R.until(() => document.querySelector('#racehud').hidden, null, 'the time limit', 90000); return; } for (const [x, z] of [...Q.cps, Q.end]) if (!await R.walk(x, z, 2.4)) break; await R.frames(4); };
   await run(); const best = await ev(() => [__g.S.raceBest, __g.S.raceMedal]); log('race', best); B.is(best[0] > 10 && best[0] < 62 && await R.st('race') === 'done', 'race finished', best); await R.close(); await run(true); B.is((await R.text()).length > 10, 'too slow: Tomeu says something', await R.text()); await R.close(); B.is(await ev(() => __g.S.raceBest) === best[0], 'best time stays');
   for (let i = 0; i < 5; i++) { await R.at('q_cairn' + i); if (i === 2) { await R.until(() => __g.STATE === 'cine', null, 'a film'); await R.seconds(1.6); touch ? await R.p.touchscreen.tap(200, 300) : await R.p.keyboard.press('Space'); await R.until(() => __g.STATE === 'play', null, 'the film to be skipped', 2500); } else await R.until(i => __g.S.col['cairn' + i] && __g.STATE === 'play', i, 'the film of lookout ' + i, 60000); await R.close(); }

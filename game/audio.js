@@ -78,6 +78,7 @@ export function createAudio(opts = {}) {
     else if (kind === 'landHard') { puff(t, 150 * r, .8, .006, .28, .62, 'lowpass', 48); puff(t + .01, 900 * r, .8, .01, .2, .11); puff(t + .16, 700 * r, .8, .06, .2, .05, 'bandpass', 1500); }
     else if (kind === 'straw') { for (let i = 0; i < 6; i++) puff(t + i * .045, 3600 * (.8 + Math.random() * .5), .9, .01, .16, .09); puff(t, 190, .8, .01, .3, .34, 'lowpass', 60); }
     else if (kind === 'dive') { puff(t, 1500 * r, .5, .012, .7, .34, 'lowpass', 260); puff(t + .05, 3600, .6, .03, .5, .12, 'bandpass', 900); puff(t + .3, 700, 1.2, .1, .7, .10, 'lowpass', 240); }
+    else if (kind === 'sneeze') { puff(t + .08, 1900 * r, .8, .06, .07, .035); puff(t + .32, 2300 * r, .8, .06, .07, .045); puff(t + .6, 3400 * r, .7, .006, .17, .24, 'bandpass', 900); puff(t + .6, 420 * r, .8, .006, .13, .20, 'lowpass', 120); for (let i = 0; i < 6; i++) puff(t + 1 + i * .092, 1500 * r, .9, .006, .05, .05 * (1 - i / 7)); }      // the dog: two breaths, the burst, and his ears
     else if (kind === 'swim') { puff(t, 900 * r, .8, .12, .3, .05, 'bandpass', 1700); }
   }
   function step(kind, vol = 1) {

@@ -15,7 +15,7 @@ sudo apt install default-jdk-headless aapt zipalign apksigner
 python3 android/build.py
 ```
 
-The app is then in `android/out/es-vedra-trial.apk`, signed with a throw-away key (see [The key](#the-key)). The Android SDK is not needed. The first time, the script fetches what is missing (three.js, the two fonts, Google's compiler D8 and the Android classes) and checks each file against a checksum.
+The app is then in `android/out/es-vedra-trial.apk`, signed with a throw-away key (see [The key](#the-key)). The Android SDK is not needed. The first time, the script fetches what is missing (three.js, Google's compiler D8 and the Android classes) and checks each file against a checksum.
 
 ## Install it
 
@@ -63,7 +63,7 @@ Before you hand out a new version, raise `VERSION` and `CODE` at the top of `bui
 | `voice/` | The spoken sentences once more as Opus, smaller than the mp3 files of the web page. `voice/make.py` makes them; run it again when `game/assets/voice` changes |
 | `app/AndroidManifest.xml`, `app/res/` | Name, icon, messages in English, German and Spanish, and what goes into the phone's backup (only the saved game) |
 | `icon.py` | Makes the icon and the start picture from the intro film. Needs `ffmpeg`, Pillow and numpy |
-| `build.py` | Copies the game without the files that only computers load, puts three.js and the fonts beside it, changes a few lines of the page for the app and builds the APK |
+| `build.py` | Copies the game without the files that only computers load, puts three.js beside it, changes a few lines of the page for the app and builds the APK |
 
 The game does not know that it runs in an app. If a line of `game/` that `build.py` changes looks different one day, the script stops and says which one.
 

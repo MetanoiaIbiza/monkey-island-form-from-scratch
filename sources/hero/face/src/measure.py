@@ -1,0 +1,14 @@
+# measure.py [folder]: numbers of the new clips as they stand in the packed file: do the feet slide or leave the ground, do the loops jump, do the gestures begin and end near `listen`
+import sys, numpy as np; from rig import *; from gl import Model
+M = Model(sys.argv[1] if len(sys.argv) > 1 else A + '/wip/new'); PL = Played(M); boots = M['hero_boots']; NEW = ['listen', 'talk', 'greet', 'point', 'shrug', 'think', 'laugh', 'offer', 'take', 'no', 'idle', 'rest_sea', 'rest_roll', 'rest_hips']; HANDS = ('hand_l', 'hand_r')
+def pos(b, n): return b[n][:3, 3] * np.array([1, 1, 1.])
+def ang(a, b): q = np.linalg.inv(a[:3, :3]) @ b[:3, :3]; q /= np.linalg.norm(q, axis=0); return np.degrees(np.arccos(np.clip((np.trace(q) - 1) / 2, -1, 1)))
+def sole(n, t): p = PL.at(n, t)(boots, boots.pos, boots.nor)[0]; l = p[:, 0] > (p[:, 0].max() + p[:, 0].min()) / 2; return p, l
+i0 = [sole('idle', t)[0] for t in np.linspace(0, PL.dur['idle'], 7)]; base = np.mean(i0, 0); _, side = sole('idle', 0); low = [np.argsort(np.where(side == k, base[:, 1], 9))[:60] for k in (True, False)]; print('idle: lowest point of the soles mm', np.round([p[:, 1].min() * 1000 for p in i0], 1), 'way of the soles mm', np.round(max(np.linalg.norm((p - base)[np.r_[low[0], low[1]]], axis=1).max() for p in i0) * 1000, 1)); L0 = PL.bones('listen', 0)
+for n in NEW:
+    T = np.arange(0, PL.dur[n] + 1e-6, 1 / 30); S = [sole(n, t)[0] for t in T]; q = np.r_[low[0], low[1]]; way = [np.linalg.norm((p - S[0])[q][:, [0, 2]], axis=1).max() for p in S]; away = np.linalg.norm((S[0] - base)[q], axis=1).max(); lo = [p[low[0], 1].min() for p in S], [p[low[1], 1].min() for p in S]
+    B = [PL.bones(n, t) for t in T]; e = lambda a, b: (max(np.linalg.norm(pos(a, k) - pos(b, k)) for k in a), max(ang(a[k], b[k]) for k in a)); v = lambda a, b: max(np.linalg.norm(pos(a, k) - pos(b, k)) for k in a) * 30; sp = [v(a, b) for a, b in zip(B, B[1:])]; acc = max(np.linalg.norm(pos(a, k) - 2 * pos(b, k) + pos(c, k)) for a, b, c in zip(B, B[1:], B[2:]) for k in HANDS) * 900
+    s = f"{n:7s} {PL.dur[n]:.2f} s | soles: slide {max(way) * 1000:4.1f} mm, off idle {away * 1000:4.1f} mm, lowest l {min(lo[0]) * 1000:5.1f}..{max(lo[0]) * 1000:4.1f} r {min(lo[1]) * 1000:5.1f}..{max(lo[1]) * 1000:4.1f} mm | fastest point {max(sp):.2f} m/s, hands at most {acc:5.1f} m/s2 | "
+    if n in ('listen', 'talk'): d = e(B[-1], B[0]); w = max(np.linalg.norm((pos(B[1], k) - pos(B[0], k)) - (pos(B[-1], k) - pos(B[-2], k))) for k in B[0]) * 30; s += f"seam {d[0] * 1000:.2f} mm {d[1]:.2f} deg, change of speed {w * 1000:.0f} mm/s" + (f", start off listen {e(B[0], L0)[0] * 1000:.0f} mm" if n == 'talk' else '')
+    else: a, b = e(B[0], L0), e(B[-1], L0); s += f"start off listen {a[0] * 1000:.0f} mm {a[1]:.1f} deg, end {b[0] * 1000:.0f} mm {b[1]:.1f} deg"
+    hd = [ang(L0['head'], b['head']) for b in B]; print(s + f" | head turns at most {max(hd):.0f} deg")

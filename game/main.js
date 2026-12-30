@@ -8,14 +8,19 @@ import './story_quests.js';
 import { initQuests } from './quests.js';
 import { createAudio } from './audio.js';
 import { createVoices } from './voice.js';
-import { createDuo, fillText, CALM } from './duo.js';
-import { asPeople, growHair, faceOf, withPores } from './gfx/people.js';
+import { createBeats } from './beat.js';
+import { createTalk } from './talk.js';
+import { createPlates } from './plates.js';
+import { createDuo, fillText, CALM, EVENING } from './duo.js';
+import { asPeople, keyLight, withPores } from './gfx/people.js';
+import { faceOf, eyesOf, poser } from './gfx/face.js';
 import { createMoods, sheltered } from './moods.js';
 import { noise2, fbm, sstep, lerp, tab, rnd, COAST, CLIFF, PATH, FLAT, TIDE, H, distPath, flattenPlaces, levelVillage, inlet } from './gfx/terrain.js';
 import { solid, deck, onDeck, pushOut, inSolid } from './gfx/solid.js';
 import { findWay, openPlace } from './way.js';
 import { createParkour } from './parkour.js';
 import { findTops } from './gfx/tops.js';
+import { buildCrag } from './gfx/crag.js';
 import { strawHeap, HEAPS } from './gfx/straw.js';
 import { MOBILE, LITE, ENV, GFX, TEST, LIGHT, GROUND, SEA, setOwner, every, tickAll, mirrored, sortLayers, cullTiles, seeThrough } from './gfx/core.js';
 import * as SkyFile from './gfx/sky.js';
@@ -34,10 +39,17 @@ import { loadVedra } from './gfx/vedra.js';
 import { buildFinds } from './gfx/finds.js';
 import { buildFire } from './gfx/fire.js';
 import { buildSigns } from './gfx/signs.js';
+import { createTrail } from './gfx/trail.js';
 import * as VillageFile from './gfx/village.js';
 import * as PoolsFile from './gfx/pools.js';
 import { createTrip } from './gfx/crossing.js';
+import { createScenes } from './gfx/scenes.js';
+import { createStage } from './gfx/stage.js';
+import { createShots } from './gfx/shots.js';
+import { createActing } from './gfx/acting.js';
 import { paintMap, toMap } from './gfx/map.js';
+import { createDisplay } from './display.js';
+import { createLeaves } from './leaf.js';
 window.ISLAND = true;      // this browser could read all the files: without this sign index.html says that it is too old
 
 const $ = s => document.querySelector(s);
@@ -51,7 +63,9 @@ let SAVE = null;
 try { SAVE = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
 let LANG = SAVE && ['en', 'es'].includes(SAVE.lang) ? SAVE.lang : ((navigator.language || '').toLowerCase().startsWith('es') ? 'es' : 'en');
 const textAt = path => { const at = T => path.split('.').reduce((o, k) => (o == null ? o : o[k]), T); return at(TXT[LANG]) ?? at(TXT.en); };
-const t = (path, vars) => fillText(textAt(path), vars, true);   // for innerHTML: {you} and {dog} fill themselves in, typed names are escaped
+const t = (path, vars) => { const v = fillText(textAt(path), vars, true); if (typeof v === 'string') { KEYS.delete(v); KEYS.set(v, path); if (KEYS.size > 160) KEYS.delete(KEYS.keys().next().value); } return v; };   // for innerHTML: {you} and {dog} fill themselves in, typed names are escaped
+// where a text that is about to be shown comes from ('D.t1r'): cues.js and the list of asked questions go by it. A text that is put together counts as its beginning
+const KEYS = new Map(), keyOf = txt => { const k = KEYS.get(txt); if (k) return k; let best = null, n = 11; for (const [v, p] of KEYS) if (v.length > n && txt.startsWith(v)) { best = p; n = v.length; } return best; };
 const tRaw = (path, vars) => fillText(textAt(path), vars);      // the same for textContent and attributes
 
 /* ================= procedural textures ================= */
@@ -147,12 +161,12 @@ function makeTextures() {
 }
 function noiseOverlay(g, w, h) { for (let i = 0; i < w * h / 6; i++) { const v = rnd() * 255 | 0; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(rnd() * w, rnd() * h, 1.5, 1.5); } }
 
-let water, vedraMesh, sky, wx, post, land, fx, fire, finds, quests, moods, village, trip; const _look = new THREE.Vector3();
+let water, vedraMesh, sky, wx, post, land, fx, fire, finds, quests, moods, village, trip, scenes, crag; const _look = new THREE.Vector3();
 // who builds what. Each graphics file builds its part of the picture; the picture studio can swap a single one while the game runs
 const PARTS = {
   sky: m => { sky = m.buildSky({ renderer, world }); },
   weather: m => { wx = m.buildWeather({ world, cave, camera, renderer, TX }); },
-  land: m => { land = m.buildLand({ renderer, world }); vedraMesh = land.vedra; },
+  land: m => { land = m.buildLand({ renderer, world }); vedraMesh = land.vedra; buildCrag(renderer, world, land.tex.relief).then(f => { crag = f; }, () => 0); },
   sea: m => { water = m.buildSea({ renderer, world, camera, TX }).water; },
   flora: m => { m.buildFlora({ renderer, world, camera }); },
   fx: m => { fx = m.buildFx({ renderer, world, cave, camera, TX, host }); },
@@ -191,8 +205,8 @@ async function openModel(url, again) {
 // gives back the names of the figures that did not arrive, after three tries each
 async function loadAssets(onp) {
   const names = ['hero', 'dog', 'tomeu', 'pepa', 'bruno', 'goat', 'keeper'], lost = []; let done = 0;
-  const file = n => LITE && ['tomeu', 'pepa', 'bruno'].includes(n) ? n + '_m' : n;   // phones get lighter models
-  if (LITE) gltfLoader.manager.setURLModifier(u => u.replace(/(hero_A_24|hero_A_35|dog_2|tomeu_8|bruno_0|pepa_4)\.webp$/, '$1_m.webp'));      // and smaller pictures: slim() would shrink these after loading anyway
+  const file = n => LITE && ['tomeu', 'pepa', 'bruno', 'hero'].includes(n) ? n + '_m' : n;   // phones get lighter models
+  if (LITE) gltfLoader.manager.setURLModifier(u => u.replace(/(hero_A_24|hero_A_35|dog_2)\.webp$/, '$1_m.webp'));      // and smaller pictures: slim() would shrink these after loading anyway
   await Promise.all(names.map(async n => {
     for (let k = 0; k < 3 && !GLB[n]; k++) try { if (k) await new Promise(r => setTimeout(r, 500 * k * k)); const g = await openModel(`assets/${file(n)}.gltf.json`, k > 0); await slim(g); GLB[n] = g; } catch (e) { console.warn('asset', n, String(e && e.message || e).slice(0, 200)); }
     if (!GLB[n]) lost.push(n); onp(++done / names.length);
@@ -203,45 +217,34 @@ function prepModel(o) { o.traverse(m => { if (m.isMesh) { m.castShadow = true; m
   if (LITE && m.material.isMeshPhysicalMaterial) { const p = m.material; m.material = new THREE.MeshStandardMaterial(); THREE.MeshStandardMaterial.prototype.copy.call(m.material, p); m.material.name = p.name; }   // plain skin and cloth shading on phones
   const ms = Array.isArray(m.material) ? m.material : [m.material]; ms.forEach(mt => { if (mt) { mt.envMapIntensity = .9; mt.defines = { ...mt.defines, ENV_NOOCC: '', ENV_SOAK: '.45' }; if (mt.sheen) mt.sheen = Math.min(mt.sheen, .5); } }); } }); }
 // skin, hair and cloth of the islanders catch the light like those of the player (gfx/people.js)
-function peopleLight(mt, kind) { if (kind && mt.isMeshStandardMaterial && !mt.userData.people) { mt.userData.people = kind; const pores = kind === 'SKIN' && !LITE; mt.onBeforeCompile = sh => { if (pores) withPores(sh); sh.fragmentShader = asPeople(sh.fragmentShader, kind); }; mt.customProgramCacheKey = () => 'people' + kind + (pores ? 'p' : ''); } }
-const HAIR = { bruno: { beard: ['#22160d', '#8a5f3c'], hair: ['#1c120a', '#74502f'] }, tomeu: { beard: ['#98928a', '#f6f2ea'], hair: ['#98928a', '#efebe2'] } };
+function peopleLight(mt, kind) { if (mt.isMeshStandardMaterial && !mt.userData.people) { mt.userData.people = kind || 'plain'; const pores = kind === 'SKIN' && !LITE; mt.onBeforeCompile = sh => { keyLight(sh); if (pores) withPores(sh); sh.fragmentShader = asPeople(sh.fragmentShader, kind); }; mt.customProgramCacheKey = () => 'people' + kind + (pores ? 'p' : ''); } }
 const AX = new THREE.Vector3(1, 0, 0), AY = new THREE.Vector3(0, 1, 0), AZ = new THREE.Vector3(0, 0, 1);
-// Gestures and sitting: bones turned about axes of the figure's own frame, on top of the running clip. before() takes last frame's turns out again, so nothing adds up
-function poser(root, model) {
-  const q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), q3 = new THREE.Quaternion(), v = new THREE.Vector3(), was = new Map();
-  return {
-    bone: n => model.getObjectByName(n) || null,
-    before() { for (const [b, q] of was) b.quaternion.copy(q); was.clear(); },
-    turn(b, ax, ang) { if (!b || !ang) return; if (!was.has(b)) was.set(b, b.quaternion.clone()); b.parent.getWorldQuaternion(q0); root.getWorldQuaternion(q1); v.copy(ax).applyQuaternion(q1); q2.setFromAxisAngle(v, ang); q3.copy(q0).invert().multiply(q2).multiply(q0); b.quaternion.premultiply(q3); b.updateWorldMatrix(false, false); }
-  };
-}
 function makeChar(name, cfg) { // the people of the coast; the player and the dog are made in duo.js
   const g = GLB[name]; if (!g) return makeHuman(cfg);
   const root = new THREE.Group(); const model = SkeletonUtils.clone(g.scene); root.add(model); prepModel(model);
   { model.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(model); if (isFinite(bb.min.y) && Math.abs(bb.min.y) > .02) model.position.y -= bb.min.y; }
   model.traverse(m => { if (m.isMesh) { const ms = Array.isArray(m.material) ? m.material : [m.material]; ms.forEach(mt => { if (!mt) return; const nm = mt.name || '';
-    if (mt.alphaTest > 0) { mt.transparent = false; mt.depthWrite = true; m.castShadow = !/lashes|brows/.test(nm); }
-    if (/_skin$/.test(nm)) { mt.roughness = .5; if ('sheen' in mt) { mt.sheen = .35; mt.sheenRoughness = .55; mt.sheenColor && mt.sheenColor.set('#ffcfb8'); } }
+    if (mt.alphaTest > 0) { mt.transparent = false; mt.depthWrite = true; m.castShadow = !/lashes|brows/.test(nm + m.name); }
+    if (/_skin$/.test(nm)) { mt.roughness = /tomeu/.test(nm) ? .66 : /pepa/.test(nm) ? .58 : /bruno/.test(nm) ? .62 : .5; if ('sheen' in mt) { mt.sheen = .35; mt.sheenRoughness = .55; mt.sheenColor && mt.sheenColor.set('#ffcfb8'); } }
     if (/_eyes$/.test(nm)) { mt.roughness = .08; }
     if (/_teeth$/.test(nm)) { mt.roughness = .3; mt.envMapIntensity = .35; m.castShadow = false; }
     peopleLight(mt, /_skin$/.test(nm) ? 'SKIN' : /_(hair|brows|lashes)$/.test(nm) ? 'HAIR' : /_(eyes|teeth)$/.test(nm) ? '' : 'CLOTH');
   }); } });
-  // beards and short hair grow out of the skin; its vertex colour says where and how long, so it must not tint the skin itself
-  let hairFx = null; { const skins = []; model.traverse(m => { if (m.isSkinnedMesh && m.geometry.attributes.color && /_skin$/.test(m.material.name || '')) skins.push(m); }); for (const m of skins) { m.material.vertexColors = false; m.material.needsUpdate = true; if (HAIR[name]) hairFx = growHair(m, { ...HAIR[name], shells: LITE ? 9 : 18 }); } }
-  const face = faceOf(model), mixer = new THREE.AnimationMixer(model), acts = {};
+  const mixer = new THREE.AnimationMixer(model), acts = {}, share = {};
   for (const c of g.animations) acts[c.name] = mixer.clipAction(c);
-  let curName = 'idle'; if (acts.idle) acts.idle.play();
+  const loops = Object.keys(acts).filter(n => /^(idle|listen|talk|walk|run)$/.test(n)); let cur = 'idle', one = null, oneT = 0, off = null, offW = 0, still = 'idle'; for (const n of loops) share[n] = n === cur ? 1 : 0;
   // head bone = highest bone near the centre line (names are stripped by compression)
   model.updateMatrixWorld(true); let headBone = null, best = -1e9;
   model.traverse(b => { if (b.isBone) { const p = b.getWorldPosition(new THREE.Vector3()); const score = Math.abs(p.x) < .03 ? p.y : -1e9; if (score > best) { best = score; headBone = b; } } });
   const P = poser(root, model), bn = P.bone, turn = P.turn, B = { tl: bn('thigh_l'), tr: bn('thigh_r'), cl: bn('calf_l'), cr: bn('calf_r'), fl: bn('foot_l'), fr: bn('foot_r'), ur: bn('upperarm_r'), lr: bn('lowerarm_r'), hr: bn('hand_r'), ul: bn('upperarm_l'), ll: bn('lowerarm_l'), hl: bn('hand_l'), sp: bn('spine_02') };
-  const gest = { k: 0, want: 0, ph: Math.random() * 9, t: 0 }, head = { rotation: { x: 0, y: 0 } }, self = { sit: 0 };
+  const face = faceOf(model), eyes = eyesOf(model, headBone), gest = { k: 0, want: 0, ph: Math.random() * 9, t: 0 }, self = { sit: 0 }, props = []; model.traverse(m => { if (m.isMesh && /_prop_/.test(m.material.name || '')) props.push(m); }); const held = props.filter(m => !/_prop_(rope|bowl)$/.test(m.material.name));      // what lies in the right hand goes away while that hand gives or takes something
   const anim = (dt, speed) => {
-    let want = speed > 3 ? 'run' : speed > .3 ? 'walk' : 'idle'; if (!acts[want]) want = 'idle';
-    if (want !== curName && acts[want]) { const a = acts[want]; a.reset().play(); if (acts[curName]) a.crossFadeFrom(acts[curName], .3, false); curName = want; }
+    cur = speed > 3 && acts.run ? 'run' : speed > .3 && acts.walk ? 'walk' : acts[still] ? still : 'idle'; const g = one ? Math.min(1, oneT / .2, Math.max(0, one.getClip().duration - oneT) / .32) : 0, ge = g * g * (3 - 2 * g);      // a gesture lies over what the body does otherwise
+    if (off) { offW = Math.min(offW - dt / .22, 1 - ge); if (offW > 0) off.setEffectiveWeight(offW); else { off.stop(); off = null; } } const free = 1 - ge - (off ? offW : 0); let sum = 0; for (const n of loops) sum += share[n] = Math.max(0, Math.min(1, share[n] + (n === cur ? 1 : -1) * dt / .4));      // all weights together are always 1, what is missing would be the stiff pose of the model
+    for (const n of loops) { const a = acts[n]; if (share[n] > 0) { if (!a.isRunning()) { a.reset().play(); a.time = Math.random() * a.getClip().duration * (n === 'talk' ? 1 : .3); } a.setEffectiveWeight(share[n] / sum * free); } else if (a.isRunning()) a.stop(); }
+    if (one) { one.setEffectiveWeight(ge); oneT += dt; if (oneT > one.getClip().duration) { one.stop(); one = null; } } for (const m of held) m.visible = /ladle/.test(m.material.name) ? !one && share.idle > .5 : !(one && g > .3 && /^(offer|take)$/.test(one.getClip().name));      // the ladle is for the pot: every other movement needs that hand
     if (acts.walk) acts.walk.timeScale = Math.max(.6, speed / 1.3); if (acts.run) acts.run.timeScale = Math.max(.8, speed / 3.15);
     P.before(); mixer.update(dt);
-    if (headBone && (head.rotation.x || head.rotation.y)) { turn(headBone, AY, head.rotation.y); turn(headBone, AX, head.rotation.x); }
     if (self.sit && B.tl) { turn(B.sp, AX, .10); for (const [a, b, c, s] of [[B.tl, B.cl, B.fl, 1], [B.tr, B.cr, B.fr, -1]]) { turn(a, AX, -1.42); turn(a, AY, s * .16); turn(b, AX, 1.50); turn(c, AX, -.10); } }
     gest.k += (gest.want - gest.k) * Math.min(1, dt * 3.5);
     if (gest.k > .01 && B.ur) {
@@ -250,7 +253,8 @@ function makeChar(name, cfg) { // the people of the coast; the player and the do
       turn(B.ul, AX, -g * (.06 + .10 * b * b)); turn(B.ll, AX, -g * (.25 + .60 * b * b + .06 * beat)); turn(B.ll, AY, -g * .3 * b * b); turn(B.sp, AY, g * .05 * Math.sin(w * .7));
     }
   };
-  return Object.assign(self, { root, head, anim, face, hairFx, headBone, gest, handL: B.hl, arms: [] });
+  // base: what the body does while nothing special happens. play: one gesture
+  return Object.assign(self, { root, anim, face, eyes, headBone, gest, P, props, clips: acts, handL: B.hl, handR: B.hr, arms: [], doing: () => one ? one.getClip().name : null, base(n) { still = n; }, play(n) { if (!acts[n]) return false; if (off && (off === acts[n] || one && one !== acts[n])) { off.stop(); off = null; } if (one && one !== acts[n]) { off = one; offW = one.getEffectiveWeight(); } one = acts[n]; one.reset(); one.setLoop(THREE.LoopOnce, 1); one.clampWhenFinished = true; one.setEffectiveWeight(0); one.play(); oneT = 0; return true; } });
 }
 
 /* ---------- characters ---------- */
@@ -341,7 +345,8 @@ function tidy(o) {
   if (!o || o.v !== 1 || !o.f || typeof o.f !== 'object') return fresh();
   const s = { ...fresh(), ...o }, list = (v, ok) => Array.isArray(v) ? [...new Set(v)].filter(ok) : [];
   if (!Array.isArray(s.p) || s.p.length !== 2 || !s.p.every(Number.isFinite)) s.p = fresh().p; if (!Number.isFinite(s.yaw)) s.yaw = 0; if (!s.disc || typeof s.disc !== 'object') s.disc = { beach: 1 };
-  for (const k of ['q', 'col', 'cats']) if (!s[k] || typeof s[k] !== 'object' || Array.isArray(s[k])) s[k] = {}; for (const k of ['xp', 'fishN', 'fetchN', 'raceBest']) if (k in s && !Number.isFinite(s[k])) delete s[k];
+  for (const k of ['q', 'col', 'cats', 'said']) if (!s[k] || typeof s[k] !== 'object' || Array.isArray(s[k])) s[k] = {}; for (const k of ['xp', 'fishN', 'fetchN', 'raceBest']) if (k in s && !Number.isFinite(s[k])) delete s[k];
+  for (const k in s.said) if (typeof textAt(k) !== 'string') delete s.said[k];
   s.inv = list(s.inv, i => Object.keys(TXT.en.items).includes(i)); s.seq = list(s.seq, i => STONES.includes(i)); s.scene = s.scene === 'cave' ? 'cave' : 'world';
   if (s.f.free) s.inv = s.inv.filter(i => i !== 'key'); else if (s.f.gotKey && !s.inv.includes('key')) delete s.f.gotKey;     // the key of the chest cannot get lost
   // what was taken and is still needed is in the bag, whatever the flags say
@@ -429,7 +434,7 @@ function buildPlaces() {
   spot({ id: 'tower', label: 'tower', obj: tower.body, pos: doorFront, r: 7, look: () => t('S.towerLook'), take: () => t('S.towerTake') });
   spot({ id: 'door', label: 'door', obj: doorPivot, pos: doorFront, r: 2.2, show: () => !F.door || F.oar, look: () => F.door ? t('S.doorOpen') : t('S.doorShut'), take: () => t('S.doorTake'),
     use: { driftwood: () => { if (F.door) return; F.door = 1; drop('driftwood'); say(null, t('S.doorDrift')); }, oar: () => say(null, t('S.doorOar')) } });
-  spot({ id: 'oar', label: 'oar', obj: oarInTower, pos: doorFront, r: 2.2, show: () => F.door && !F.oar, look: () => t('S.oarLook'), take: () => { F.oar = 1; add('oar'); say(null, t('S.oarTake')); } });
+  spot({ id: 'oar', label: 'oar', obj: oarInTower, pos: doorFront, r: 2.2, side: -1, show: () => F.door && !F.oar, look: () => t('S.oarLook'), take: () => { F.oar = 1; add('oar'); say(null, t('S.oarTake')); } });
   const plw = new THREE.Vector3(); tower.plaque.getWorldPosition(plw);
   spot({ id: 'carve', label: 'carve', obj: tower.plaque, pos: new THREE.Vector3(plw.x + 1.3 * Math.sin(doorA + .38), 0, plw.z + 1.3 * Math.cos(doorA + .38)), r: 2.2, look: () => t('S.carveLook') });
   // rosemary + goat
@@ -444,7 +449,7 @@ function buildPlaces() {
   bruno = makeChar('bruno', BRUNO); placeAt(bruno.root, -268, -2); bruno.root.rotation.y = 2.7; world.add(bruno.root); npcs.push(bruno);
   spot({ id: 'bruno', label: 'bruno', obj: bruno.root, pos: bruno.root.position, look: () => t('S.brunoLook'), talk: () => jacket('Bruno', brunoTalk), take: () => t('S.brunoTake'),
     use: { shell: () => { F.line = 1; drop('shell'); add('line'); say('Bruno', t('S.brunoShell')); }, biscuit: () => say('Bruno', t('S.brunoBiscuit')), fish: () => say('Bruno', t('S.brunoFish')) } });
-  const easel = props.easel(); placeAt(easel, -269.5, -3.6); easel.rotation.y = 2.9; world.add(easel);
+  const easel = props.easel(); placeAt(easel, -268.4, -2.88); easel.rotation.y = 2.9; world.add(easel);
   spot({ id: 'easel', label: 'easel', obj: easel, pos: easel.position, r: 2, look: () => t('S.easelLook'), take: () => say('Bruno', t('S.easelTake')) });
   const pool = props.tidePool(); placeAt(pool, -258, -8, .02); world.add(pool);
   solid({ x: TIDE.x, z: TIDE.z, r: 2.25, y: .9 }); for (let k = 0; k < 8; k++) { const a = .3 - k * .53, r = TIDE.edge(a) + 1.15; solid({ x: TIDE.x + Math.cos(a) * r, z: TIDE.z + Math.sin(a) * r, r: 1.05, y: 1.3 }); }
@@ -465,6 +470,7 @@ function buildWalls() {
   solid({ x: -150, z: -12, r: 5.1, y: H(-150, -12) + 13 }); solid({ x: -121, z: 25, hw: 2.1, hd: 2.1, turn: .3, y: H(-121, 25) + 2.6 }); solid({ x: -116.5, z: 22.5, r: .15, y: H(-116.5, 22.5) + 1.3 });
   solid({ x: -118.6, z: 24.05, hw: .5, hd: .36, turn: 1.871, y: H(-118.6, 24.05) + .6 }); solid({ x: 13, z: -6.5, hw: .95, hd: 2.7, turn: 1.25, y: .7 });
   for (const p of [tomeu, bruno]) solid({ x: p.root.position.x, z: p.root.position.z, r: .3, y: p.root.position.y + 1.8 });
+  solid({ x: -268.4, z: -2.88, r: .5, y: H(-268.4, -2.88) + 2 });      // the easel
 }
 const goatPlace = () => F.goat ? { x: -164, z: 6, yaw: 1 } : { x: -135.8, z: -1, yaw: -1.2 };
 let goatWay = null;   // she trots to her new place instead of vanishing
@@ -481,7 +487,7 @@ function buildCave() {
   putPart('cave', CaveFile); cave.traverse(o => { if (o.isHemisphereLight) { o.intensity = 2.6; o.color.set('#8fb4c0'); o.groundColor.set('#a87b52'); } });      // only the figures use this light: from behind they were nearly black
   keeper = makeKeeper({ GLB, std, mesh }); keeper.root.position.set(3, .2, -3.6); keeper.root.rotation.y = .35; keeper.root.scale.setScalar(.85); cave.add(keeper.root);
   CAVE.chart = keeper.chart; if (!CAVE.chart) { CAVE.chart = new THREE.Group(); const c = mesh(new THREE.CylinderGeometry(.09, .09, .7, 14), std('#f4e7c9', .8), 4.6, .32, -3.4, CAVE.chart); c.rotation.z = Math.PI / 2; cave.add(CAVE.chart); }
-  caveBoat = props.boat(); caveBoat.scale.setScalar(.8); caveBoat.position.set(-7.5, -.15, 4.5); caveBoat.rotation.y = .3; cave.add(caveBoat);
+  caveBoat = props.boat(true); caveBoat.scale.setScalar(.8); caveBoat.position.set(-7.5, -.15, 4.5); caveBoat.rotation.y = .3; cave.add(caveBoat);
   tomeuCave = makeChar('tomeu', TOMEU); tomeuCave.root.position.set(-7.4, .1, 4.4); tomeuCave.root.rotation.y = 1.5; cave.add(tomeuCave.root);
   const pc = props.page(); pc.position.set(7.5, 1.2, 3); cave.add(pc); pageObjs.cave = pc;
   spot({ id: 'page_cave', cave: true, label: 'page', obj: pc, pos: pc.position, r: 2, show: () => F.lit && !F.pg_cave, look: () => t('S.pageLook'), take: () => takePage('cave') });
@@ -492,10 +498,11 @@ function buildCave() {
   spot({ id: 'keeper', cave: true, label: 'keeper', obj: keeper.root, pos: new THREE.Vector3(3, .5, -1.6), r: 2.4, show: () => F.open, look: () => t('S.keeperLook'), talk: keeperTalk, take: () => t('S.keeperTake'), use: {} });
   anims.push(tt => {
     if (active !== cave) return;
-    caveBoat.position.y = -.15 + Math.sin(tt * 1.2) * .04; tomeuCave.root.position.y = caveBoat.position.y + .25; tomeuCave.anim(.016, 0); alive(tomeuCave, tt, .016);
+    caveBoat.position.y = -.15 + Math.sin(tt * 1.2) * .04; tomeuCave.root.position.y = caveBoat.position.y + .25; tomeuCave.anim(.016, 0); acting.person(tomeuCave, .016, tt);
     const open = !!F.open; CAVE.update(.016, tt, { lantern: has('lantern'), lit: !!F.lit, open, seq: S.seq, at: player.root.position });
     const gone = open && !(CAVE.recess && CAVE.recess.visible); keeper.root.visible = gone; CAVE.chart.visible = gone && !has('chart');      // not before the slab has sunk away
-    if (open) keeper.update(.016, tt, { look: keeper.root.worldToLocal(_look.copy(player.root.position).setY(player.root.position.y + 1.5)), talk: TALK.who === keeper && tt < TALK.until, mouth: VOICE.who === 'keeper' ? VOICE.mouth('keeper') : null });
+    if (gone) { const k = scenes ? scenes.come : 1, q = sstep(.22, .86, k); keeper.root.position.set(3, .2 + .05 * Math.abs(Math.sin(q * 11)) * (1 - q), lerp(-5.6, -3.6, q)); keeper.wake = k; }      // he comes out of the light
+    if (open) keeper.update(.016, tt, { wake: keeper.wake, look: keeper.root.worldToLocal(scenes.on ? _look.copy(camera.position) : _look.copy(player.root.position).setY(player.root.position.y + 1.5)), talk: acting.speaking(keeper), mouth: acting.keeperMouth() });
   });
 }
 
@@ -508,7 +515,8 @@ function storyTime() {
 }
 // how brightly the lamps of the village burn: from dusk on, and when a storm darkens the day
 const lamps = () => Math.max(ENV.night, Math.min(1, Math.max(0, (hourNow() - .74) / .12)), Math.min(1, ENV.storm * .8));
-const hourNow = () => TEST.hour !== undefined ? TEST.hour : duo && duo.stage.on ? HOURS.gold : SET.mood === 'auto' ? storyTime() : HOURS[SET.mood];
+const evening = () => !!duo && duo.stage.mode === 'end' || !!trip && trip.active && !!trip.S.tour;      // the end of the story and the way home before it: the first stars, whatever the light of the game is
+const hourNow = () => TEST.hour !== undefined ? TEST.hour : evening() ? EVENING.hour : duo && duo.stage.on ? HOURS.gold : SET.mood === 'auto' ? storyTime() : HOURS[SET.mood];
 function daylight(seconds) { if (wx && wx.daylight) wx.daylight(hourNow(), seconds); }
 
 /* ================= settings ================= */
@@ -516,13 +524,14 @@ const SKEY = 'esvedra-settings';
 const SET = Object.assign({ q: MOBILE ? 'med' : 'high', sens: 1, inv: false, wp: true, mood: 'auto', wx: 'auto', sound: true, music: .55, sfx: .85, amb: .4, voices: true, haptics: true }, (() => { try { return JSON.parse(localStorage.getItem(SKEY)) || {}; } catch (e) { return {}; } })());
 if (SET.wx === 'night') { SET.wx = 'auto'; SET.mood = 'night'; }      // moonlight belongs to the light now, not to the weather
 if (!['auto', 'day', 'gold', 'dusk', 'night'].includes(SET.mood)) SET.mood = 'auto';
-for (const [k, d] of [['music', .55], ['sfx', .85], ['amb', .4], ['sens', 1]]) if (!Number.isFinite(SET[k])) SET[k] = d;
+for (const [k, d] of [['music', .55], ['sfx', .85], ['amb', .4], ['sens', 1]]) { const [a, b] = k === 'sens' ? [.4, 2] : [0, 1]; SET[k] = Number.isFinite(SET[k]) ? Math.min(b, Math.max(a, SET[k])) : d; }
+if (!['low', 'med', 'high'].includes(SET.q)) SET.q = MOBILE ? 'med' : 'high'; if (!['auto', 'clear', 'windy', 'mist', 'rain', 'storm', 'after'].includes(SET.wx)) SET.wx = 'auto';
 for (const n of ['pagehide', 'visibilitychange']) addEventListener(n, () => { if (STATE !== 'title' && (n === 'pagehide' || document.hidden)) { SET.played = Date.now(); saveSet(); } }, true);
 const saveSet = () => { try { localStorage.setItem(SKEY, JSON.stringify(SET)); } catch (e) {} };
 let STATE = 'title';
 const AUDIO = createAudio({ settings: { sound: SET.sound, music: SET.music, sfx: SET.sfx, amb: SET.amb } }), VOICE = createVoices({ audio: AUDIO, lang: () => LANG, settings: SET }), buzz = p => { try { if (SET.haptics && navigator.vibrate) navigator.vibrate(p); } catch (e) {} };
 for (const n of ['pointerdown', 'pointerup', 'click', 'keydown']) addEventListener(n, () => { if (!FILM.on) AUDIO.unlock(); }, true);      // browsers allow sound only after a touch, and after an alarm or a call it has to be woken again
-document.addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.closest('#inv') && b.id !== 'reel') AUDIO.play('pop', .22, 1.15); }, true);
+document.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.closest('#inv') || b.id === 'reel') return; if (b.closest('#sheet')) AUDIO.play('upd', .6, .94 + Math.random() * .12); else if (b.closest('.screen')) AUDIO.play('paper', .3, .95 + Math.random() * .1); else AUDIO.play('pop', .22, 1.15); }, true);      // a pen in conversations, paper in the log
 if (MOBILE) document.body.classList.add('touch');
 
 /* ================= player, camera, input ================= */
@@ -530,11 +539,11 @@ const cam = { yaw: 0, pitch: .18, dist: 6.4, target: new THREE.Vector3() };   //
 let moveTarget = null, pendingSpot = null, runHeld = false, park = null;
 const keys = {};
 const joy = { x: 0, y: 0, on: false };
-let marker, signs;
+let marker, signs, trail;
 function spawnPlayer() {
   player = duo.actor('hero');
   world.add(player.root);
-  signs = buildSigns(world); marker = signs.tap;
+  signs = buildSigns(world); marker = signs.tap; trail = createTrail({ scene: world, height: groundY, calm: () => CALM.matches });
 }
 function setState(s) { STATE = s; document.body.classList.toggle('cine', s === 'cine'); if (s === 'cine') { moveTarget = pendingSpot = null; marker.visible = false; for (const k in keys) keys[k] = false; } else if (s === 'play') canvas.focus({ preventScroll: true }); }
 function walkable(x, z) {
@@ -556,7 +565,7 @@ const stickPace = m => m < .5 ? PACE.walk * Math.max(.5, m * 2) : lerp(PACE.walk
 function updatePlayer(dt) {
   const p = player.root.position; let vx = 0, vz = 0, mag = 1;
   const fwd = new THREE.Vector3(-Math.sin(cam.yaw), 0, -Math.cos(cam.yaw)), right = new THREE.Vector3(-fwd.z, 0, fwd.x);
-  if (STATE === 'play') {
+  if (STATE === 'play' && !talk.scene) {
     if (keys.w || keys.arrowup) { vx += fwd.x; vz += fwd.z; } if (keys.s || keys.arrowdown) { vx -= fwd.x; vz -= fwd.z; }
     if (keys.d || keys.arrowright) { vx += right.x; vz += right.z; } if (keys.a || keys.arrowleft) { vx -= right.x; vz -= right.z; }
     if (joy.on && Math.hypot(joy.x, joy.y) > .12) { vx += fwd.x * joy.y + right.x * joy.x; vz += fwd.z * joy.y + right.z * joy.x; mag = Math.min(1, Math.hypot(joy.x, joy.y)); }
@@ -575,7 +584,7 @@ function updatePlayer(dt) {
   if ((!still || park.busy) && park.update(dt, { vx, vz, speed: play ? speed : 0, on: !!speed, sx: play ? sx : 0, sy: play ? sy : 0, run, goal: tapped })) {
     speed = pace = park.v; player.act = park.clip; player.rate = park.rate; player.turnNo = park.no; player.skip = park.skip; player.tilt(park.tilt); player.anim(dt, speed); footsteps(dt, park.mode === 'roof' || park.wade ? speed : 0, park.mode === 'roof' ? 'stone' : park.wade ? 'water' : null); return speed;
   }
-  player.act = null; if (park.tilt) player.tilt(park.tilt = 0);
+  if (player.act && !player.act.startsWith('rest_')) player.act = null; if (park.tilt) player.tilt(park.tilt = 0);
   if (speed) {
     pace = speed > pace ? Math.min(speed, Math.max(pace, 1.2) + 15 * dt) : speed; speed = pace; const go = Math.min(speed * dt, near);
     const nx = p.x + vx * go, nz = p.z + vz * go, h0 = groundY(p.x, p.z);
@@ -627,49 +636,18 @@ function footsteps(dt, speed, kind) {
   if (!speed) { stride = .3; return; } stride += dt * speed / (speed > 3 ? 1.28 : .72); if (stride < 1) return; stride -= 1; const { x, z } = player.root.position, h = H(x, z), vol = speed > 3 ? .8 : .5;
   const d = active === world && onDeck(x, z); AUDIO.step(kind || active === cave ? kind || 'stone' : d ? d.sound || 'wood' : h < SEA.heightAt(x, z) + .04 ? 'water' : h < 1.5 ? 'sand' : 'path', vol);
 }
-/* ---------- conversations: the camera moves in on whoever is speaking, and they turn round ---------- */
-const TALK = { who: null, last: null, until: 0, k: 0, side: 1, top: .5, pos: new THREE.Vector3(), look: new THREE.Vector3(), at: new THREE.Vector3() }, _qa = new THREE.Quaternion();
+/* ---------- conversations: who is spoken to, and what everybody does meanwhile. The words: talk.js, the camera: gfx/stage.js, faces and hands: gfx/acting.js ---------- */
 const PEOPLE = () => ({ [tRaw('L.keeper')]: active === cave && F.open ? keeper : null, Tomeu: active === cave ? tomeuCave : tomeu, Pepa: pepa, Bruno: bruno });
-function speaker(who, txt) {
-  const L = PEOPLE(), name = who && Object.keys(L).find(k => who.toLowerCase().includes(k.toLowerCase().replace(/^(the|el) /, ''))), n = name && L[name];
-  TALK.who = n && n.root.getWorldPosition(TALK.at).distanceTo(player.root.position) < 6.5 ? n : null; if (!txt) return;
-  const d = n ? VOICE.speak(voiceOf(n), txt, { cave: active === cave }) : (VOICE.stop(), 0); TALK.until = clock.elapsedTime + (d ? d + .25 : .3 + Math.min(7, txt.replace(/<[^>]+>/g, '').length * .052));      // the mouth moves as long as the sentence takes
-}
 const voiceOf = n => n === keeper ? 'keeper' : n === pepa ? 'pepa' : n === bruno ? 'bruno' : 'tomeu';
-// whoever is spoken to turns towards the player and goes back to what they were doing afterwards
-function faceMe(n, dt) {
-  if (n.sit) return; if (n.home === undefined) n.home = n.root.rotation.y; let to = n.home;
-  if (TALK.who === n) { const w = n.root.getWorldPosition(_look), q = n.root.parent && n.root.parent.rotation ? n.root.parent.rotation.y : 0; to = Math.atan2(player.root.position.x - w.x, player.root.position.z - w.z) - q; }
-  let d = to - n.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); n.root.rotation.y += Math.sign(d) * Math.min(Math.abs(d), Math.abs(d) * dt * 3.2 + dt * .15);
+// the name on the page → who that is, and the figure if it stands near enough to talk to
+function whoIs(name) {
+  const L = PEOPLE(), k = Object.keys(L).find(k => name.toLowerCase().includes(k.toLowerCase().replace(/^(the|el) /, ''))), n = k && L[k]; if (!n) return name === t('L.happy') ? { id: 'dog', n: null } : null;
+  return { id: voiceOf(n), n: STATE === 'play' && !quests.racing && n.root.getWorldPosition(_look).distanceTo(player.root.position) < 6.5 ? n : null };
 }
-// face and hands: they follow the recorded voice, or a made-up rhythm when a line has none
-function alive(n, tt, dt) {
-  const talking = TALK.who === n && tt < TALK.until ? 1 : 0, key = voiceOf(n), mo = VOICE.who === key && (n !== tomeuCave || active === cave) && (n !== tomeu || active !== cave) ? VOICE.mouth(key) : null;
-  if (n.face) n.face.update(tt, dt, talking, n === pepa ? .3 : .12, mo); if (n.gest) n.gest.want = talking && !n.sit ? 1 : 0;
-  n.head.rotation.x = lerp(n.head.rotation.x || 0, talking ? Math.sin(tt * 2.7) * .05 + Math.sin(tt * 4.9) * .03 : 0, .1);
-  const far = n.root.getWorldPosition(_look).distanceTo(camera.position); if (n.hairFx) n.hairFx.detail(far < (LITE ? 6 : 11)); if (far < 14 && AUDIO.started) VOICE.warm(key);      // the voice is there before the first word
-}
+const beats = createBeats({ voice: VOICE, lang: () => LANG, now: () => clock.elapsedTime, hush: () => { if (!(trip && trip.active)) VOICE.stop(); } });
+let stage, acting, plates; const TALK = { get who() { return stage && stage.who; }, get on() { return !!(stage && stage.on); } };
 // a crest or a dune between the camera and what it shows (x, y, z): how high it must stand to look over it and the grass on it, at most `most` metres higher than cy
 function overCrest(x, y, z, cx, cy, cz, most) { let up = cy; for (let i = 2; i < 10; i++) { const k = i / 10; up = Math.max(up, y + (H(x + (cx - x) * k, z + (cz - z) * k) + .3 - y) / k); } return Math.min(up, cy + most); }
-function talkCamera(dt) {
-  const on = !!TALK.who && !sheetEl.hidden && STATE === 'play' && !quests.racing; TALK.k = CALM.matches ? on ? 1 : 0 : Math.max(0, Math.min(1, TALK.k + (on ? dt * 1.9 : -dt * 2.4))); document.body.classList.toggle('talking', TALK.k > .25);
-  const n = TALK.who || TALK.last; if (TALK.k <= 0 || !n) return; TALK.last = n;
-  const P = player.root.position, N = n.root.getWorldPosition(TALK.at), big = n === keeper, bar = n === pepa, tall = camera.aspect < 1, e = TALK.k * TALK.k * (3 - 2 * TALK.k); let dx = N.x - P.x, dz = N.z - P.z; const dist = Math.hypot(dx, dz) || 1; dx /= dist; dz /= dist; const rx = -dz, rz = dx;
-  if (on) {
-    // in front of the player if there is room, otherwise past the shoulder. Over Pepa's counter, not into it. The Keeper is seen from the side of its nose
-    const want = big ? (tall ? 3.1 : 2.5) : bar ? 1.36 : tall ? 1.7 : 2.05, room = dist > want + .1, back = bar ? want : room ? Math.min(dist - .3, want) : Math.max(want, dist < 1.5 ? dist + .75 : want), side = room ? (tall ? .3 : .5) : tall ? .42 : .62;
-    let cx = N.x - dx * back + rx * side, cz = N.z - dz * back + rz * side, cy = N.y + (big ? 1.22 : bar ? 1.66 : tall ? 1.52 : 1.58); if (active === world) cy = Math.max(cy, H(cx, cz) + .45);
-    // upright phone and both stand close: from the side instead of past the shoulder, which would fill half of the narrow picture. From the side where the light falls on the face
-    if (tall && !room && !bar && !big) { if (TALK.k < .05) { const s = ENV.sunDir; TALK.side = active === cave || rx * s.x + rz * s.z > 0 ? 1 : -1; } const a = active === cave ? .55 : .84, l = 1.62; cx = N.x + (-dx * Math.cos(a) + rx * TALK.side * Math.sin(a)) * l; cz = N.z + (-dz * Math.cos(a) + rz * TALK.side * Math.sin(a)) * l; if (active === world) cy = Math.max(N.y + 1.52, H(cx, cz) + .45); }
-    if (big) { if (TALK.k < .05) TALK.side = P.x > N.x + .1 ? -1 : 1; const r = n.root.rotation.y, a = r + TALK.side * .8, l = tall ? 3.5 : 2.75; N.x += Math.sin(r) * .8; N.z += Math.cos(r) * .8; cx = N.x + Math.sin(a) * l; cz = N.z + Math.cos(a) * l; cy = N.y + 1.7; }      // its head is held high and far in front of the body
-    if (active === world) cy = overCrest(N.x, N.y + .9, N.z, cx, cy, cz, .9);
-    const free = sheetEl.getBoundingClientRect().top / innerHeight, snap = TALK.k < .05 || CALM.matches ? 1 : Math.min(1, dt * 5); TALK.top = lerp(TALK.top, Math.max(.22, Math.min(.42, (.1 + free) / 2)), snap === 1 ? 1 : .15);      // the face stands in the middle of what the card leaves free
-    const aim = N.y + (big ? 1.95 : 1.52) - (1 - 2 * TALK.top) * Math.tan(camera.fov * Math.PI / 360) * Math.hypot(cx - N.x, cz - N.z), off = tall ? 0 : .12;
-    TALK.pos.lerp(_look.set(cx, cy, cz), snap); TALK.look.lerp(_look.set(N.x - rx * off, aim, N.z - rz * off), snap);
-    let d = Math.atan2(dx, dz) - player.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); player.root.rotation.y += d * Math.min(1, dt * 6);
-  }
-  _qa.copy(camera.quaternion); camera.position.lerp(TALK.pos, e); camera.lookAt(TALK.look); camera.quaternion.slerp(_qa, 1 - e);
-}
 // a wall or a hillside between the player and the camera brings the camera closer. With the back to a wall it looks over the head
 const _cam = new THREE.Vector3(), _to = new THREE.Vector3();
 function clearView(c, dist, dt) {
@@ -679,31 +657,53 @@ function clearView(c, dist, dt) {
   const over = Math.max(0, 1 - cam.free * dist / 1.4); c.lerpVectors(T, c, cam.free); c.y = Math.max(c.y + over * rise, H(c.x, c.z) + .35);
   _to.x -= Math.sin(cam.yaw) * over * 2.5; _to.z -= Math.cos(cam.yaw) * over * 2.5;
 }
+// the card of a thing is open: where the picture goes. th.at: between player and thing, th.far: how far away
+let lean = 0; const th = { at: new THREE.Vector3(), far: 4, of: null, yaw: 0, back: null };
+function leanOver(p, dt) {
+  const s = talk.mode === 'thing' && talk.spot, o = s && !s.isSea && !s.far && !CALM.matches && s.obj && s.obj.getWorldPosition ? s.obj.getWorldPosition(_w) : null; lean = lerp(lean, o ? 1 : 0, Math.min(1, dt * 3.4)); if (!o && lean < .004) lean = 0;
+  if (o && th.of !== s) {      // from half behind, on the side that is nearer to where the camera stands now
+    th.of = s; const slim = camera.aspect < .8, d = Math.min(slim ? 9 : 3.5, Math.hypot(o.x - p.x, o.z - p.z)), a = Math.atan2(o.x - p.x, o.z - p.z), turn = v => Math.atan2(Math.sin(v), Math.cos(v)), q = s.side ? turn(a + s.side * 2.05 - cam.yaw) : [turn(a + 2.05 - cam.yaw), turn(a - 2.05 - cam.yaw)].sort((x, y) => Math.abs(x) - Math.abs(y))[0];
+    const y = Math.max(p.y + .75, Math.min(p.y + 1.35, (o.y + p.y + 1.5) / 2)); let mid = slim ? Math.max(d * .66, d - 1.4) : d * .5;      // on an upright phone the thing is more important than the player, and both need more room
+    const wall = m => inSolid(p.x + Math.sin(a) * m, y, p.z + Math.cos(a) * m, slim && m > d * .5 ? .35 : .15); while (active === world && mid > d * .05 && wall(mid)) mid -= slim ? .25 : d * .1;      // not into a wall: a thing in a doorway or beside a house
+    mid = Math.max(mid, 0); th.at.set(p.x + Math.sin(a) * mid, y, p.z + Math.cos(a) * mid); th.far = slim ? Math.max(3.6, (Math.min(mid, 2.2) + .35) / (Math.tan(camera.fov * Math.PI / 360) * camera.aspect)) : 2.7 + d * .55;
+    if (th.back === null) th.back = cam.yaw; const full = Math.max(-1.25, Math.min(1.25, q)); th.yaw = cam.yaw + full;
+    if (active === world) {      // seen from where the view is free
+      const open = v => { let r = 0; while (r < th.far && !inSolid(th.at.x + Math.sin(v) * r, th.at.y + r * .25, th.at.z + Math.cos(v) * r, .15)) r += .3; return Math.min(r, th.far); };
+      let best = -1; for (const v of [full, full * .5, 0, -full * .5, -full]) { const r = open(cam.yaw + v); if (r > best + .4) { best = r; th.yaw = cam.yaw + v; } } }
+  }
+  if (o) cam.yaw += (th.yaw - cam.yaw) * Math.min(1, dt * 3); else { th.of = null; if (th.back !== null) { if (ptrs.size || walkSpeed > .5) th.back = null; else { cam.yaw += (th.back - cam.yaw) * Math.min(1, dt * 3); if (Math.abs(th.back - cam.yaw) < .01) th.back = null; } } }
+  return th;
+}
 function updateCamera(dt, tt) {
-  if (duo.stage.on) return duo.stage.frame(camera, tt, dt);
+  if (duo.stage.on) { if (scenes.on) scenes.stop(); return duo.stage.frame(camera, tt, dt); }
   if (STATE === 'cine' && quests.filmCamera(dt)) return;
+  if (stage.update(dt, beats.cur ? beats.cur.t : 0) || scenes.update(dt)) return;
   cam.yaw += ((keys.q ? 1 : 0) - (keys.r ? 1 : 0)) * dt * 1.8;
   if (park.mode === 'hang' || park.mode === 'climb') { if (!ptrs.size) { const a = player.root.rotation.y + Math.PI - cam.yaw; cam.yaw += Math.atan2(Math.sin(a), Math.cos(a)) * Math.min(1, dt * 2.4); } }      // on a wall it stays behind the climber
-  const near = duo.zoom, dist = lerp(cam.dist, Math.min(cam.dist, 3.3), near), pitch = lerp(cam.pitch, Math.min(cam.pitch, .2), near);   // closer while petting
-  const p = player.root.position; cam.target.lerp(new THREE.Vector3(p.x, p.y + 1.45 - .75 * near + (park.mode === 'swim' ? .75 : 0), p.z), Math.min(1, dt * 8));
+  const p = player.root.position, th = leanOver(p, dt), near = duo.zoom; let dist = lerp(cam.dist, Math.min(cam.dist, 3.3), near), pitch = lerp(cam.pitch, Math.min(cam.pitch, .2), near);   // closer while petting
+  if (lean > .001) { dist = lerp(dist, Math.min(cam.dist, th.far), lean); pitch = lerp(pitch, Math.min(cam.pitch, .3), lean); }
+  const drop = park.mode === 'air' ? Math.max(0, Math.min(1, (-park.vy - 6) / 9)) : 0; cam.fall = lerp(cam.fall || 0, drop, Math.min(1, dt * (drop ? 5 : 1.8)));      // in a long fall it keeps up with the player and looks down to where he will land
+  if (cam.fall > .001 && !CALM.matches) pitch = lerp(pitch, Math.max(pitch, .72), cam.fall);
+  _to.set(p.x, p.y + 1.45 - .75 * near + (park.mode === 'swim' ? .75 : 0) + (drop ? cam.fall * park.vy * .11 : 0), p.z); if (lean > .001) _to.lerp(th.at, lean); cam.target.lerp(_to, Math.min(1, dt * 8));
   const maxD = active === cave ? 6.5 : 16; cam.dist = Math.min(cam.dist, maxD);
   const cx = cam.target.x + Math.sin(cam.yaw) * Math.cos(pitch) * dist, cz = cam.target.z + Math.cos(cam.yaw) * Math.cos(pitch) * dist;
   let cy = cam.target.y + Math.sin(pitch) * dist;
-  if (active === world) { const up = Math.max(H(cx, cz), 0) + .6; if (up < cam.target.y + 4 || inlet(p.x, p.z) > 1) cy = overCrest(p.x, p.y + .4, p.z, cx, Math.max(cy, up), cz, dist * .55); } else cy = Math.min(Math.max(cy, .9), 9);      // over crests, so that feet and dog stay in the picture on a slope. Under the walls of the cove it comes closer instead of climbing the cliff
+  if (active === world) { const up = Math.max(H(cx, cz) + .6, .6, SEA.heightAt(cx, cz) + .45); if (up < cam.target.y + 4 || inlet(p.x, p.z) > 1) cy = overCrest(p.x, p.y + .4, p.z, cx, Math.max(cy, up), cz, dist * .55); } else cy = Math.min(Math.max(cy, .9), 9);      // over crests, so that feet and dog stay in the picture on a slope. Under the walls of the cove it comes closer instead of climbing the cliff. Over the sea it stays above the waves, in a storm too
   _cam.set(cx, cy, cz); _to.copy(cam.target); if (active === world) clearView(_cam, dist, dt); const at = camera.position;
-  at.lerp(_cam, Math.min(1, dt * 10)); if (active === world && inSolid(at.x, at.y, at.z, .1)) { pushOut(at, .12); for (let i = 0; i < 12 && inSolid(at.x, at.y, at.z, .04); i++) at.lerp(cam.target, .12); } camera.lookAt(_to);      // on its way it does not cut the corner of a house either; in the gap between two walls it comes closer
+  at.lerp(_cam, Math.min(1, dt * 10)); if (active === world && inSolid(at.x, at.y, at.z, .1)) { pushOut(at, .12); for (let i = 0; i < 12 && inSolid(at.x, at.y, at.z, .04); i++) at.lerp(cam.target, .12); }
+  let shut = false; if (active === world && cam.free < .98) for (let i = 1; i < 10 && !shut; i++) shut = inSolid(lerp(cam.target.x, at.x, i / 10), lerp(cam.target.y, at.y, i / 10), lerp(cam.target.z, at.z, i / 10), 0); cam.shut = shut ? (cam.shut || 0) + dt : 0; if (cam.shut > .3) { at.copy(_cam); cam.shut = 0; }      // pushed out on the far side of a rock: it would stay there and show the rock from inside
+  camera.lookAt(_to);      // on its way it does not cut the corner of a house either; in the gap between two walls it comes closer
   const hide = active === world && Math.hypot(at.x - p.x, at.y - p.y - 1.57, at.z - p.z) < .72; if (hide || cam.hid) { player.root.visible = !hide; cam.hid = hide; }      // so close that one would see the head from inside
-  const up = TALK.who ? 0 : Math.max(liftTo, duo.lift(camera, lift));
-  lift = CALM.matches ? up : lerp(lift, up, Math.min(1, dt * 5)); if (lift > .5) camera.setViewOffset(innerWidth, innerHeight, 0, lift, innerWidth, innerHeight); else if (camera.view && camera.view.enabled) camera.clearViewOffset();
-  talkCamera(dt);
+  const up = Math.max(liftTo, duo.lift(camera, lift));
+  lift = CALM.matches ? up : lerp(lift, up, Math.min(1, dt * 5)); shift = CALM.matches ? shiftTo : lerp(shift, shiftTo, Math.min(1, dt * 5)); if (lift > .5 || shift > .5) camera.setViewOffset(innerWidth, innerHeight, shift, lift, innerWidth, innerHeight); else if (camera.view && camera.view.enabled) camera.clearViewOffset();
 }
 // right behind the player, without flying there
-function snapCamera() { const q = player.root.position; cam.target.set(q.x, q.y + 1.45, q.z); camera.position.set(q.x + Math.sin(cam.yaw) * 7, q.y + 3.5, q.z + Math.cos(cam.yaw) * 7); }
+function snapCamera() { const q = player.root.position; cam.target.set(q.x, q.y + 1.45, q.z); camera.position.set(q.x + Math.sin(cam.yaw) * 7, q.y + 3.5, q.z + Math.cos(cam.yaw) * 7); if (active === world) { cam.free = undefined; clearView(camera.position, 7, 0); } }
 // pointer input on the 3D view: drag = look, tap = walk / interact
 const ray = new THREE.Raycaster(); ray.layers.enable(1); const ndc = new THREE.Vector2();
 const ptrs = new Map(); let dragMoved = 0, pinch0 = 0;
-canvas.addEventListener('contextmenu', e => e.preventDefault()); addEventListener('pointerdown', () => { if (STATE === 'cine') quests.skip(); });
-canvas.addEventListener('pointerdown', e => { if (STATE !== 'play') return; canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, b: e.button }); dragMoved = 0; if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); } });
+canvas.addEventListener('contextmenu', e => e.preventDefault()); addEventListener('pointerdown', () => { if (STATE === 'cine' && !scenes.skip()) quests.skip(); });
+canvas.addEventListener('pointerdown', e => { if (STATE !== 'play' || scenes.on && scenes.skip()) return; canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, b: e.button }); dragMoved = 0; if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); } });
 canvas.addEventListener('pointermove', e => {
   const pr = ptrs.get(e.pointerId);
   if (!pr) { if (!MOBILE && STATE === 'play') hover(e); return; }
@@ -734,9 +734,9 @@ canvas.addEventListener('wheel', e => { e.preventDefault(); cam.dist = Math.max(
 }
 addEventListener('keydown', e => {
   const k = (e.key || '').toLowerCase();
-  if (k === 'escape') { e.preventDefault(); if (STATE === 'sail') return openPause(); if (STATE === 'play') return duo.menuOpen ? duo.openMenu(false) : openPause(); if (STATE === 'cine') return quests.skip(); if (STATE === 'paused' || stack.length) return backScreen(); return; }
+  if (k === 'escape') { e.preventDefault(); if (STATE === 'sail') return openPause(); if (STATE === 'play' && talk.scene) return hideSheet(); if (STATE === 'play') return duo.menuOpen ? duo.openMenu(false) : openPause(); if (STATE === 'cine') return scenes.skip() || quests.skip(); if (STATE === 'paused' || stack.length) return backScreen(); return; }
   if (STATE === 'sail') { keys[k] = true; if (k.startsWith('arrow')) e.preventDefault(); return; }
-  if (STATE === 'cine' && !e.repeat) return quests.skip(); if (STATE !== 'play') return;
+  if (STATE === 'cine') return e.repeat || scenes.skip() || quests.skip(); if (STATE !== 'play') return; if (talk.scene && talkKey(e, k)) return;
   keys[k] = true;
   if (k === 'e' || k === 'enter' && document.activeElement === canvas) { if (promptSpot) { e.preventDefault(); arrive(promptSpot); } }
   if (k === ' ' && !e.repeat && (e.target === canvas || e.target === document.body)) park.press(); if (k === 'c' && !e.repeat) park.let();
@@ -744,6 +744,14 @@ addEventListener('keydown', e => {
   if (k === 'm') openScreen('mapscreen'); if (k === 'j') quests.openLog('active'); if (k === 'h') showHint(); if (k === 'f' && !e.repeat) duo.openMenu(!duo.menuOpen, true);
   if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k) && !(k === ' ' && e.target !== canvas && e.target !== document.body)) e.preventDefault();   // the space bar still presses a focused button
 });
+// keys during a talk: on with E, Enter or space, a number for an answer, arrows from answer to answer. Whoever walks off ends it
+function talkKey(e, k) {
+  const L = [...msg.querySelectorAll('.opts:not([hidden]) button, .bag:not([hidden]) button, .verbs button, .cont')].filter(b => b.getClientRects().length), i = L.indexOf(document.activeElement);
+  if (k === 'arrowdown' || k === 'arrowup' || k === 'arrowleft' || k === 'arrowright') { e.preventDefault(); if (L.length) L[(i + (k === 'arrowdown' || k === 'arrowright' ? 1 : i < 0 ? 0 : L.length - 1) + L.length) % L.length].focus(); return true; }
+  if (/^[1-9]$/.test(k) && talk.mode === 'ask') { const b = L[k - 1]; if (b) b.click(); return true; }
+  if (k === 'e' || (k === 'enter' || k === ' ') && !(document.activeElement && document.activeElement.tagName === 'BUTTON')) { e.preventDefault(); if (!e.repeat) talk.go(); return true; }
+  if (['w', 'a', 's', 'd'].includes(k) && !e.repeat && (talk.mode === 'ask' || talk.mode === 'thing')) { hideSheet(); return false; } return !['shift', 'tab', 'enter', ' '].includes(k);
+}
 addEventListener('keyup', e => { keys[(e.key || '').toLowerCase()] = false; if (e.key === ' ') park && park.release(); });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 function pick(e) {
@@ -759,7 +767,7 @@ function pick(e) {
 let hoverSpot = null;
 function hover(e) { const h = pick(e); hoverSpot = h && h.spot; canvas.style.cursor = hoverSpot ? 'pointer' : 'default'; }
 function clickAt(e) {
-  if (busy) return; const h = pick(e); if (!h) return;
+  if (busy || duo.shut) return; if (talk.scene) { const h = talk.mode === 'thing' && pick(e), other = h && h.spot && !h.spot.far && h.spot !== talk.spot ? h.spot : null; if (other) { hideSheet(); tapSpot(other); } else talk.go(); return; } const h = pick(e); if (!h) return;
   if (h.spot) return tapSpot(h.spot);
   if (h.sea) {
     const p = player.root.position; const dir = new THREE.Vector3(h.sea.x - p.x, 0, h.sea.z - p.z); const L = dir.length(); dir.normalize(); let best = p.clone();
@@ -786,80 +794,60 @@ function arrive(s, blocked) {
   if (!s.far) { const v = s.isSea ? { x: s.pos.x, z: s.pos.z - 9 } : s.obj && s.obj.getWorldPosition ? s.obj.getWorldPosition(new THREE.Vector3()) : s.pos; lookAtY(player.root, v.x, v.z); }
   if (s.direct) { s.direct(); save(); return; }
   if (sel) { const k = sel; sel = null; renderInv(); const fn = s.use && s.use[k]; if (fn) fn(); else say(null, t('tryUse', { i: t('items.' + k)[0].toLowerCase(), t: spotName(s) })); save(); return; }
-  sheet(s);
+  if (personOf(s)) talk.meet(s); else sheet(s);
 }
+const _rock = new THREE.Vector3(-30, 90, -485), _gaze = new THREE.Vector3(), personOf = s => ({ tomeu: 'tomeu', ctomeu: 'tomeu', pepa: 'pepa', bruno: 'bruno', keeper: 'keeper' })[s.id] || null;
 const spotName = (s, text = t) => text('L.' + (typeof s.label === 'function' ? s.label() : s.label));
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const spotTitle = (s, text) => s.id === 'happy' ? spotName(s, text) : cap(spotName(s, text));    // a typed name stays as it was typed
 
 /* ================= UI: dialogue, verbs, chest, toasts ================= */
+const display = createDisplay({ $, calm: () => CALM.matches, name: k => t('items.' + k)[0] }), leaves = createLeaves({ $ });
 const msg = $('#msg'), inv = $('#inv'), sheetEl = $('#sheet');
-let busy = false, inTalk = false, sheetPlainAt = null, said = null, lift = 0, liftTo = 0, byKey = false;
+let busy = false, lift = 0, liftTo = 0, shift = 0, shiftTo = 0, byKey = false;
 addEventListener('keydown', () => { byKey = true; }, true); addEventListener('pointerdown', () => { byKey = false; }, true);
-const cardFocus = () => { if (byKey && STATE === 'play' && !sheetEl.hidden) (msg.querySelector('button') || $('#sheetX')).focus({ preventScroll: true }); };     // players without a pointer go on in the card
-function openSheet(plain, who) { duo.hush(); if (!(trip && trip.active)) VOICE.stop(); inTalk = !!who; sheetEl.hidden = false; sheetPlainAt = plain ? player.root.position.clone() : null; sheetEl.scrollTop = 0; liftFor(); cardFocus(); }
 // a card covers the lower part of the screen: the picture moves up so that the two stay visible between the panels
 let cardTop = 1e4;
-function liftFor() { const top = sheetEl.hidden ? innerHeight : sheetEl.getBoundingClientRect().top; cardTop = sheetEl.hidden ? 1e4 : top; const hud = innerWidth < 700 ? 120 : 20; liftTo = sheetEl.hidden ? 0 : Math.max(0, innerHeight / 2 - (Math.min(hud, top * .4) + top) / 2); document.body.classList.toggle('crowded', !sheetEl.hidden && crowded()); }
+function liftFor() {
+  const open = !sheetEl.hidden, beside = open && talk.scene && innerWidth > innerHeight, top = !open || beside ? innerHeight : talk.scene ? talk.top : sheetEl.getBoundingClientRect().top, hud = innerWidth < 700 && !(open && talk.scene) ? 120 : 20; cardTop = open && !beside ? top : 1e4;
+  liftTo = open && !beside ? Math.max(0, innerHeight / 2 - (Math.min(hud, top * .4) + top) / 2) : 0; shiftTo = beside ? innerWidth * .21 : 0; document.body.classList.toggle('crowded', open && !talk.scene && crowded());
+}
 const crowded = () => { const c = sheetEl.getBoundingClientRect(); return ['.tl', '.tr'].some(q => { const r = $(q).getBoundingClientRect(); return r.bottom > c.top && r.right > c.left && r.left < c.right; }); };      // does the card lie on the display at the top?
-function hideSheet() { if (!(trip && trip.active)) VOICE.stop(); const back = sheetEl.contains(document.activeElement); sheetEl.hidden = true; inTalk = false; sheetPlainAt = null; liftTo = 0; cardTop = 1e4; TALK.who = null; document.body.classList.remove('crowded'); if (back) canvas.focus(); }
-$('#sheetX').onclick = hideSheet;
-function say(who, txt, next) {
-  msg.innerHTML = (said ? `<p class="said"><b>${duo.speaker}</b> ${said}</p>` : '') + (who ? `<b class="who">${who}</b>` : '') + `<p>${txt}</p>` + (next ? `<button class="cont">${t('cont')} ›</button>` : '');
-  if (next) msg.querySelector('.cont').onclick = () => { next(); save(); };
-  openSheet(!next, who); speaker(who, txt);
-}
-// a card with its own content, e.g. the lock of a chest
-function custom(html, bind) { msg.innerHTML = html; bind(msg); openSheet(false); }
-function dialog(who, opts, q) {
-  msg.innerHTML = `<b class="who">${who}</b>${q ? `<p>${q}</p>` : ''}<div class="opts">${opts.map((o, i) => `<button data-i="${i}"${o.cat ? ` data-cat="${o.cat}"` : ''}>${o.t}</button>`).join('')}</div>`;
-  msg.querySelectorAll('.opts button').forEach(b => b.onclick = () => { const o = opts[+b.dataset.i]; said = o.t; try { o.a(); } finally { said = null; } save(); });   // the answer shows what the player asked
-  openSheet(false, who); speaker(who, q);
-}
-const VICON = {
-  look: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
-  take: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 11V5a1.5 1.5 0 0 1 3 0v5M10 10V4a1.5 1.5 0 0 1 3 0v6M13 10V5a1.5 1.5 0 0 1 3 0v6M16 11V8a1.5 1.5 0 0 1 3 0v6c0 4-3 7-7 7s-6-2-8-6l-1-3a1.5 1.5 0 0 1 2.7-1.2L7 13"/></svg>',
-  talk: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.2-4.4A8 8 0 1 1 21 12z"/></svg>',
-  use: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.6 5L3 17.4V21h3.6l6.1-6.1a4 4 0 0 0 5-5.6l-2.5 2.5-2.8-.7-.7-2.8z"/></svg>'
-};
-function sheet(s) {
-  msg.innerHTML = `<b class="who">${spotTitle(s)}</b><div class="verbs">${['look', 'take', 'talk', 'use'].map(v => `<button data-v="${v}">${VICON[v]}<span>${t('verbs.' + v)}</span></button>`).join('')}</div>`;
-  const more = s.more ? s.more() : []; if (more.length) { msg.insertAdjacentHTML('beforeend', `<div class="opts two">${more.map((o, i) => `<button data-m="${i}">${o.t}</button>`).join('')}</div>`); msg.querySelectorAll('[data-m]').forEach(b => b.onclick = () => more[+b.dataset.m].a()); }
-  msg.querySelectorAll('[data-v]').forEach(b => b.onclick = () => {
-    const v = b.dataset.v;
-    if (v === 'use') return say(null, t('useWhat', { t: spotName(s) }));
-    const h = s[v]; const r = typeof h === 'function' ? h() : h;
-    if (typeof r === 'string') say(null, r); else if (r === undefined && !h) say(null, t('fall.' + v));
-    save();
-  });
-  openSheet(false);
-}
-function renderInv() {
-  let h = ''; const n = Math.max(MOBILE ? 1 : 6, S.inv.length); inv.classList.toggle('none', !S.inv.length);      // an empty bag does not cover the picture
-  for (let i = 0; i < n; i++) { const k = S.inv[i]; h += k ? `<div class="slot${k === sel ? ' on' : ''}" data-k="${k}" tabindex="0" role="button" title="${t('items.' + k)[0]}" aria-label="${t('items.' + k)[0]}"><img src="assets/icon_${k}.webp" alt="" draggable="false"></div>` : '<div class="slot empty"></div>'; }
-  inv.innerHTML = h;
-}
+const talk = createTalk({
+  $, t, tRaw, beats, lang: () => LANG, calm: () => CALM.matches, cave: () => active === cave, S: () => S, you: () => duo.speaker, who: whoIs, person: personOf, keyOf, save, stage: () => stage, hush: () => duo.hush(), stopVoice: () => { if (!(trip && trip.active)) VOICE.stop(); }, focus: () => canvas.focus(), byKey: () => byKey, playing: () => STATE === 'play',
+  spotTitle: s => spotTitle(s), spotName: s => spotName(s), useItem(s, k) { sel = k; arrive(s); }, asks: (text, s, key) => acting.asks(text, s, key), at: () => player.root.position.clone(), soon: keys => { for (const k of keys) platesOf(beats.notes(k + 'r') || beats.notes(k + 'R')); }, changed() { if (talk.scene) { holdToasts(); moveTarget = pendingSpot = null; marker.visible = false; for (const k in keys) keys[k] = false; } liftFor(); }
+});
+// the engravings a line will show are fetched while the question is still being chosen
+function platesOf(notes) { for (const c of notes && notes.cues || []) if (c.plate) plates.preload(c.plate).catch(() => 0); }
+function say(who, txt, next, o) { talk.say(who, txt, next, o); }
+function dialog(who, opts, q) { talk.dialog(who, opts, q); }
+function custom(html, bind) { talk.custom(html, bind); }
+function sheet(s) { talk.thing(s); }
+function hideSheet() { talk.hide(); }
+function renderInv() { display.shelf(S.inv, sel); }      // an empty bag does not cover the picture
 const pickItem = k => { if (!k) return; sel = sel === k ? null : k; renderInv(); say(null, sel ? `<b>${t('items.' + k)[0]}.</b> ${t('items.' + k)[1]}<br><i>${t('tapUse')}</i>` : t('putBack', { i: t('items.' + k)[0].toLowerCase() })); };
 inv.addEventListener('click', e => { const el = e.target.closest('[data-k]'); if (el) pickItem(el.dataset.k); });
 inv.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); const el = e.target.closest('[data-k]'); if (el) pickItem(el.dataset.k); } });
-// one message at a time. While somebody talks or a banner is up they wait, so no face is covered
+// one message at a time. While somebody talks, a menu is open or a banner is up they wait, so no face and no page is covered
 const queue = []; let held = 0;
 function toast(small, big, img) { queue.push([small, big, img]); nextToast(); }
+let shown = null, shownAt = 0;
+// a scene opens: a message that has only just come up waits until it is over
+function holdToasts() { quests.hold(); const box = $('#toasts'); if (!box.children.length) return; box.textContent = ''; if (shown && performance.now() - shownAt < 1500) { queue.unshift(shown); nextToast(); } shown = null; }
 function nextToast() {
-  const box = $('#toasts'); if (!queue.length || box.children.length) return; clearTimeout(held); if (document.body.classList.contains('talking') || !$('#qbanner').hidden) { held = setTimeout(nextToast, 400); return; } const [small, big, img] = queue.shift();
-  const d = document.createElement('div'); d.className = 'toast glass'; d.innerHTML = `${img ? `<img src="${img}" alt="">` : ''}<div><small>${small}</small><b>${big}</b></div>`;
-  box.appendChild(d); setTimeout(() => { d.remove(); nextToast(); }, 3700);
+  const box = $('#toasts'); if (!queue.length || box.children.length) return; clearTimeout(held); if (['talking', 'menu'].some(c => document.body.classList.contains(c)) || !$('#qbanner').hidden || quests && quests.news) { held = setTimeout(nextToast, 400); return; } const [small, big, img] = shown = queue.shift(); shownAt = performance.now();
+  const d = display.toast(small, big, img); boxAge = 99; setTimeout(() => { d.remove(); boxAge = 99; nextToast(); }, 3700);
 }
 
 /* ================= story logic ================= */
-function takePage(k) { F['pg_' + k] = 1; AUDIO.play('page'); buzz(20); if (active === world) fire.sparkle(pageObjs[k].position); toast(t('U.pageFound'), t('pages.' + k)[0], 'assets/icon_chart.webp'); say(t('S.pageTitle', { n: nPages() }), t('pages.' + k)[1]); }
-const tomeuTalk = hi => dialog(t('D.talkTomeu'), [
+function takePage(k) { F['pg_' + k] = 1; AUDIO.play('page'); buzz(20); if (active === world) fire.sparkle(pageObjs[k].position); toast(t('U.pageFound'), t('pages.' + k)[0], 'assets/icon_chart.webp'); talk.page(t('S.pageTitle', { n: nPages() }), ...t('pages.' + k)); }
+const tomeuTalk = hi => dialog('Tomeu', [
   ...quests.talk('tomeu'),
   { t: t('D.t1'), a: () => { F.metTomeu = 1; if (F.oarGiven && F.lanternGiven) return depart(); say('Tomeu', t('D.t1r'), tomeuTalk); } },
   { t: t('D.t2'), a: () => say('Tomeu', t('D.t2r'), tomeuTalk) },
   { t: t('D.t3'), a: () => say('Tomeu', t('D.t3r'), tomeuTalk) },
   ...(!F.free ? [{ t: t('D.t5'), a: () => { F.askedDog = 1; say('Tomeu', t('D.t5r'), tomeuTalk); } }] : []),
-  { t: t('D.t4'), a: () => say('Tomeu', t('D.t4r')) }
+  { t: t('D.t4'), kind: 'bye', a: () => say('Tomeu', t('D.t4r')) }
 ], hi === 1 ? t('D.tHi') : '');
 function giveTomeu(k) {
   if (k === 'oar') { F.oarGiven = 1; drop('oar'); } else { F.lanternGiven = 1; drop('lantern'); }
@@ -867,30 +855,30 @@ function giveTomeu(k) {
   else say('Tomeu', k === 'oar' ? t('D.tOarGiven') : t('D.tLampGiven'));
 }
 // Tomeu gives you the tiller. The trip ends in the cave, also when it is skipped
-function depart() { say(null, t('S.depart'), () => { hideSheet(); fade(() => { STATE = 'sail'; trip.start(arriveCave); }); }); VOICE.speak('tomeu', t('S.depart')); }
+function depart() { say(null, t('S.depart'), () => { hideSheet(); fade(() => { STATE = 'sail'; trip.start(arriveCave); daylight(0); }); }, { voice: 'tomeu' }); }
 function arriveCave(clean, st) {
   VOICE.stop(); F.atSea = 1; add('lantern'); enterCave(() => { clean(); if (STATE === 'sail') STATE = 'play'; resize(); if (st.skip) return;
     quests.xp(20 + st.caught * 5 - Math.min(15, st.hits * 5)); setTimeout(() => toast(t('T.done'), t('T.score', { s: Math.round(st.time), g: st.caught, b: st.hits }), 'assets/icon_spyglass.webp'), 1800); });
 }
-const pepaTalk = hi => dialog(t('D.talkPepa'), [
+const pepaTalk = hi => dialog('Pepa', [
   ...quests.talk('pepa'),
   { t: t('D.p1'), a: () => say('Pepa', t('D.p1r'), pepaTalk) },
   { t: t('D.p2'), a: () => { F.askedLamp = 1; say('Pepa', F.gotLantern ? t('D.p2have') : t('D.p2r', { r: F.gaveRose ? t('D.p2rose') : '', f: F.gaveFish ? t('D.p2fish') : '' }), pepaTalk); } },
   { t: t('D.p3'), a: () => say('Pepa', t('D.p3r'), pepaTalk) },
   { t: t('D.p5'), a: () => { F.askedDog = 1; say('Pepa', F.free ? t('D.p5free') : t('D.p5r'), pepaTalk); } },
-  { t: t('D.p4'), a: () => say('Pepa', t('D.p4r')) }
+  { t: t('D.p4'), kind: 'bye', a: () => say('Pepa', t('D.p4r')) }
 ], hi === 1 ? t('D.pHi') : '');
 function pepaGive(k) {
   drop(k); if (k === 'rosemary') F.gaveRose = 1; else F.gaveFish = 1;
   if (F.gaveRose && F.gaveFish) { F.gotLantern = 1; add('lantern'); say('Pepa', t('D.pBoth')); }
   else say('Pepa', k === 'rosemary' ? t('D.pRose') : t('D.pFish'));
 }
-const brunoTalk = hi => dialog(t('D.talkBruno'), [
+const brunoTalk = hi => dialog('Bruno', [
   ...quests.talk('bruno'),
   { t: t('D.b1'), a: () => say('Bruno', t('D.b1r'), brunoTalk) },
   { t: t('D.b2'), a: () => say('Bruno', F.line ? t('D.b2have') : t('D.b2r'), brunoTalk) },
   { t: t('D.b3'), a: () => say('Bruno', t('D.b3r'), brunoTalk) },
-  { t: t('D.b4'), a: () => say('Bruno', t('D.b4r')) }
+  { t: t('D.b4'), kind: 'bye', a: () => say('Bruno', t('D.b4r')) }
 ], hi === 1 ? t('D.bHi') : '');
 // one remark each about the white jacket and about every kind of weather, then the talk itself
 function jacket(who, talk) {
@@ -906,32 +894,34 @@ function meetGoat() {
 }
 function fishing() {
   let hits = 0, miss = 0, t0 = performance.now(), speed = 1, z0 = Math.random() * .55 + .1, zw = .28, pos = 0, done = false;
-  msg.innerHTML = `<b class="who">${t('S.fishTitle')}</b><p>${t('S.fishText')}</p><div class="track"><div class="zone" id="fz"></div><div class="needle" id="fn"></div></div><button class="cont" id="reel">${t('S.reel')}</button>`; openSheet(false);
+  const pips = (id, k) => `<span id="${id}" class="${k}">${'<i></i>'.repeat(3)}</span>`; custom(`<b class="who">${t('S.fishTitle')}</b><p>${t('S.fishText')}</p><div class="track"><div class="zone" id="fz"></div><div class="needle" id="fn"></div></div><div class="catch">${pips('fh', 'good')}${pips('fm', 'bad')}</div><p class="sr" id="fs"></p><button class="cont" id="reel">${t('S.reel')}</button>`, () => {});
   const fz = $('#fz'), fn = $('#fn'); const setZone = () => { fz.style.left = z0 * 100 + '%'; fz.style.width = zw * 100 + '%'; }; setZone();
   const tk = now => { if (done || !document.body.contains(fn)) return; pos = (Math.sin((now - t0) / 1000 * speed * Math.PI) + 1) / 2; fn.style.left = pos * 100 + '%'; requestAnimationFrame(tk); }; requestAnimationFrame(tk);
-  const reel = () => { if (done) return; if (pos >= z0 && pos <= z0 + zw) { hits++; speed += .3; zw = Math.max(.18, zw - .04); z0 = Math.random() * (1 - zw); AUDIO.play('ding', .8, 1 + hits * .08); buzz(15); } else { miss++; AUDIO.play('bubble', .8, .7); } setZone(); $('#fh').textContent = hits; $('#fm').textContent = miss;
+  const reel = () => { if (done) return; if (pos >= z0 && pos <= z0 + zw) { hits++; speed += .3; zw = Math.max(.18, zw - .04); z0 = Math.random() * (1 - zw); AUDIO.play('ding', .8, 1 + hits * .08); buzz(15); } else { miss++; AUDIO.play('bubble', .8, .7); } setZone(); [['#fh', hits], ['#fm', miss]].forEach(([q, n]) => $(q).querySelectorAll('i').forEach((e, i) => e.classList.toggle('on', i < n))); $('#fs').textContent = tRaw('S.fishScore', { n: hits, m: miss });
     if (hits >= 3) { done = true; drop('mussel'); add('fish'); F.caught = 1; AUDIO.play('win'); buzz([20, 40, 60]); say(null, t('S.fishWin')); quests.onFish(); save(); } else if (miss >= 3) { done = true; drop('mussel'); AUDIO.play('fail', .7); say(null, t('S.fishLose')); save(); } };
   $('#reel').onpointerdown = e => { e.preventDefault(); reel(); }; $('#reel').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); reel(); } };
 }
 function press(s) {
   S.seq.push(s); const ok = S.seq.every((v, i) => v === ORDER[i]); const nm = t('L.' + s);
   AUDIO.step('thud', .5); if (!ok) { S.seq = []; if (CAVE.knock) CAVE.knock(s); AUDIO.play('fail', .5); buzz(40); say(null, t('S.stoneWrong', { s: LANG === 'es' ? nm : s })); }
-  else if (S.seq.length === ORDER.length) { F.open = 1; S.seq = []; AUDIO.rumble(3.4); AUDIO.play('sparkle', .8); buzz([60, 40, 60, 40, 160]); say(null, t('S.stoneOpen')); }
+  else if (S.seq.length === ORDER.length) { F.open = 1; S.seq = []; AUDIO.rumble(3.4); AUDIO.play('sparkle', .8); buzz([60, 40, 60, 40, 160]); say(null, t('S.stoneOpen')); if (active === cave) scenes.play('door'); }
   else say(null, t('S.stoneOk', { s: LANG === 'es' ? nm : s }));
   save();
 }
 const KEEPER = () => cap(t('L.keeper'));
 function keeperTalk() { const L = ['S.keeperTalk', ...(duo.glasses ? ['S.keeperGlasses'] : []), 'S.keeperHappy'], card = i => i < L.length ? say(KEEPER(), t(L[i]), () => card(i + 1)) : keeperRiddle(); card(0); }
-const keeperRiddle = () => dialog(t('D.keeperAsks'), [
-  { t: t('S.riddleA1'), a: () => say(KEEPER(), t('S.riddleR1'), keeperRiddle) },
-  { t: t('S.riddleA2'), a: () => { AUDIO.play('win'); say(KEEPER(), t('S.riddleR2'), () => { add('chart'); quests.evaluate(); save(); showEnd(); }); } },
-  { t: t('S.riddleA3'), a: () => say(KEEPER(), t('S.riddleR3'), keeperRiddle) }
+const keeperRiddle = () => dialog(KEEPER(), [
+  { t: t('S.riddleA1'), fork: 1, a: () => say(KEEPER(), t('S.riddleR1'), keeperRiddle) },
+  { t: t('S.riddleA2'), fork: 1, right: 1, a: () => { AUDIO.play('win'); say(KEEPER(), t('S.riddleR2'), () => { add('chart'); quests.evaluate(); save(); finale(); }); } },
+  { t: t('S.riddleA3'), fork: 1, a: () => say(KEEPER(), t('S.riddleR3'), keeperRiddle) }
 ], t('S.riddleQ'));
+// first the way home and the evening on the beach, then the last words. With reduced motion, or when a figure is missing, the words come at once
+function finale() { if (CALM.matches || document.documentElement.dataset.figures !== 'ok') return showEnd(); hideSheet(); fade(() => scenes.evening()); }
 function showEnd() {
-  const n = nPages();
+  hideSheet(); const n = nPages();
   $('#endTitle').textContent = tRaw('endTitle'); $('#endP1').innerHTML = t('endP1'); $('#endP2').innerHTML = t('endP2') + ' ' + t('endHappy');
   $('#pages').innerHTML = n === 5 ? t('endAll') : t('endSome', { n }); $('#theEnd').textContent = tRaw('theEnd');
-  STATE = 'paused'; document.body.classList.add('menu'); stack.length = 0; show('end');
+  STATE = 'paused'; document.body.classList.add('menu', 'talking'); stack.length = 0; show('end');      // talking: news of the quests wait until the player is back on the beach, they would stand in the last picture
 }
 function hint() {
   if (active === cave) { if (!F.lit) return t('H.cave1'); if (!F.open) return t('H.cave2'); return t('H.cave3'); }
@@ -949,7 +939,12 @@ function hint() {
   if (!F.free) return t('H.chest');
   return t('H.row');
 }
-const showHint = () => say(t('hint'), `${quests.hint() || hint()}<br><i>${t('duo.tip')}</i>`);
+const showHint = () => { say(t('hint'), `${quests.hint() || hint()}<br><i>${t('duo.tip')}</i>`); setTimeout(showWay, 40); };
+// a hint also draws the way on the ground, as far as somebody can see it
+function showWay() {
+  const g = active === world && STATE === 'play' && !quests.racing && quests.goal(), to = g && g.target, p = player.root.position; if (!to || Math.hypot(to.x - p.x, to.z - p.z) < 2.5) return trail.hide();
+  const was = onFace; onFace = edgeAt(p.x, p.z); const way = findWay(p, to, 1.1, standAt, slope, true) || [], at = { x: to.x, z: to.z }; onFace = was; const end = way.length ? way[way.length - 1] : p, l = Math.hypot(at.x - end.x, at.z - end.z); trail.show([{ x: p.x, z: p.z }, ...way.map(q => ({ x: q.x, z: q.z })), ...(l > .1 ? [at] : [])]);
+}
 
 
 /* ================= scene switching ================= */
@@ -958,7 +953,7 @@ function enterCave(first) {
   fade(() => {
     if (first) first(); moveTarget = pendingSpot = null; marker.visible = false; active = cave; S.scene = 'cave'; cave.add(player.root); player.root.position.set(2, .5, 2.5); player.root.rotation.y = Math.PI; cam.yaw = -.12; cam.pitch = .25; cam.dist = 5.5;
     cave.add(dog.root); duo.reset(); camera.position.set(2, 3, 8); cam.target.set(2, 2, 2.5);
-    discover('cave'); say(null, t('S.enterCave')); VOICE.speak('tomeu', t('S.enterCave'), { cave: true }); save(); refreshWhere();
+    discover('cave'); say(null, t('S.enterCave'), null, { voice: 'tomeu' }); scenes.play('arrive'); save(); refreshWhere();
   });
 }
 function enterWorld(px, pz) { moveTarget = pendingSpot = null; marker.visible = false; active = world; S.scene = 'world'; world.add(player.root); world.add(dog.root); player.root.position.set(px, H(px, pz), pz); duo.reset(); }
@@ -969,28 +964,27 @@ function placeKey() { if (active === cave) return 'cave'; const { x, z } = playe
 function discover(k) { S.disc = S.disc || {}; if (!S.disc[k]) { S.disc[k] = 1; if (STATE === 'play' && k !== 'beach') toast(t('U.newPlace'), t('places.' + k)); if (STATE === 'play') AUDIO.play('open', .6); } }
 let lastWhere = '';
 function refreshWhere() { const k = placeKey(); discover(k); const n = t('places.' + k); if (n !== lastWhere) { lastWhere = n; $('#where').textContent = n; } $('#mapbtn').style.display = active === cave ? 'none' : ''; }
-let mapBase = null; const mapC = $('#map'), mg = mapC.getContext('2d');
-function drawMarks(cv, g, base, s = 1) {
+let mapBase = null, mapKey = ''; const mapC = $('#map'), mg = mapC.getContext('2d');
+function drawMarks(cv, g, base, s = 1, put = toMap) {
   g.putImageData(base, 0, 0);
   const dot = (x, z, c, r) => { const [a, b] = toMap(cv, x, z); g.fillStyle = c; g.beginPath(); g.arc(a, b, r * s, 0, 7); g.fill(); g.strokeStyle = '#1a120c'; g.lineWidth = s; g.stroke(); };
-  for (const k of ['beach', 'bar', 'tower', 'quarry']) if (!F['pg_' + k]) { const p = pageObjs[k].position; dot(p.x, p.z, '#fff2b0', 2.5); }
-  quests.mapMarks(cv, g, s, toMap);
-  const p = player.root.position, [a, b] = toMap(cv, p.x, p.z); g.save(); g.translate(a, b); g.rotate(-player.root.rotation.y + Math.PI); g.fillStyle = '#ff6b4a'; g.beginPath(); g.moveTo(0, -7 * s); g.lineTo(5 * s, 5 * s); g.lineTo(-5 * s, 5 * s); g.closePath(); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1.5 * s; g.stroke(); g.restore();
+  // a page of the journal that is still missing: a small sheet on the large chart
+  const sheet = (x, z) => { const [a, b] = put(cv, x, z, 9), w = 3.1 * s, h = 4 * s; g.beginPath(); g.moveTo(a - w, b - h); g.lineTo(a + w * .35, b - h); g.lineTo(a + w, b - h * .5); g.lineTo(a + w, b + h); g.lineTo(a - w, b + h); g.closePath(); g.fillStyle = '#fffaf0'; g.fill(); g.strokeStyle = '#3a2111'; g.lineJoin = 'round'; g.lineWidth = .85 * s; g.stroke(); g.lineWidth = .6 * s; g.beginPath(); for (const y of [-.12, .28, .66]) { g.moveTo(a - w * .55, b + h * y); g.lineTo(a + w * .55, b + h * y); } g.stroke(); };
+  for (const k of ['beach', 'bar', 'tower', 'quarry']) if (!F['pg_' + k]) { const p = pageObjs[k].position; if (s > 1.5) sheet(p.x, p.z); else dot(p.x, p.z, '#fff2b0', 2.5); }
+  quests.mapMarks(cv, g, s, put);
+  const p = player.root.position, [a, b] = toMap(cv, p.x, p.z); g.save(); g.translate(a, b); g.rotate(-player.root.rotation.y + Math.PI); g.fillStyle = s > 1.5 ? '#8f2314' : '#ff6b4a'; g.beginPath(); g.moveTo(0, -7 * s); g.lineTo(5 * s, 5 * s); if (s > 1.5) g.lineTo(0, 2.4 * s); g.lineTo(-5 * s, 5 * s); g.closePath(); g.strokeStyle = '#fff6de'; g.lineJoin = 'round'; g.lineWidth = (s > 1.5 ? 2 : 3) * s; g.stroke(); g.fill(); g.restore();
 }
-let bigBase = null;
+let bigBase = null, bigMarks = [];
+// the large chart: nothing hides below the ring of a place, a mark that would lie there stands beside it. room: half the size of a mark that the names have to keep clear of. k: pixels of the picture for one pixel of the page
+const beside = (cv, k) => (_, x, z, room) => {
+  let [a, b] = toMap(cv, x, z); for (const n in PLACES) { const [p, q] = toMap(cv, PLACES[n][0], PLACES[n][1]), d = Math.hypot(a - p, b - q), far = (17 + (room || 7)) * k; if (d >= far) continue; if (d > 3 * k) { a = p + (a - p) * far / d; b = q + (b - q) * far / d; } else { a = p + far * .72; b = q - far * .69; } }
+  if (room) bigMarks.push([a / cv.width, b / cv.height, room]); return [a, b];
+};
+function markBigMap() { const cv = $('#bigmap'), [a, b] = toMap(cv, -150, -12); bigMarks = [[a / cv.width, (b - cv.width * .0125) / cv.height, cv.clientWidth * .013]];      // the drawing of the tower stays free of names as well
+  drawMarks(cv, cv.getContext('2d'), bigBase, 2.2 * cv.width / 1200, beside(cv, cv.width / (cv.clientWidth || 1000))); leaves.spread(bigMarks); }
 function renderBigMap() {
-  const cv = $('#bigmap'); if (!bigBase) bigBase = paintMap(cv); drawMarks(cv, cv.getContext('2d'), bigBase, 2.2);
-  const here = placeKey();
-  $('#pins').innerHTML = Object.entries(PLACES).map(([k, [x, z]]) => { const [a, b] = toMap(cv, x, z); const ok = S.disc && S.disc[k]; return `<button class="pin${ok ? '' : ' locked'}${here === k ? ' here' : ''}" data-place="${k}" style="left:${a / cv.width * 100}%;top:${b / cv.height * 100}%"><i></i><span>${ok ? t('places.' + k) : t('U.notFound')}</span></button>`; }).join('');
-  $('#plist').innerHTML = Object.keys(PLACES).map(k => { const ok = S.disc && S.disc[k]; return `<button class="mb glass${here === k ? ' here' : ''}" data-place="${k}"${ok ? '' : ' disabled'}><i></i><span>${ok ? t('places.' + k) : t('U.notFound')}</span></button>`; }).join('');
-  $('#pins').inert = innerWidth <= 760;                // there the list replaces them
-  document.querySelectorAll('#mapscreen [data-place]').forEach(b => b.onclick = () => { const k = b.dataset.place; if (!(S.disc && S.disc[k])) return; travel(k); });
-}
-// the names on the map keep clear of each other, of the other pins and of the edge
-function spreadPins() {
-  const box = $('.mapwrap').getBoundingClientRect(), pins = [...document.querySelectorAll('#pins .pin')], taken = pins.map(p => p.querySelector('i').getBoundingClientRect()), hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
-  for (const p of pins) { const sp = p.querySelector('span'); sp.style.transform = ''; const r = sp.getBoundingClientRect(); if (!r.width) return; const h = r.height + 1, w = r.width / 2 + 14;
-    for (const [ox, oy] of [[0, 0], [0, h], [w, -h * .8], [-w, -h * .8], [0, -h - 24], [w * .6, h], [-w * .6, h], [0, h * 2], [0, -h * 2 - 24]]) { const x = ox + Math.max(box.left + 6 - r.left - ox, Math.min(0, box.right - 6 - r.right - ox)), at = { left: r.left + x, right: r.right + x, top: r.top + oy, bottom: r.bottom + oy }; if (at.top < box.top + 4 || at.bottom > box.bottom - 4 || taken.some(q => hit(at, q))) continue; sp.style.transform = `translate(${x}px,${oy}px)`; taken.push(at); break; } }
+  const cv = $('#bigmap'), here = placeKey(); if (!bigBase) { const fine = leaves.upright() || devicePixelRatio > 1.4 ? 2 : 1; cv.width *= fine; cv.height *= fine; bigBase = display.tear(paintMap(cv, fine), .19); }
+  leaves.places(['quarry', 'tower', 'path', 'beach', 'bar', 'cove'].map(k => { const [a, b] = toMap(cv, PLACES[k][0], PLACES[k][1]); return { k, x: a / cv.width * 100, y: b / cv.height * 100, name: t('places.' + k), known: !!(S.disc && S.disc[k]), here: here === k }; }), t('U.notFound'), t('U.youAreHere'), travel);
 }
 function travel(k) {
   closeAll(); STATE = 'play'; document.body.classList.remove('menu');
@@ -1027,76 +1021,78 @@ function sideQuest() {
   if (!has('key') && !F.gotKey) return { k: 'dog2', target: SP('keyhook') };
   return { k: 'dog3', target: SP('chest') };
 }
-const wpEl = $('#wp'), wpdEl = $('#wpd'); let wpBox = null;
+let wpBox = null;
 let promptSpot = null, aim = null, letShown = ''; const _aim = new THREE.Vector3();
+function nameLet() { $('#let').setAttribute('aria-label', tRaw(letShown === 'drop' ? 'U.letGo' : 'U.climbDown')); }
 function updateHUD(tt) {
   const ob = quests.hud(), dist = ob.dist, p = player.root.position;
   // 3D waypoint + edge arrow
-  const show = SET.wp && ob.target && dist > 4 && STATE === 'play' && !duo.close && !TALK.who && !quests.racing;       // nothing points elsewhere while the two have their moment
+  const show = SET.wp && ob.target && dist > 4 && STATE === 'play' && !duo.close && !talk.scene && !scenes.on && !quests.racing && !duo.menuOpen;       // nothing points elsewhere while the two have their moment
   aim = show && active === world ? { to: _aim.set(ob.target.x, Math.max(H(ob.target.x, ob.target.z), 0), ob.target.z), far: dist } : null;
-  wpEl.style.display = 'none'; wpdEl.style.display = 'none'; wpBox = null;
+  wpBox = null; let arrow = null;
   if (show) {
-    const v = new THREE.Vector3(ob.target.x, (active === world ? Math.max(H(ob.target.x, ob.target.z), 0) : 0) + 3.2, ob.target.z).project(camera);
-    const W = innerWidth, Hh = innerHeight; let x = (v.x * .5 + .5) * W, y = (-v.y * .5 + .5) * Hh; const behind = v.z > 1;
-    const m = 46, off = behind || x < m || x > W - m || y < m + 60 || y > Hh - m - 90;
+    const ground = active === world ? Math.max(H(ob.target.x, ob.target.z), 0) : 0, v = new THREE.Vector3(ob.target.x, ground + 3.2, ob.target.z).project(camera), f = new THREE.Vector3(ob.target.x, ground + .3, ob.target.z).project(camera);
+    const W = innerWidth, Hh = innerHeight; let x = (v.x * .5 + .5) * W, y = (-v.y * .5 + .5) * Hh; const behind = v.z > 1, foot = (-f.y * .5 + .5) * Hh;
+    const m = 46, off = behind || f.z > 1 || x < m || x > W - m || Math.max(y, foot) < m + 60 || Math.min(y, foot) > Hh - m - 90;      // from close by its top may be above the picture while it stands in full view: then nothing has to point at it
     if (off) { let dx = v.x, dy = -v.y; if (behind) { dx = -dx; dy = -dy; } const a = Math.atan2(dy, dx); const r = Math.min((W / 2 - m) / Math.abs(Math.cos(a) || 1e-3), (Hh / 2 - m - 70) / Math.abs(Math.sin(a) || 1e-3)); x = W / 2 + Math.cos(a) * r; y = Hh / 2 + Math.sin(a) * r;
-      for (const r of topBoxes()) if (x > r.left - 26 && x < r.right + 26 && y > r.top - 20 && y < r.bottom + 26) y = r.bottom + 34;      // not on top of the buttons
-      if (y + 50 < cardTop) { wpBox = { left: x - 28, right: x + 28, top: y - 26, bottom: y + 48 }; wpEl.style.display = 'block'; wpEl.style.transform = `translate(${x}px,${y}px) rotate(${a + Math.PI / 2}rad)`; wpdEl.style.display = 'block'; wpdEl.style.transform = `translate(${x}px,${y + 24}px) translateX(-50%)`; wpdEl.textContent = `${Math.round(dist)} ${t('U.m')}`; } }      // not behind an open card
+      const { up, low } = boxes(); for (const r of up) if (x > r.left - 26 && x < r.right + 26 && y > r.top - 20 && y < r.bottom + 26) y = r.bottom + 34;      // not on top of what stands at the top, nor on the stick, the rings of the thumb and the bag
+      for (const r of low) if (x > r.left - 26 && x < r.right + 26 && y > r.top - 50 && y < r.bottom + 26) y = r.top - 52;
+      if (y + 50 < cardTop) { wpBox = { left: x - 28, right: x + 28, top: y - 26, bottom: y + 48 }; arrow = [x, y, a + Math.PI / 2, `${Math.round(dist)} ${t('U.m')}`]; } }      // not behind an open card
   }
+  display.point(...arrow || [0, 0, 0, '']);
   // interaction prompt for the nearest thing within reach
   let best = null, bd = 1e9;
   for (const s of spots) { if (!!s.cave !== (active === cave) || s.isSea || s.far || s.id === 'happy' || !visibleSpot(s)) continue; const d = Math.hypot(s.pos.x - p.x, s.pos.z - p.z), rank = d + s.r * .05; if (d < s.r + .9 && rank < bd) { bd = rank; best = s; } }   // of two things at one place the smaller one: the door, not the whole tower
   if (!best && active === world && (sel || !MOBILE) && nearWater()) { best = spots.find(s => s.isSea); best.pos = p.clone(); }
   if (!best && !MOBILE && duo.idle) best = spots.find(s => s.id === 'happy');            // with the keyboard he is within reach when nothing else is
   promptSpot = STATE === 'play' && !duo.close && !park.busy ? best : null;
-  if (letShown !== park.can) { letShown = park.can; const b = $('#let'); b.classList.toggle('on', !!letShown); b.setAttribute('aria-label', tRaw(letShown === 'drop' ? 'U.letGo' : 'U.climbDown')); b.tabIndex = letShown ? 0 : -1; }
-  const pr = $('#prompt');
-  if (promptSpot && sheetEl.hidden) { pr.style.display = 'flex'; $('#promptT').textContent = (sel ? tRaw('verbs.use') + ' → ' : '') + spotTitle(promptSpot, tRaw); } else pr.style.display = 'none';
+  if (letShown !== park.can) { letShown = park.can; const b = $('#let'); b.classList.toggle('on', !!letShown); display.harbours(); nameLet(); b.tabIndex = letShown ? 0 : -1; }
+  if (promptSpot && sheetEl.hidden) display.prompt((sel ? tRaw('verbs.use') + ': ' : '') + spotTitle(promptSpot, tRaw), sel ? 'use' : personOf(promptSpot) ? 'talk' : promptSpot.id === 'happy' ? 'paw' : 'look'); else display.prompt('');
   // plain messages close themselves once you walk away, but not before there was time to read them
-  if (sheetPlainAt) { const d = p.distanceTo(sheetPlainAt); if (d > 5 && (clock.elapsedTime > TALK.until || d > 40)) hideSheet(); }
-  if (TALK.who && TALK.who.root.getWorldPosition(_look).distanceTo(p) > 7) TALK.who = null;
+  if (talk.note) { const d = p.distanceTo(talk.note), b = beats.cur; if (d > 5 && (!b || b.done || d > 40)) hideSheet(); }
 }
 $('#prompt').onclick = () => { if (promptSpot) arrive(promptSpot); };
 
 /* ================= labels ================= */
-const lblBox = $('#labels'), hudBoxes = []; let boxAge = 0;
-// where the cards and buttons at the top are. Read again now and then, they grow and shrink
-function topBoxes() { if (!hudBoxes.length || ++boxAge > 12) { boxAge = 0; hudBoxes.length = 0; for (const el of document.querySelectorAll('.tl > :not([hidden]), .tr > button, .tr > .ibtns')) { const r = el.getBoundingClientRect(); if (r.width && getComputedStyle(el).opacity > .1) hudBoxes.push(r); } } return hudBoxes; }
+const hudBoxes = { up: [], low: [] }; let boxAge = 99;
+// where the display stands: words and rings at the top; stick, rings of the thumb, bag and prompt below. Read again on every third run (nine frames): it grows and shrinks, and a name must not wait for a button that is gone
+function boxes() { if (++boxAge > 2) { boxAge = 0; const read = q => [...document.querySelectorAll(q)].filter(el => getComputedStyle(el).opacity > .1).map(el => el.getBoundingClientRect()).filter(r => r.width); hudBoxes.up = [...read('.tl > :not([hidden]), .tr > button, .tr > .ibtns'), ...[...document.querySelectorAll('.toast')].map(el => { const r = el.getBoundingClientRect(); return { left: r.left - 44, right: r.right + 44, top: r.top - 14, bottom: r.bottom + 40 }; })]; hudBoxes.low = [...read('#joy, #run, #jump, #paw, #let.on, #inv, #whisper p'), ...read('#prompt').map(r => ({ left: r.left, right: r.right, top: r.top - 22, bottom: r.bottom }))].sort((a, b) => b.top - a.top); } return hudBoxes; }
+const FOLK = /^(tomeu|ctomeu|pepa|bruno|keeper)$/;
 function updateLabels() {
-  if (STATE !== 'play' || duo.close || TALK.who) { lblBox.innerHTML = ''; return; }
+  if (STATE !== 'play' || duo.close || talk.scene || scenes.on || duo.menuOpen) return display.labels([]);      // the words of the paw stand alone
   const p = player.root.position; const list = spots.filter(s => !!s.cave === (active === cave) && !s.isSea && !s.far && visibleSpot(s)).map(s => [s, Math.hypot(s.pos.x - p.x, s.pos.z - p.z)]).filter(([s, d]) => d < (active === cave ? 9 : 14) && (s.id !== 'happy' || d > 3.5 || hoverSpot === s || promptSpot === s)).sort((a, b) => a[1] - b[1]).slice(0, 5);
-  let h = ''; const W = innerWidth, Hh = innerHeight, v = new THREE.Vector3(), put = [], lit = s => hoverSpot === s || promptSpot === s;
+  const out = [], W = innerWidth, Hh = innerHeight, v = new THREE.Vector3(), put = [], lit = s => hoverSpot === s || promptSpot === s, bx = boxes(), stands = [...bx.up, ...bx.low];
+  // where people stand in the picture: the name of a thing behind somebody does not lie over the face
+  const folk = [player.root, ...list.filter(([s]) => FOLK.test(s.id) && s.obj).map(([s]) => s.obj)].map(o => { o.getWorldPosition(v); const f = v.clone().project(camera); v.y += 1.8; v.project(camera); const top = (-v.y * .5 + .5) * Hh, low = (-f.y * .5 + .5) * Hh; return { o, z: v.z, x: (v.x * .5 + .5) * W, top, low, half: (low - top) * .14 }; }).filter(q => q.z < 1);
   for (const [s] of list.sort((a, b) => lit(b[0]) - lit(a[0]) || a[1] - b[1])) { if (s.obj && s.obj.getWorldPosition) s.obj.getWorldPosition(v); else v.copy(s.pos); v.y += s.id === 'tower' ? 13 : s.id.startsWith('cat') ? .62 : ['happy', 'shell', 'drift', 'chest'].includes(s.id) || s.id.startsWith('page') || /^q_(?!beacon|kiln|cairn|flag)/.test(s.id) ? .9 : /^(moon|star|sun|wave)$/.test(s.id) ? .45 : 2.1; v.project(camera); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) continue;
-    const name = spotTitle(s), w = name.length * 7.3 + 24, q = wpBox; let x = Math.min(W - w / 2 - 6, Math.max(w / 2 + 6, (v.x * .5 + .5) * W)), y = (-v.y * .5 + .5) * Hh; if (y < 31) { if (!lit(s)) continue; y = 31; }      // never cut by the edge of the picture
+    const deep = v.z, name = spotTitle(s), w = display.width(name), q = wpBox; let x = Math.min(W - w / 2 - 6, Math.max(w / 2 + 6, (v.x * .5 + .5) * W)), y = (-v.y * .5 + .5) * Hh; if (y < 31) { if (!lit(s)) continue; y = 31; }      // never cut by the edge of the picture
     if (q && x + w / 2 > q.left && x - w / 2 < q.right && y > q.top && y - 26 < q.bottom) { const to = x * 2 > q.left + q.right ? q.right + w / 2 + 4 : q.left - w / 2 - 4; if (to - w / 2 > 5 && to + w / 2 < W - 5) x = to; else y = q.top - 4; }      // beside the arrow or above it
-    if (topBoxes().some(r => x + w / 2 > r.left && x - w / 2 < r.right && y > r.top && y - 26 < r.bottom) || put.some(q => Math.abs(q[0] - x) < (q[2] + w) / 2 && Math.abs(q[1] - y) < 27)) continue; put.push([x, y, w]);   // names never cover each other, the nearest wins
-    h += `<span class="lb${lit(s) ? ' on' : ''}" style="left:${x}px;top:${y}px">${name}</span>`; }
-  lblBox.innerHTML = h;
+    if (!lit(s) && !FOLK.test(s.id) && folk.some(q => q.z < deep && Math.abs(q.x - x) < q.half + w / 2 - 8 && y > q.top && y - 20 < q.low)) continue;
+    if (stands.some(r => x + w / 2 > r.left && x - w / 2 < r.right && y > r.top && y - 26 < r.bottom) || put.some(q => Math.abs(q[0] - x) < (q[2] + w) / 2 && Math.abs(q[1] - y) < 27)) continue; put.push([x, y, w]);   // names never cover each other, the nearest wins
+    out.push({ name, x, y, on: lit(s) }); }
+  display.labels(out);
 }
 
 /* ================= menus ================= */
 const SCREENS = ['title', 'pause', 'duo', 'settings', 'how', 'mapscreen', 'quests', 'confirm', 'end'];
-const stack = [];
+const stack = [], from = {};      // from: the entry that was chosen in each menu, there the focus goes on the way back
 function closeAll() { SCREENS.forEach(id => $('#' + id).hidden = true); stack.length = 0; $('#game').inert = false; duo.onScreen(null); }
-function show(id) { SCREENS.forEach(s => $('#' + s).hidden = s !== id); $('#game').inert = true; duo.onScreen(id, STATE === 'title'); if (id !== 'title') $('#' + id).focus({ preventScroll: true }); document.querySelectorAll('#' + id + ' :is(.panel, .card)').forEach(el => { el.scrollTop = 0; }); longPanels(); }
-// a small arrow above the last button as long as a panel goes on below
-function longPanels() { document.querySelectorAll('.screen:not([hidden]) :is(.panel, .card)').forEach(el => el.classList.toggle('more', el.scrollHeight - el.scrollTop - el.clientHeight > 20)); }
-document.addEventListener('scroll', longPanels, { capture: true, passive: true }); addEventListener('resize', longPanels);
+function show(id) { SCREENS.forEach(s => $('#' + s).hidden = s !== id); $('#game').inert = true; duo.onScreen(id, STATE === 'title'); if (id !== 'title') $('#' + id).focus({ preventScroll: true }); document.querySelectorAll('#' + id + ' .panel').forEach(el => { el.scrollTop = 0; }); leaves.again(); }
 function openScreen(id) {
   if (STATE === 'play') { STATE = 'paused'; document.body.classList.add('menu'); stack.length = 0; }
   if (id === 'mapscreen') renderBigMap(); if (id === 'quests') quests.renderLog(); if (id === 'settings') renderSettings(); if (id === 'how') renderHow();
-  const cur = SCREENS.find(s => !$('#' + s).hidden); if (cur) stack.push(cur);
-  show(id); if (id === 'mapscreen') spreadPins();
+  const cur = SCREENS.find(s => !$('#' + s).hidden); if (cur) { stack.push(cur); from[cur] = document.activeElement; }
+  show(id); if (id === 'mapscreen') markBigMap();
 }
-function backScreen() { const cur = SCREENS.find(s => !$('#' + s).hidden), prev = stack.pop(); if (!prev) return resume(); show(prev); const b = $(`#${prev} [data-open="${cur}"]`); if (b) b.focus({ preventScroll: true }); }
+function backScreen() { const cur = SCREENS.find(s => !$('#' + s).hidden), prev = stack.pop(); if (!prev) return resume(); show(prev); const on = from[prev], b = on && on.closest('#' + prev) && on.matches('button') ? on : $(`#${prev} [data-open="${cur}"]`) || (cur === 'quests' ? $('#pQuests') : null); if (b) b.focus({ preventScroll: true }); }
 function openPause() { if (busy) return; STATE = 'paused'; document.body.classList.add('menu'); stack.length = 0; show('pause'); for (const k in keys) keys[k] = false; }
 function resume() { closeAll(); STATE = trip && trip.active ? 'sail' : 'play'; document.body.classList.remove('menu'); canvas.focus(); }
-function showTitle() { STATE = 'title'; document.body.classList.add('menu'); stack.length = 0; show('title'); $('#mContinue').hidden = !(hadSave || started); }
+function showTitle() { STATE = 'title'; document.body.classList.add('menu'); stack.length = 0; $('#mContinue').hidden = !(hadSave || started); show('title'); }
 document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openScreen(b.dataset.open));
 document.querySelectorAll('[data-back]').forEach(b => b.onclick = backScreen);
 $('#menubtn').onclick = openPause; $('#pResume').onclick = resume; $('#pMain').onclick = () => { save(); showTitle(); };
 for (const id of ['#jbtn', '#trk', '#rankw']) $(id).onclick = () => quests.openLog('active'); $('#trk2').onclick = () => quests.swap(); $('#pQuests').onclick = () => quests.openLog('active'); $('#hintbtn').onclick = showHint;
-if (document.fullscreenEnabled) { const b = $('#pFull'); b.hidden = false; b.onclick = () => { const d = document; (d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen({ navigationUI: 'hide' })).catch(() => { b.hidden = true; }); }; }
+if (document.fullscreenEnabled) { const b = $('#pFull'); b.hidden = false; document.addEventListener('fullscreenchange', () => b.setAttribute('aria-pressed', !!document.fullscreenElement)); b.setAttribute('aria-pressed', false); b.onclick = () => { const d = document; (d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen({ navigationUI: 'hide' })).catch(() => { b.hidden = true; }); }; }
 // jump: it counts when the finger comes down, not when it leaves
 { const J = $('#jump'), L = $('#let'), down = f => e => { e.preventDefault(); if (STATE === 'play') f(); }; J.addEventListener('pointerdown', down(() => { J.setPointerCapture && J.classList.add('hit'); park.press(); }));
   for (const n of ['pointerup', 'pointercancel', 'pointerleave']) J.addEventListener(n, () => { J.classList.remove('hit'); park && park.release(); }); L.addEventListener('pointerdown', down(() => park.let()));
@@ -1108,17 +1104,18 @@ function startGame(isNew) {
   started = true; closeAll();
   if (isNew) newGame(); else { if (S.scene === 'cave' && active !== cave) { active = cave; cave.add(player.root); cave.add(dog.root); player.root.position.set(2, .5, 2.5); player.root.rotation.y = Math.PI; cam.yaw = -.12; cam.dist = 5.5; duo.reset(); } if (active === cave) say(null, t('S.enterCave')); else if (placeKey() === 'beach') say(null, t('S.enterBeach')); else hideSheet(); }
   snapCamera();
-  STATE = 'play'; document.body.classList.remove('menu'); canvas.focus(); cardFocus();
+  STATE = 'play'; document.body.classList.remove('menu'); canvas.focus(); talk.focus();
 }
 $('#mContinue').onclick = () => startGame(false);
 $('#mNew').onclick = () => { if (hadSave || started) openScreen('confirm'); else startGame(true); };
 $('#cYes').onclick = () => startGame(true);
 $('#again').onclick = () => openScreen('confirm'); $('#endBack').onclick = () => travel('beach');
 function renderHow() { $('#howList').innerHTML = t('U.how').map(([h, d]) => `<li><b class="h">${h}</b><span>${d}</span></li>`).join(''); }
+const spoken = i => i.setAttribute('aria-valuetext', Math.round((i.value - i.min) / (i.max - i.min) * 100) + ' %'); document.addEventListener('input', e => { if (e.target.matches && e.target.matches('.sea input')) spoken(e.target); });      // for screen readers: how far the boat has come
 function renderSettings() {
   const mark = (sel, attr, val) => document.querySelectorAll(sel + ' button').forEach(b => { const on = b.dataset[attr] === String(val); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   mark('#sQ', 'q', SET.q); mark('#sWx', 'w', SET.wx); mark('#sMood', 'm', SET.mood); mark('#sVoi', 'v', SET.voices ? 1 : 0); mark('#sInv', 'v', SET.inv ? 1 : 0); mark('#sWp', 'v', SET.wp ? 1 : 0); $('#sSens').value = SET.sens;
-  mark('#sSnd', 'v', SET.sound ? 1 : 0); mark('#sHap', 'v', SET.haptics ? 1 : 0); $('#sMus').value = SET.music; $('#sFx').value = SET.sfx; $('#sAmb').value = SET.amb; $('#rowHap').hidden = !navigator.vibrate;
+  mark('#sSnd', 'v', SET.sound ? 1 : 0); mark('#sHap', 'v', SET.haptics ? 1 : 0); $('#sMus').value = SET.music; $('#sFx').value = SET.sfx; $('#sAmb').value = SET.amb; $('#rowHap').hidden = !navigator.vibrate; for (const i of document.querySelectorAll('.sea input')) spoken(i); leaves.again();
 }
 document.querySelectorAll('#sQ button').forEach(b => b.onclick = () => { SET.q = b.dataset.q; saveSet(); applyQuality(); renderSettings(); });
 document.querySelectorAll('#sWx button').forEach(b => b.onclick = () => { SET.wx = b.dataset.w; saveSet(); wx.choose(SET.wx, 5); renderSettings(); });   // quick change, so that the choice can be seen behind the panel
@@ -1146,9 +1143,10 @@ function applyLang() {
   document.querySelectorAll('[data-t]').forEach(el => { const v = tRaw(el.dataset.t); if (typeof v === 'string') el.textContent = v; });
   document.querySelectorAll('[data-t-aria]').forEach(el => el.setAttribute('aria-label', tRaw(el.dataset.tAria)));
   document.querySelectorAll('[data-t-ph]').forEach(el => { el.placeholder = tRaw(el.dataset.tPh); });
-  if (document.querySelector('.logo img')) FILM.logo(LANG);
+  if (document.querySelector('.logo img')) FILM.logo(LANG); nameLet();
   document.querySelectorAll('[data-lang]').forEach(b => { const on = b.dataset.lang === LANG; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
-  if (player) { renderInv(); lastWhere = ''; refreshWhere(); if (!$('#how').hidden) renderHow(); if (quests) quests.relabel(); if (!$('#mapscreen').hidden) renderBigMap(); }
+  if (player) { renderInv(); lastWhere = ''; refreshWhere(); if (!$('#how').hidden) renderHow(); if (quests) quests.relabel(); if (!$('#mapscreen').hidden) { renderBigMap(); markBigMap(); } }
+  leaves.again();
 }
 document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { if (LANG === b.dataset.lang) return; LANG = b.dataset.lang; applyLang(); if (player) { hideSheet(); save(); } });
 function newGame() {
@@ -1157,31 +1155,32 @@ function newGame() {
   if (active === cave) enterWorld(10, 8); else player.root.position.set(10, H(10, 8), 8);
   player.root.rotation.y = Math.PI; cam.yaw = 0; cam.pitch = .18; cam.dist = 6.4;
   duo.reset(); placeGoat(); doorPivot.rotation.y = 0;
-  quests.reset(); save(); renderInv(); refreshWhere(); say(null, t('introP1'), () => say(null, t('introP2'), () => say(null, t('S.enterBeach'))));
+  queue.length = 0; $('#toasts').textContent = '';      // news of the old game
+  quests.reset(); save(); renderInv(); refreshWhere(); say(null, t('introP1'), () => say(null, t('introP2'), () => { say(null, t('S.enterBeach')); setTimeout(() => { if (!F.metTomeu && !talk.scene) showWay(); }, 900); }));      // for the first steps the course leads to Tomeu
 }
 
 /* ================= post-processing & loop ================= */
 function resize() {
   const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
-  renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 68 : 55; camera.updateProjectionMatrix(); if (post) post.size(w, h); liftFor();
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 68 : 55; camera.updateProjectionMatrix(); if (post) post.size(w, h); liftFor(); if (plates && plates.on) { const r = talk.view.plateRect; if (r) plates.move(r); else plates.hide(); }
 }
-addEventListener('resize', resize);
+addEventListener('resize', resize); addEventListener('resize', () => { if (!bigBase || $('#mapscreen').hidden) return; const a = document.activeElement, k = a && a.dataset && a.dataset.place; renderBigMap(); markBigMap(); if (k) { const b = document.querySelector(`${leaves.upright() ? '#plist' : '#pins'} [data-place="${k}"]`); if (b) b.focus({ preventScroll: true }); } leaves.again(); });      // turned: now the other one, list or chart, can be reached with the keys
 let frames = 0, lastSave = 0, walkSpeed = 0;
 // what the camera is sharp on: the pair on title, sheet and ending, the people in a conversation, the dog while petting. Otherwise everything is sharp
 function focusOn(dt, onStage) {
-  const talk = TALK.k > .5 && TALK.last, want = onStage ? .85 : STATE === 'cine' ? 0 : Math.max(duo.zoom || 0, talk ? .8 : inTalk ? .55 : 0), at = onStage ? duo.stage.at : talk ? TALK.last.root.getWorldPosition(_look) : player.root.position;
-  if (want > 0) ENV.focus = Math.hypot(camera.position.x - at.x, camera.position.y - at.y - 1, camera.position.z - at.z); ENV.blur += (want - ENV.blur) * (onStage ? 1 : Math.min(1, dt * 4));
+  const want = onStage ? duo.stage.mode === 'end' ? .3 : .85 : STATE === 'cine' ? 0 : Math.max(duo.zoom || 0, lean * .6), at = onStage ? duo.stage.at : lean > .5 ? th.at : player.root.position;
+  if (TALK.on) { /* gfx/stage.js */ } else { if (want > 0) ENV.focus = Math.hypot(camera.position.x - at.x, camera.position.y - at.y - 1, camera.position.z - at.z); ENV.blur += (want - ENV.blur) * (onStage ? 1 : Math.min(1, dt * 4)); }
   // plants, posts, roofs and cloth between the camera and the person, or the head of the one who speaks, give way (gfx/core.js)
-  const p = player.root.position, n = TALK.k > .5 && TALK.last, m = n ? n.headBone ? n.headBone.getWorldPosition(_look) : n.root.getWorldPosition(_look).setY(_look.y + 1.5) : _look.set(p.x, p.y + .98, p.z);
-  seeThrough(renderer, camera, STATE === 'play' && !onStage && !trip.active && active === world ? m : null, n ? .42 : .74, n ? .55 : 1.34, n ? m.y - .5 : p.y + .12);
+  const p = player.root.position, n = TALK.who, m = n ? n.headBone ? n.headBone.getWorldPosition(_look) : n.root.getWorldPosition(_look).setY(_look.y + 1.5) : _look.set(p.x, p.y + .98, p.z);
+  seeThrough(renderer, camera, STATE === 'play' && !onStage && !trip.active && active === world && !stage.on ? m : null, n ? .42 : .74, n ? .55 : 1.34, n ? m.y - .5 : p.y + .12);
 }
 // what can be heard: place, weather, fire
 function hear(onStage) {
   const p = onStage ? duo.stage.at : trip.active ? boat.position : player.root.position, inCave = !onStage && active === cave, h = H(p.x, p.z), shore = Math.max(0, p.z - tab(COAST, p.x)), b = quests.things.beacon;
   AUDIO.setPlace({ cave: inCave, roof: !inCave && sheltered(p.x, p.z) ? 1 : 0, coast: Math.max(0, 1 - shore / 60) * (h > 12 ? .5 : 1), height: Math.min(1, h / 34), inland: Math.min(1, shore / 45), rain: ENV.rain, wind: Math.min(1, ENV.wind * .7 + ENV.gust * .3), storm: ENV.storm, night: ENV.night });
-  AUDIO.setFire(!inCave && F.lit2 && b ? .7 * Math.max(0, 1 - b.position.distanceTo(p) / 22) ** 2 : 0);
+  AUDIO.setFire(onStage && duo.stage.mode === 'end' ? .5 : !inCave && F.lit2 && b ? .7 * Math.max(0, 1 - b.position.distanceTo(p) / 22) ** 2 : 0);
 }
-let wasStage = false;
+let wasStage = 0; const stageLight = () => duo.stage.on ? duo.stage.mode === 'end' ? 2 : 1 : 0;
 // islanders far away or outside the picture are not drawn. The ball around them is as large as their shadow is long, and who stands near is always drawn
 const VIEW = new THREE.Frustum(), VM = new THREE.Matrix4(), BALL = new THREE.Sphere();
 function inView(at) {
@@ -1192,25 +1191,28 @@ function inView(at) {
 function loop() {
   requestAnimationFrame(loop); if (FILM.hold) return;      // the film is still to be seen: the island is ready behind it
   const real = Math.min(.2, clock.getDelta()), dt = Math.min(.05, real), tt = clock.elapsedTime, parts = Math.ceil(real / .05), part = real / parts;      // on a slow device the pair keeps its real pace: several small steps for one picture
-  const onStage = duo.stage.on, scene = onStage ? world : active;        // title, sheet and ending play on the beach, wherever the game is
-  if (onStage !== wasStage) { wasStage = onStage; daylight(0); }        // the stage always lies in the golden hour: the light changes with the cut, not afterwards
+  scenes.tick(real); const onStage = duo.stage.on, scene = onStage ? world : active;        // title, sheet and ending play on the beach, wherever the game is
+  if (stageLight() !== wasStage) { wasStage = stageLight(); daylight(0); }        // the stage always lies in the golden hour, the last picture in the evening: the light changes with the cut, not afterwards
   const atSea = !onStage && trip.active;      // on the crossing the boat carries the pair and holds the camera
-  if (atSea) { walkSpeed = 0; if (STATE === 'sail') for (let i = 1; i <= parts; i++) trip.update(part, tt - real + part * i); }
-  else { for (let i = 1; i <= parts; i++) { if (!onStage) walkSpeed = updatePlayer(part); moods.before(); duo.update(part, tt - real + part * i); if (!onStage) moods.update(part); updateCamera(part, tt - real + part * i); } trip.idle(tt); }
-  updateGoat(dt, tt); if (TEST.cam) TEST.cam(camera); focusOn(dt, onStage);
-  for (const n of npcs) { if (active === world && !n.root.visible) continue; n.anim(dt, 0); faceMe(n, dt); alive(n, tt, dt); const pp = player.root.position, np = n.root.getWorldPosition(new THREE.Vector3()); if (active === world && pp.distanceTo(np) < 7) { const a = Math.atan2(pp.x - np.x, pp.z - np.z) - n.root.rotation.y - (n.root.parent && n.root.parent.rotation ? n.root.parent.rotation.y : 0); n.head.rotation.y = lerp(n.head.rotation.y, Math.max(-1, Math.min(1, Math.atan2(Math.sin(a), Math.cos(a)))), .08); } else n.head.rotation.y = lerp(n.head.rotation.y, 0, .05); }
+  if (atSea) { walkSpeed = 0; if (STATE === 'sail' || STATE === 'cine') for (let i = 1; i <= parts; i++) trip.update(part, tt - real + part * i); }
+  else { for (let i = 1; i <= parts; i++) { if (!onStage) walkSpeed = updatePlayer(part); moods.before(); acting.before(); duo.update(part, tt - real + part * i); if (!onStage) moods.update(part); updateCamera(part, tt - real + part * i); } trip.idle(tt); }
+  beats.tick(); talk.update(real); updateGoat(dt, tt); if (TEST.cam) TEST.cam(camera); focusOn(dt, onStage);
+  for (const n of npcs) { if (active === world && !n.root.visible) continue; n.anim(dt, 0); acting.person(n, dt, tt); } acting.pair(dt, tt);
   doorPivot.rotation.y = lerp(doorPivot.rotation.y, F.door ? -1.7 : 0, .06); oarInTower.visible = F.door && !F.oar; roseBush.visible = !F.rose; lampHang.visible = !F.gotLantern; keyObj.visible = !F.gotKey && !F.free;
   for (const s of spots) if (s.obj && ['drift', 'shell'].includes(s.id)) s.obj.visible = visibleSpot(s);
   for (const a of anims) a(tt);
-  if (scene === world) { sky.aim(onStage ? duo.stage.at : atSea ? boat.position : player.root.position, camera, onStage); if (STATE === 'play') meetGoat(); if (frames % 8 === 0) { cullTiles(camera.position); } for (const n of npcs) n.root.visible = inView(n.root.getWorldPosition(_look)); }
+  if (scene === world) { sky.aim(onStage ? duo.stage.at : atSea ? boat.position : TALK.on ? stage.at : player.root.position, camera, onStage); if (STATE === 'play') meetGoat(); if (frames % 8 === 0) { cullTiles(camera.position); } const free = STATE === 'play' && !TALK.on && !scenes.on, c = camera.position;
+    // the camera stands in somebody's back, behind the counter for example: this person steps out of the picture, as the player does
+    for (const n of npcs) { const q = n.root.getWorldPosition(_look), back = free && Math.hypot(q.x - c.x, q.z - c.z) < 1.25 && Math.abs(c.y - q.y - 1.3) < 1.1; n.root.visible = !back && inView(q); } }
   if (signs) { const a = STATE === 'play' && active === world ? aim : null; signs.point(a && a.to, a ? a.far : 99, dt, tt); signs.touch(tt); }
   if (STATE === 'play' && !warm.has(cave) && (played += dt) > 12 && renderer.extensions.has('KHR_parallel_shader_compile')) warmUp(cave, 8000, [player.root, dog.root]);
+  if (trail.on) { if (talk.scene || active !== world || STATE === 'cine') trail.hide(true); else trail.update(real, player.root.position); }
   if (!onStage && (STATE === 'play' || STATE === 'cine')) quests.update(real, tt); if (frames % 15 === 0) hear(onStage);
   if (frames % 20 === 0) { daylight(9); if (village && village.night) village.night(lamps()); } tickAll(dt, tt); wx.apply(scene === cave ? 'cave' : 'world');
   if (!LITE || frames % 2 === 0) renderer.shadowMap.needsUpdate = true;
-  if (!TEST.blind && (STATE !== 'paused' || onStage || frames % 3 === 0)) { if (STATE === 'paused') post.rest(); renderer.info.reset(); post.render(scene, camera, dt); }      // behind a menu a third of the pictures is enough: less heat, longer battery
+  if (!TEST.blind && !plates.full && (STATE !== 'paused' || onStage || frames % 3 === 0)) { if (STATE === 'paused') post.rest(); renderer.info.reset(); post.render(scene, camera, dt); }      // behind a menu a third of the pictures is enough: less heat, longer battery
   if (++frames % 3 === 0 && player) { updateLabels(); if (STATE === 'play') { refreshWhere(); updateHUD(tt); } }
-  if (frames % 10 === 0 && mapBase && STATE === 'play') drawMarks(mapC, mg, mapBase, 1);
+  if (frames % 10 === 0 && mapBase && STATE === 'play') { const p = player.root.position, k = p.x.toFixed(1) + p.z.toFixed(1) + player.root.rotation.y.toFixed(1); if (k !== mapKey || frames % 120 === 0) { mapKey = k; drawMarks(mapC, mg, mapBase, 1); } }      // who stands still needs no new chart
   if (STATE === 'play' && tt - lastSave > 4) { lastSave = tt; save(); }
 }
 
@@ -1220,27 +1222,33 @@ const tripHost = () => ({
   $, t, tRaw, world, camera, renderer, SEA, ENV, LITE, MOBILE, CALM, keys, joy, props, fx: () => fx, sky, wx, land: () => land, cam, boat, tomeu: () => tomeu, player: () => player, dog: () => dog, duo,
   say: (who, line) => VOICE.speak(who, line), hush: () => VOICE.stop(), sound: k => AUDIO.sail(k), play: (...a) => AUDIO.play(...a), buzz, poser, sensitivity: () => SET.sens
 });
+// what gfx/scenes.js may see and use
+const sceneHost = () => ({
+  world, camera, fire: fire.fire, stage: duo.stage, wx, calm: () => CALM.matches, state: () => STATE, at: () => player.root.position, reading: () => !sheetEl.hidden, talking: () => talk.scene, bare: () => keeper.root.visible, moved: () => walkSpeed > .4 || !!park.busy,
+  cut() { post.cut(); cullTiles(camera.position); renderer.shadowMap.needsUpdate = true; }, leave() { resize(); snapCamera(); post.cut(); },
+  sail(tour, done) { setState('cine'); enterWorld(...PLACES.beach); trip.start(done, tour); daylight(0); }, landfall: () => trip.finish(true), words() { setState('paused'); showEnd(); }
+});
 // what duo.js may see and use
 const host = {
   GLB, TX, world, cave, camera, cam, spots, npcs, canvasTex, t, tRaw, H, distPath, walkable, groundY, overEdge, objective, sideQuest, hideSheet, resize, snapCamera, has, pages: pageObjs, place: placeKey,
   standIn: { hero: () => makeHuman(HERO), dog: makeDog }, sun: () => LIGHT.sun, pair: () => { const p = duo && duo.stage.on && duo.stage.pair; return p ? [p.you, p.pal] : [player, dog]; }, sheetOpen: () => !sheetEl.hidden, focus: () => canvas.focus(),
   stop() { moveTarget = pendingSpot = null; marker.visible = false; }, go(x, z) { moveTarget = new THREE.Vector3(x, 0, z); }, get going() { return moveTarget; }, renamed() { hideSheet(); applyLang(); },
   scent: p => quests && quests.scent(p), goal: () => quests ? quests.goal() : objective(), onFetch: () => quests.onFetch(), onWood: (x, z) => { const d = onDeck(x, z); return !!d && d.sound !== 'stone'; }, pushOut: (p, r) => active === world && pushOut(p, r), way: (a, b, near) => { if (active !== world) return null; const from = new THREE.Vector3(a.x, 0, a.z); pushOut(from, .37); return findWay(from, b, near, standAt, slope); },      // for the dog, who comes closer to walls than the player
-  get F() { return F; }, get player() { return player; }, get dog() { return dog; }, get active() { return active; }, get state() { return STATE; }, get busy() { return busy || !!park && park.busy; }, get speed() { return walkSpeed; },
+  get F() { return F; }, get player() { return player; }, get dog() { return dog; }, get active() { return active; }, get state() { return STATE; }, get busy() { return busy || !!park && park.busy; }, get swims() { return !!park && park.mode === 'swim'; }, get speed() { return walkSpeed; },
   get feet() { return park && park.busy ? park.below : player.root.position; }, landed() { if (park) park.reset(); }      // where the dog looks for the player: on the ground below while they climb
 };
 // what parkour.js may see and use
 const parkHost = () => ({
   heaps: HEAPS, walkable, groundY, edgeAt, overEdge, get player() { return player; }, get world() { return active === world; }, dog: () => dog.root.position, speed: () => pace, pace: v => { pace = Math.min(v, PACE.sprint); }, walk: v => { park.v = v; },
-  held: () => busy || duo.close, sea: (x, z) => SEA.heightAt(x, z), buzz, sound: k => AUDIO.move(k), touch: (x, z, power, wet) => { if (fx && fx.comeDown) fx.comeDown(x, z, power, wet); }, straw: h => { h.hit(); buzz(20); },
+  held: () => busy || duo.close, sea: (x, z) => SEA.heightAt(x, z), buzz, sound: k => AUDIO.move(k), touch: (x, z, power, wet) => { if (fx) fx.comeDown(x, z, power, wet); }, kick: (...a) => fx && active === world && fx.hit(...a), plunge: (...a) => fx && fx.plunge(...a), stroke: (...a) => fx && fx.stroke(...a), crumble: (...a) => fx && fx.crumble(...a), crag: (...a) => crag ? crag(...a) : 0, straw: h => { h.hit(); if (fx) fx.chaff(h.x, h.y + .8, h.z); buzz(20); },
   hurt: () => duo.whisper(t('U.ouch')), cheer: () => { AUDIO.play('win', .7); toast(t('U.leapT'), t('U.leapB')); }
 });
 // builds the shaders of a scene before it is shown, so nothing stutters when the weather turns or the cave opens. World: while the loading picture is up. Cave: quietly in the background
 const warm = new Map(); let played = 0;
 // what quests.js may see and use
-const questHost = () => ({
+const questHost = () => ({ display, leaves,
   t, tRaw, $, AUDIO, buzz, PAGEKEYS, pages: pageObjs, nPages, has, add, drop, objective, sideQuest, spot, spots, spotPos: SP, placeAt, say, custom, hideSheet, toast, openScreen, discover, save, setState, resize, snapCamera, canvasTex, cap, world, camera, finds, fire: fire.fire, sparkle: fire.sparkle, celebrate: fire.celebrate, necklace,
-  S: () => S, F: () => F, player: () => player, active: () => active, state: () => STATE, sheetOpen: () => !sheetEl.hidden, talking: () => inTalk, hush: () => duo.hush(), calm: () => CALM.matches, npc: { tomeu: () => tomeu, pepa: () => pepa, bruno: () => bruno }
+  S: () => S, F: () => F, player: () => player, active: () => active, state: () => STATE, sheetOpen: () => !sheetEl.hidden, talking: () => talk.scene, hush: () => duo.hush(), calm: () => CALM.matches, npc: { tomeu: () => tomeu, pepa: () => pepa, bruno: () => bruno }
 });
 // the necklace of cowries hangs on the chest of the player
 let shells = null;
@@ -1284,11 +1292,23 @@ async function boot() {
   levelVillage(); flattenPlaces(); putPart('sky', SkyFile); putPart('weather', WeatherFile); putPart('land', LandFile); setLoad(45); await tick();
   putPart('sea', SeaFile);
   spot({ id: 'vedra', label: 'vedra', obj: vedraMesh, far: true, pos: new THREE.Vector3(-30, 0, -485), look: () => t('S.vedraLook'), take: () => t('S.vedraTake') }); setLoad(55); await tick();
-  duo = createDuo(host); spawnPlayer(); park = createParkour(parkHost()); buildPlaces(); buildWalls(); setLoad(62); await tick(); putPart('village', VillageFile); putPart('pools', PoolsFile); setLoad(65); await tick();
+  duo = createDuo(host); acting = createActing({
+    camera, player: () => player, dog: () => dog, beats, voice: VOICE, lite: LITE, calm: () => CALM.matches, stage: () => stage, idOf: voiceOf, loud: () => AUDIO.started, near: n => n === tomeuCave ? active === cave : n !== tomeu || active !== cave,
+    free: () => STATE === 'play' && !busy && !park.busy && duo.mode === 'follow' && walkSpeed < .15 && sheetEl.hidden && !player.pose && player.root.visible && !duo.menuOpen, open: () => active !== cave,
+    figure: id => id === 'tomeu' ? active === cave ? tomeuCave : tomeu : id === 'pepa' ? pepa : id === 'bruno' ? bruno : id === 'keeper' ? keeper : null, rock: () => _rock, bark: () => AUDIO.play('bark', .6), sneeze: () => AUDIO.move('sneeze'),
+    aim() { if (STATE !== 'play' || park.busy || duo.mode !== 'follow' || walkSpeed > 3 || !promptSpot || promptSpot.isSea || promptSpot.far) return null; const o = promptSpot.obj, id = personOf(promptSpot); if (!o || !o.getWorldPosition) return null; o.getWorldPosition(_gaze); if (id) _gaze.y += 1.5; return _gaze; }
+  });
+  stage = createStage({ camera, player: () => player, dog: () => dog, duo: () => duo, eyes: (id, out) => acting.eyesAt(id, out), groundY, calm: () => CALM.matches, scene: () => active === cave ? 'cave' : 'world', shots: createShots(), cut() { post.cut(); cullTiles(camera.position); renderer.shadowMap.needsUpdate = true; }, near(on) { LIGHT.sun.shadow.normalBias = on ? .02 : .05; }, leave() { resize(); snapCamera(); post.cut(); } });
+  plates = createPlates({ before: $('#hud'), small: MOBILE || LITE, calm: () => CALM.matches }); beats.on('line', (c, b) => platesOf(beats.notes(b.key)));
+  beats.on('plate', (c, b) => plates.preload(c.name).then(() => { if (beats.cur !== b || c.over || c.to - b.t < 1.2) return; const rect = talk.view.plate(true); if (!rect) return; AUDIO.play('paper', .32, .8); plates.show(c.name, { rect, seconds: c.to - b.t }); }, () => 0));
+  beats.on('plateEnd', () => { if (!plates.on) return; talk.view.plate(false); plates.hide(); post.cut(); });
+  beats.on('line', (c, b) => stage.line(b)); beats.on('shot', c => { if (!(c.name === 'stones' && keeper.root.visible || c.name === 'goat' && F.goat)) stage.insert(c.name, true); });      // the stones have sunk away when the Keeper is there, and the goat may have left the tower
+  beats.on('shotEnd', c => stage.insert(c.name, false)); beats.on('done', (c, b) => { const a = !talk.auto && beats.after(b.key); if (a) { stage.after(a.shot, a.seconds); if (a.dog) acting.dogDo(a.dog); } });
+  spawnPlayer(); park = createParkour(parkHost()); buildPlaces(); buildWalls(); setLoad(62); await tick(); putPart('village', VillageFile); putPart('pools', PoolsFile); setLoad(65); await tick();
   finds = buildFinds({ boat: () => props.boat() }); fire = buildFire({ world, fx: { bit: (...a) => fx && fx.bit(...a) }, calm: () => CALM.matches }); quests = initQuests(questHost()); quests.build(); buildCats({ world, camera, spot, groundY, lamp: lamps, S: () => S, t, duo: () => duo, AUDIO, buzz, toast, xp: n => quests.xp(n), save }); setLoad(70); await tick();
   { const lost = findTops(); if (lost.length) console.warn('no wall for these tops:', JSON.stringify(lost)); } strawHeap(world);
   putPart('flora', FloraFile); setLoad(85); await tick();
-  buildCave(); putPart('fx', FxFile); trip = createTrip(tripHost()); mapBase = paintMap(mapC); mirrored(boat); sortLayers(world);
+  buildCave(); putPart('fx', FxFile); trip = createTrip(tripHost()); fx.carry(boat); scenes = createScenes(sceneHost()); mapBase = display.tear(paintMap(mapC)); mirrored(boat); sortLayers(world);
   moods = createMoods({ host, wx, duo, t, drops: fx && fx.shake, mayTalk: () => STATE === 'play' && !quests.racing && !busy && !host.sheetOpen() && !duo.stage.on });
   if (!TEST.has('wx')) { if (!['auto', ...WeatherFile.WEATHERS].includes(SET.wx)) SET.wx = 'auto'; if (SET.wx !== 'auto') wx.choose(SET.wx, 0); }
   daylight(0); putPart('post', PostFile); applyQuality(); resize(); cullTiles(camera.position); setLoad(100);
@@ -1309,7 +1329,8 @@ async function boot() {
         cam.yaw = Math.atan2(fw.x, fw.z) + (lk === 'dog' ? -.9 : .25); cam.dist = lk === 'dog' ? 2.6 : 3.4; cam.pitch = lk === 'dog' ? .3 : .14; } } }
   else if (hadSave && Date.now() - S.back < 6e5) { delete S.back; startGame(false); }
   else showTitle();
-  wasStage = duo.stage.on; daylight(0); wx.apply('world'); sky.bake();      // first the reflections of the sky, then the shaders: without them the first picture had to build many of them a second time
+  wasStage = stageLight(); daylight(0); wx.apply('world'); sky.bake();      // first the reflections of the sky, then the shaders: without them the first picture had to build many of them a second time
+  if (trip.ready) await Promise.race([trip.ready, new Promise(r => setTimeout(r, 1500))]);      // the rock at the gate belongs to the world too: its shaders had been built only when the boat put to sea
   await warmUp(world, 8000);
   // the film still covers everything: the first pictures are drawn behind it once it stands in its calm loop, then it gives way in the light of its own sun
   const loaded = window.loadDone || (() => { });      // index.html: takes back what it has said about slow loading

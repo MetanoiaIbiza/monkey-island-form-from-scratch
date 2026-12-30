@@ -1,0 +1,15 @@
+// node n_quiet.js      the running display costs nothing: counts layouts, painting and changes in the page while the pair stands, turns the view and walks (from a trace of the browser)
+const { open, log, book } = require('./g_lib.js');
+(async () => {
+  const B = book('quiet'), g = await open({ w: 390, h: 844, lang: 'en', save: { v: 1, lang: 'en', scene: 'world', p: [18.6, 3.4], yaw: 2.5, inv: ['biscuit', 'shell', 'oar'], f: { metTomeu: 1, askedDog: 1 }, seq: [], disc: { beach: 1 }, xp: 640 }, settings: { q: 'low', sound: false } }), { p } = g; const ev = (f, a) => p.evaluate(f, a);
+  await ev(() => document.querySelector('#mContinue').click()); await p.waitForFunction(() => __g.STATE === 'play'); await p.waitForTimeout(9000); await ev(() => __g.hideSheet()); await p.waitForTimeout(3000);
+  const c = await p.context().newCDPSession(p), measure = async (name, walk) => {
+    await ev(() => { window.__m = {}; window.__o = new MutationObserver(L => { for (const m of L) { const e = m.target.nodeType === 1 ? m.target : m.target.parentElement, k = (e.id || e.className || e.tagName) + ':' + (m.attributeName || m.type); __m[k] = (__m[k] || 0) + 1; } }); __o.observe(document.querySelector('#hud'), { attributes: true, childList: true, characterData: true, subtree: true }); window.__f = 0; const n = () => { __f++; if (window.__o) requestAnimationFrame(n); }; n(); });
+    const E = []; const on = q => E.push(...q.value); c.on('Tracing.dataCollected', on); await c.send('Tracing.start', { transferMode: 'ReportEvents', traceConfig: { includedCategories: ['devtools.timeline', 'disabled-by-default-devtools.timeline'] } });
+    if (walk) await p.keyboard.down('ArrowUp'); await p.waitForTimeout(5000); if (walk) await p.keyboard.up('ArrowUp'); const done = new Promise(r => c.once('Tracing.tracingComplete', r)); await c.send('Tracing.end'); await done; c.off('Tracing.dataCollected', on);
+    const [m, f] = await ev(() => { __o.disconnect(); __o = null; return [__m, __f]; }), n = k => E.filter(e => e.name === k && (e.ph === 'X' || e.ph === 'B')), ms = k => +(n(k).reduce((s, e) => s + (e.dur || 0), 0) / 1000).toFixed(1); const r = { frames: f, layout: n('Layout').length, layoutMs: ms('Layout'), style: n('UpdateLayoutTree').length, styleMs: ms('UpdateLayoutTree'), paint: n('Paint').length, paintMs: ms('Paint'), changes: m }; log(name + ' ' + JSON.stringify(r)); return r; };
+  const a = await measure('standing'), b = await measure('walking', 1);
+  const words = Object.entries(b.changes).reduce((n, [k, v]) => n + (k.endsWith(':childList') ? v : 0), 0);      // counted, not timed: a busy machine must not decide
+  B.is(a.layout <= a.frames * .1 && a.paint <= a.frames * .1, 'nothing is laid out or painted while nothing changes', a); B.is(Object.values(a.changes).every(n => n < a.frames * .1), 'and nothing is written into the page', a.changes); B.is(b.layout <= words * 1.2 + 10, 'walking lays out only what has a new word', b);
+  B.end(g.bad()); await g.close(); process.exit(process.exitCode || 0);
+})().catch(e => { console.log('FAILED', e.stack.slice(0, 900)); process.exit(1); });

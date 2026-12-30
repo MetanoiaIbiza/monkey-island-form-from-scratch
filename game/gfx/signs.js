@@ -37,7 +37,7 @@ void main() {
     a = core * .95 + dot_ * .75 + exp( - abs( r - at ) * 7. ) * .14 + smoothstep( at, 0., r ) * .08; a *= smoothstep( 1., .94, r );
   }
   a = min( 1., a * uShow ); if ( a < .004 ) discard;
-  vec3 c = mix( vec3( 1.45, .80, .22 ), vec3( 2.0, 1.55, .86 ), clamp( core, 0., 1. ) * ( 1. - .6 * vHaze ) ) * mix( 1., .62, dark ) * mix( vec3( 1. ), vec3( .75, .52, .3 ), vHaze );      // through mist the beam stays golden, white would drown in it
+  vec3 c = mix( vec3( 1.32, .90, .30 ), vec3( 1.95, 1.56, .84 ), clamp( core, 0., 1. ) * ( 1. - .6 * vHaze ) ) * mix( 1., .62, dark ) * mix( vec3( 1. ), vec3( .78, .60, .34 ), vHaze );      // through mist the beam stays golden, white would drown in it
   if ( vKind > .5 ) a = min( 1., a * mix( 1.5, 1., dark ) );
   gl_FragColor = vec4( c * a, a * mix( mix( vKind > .5 ? .85 : .62, .30, dark ), .95, vHaze ) );
   #include <tonemapping_fragment>

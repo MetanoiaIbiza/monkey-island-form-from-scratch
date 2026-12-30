@@ -8,7 +8,7 @@ import { topAt, within, sideOf, wallsAt, pushOut, onDeck, inSolid } from './gfx/
 import { H, inlet, lerp } from './gfx/terrain.js';
 
 const { hypot, atan2, sin, cos, min, max, abs, sign, PI, sqrt } = Math, clamp = (v, a, b) => max(a, min(b, v)), turn = a => atan2(sin(a), cos(a)), smooth = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
-const G = 12.5, UP = 5.7, REACH = 2.08, OFF = .34, WIDE = .36, SEA = -1.3;      // gravity and jump (1.3 m high), hands above the feet, distance to a wall, water above the feet of a swimmer
+const G = 12.5, UP = 5.7, REACH = 2.08, OFF = .34, WIDE = .36, SEA = -1.3, BODY = [.3, 1, 1.6];      // gravity and jump (1.3 m high), hands above the feet, distance to a wall, water above the feet of a swimmer, knee, hip and head of a climber
 export function createParkour(host) {
   const P = { mode: 'ground', clip: null, tilt: 0, on: null, wall: null, vx: 0, vy: 0, vz: 0, t: 0, peak: 0, want: 0, low: 0, below: { x: 0, y: 0, z: 0 }, safe: null, can: '', used: {}, no: 0, v: 0, rate: 1, wade: false, get busy() { return P.mode !== 'ground'; } };
   const pos = () => host.player.root.position, rot = () => host.player.root.rotation, world = () => host.world;
@@ -25,7 +25,7 @@ export function createParkour(host) {
 
   /* ---------- the beginnings ---------- */
   function jump(dx, dz, speed) {
-    const p = pos(), dir = speed > .3 ? [dx, dz] : [sin(rot().y), cos(rot().y)]; let v = speed; const here = p.y;
+    const p = pos(), dir = speed > .3 ? [dx, dz] : [sin(rot().y), cos(rot().y)]; let v = speed; const here = p.y; if (P.mode === 'ground') host.kick(p.x, p.z, .35 + .06 * min(speed, 6), dir[0], dir[1]);
     // is there straw below? then the leap goes right into it
     const heap = world() && (host.heaps || []).find(h => { const a = h.x - p.x, b = h.z - p.z, l = hypot(a, b); return here - h.y > 3 && l < 13 && l > .8 && (a * dir[0] + b * dir[1]) / l > .72; }); let vy = UP;
     if (heap) { const a = heap.x - p.x, b = heap.z - p.z, l = hypot(a, b), T = (vy + sqrt(vy * vy + 2 * G * (here - heap.y - .6))) / G; if (l / T < 9.5) { dir[0] = a / l; dir[1] = b / l; v = l / T; } }
@@ -112,7 +112,7 @@ export function createParkour(host) {
       }
     }
     if (pushOut(p, WIDE - .04, p.y)) { const mx = (p.x - x0) / dt, mz = (p.z - z0) / dt; P.vx = lerp(P.vx, mx, .5); P.vz = lerp(P.vz, mz, .5); }
-    if (deep(p.x, p.z) && p.y <= max(SEA + .5, H(p.x, p.z))) { host.sound('dive'); host.touch(p.x, p.z, 1, true); if (P.peak > 5 && !P.used.sea) { P.used.sea = 1; host.cheer(); } set('swim', 'tread', { sv: min(3, hypot(P.vx, P.vz) * .4), sink: clamp(P.vy * -.05, 0, 1.1), sa: rot().y }); return; }
+    if (deep(p.x, p.z) && p.y <= max(SEA + .5, H(p.x, p.z))) { host.sound('dive'); host.plunge(p.x, p.z, hypot(P.vx * .5, P.vy)); if (P.peak > 5 && !P.used.sea) { P.used.sea = 1; host.cheer(); } set('swim', 'tread', { sv: min(3, hypot(P.vx, P.vz) * .4), sink: clamp(P.vy * -.05, 0, 1.1), sa: rot().y }); return; }
     if (P.vy > 0) return; const f = floor(p.x, p.z, y0);
     if (p.y > f.y) return;
     if (!f.s && !deep(p.x, p.z) && rock(p.x, p.z)) { const k = slope(p.x, p.z); if (k[2] > 1.5) { p.y = H(p.x, p.z); P.vx = P.vz = 0; climbRock(p.x, p.z); host.touch(p.x, p.z, .6); return; } }
@@ -143,18 +143,21 @@ export function createParkour(host) {
   function done(y) { const p = pos(), f = floor(p.x, p.z, y + .3); if (!f.s && deep(p.x, p.z)) return set('swim', 'tread', { sv: 0, sink: 0, sa: rot().y }); p.y = f.y; if (f.s) set('roof', null, { on: f.s }); else set('ground', null); }
   function drop(n) { const s = P.wall; fall(n[0] * .4, n[1] * .4); P.left = s; }
   function leapBack(n) { const s = P.wall; rot().y = atan2(n[0], n[1]); set('air', 'jump', { vx: n[0] * 4.4, vz: n[1] * 4.4, vy: 4.6, peak: pos().y, from: pos().y, heap: null, dive: false, jumped: true }); P.left = s; host.sound('jump'); }
+  // every half metre a few small stones come loose
+  function crumbs(way, x, y, z, nx, nz, rock) { if ((P.loose = (P.loose === undefined ? .2 : P.loose) - way) < 0) { P.loose = rock ? .5 : .9; host.crumble(x, y, z, nx, nz, rock); } }
   function climb(dt, I) {
     const p = pos(), v = I.run ? 2.5 : 1.7, sy = abs(I.sy) > .25 ? I.sy : 0, sx = abs(I.sx) > .35 && abs(I.sx) > abs(I.sy) ? I.sx : 0; P.clip = sx ? sx < 0 ? 'side' : 'side_r' : sy ? 'climb' : 'cling'; P.rate = sx ? 1.7 : sy * v / 1.1;
     if (P.wall) {
       const s = P.wall, q = sideOf(s, p.x, p.z), k = min(1, dt * 14); p.x = lerp(p.x, q[0] + q[2] * OFF, k); p.z = lerp(p.z, q[1] + q[3] * OFF, k); if (!sx) P.n = [q[2], q[3]]; const n = P.n; face(atan2(-n[0], -n[1]), dt, 16);
       if (I.tap && P.t > .2) return leapBack(n); if (I.down) return drop(n); if (sx && !along(s, sx * .95 * dt)) P.clip = 'cling'; p.y += sx ? 0 : sy * v * dt;
+      crumbs(sx || sy ? dt * v : 0, p.x - n[0] * OFF, p.y, p.z - n[1] * OFF, n[0], n[1], false);
       if (p.y + REACH >= s.y) { hangAt(s, p.x, p.z); return; } const low = floor(p.x, p.z, p.y + .3).y; if (p.y < low) { p.y = low; if (sy < 0 || P.t > .5) done(low); } return;
     }
     // rock: q is the place on the slope, the body leans against it
     const q = P.q, [gx, gz, l] = slope(q.x, q.z), ux = gx / (l || 1), uz = gz / (l || 1), d = sx ? 0 : sy * v * dt / sqrt(1 + l * l), r = sx * .95 * dt, x = q.x + ux * d + -uz * r, z = q.z + uz * d + ux * r; face(atan2(ux, uz), dt, 10);
     if (I.tap && P.t > .2) { P.n = [-ux, -uz]; return leapBack(P.n); } if (I.down) { fall(-ux * 3, -uz * 3, 1); return; }
-    if ((sx || sy) && rock(x, z) && free(x, z, H(x, z) + .2)) { q.x = x; q.z = z; } else if (sx || sy) P.clip = 'cling';
-    const y = H(q.x, q.z), c = 1 / sqrt(1 + l * l), k = min(1, dt * 12); P.tilt = lerp(P.tilt, -clamp(PI / 2 - Math.atan(l), 0, 1), k); p.x = lerp(p.x, q.x - ux * OFF * l * c, k); p.y = lerp(p.y, y + OFF * c, k); p.z = lerp(p.z, q.z - uz * OFF * l * c, k);
+    const go = (sx || sy) && rock(x, z) && free(x, z, H(x, z) + .2); if (go) { q.x = x; q.z = z; } else if (sx || sy) P.clip = 'cling';
+    const y = H(q.x, q.z), c = 1 / sqrt(1 + l * l), k = min(1, dt * 12), lean = 1 / max(l, 1); let out = 0; for (const h of BODY) out = max(out, host.crag(q.x + ux * h * lean, y + h, q.z + uz * h * lean, -ux, -uz)); if (go) crumbs(dt * v, q.x - ux * out, y, q.z - uz * out, -ux, -uz, true); P.tilt = lerp(P.tilt, -clamp(PI / 2 - Math.atan(l), 0, 1), k); p.x = lerp(p.x, q.x - ux * (OFF * l * c + out), k); p.y = lerp(p.y, y + OFF * c, k); p.z = lerp(p.z, q.z - uz * (OFF * l * c + out), k);      // out: the rock one sees stands in front of the map of heights
     const hx = q.x + ux * .8, hz = q.z + uz * .8, top = slope(hx, hz);
     if (sy > 0 && (top[2] < 1.1 || (top[0] * ux + top[1] * uz) < .8) && host.walkable(hx, hz)) { const e = [q.x + ux * 1.15, q.z + uz * 1.15]; hop(e, host.groundY(...e)); return; }
     if (deep(q.x, q.z) && y < -.7) { p.x = q.x - ux * .6; p.z = q.z - uz * .6; return done(SEA); }
@@ -165,7 +168,8 @@ export function createParkour(host) {
     if (u < 1) return; const then = P.then, f = floor(b[0], b[2], b[1] + .2); if (f.s) set('roof', null, { on: f.s }); else set('ground', null); if (then === 'run') host.pace(5.4); else host.touch(p.x, p.z, .25);
   }
   const CLIP = { up: .95, hop: .7, vault: .6, land: .4 };
-  function roll(dt) { const p = pos(), v = P.v, x = p.x + P.dx * v * dt, z = p.z + P.dz * v * dt, f = floor(x, z, p.y + .1); P.rate = 1; rot().y = atan2(P.dx, P.dz); if (free(x, z, p.y) && f.y > p.y - .5 && f.y < p.y + .5 && (f.s || host.walkable(x, z) && !(!P.on && host.overEdge(p.x, p.z, x, z)))) { p.x = x; p.z = z; p.y = f.y; P.on = f.s; } if (P.t >= P.T) { const s = P.on; if (s) set('roof', null, { on: s }); else set('ground', null); host.pace(5); } }
+  function roll(dt) { const p = pos(), v = P.v; if ((P.dust = (P.dust || 0) - dt) < 0 && P.t < P.T * .8) { P.dust = .1; if (!P.on) host.kick(p.x, p.z, .55, P.dx, P.dz); }
+    const x = p.x + P.dx * v * dt, z = p.z + P.dz * v * dt, f = floor(x, z, p.y + .1); P.rate = 1; rot().y = atan2(P.dx, P.dz); if (free(x, z, p.y) && f.y > p.y - .5 && f.y < p.y + .5 && (f.s || host.walkable(x, z) && !(!P.on && host.overEdge(p.x, p.z, x, z)))) { p.x = x; p.z = z; p.y = f.y; P.on = f.s; } if (P.t >= P.T) { const s = P.on; if (s) set('roof', null, { on: s }); else set('ground', null); host.pace(5); } }
   function rest() { if (P.t >= P.T) { const s = P.on; if (s) set('roof', null, { on: s }); else set('ground', null); } }
   function swim(dt, I) {
     const p = pos(), want = I.speed ? min(3.1, I.run ? 3.1 : 2.1) : 0; P.sv = lerp(P.sv, want, min(1, dt * 2.5)); P.sink = max(0, P.sink - dt * 1.3); if (I.speed) P.sa = P.sa + turn(atan2(I.vx, I.vz) - P.sa) * min(1, dt * 4); rot().y = P.sa;
@@ -173,7 +177,7 @@ export function createParkour(host) {
     const go = (x, z) => { const h = H(x, z); if (x < -299 || x > 149 || z < -58 || !free(x, z, max(SEA, h), null, .3) || h - max(g, SEA) > .95) return false;      // the shore can be a step
       p.x = x; p.z = z; return true; };
     if (v > .01 && !go(x, z) && !go(x, p.z) && !go(p.x, z)) { const q = box(x, z); pushOut(q, .32, max(SEA, h)); if (hypot(q.x - p.x, q.z - p.z) > .001 && go(q.x, q.z)) ; else P.sv *= .5; }
-    const lvl = host.sea(p.x, p.z); p.y = lerp(p.y, max(SEA + lvl - P.sink, H(p.x, p.z)), min(1, dt * 8)); P.wade = stand; P.clip = stand ? null : P.sv > .5 ? 'swim' : 'tread'; P.rate = P.clip === 'swim' ? clamp(P.sv / 1.7 * 1.4 * .72, .7, 1.6) : 1; if (P.sv > .4 && (P.ring = (P.ring || 0) - dt) < 0) { P.ring = .7; host.touch(p.x, p.z, .3, true); host.sound('swim'); }
+    const lvl = host.sea(p.x, p.z); p.y = lerp(p.y, max(SEA + lvl - P.sink, H(p.x, p.z)), min(1, dt * 8)); P.wade = stand; P.clip = stand ? null : P.sv > .5 ? 'swim' : 'tread'; P.rate = P.clip === 'swim' ? clamp(P.sv / 1.7 * 1.4 * .72, .7, 1.6) : 1; if ((P.ring = (P.ring || 0) - dt) < 0) { if (P.sv > .4) { P.ring = stand ? .7 : .6; if (stand) host.touch(p.x, p.z, .1, true); else host.stroke(p.x, p.z, sin(P.sa), cos(P.sa), P.sv / 2.1); host.sound('swim'); } else { P.ring = 1.3; if (!stand) host.stroke(p.x, p.z, 0, 0, 0); } }
     if (host.walkable(p.x, p.z)) { P.used.swim = 1; set('ground', null); return P.sv; }
     // out of the water onto a rock
     if (I.tap) { const dx = sin(P.sa), dz = cos(P.sa); for (let l = .4; l < 2.4; l += .3) { const [gx, gz, k] = slope(p.x + dx * l, p.z + dz * l); if (k > 1.2 && (gx * dx + gz * dz) / k > .3 && H(p.x + dx * l, p.z + dz * l) > -.6 && rock(p.x + dx * l, p.z + dz * l)) { climbRock(p.x + dx * l, p.z + dz * l); return 0; } } const a = ahead(dx, dz, 1.3); if (a && a.s.top) { climbWall(a.s, p.x, p.z); return 0; } }

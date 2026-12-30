@@ -1,8 +1,8 @@
 // lines.mjs : what the people of the island say, and how. Reads the texts of the game and writes lines.json for make.py. "node lines.mjs list" also prints every line.
-// One entry = one text on the screen: { L: language, w: person, key, tpl: text as it stands in story.js, say: [spoken forms], have: [recording in the game or null, for each form] }.
+// One entry = one text on the screen: { L: language, w: person, key, tpl: text as it stands in story.js, quoted: only the quotations in it are spoken, say: [spoken forms], have: [recording in the game or null, for each form] }.
 // A spoken form is a list of parts; a number between them is a pause in seconds. A text with the dog's name has two forms: one for a dog called Happy, one for every other name.
 import fs from 'node:fs'; import { pathToFileURL } from 'node:url';
-export const V = '/tmp/vedra/voice', GAME = process.env.GAME || '/tmp/vedra/game', DIR = GAME + '/assets/voice/';
+export const V = process.env.VOICE_DIR || '/tmp/vedra/voice', GAME = process.env.GAME || '/tmp/vedra/game', DIR = (process.env.VOICE_FILES || GAME + '/assets/voice').replace(/\/*$/, '/');
 export async function texts(game = GAME) { const { TXT } = await import(pathToFileURL(game + '/story.js')); await import(pathToFileURL(game + '/story_quests.js')); return TXT; }
 const at = (TXT, L, p) => p.split('.').reduce((o, k) => o && o[k], TXT[L]);
 // these two have to be the same as in game/voice.js
@@ -49,7 +49,7 @@ export function build(TXT) {
       for (const [k, a, b] of [['', '', ''], ['+rose', r, ''], ['+fish', '', f]]) { const t = tpl.replace('{r}', a).replace('{f}', b); out.push({ L, w, key: key + k, tpl: t, say: [[spoken(say(t))]] }); }
       continue;
     }
-    if (QUOTED.has(key)) { const q = quotes(tpl), p = []; q.forEach((x, i) => { if (i) p.push(PAUSE[key] || .5); p.push(spoken(noYou(x))); }); out.push({ L, w, key, tpl, say: [p] }); continue; }
+    if (QUOTED.has(key)) { const q = quotes(tpl), p = []; q.forEach((x, i) => { if (i) p.push(PAUSE[key] || .5); p.push(spoken(noYou(x))); }); out.push({ L, w, key, tpl, quoted: true, say: [p] }); continue; }
     out.push({ L, w, key, tpl, say: dogForms(noYou(clean(tpl)), L).map(x => [spoken(x)]) });
   }
   for (const L of ['en', 'es']) {

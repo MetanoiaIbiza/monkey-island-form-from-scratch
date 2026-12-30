@@ -28,7 +28,12 @@ Clouds          taken from three photographed skies of Poly Haven (CC0), only th
                 "Kloofendal 48d Partly Cloudy (Pure Sky)" by Greg Zaal and Jarod Guest, https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
                 "Sunflowers (Pure Sky)" by Jarod Guest and Sergej Majboroda, https://polyhaven.com/a/sunflowers_puresky
                 "Overcast Soil (Pure Sky)" by Jarod Guest and Sergej Majboroda, https://polyhaven.com/a/overcast_soil_puresky
-Fonts           Pirata One and Nunito (SIL Open Font License), loaded from Google Fonts
+Fonts           Grenze by Omnibus-Type and Pirata One by Rodrigo Fuenzalida and Nicolas Massi
+                (SIL Open Font License 1.1, licence texts in assets/fonts)
+Paper           leaf, book and scrap of the log (leaf, book, book_s, slip.webp) are own work, calculated with own code. The faint writing
+                in them is set in IM Fell DW Pica by Igino Marini (SIL Open Font License 1.1)
+Engravings      own work, drawn by a program from models of this game (sources/engravings in the repository). The small words under them:
+                IM Fell English Italic by Igino Marini (SIL Open Font License 1.1)
 
 Intro film
 ----------

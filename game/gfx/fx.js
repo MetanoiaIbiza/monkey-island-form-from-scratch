@@ -139,9 +139,9 @@ const DUST = 0, GRAIN = 1, DROP = 2, RING = 3, CROWN = 4, GLINT = 5, MOTE = 6;
 const BIT_V = `
 ${GLSL_LAND}
 attribute vec4 iFrom;    // place, start
-attribute vec4 iSpeed;   // speed, kind
+attribute vec4 iSpeed;   // speed, kind. Ring: slope of the water in x and z
 attribute vec4 iLook;    // size, seconds, number, strength
-attribute vec4 iTint;    // colour, how fast the pieces of a burst fly apart
+attribute vec4 iTint;    // colour, how fast the pieces of a burst fly apart. Ring: 1 = foam that lies on the water
 uniform float uLandOn, uPx;
 varying vec2 vQ; varying vec4 vK; varying vec4 vC; varying vec3 vL; varying vec2 vS;
 void main() {
@@ -155,12 +155,13 @@ void main() {
     wide *= ( .45 + 1.35 * sqrt( u ) ); a *= smoothstep( 0., .06, u ); turn += t * ( n - .5 ) * 1.4;
   } else if ( kind < 2.5 ) {                                  // grains and drops fly
     vec3 h = fract( sin( vec3( n * 91.7, n * 47.3 + 1., n * 173.1 + 2. ) ) * 4375.85 ); float way = h.x * 6.2831853, s = iTint.w * ( .3 + .7 * h.y );
-    v += vec3( cos( way ) * s, iTint.w * ( h.z - .4 ), sin( way ) * s ); p += v * t; p.y -= 4.9 * t * t;
+    bool straw = kind < 1.5 && iLook.x > .03;                // a big grain is a bit of straw: it whirls about and sinks slowly
+    v += vec3( cos( way ) * s, iTint.w * ( h.z - .4 ), sin( way ) * s ); if ( straw ) { float slow = ( 1. - exp( -3. * t ) ) / 3.; p += v * slow + wind * ( t - slow ) * .5; p.y -= 1.3 * ( t - slow ); } else { p += v * t; p.y -= 4.9 * t * t; }
     if ( p.y < ( uLandOn > .5 ? max( landAt( p.xz ).x, min( iFrom.y - .02, 0. ) ) : .5 ) ) return;
-    wide *= .5 + h.z * h.y * 1.3; if ( kind > 1.5 ) wide.x *= .72; float thin = wide.x; wide = max( wide, vec2( far / uPx * ( kind < 1.5 ? 1. : .8 ) ) ); a *= mix( 1., thin / wide.x, .5 ) * ( 1. - smoothstep( .85, 1., u ) );
+    wide *= .5 + h.z * h.y * 1.3; if ( kind > 1.5 ) wide.x *= .72; if ( straw ) { wide.x *= .11; c *= .6 + .6 * h.x; float way = turn + t * ( n - .5 ) * 18., cw = cos( way ), sw = sin( way ); ax = R * cw + U * sw; ay = U * cw - R * sw; turn = 0.; } float thin = wide.x; wide = max( wide, vec2( far / uPx * ( kind < 1.5 ? 1. : .8 ) ) ); a *= mix( 1., thin / wide.x, .5 ) * ( 1. - smoothstep( .85, 1., u ) );
     if ( kind > 1.5 ) { vec3 d = ( p - cameraPosition ) / far, l = v - vec3( 0., 9.8 * t, 0. ); l -= d * dot( l, d ); float speed = length( l ); if ( speed > .2 ) { ay = l / speed; ax = normalize( cross( ay, d ) ); wide.y *= 1. + min( speed * .55, 2.8 ); turn = 0.; } }
   } else if ( kind < 3.5 ) {                                  // ring on the water
-    ax = vec3( 1., 0., 0. ); ay = vec3( 0., 0., -1. ); wide *= .12 + .88 * sqrt( u ); a *= ( 1. - u ) * ( 1. - u ); turn = 0.;
+    ax = vec3( 1., v.x, 0. ); ay = vec3( 0., -v.z, -1. ); wide *= mix( .12, .5, iTint.w ) + mix( .88, .5, iTint.w ) * sqrt( u ); a *= ( 1. - u ) * mix( 1. - u, smoothstep( 0., .1, u ), iTint.w ); turn = 0.;
   } else if ( kind < 4.5 ) {                                  // sheet of water that jumps up around a foot
     float up = 1. - ( 1. - min( u * 2.6, 1. ) ) * ( 1. - min( u * 2.6, 1. ) ); p += v * t; ay = vec3( 0., 1., 0. ); q.y = q.y * .5 + .5; turn = 0.;
     wide *= vec2( .5 + .75 * sqrt( u ), 1.5 * up - .7 * u * u );
@@ -180,7 +181,9 @@ void main() {
     float glow = kind > .5 && kind < 1.5 ? .5 : .75 / pow( max( 1.25 - dot( eye, sunDir ), .05 ), 1.5 ), sun = fxSun( p + vec3( 0., .06, 0. ) ) * envCloud( p );
     vec3 haze = envSky( normalize( vec3( eye.x, clamp( eye.y, .004, .1 ), eye.z ) ) ) * ( 1. - thr ), day = c * uAmbC;
     if ( kind > 1.5 && kind < 3.5 ) day = c * ( envSky( normalize( vec3( eye.x, .35, eye.z ) ) ) * .8 + uAmbC * .5 );
-    vC = vec4( day * thr + haze, a ); vL = c * uSunC * sun * ( .3 + .36 * min( glow, 2.2 ) ) * thr;
+    vC = vec4( day * thr + haze, a ); if ( kind < 1.5 ) { float low = smoothstep( .02, .30, sunDir.y ); sun *= .3 + .7 * low; if ( kind < .5 ) sun *= 1.35; c = mix( vec3( dot( c, vec3( .3, .59, .11 ) ) ), c, .5 + .25 * low ); }      // a low sun does not reach what floats just over the ground: no embers. In the high sun a cloud is brighter than the ground
+    vL = c * uSunC * sun * ( .3 + .36 * min( glow, 2.2 ) ) * thr;
+    if ( kind > 2.5 && kind < 3.5 ) vK.w = iTint.w;
     if ( kind < .5 ) vK.w = clamp( ( wp.y - ( uLandOn > .5 ? landAt( wp.xz ).x : .5 ) ) / ( .16 + wide.x * .25 ), 0., 1. );      // fades where it touches the ground
   }
   gl_Position = kind > 2.5 && kind < 4.5 ? fxNearer( viewMatrix * vec4( wp, 1. ), uLandOn > .5 ? .25 : .012 ) : projectionMatrix * viewMatrix * vec4( wp, 1. );
@@ -196,12 +199,16 @@ void main() {
   } else if ( kind < 1.5 ) { a *= 1. - smoothstep( .55, 1., r ); c += vL; }
   else if ( kind < 2.5 ) {                            // drop: clear, with a small image of the sun
     a *= ( 1. - smoothstep( .3, 1., r ) ) * ( .45 + .55 * r ); c += vL * .7 + ( uSunC * 1.1 + .1 ) * ( 1. - smoothstep( .1, .5, length( vQ - vS * .3 ) ) ); glow = .3;
+  } else if ( kind < 3.5 && vK.w > .5 ) {             // foam: water full of air, pale green, and on it white bubbles that draw together to a net and dissolve
+    vec2 at = vQ * .21 + vK.z * vec2( 5.1, 2.3 ); float n = texture2D( uNoise, at ).r * .55 + texture2D( uNoise, at * 2.9 + .4 ).g * .45, m = texture2D( uNoise, at * 1.7 + .7 ).r * .55 + texture2D( uNoise, at * 4.7 ).g * .45, hole = .47 + .34 * u, torn = r + 1.7 * ( n - .5 ) + .7 * ( m - .5 );      // torn: no round edge
+    float full = smoothstep( hole, hole + .22, n * .6 + m * .4 + .24 * ( .8 - torn ) - .1 * u ), net = smoothstep( .09, .02, abs( m - .5 ) ) * smoothstep( .28 + .2 * u, .46 + .2 * u, n + .12 * ( 1. - r ) ), white = max( full, net * .85 );
+    a *= mix( .5 * ( 1. - u ), 1., white ) * smoothstep( .95, .45, torn ) * smoothstep( 1., .85, r ); c = c * mix( vec3( .40, .74, .76 ), vec3( 1.15 ), white ) + vL * ( .12 + .5 * white );
   } else if ( kind < 3.5 ) {                          // waves running outwards
     vec2 n = texture2D( uNoise, vQ * .12 + vK.z ).rg; float x = ( 1. - r + ( n.x - .5 ) * .12 ) * ( 6. + 7. * u ), h = cos( x * 3.1415927 ) * exp( -x * .9 ) * step( r, 1. ) * smoothstep( 1., .9, r );
     a *= abs( h ) * smoothstep( .30, .75, n.y + .25 * dot( vQ, vS ) ); c = h > 0. ? c * 1.2 + uSunC * .35 * E_SUNVIS : c * .15;     // broken by the waves, clearest towards the light
   } else if ( kind < 4.5 ) {                          // sheet of water, torn into fingers
     vec2 q = vec2( vQ.x / ( .8 + .5 * vQ.y ), vQ.y - .12 * vQ.x * vQ.x ); float n1 = texture2D( uNoise, vec2( q.x * .13 + vK.z * 5.3, vK.z * 3.7 ) ).r, n2 = texture2D( uNoise, vec2( q.x * .30 + vK.z, q.y * .14 - u * .15 + vK.z * 2. ) ).b;
-    float top = max( 1. - q.x * q.x, 0. ) * ( .25 + n1 ); a *= smoothstep( top, top * .45, q.y ) * smoothstep( 0., .14, q.y ) * smoothstep( .3 + .4 * u, .62 + .4 * u, n2 + ( 1. - q.y / max( top, .05 ) ) * .35 ) * ( 1. - u * u );
+    float top = max( 1. - q.x * q.x, 0. ) * ( .25 + n1 ); a *= smoothstep( top, top * .45, q.y ) * smoothstep( 0., .10 + .34 * n2, q.y ) * smoothstep( .3 + .4 * u, .62 + .4 * u, n2 + ( 1. - q.y / max( top, .05 ) ) * .35 ) * ( 1. - u * u );
     c = c * ( .7 + .3 * n2 ) + vL * ( .25 + .65 * n2 );
   } else {
     glow = 1.;
@@ -329,10 +336,19 @@ export function buildFx({ world, cave, host }) {
 
   /* ---------- bits ---------- */
   let nBit = 0;
-  function bit(kind, x, y, z, vx, vy, vz, size, seconds, strength, tint, spread = 0) {
+  function bit(kind, x, y, z, vx, vy, vz, size, seconds, strength, tint, spread = 0, later = 0) {      // later: seconds until it begins
     const o = bits.touch(nBit++ % bits.n), a = bits.a;
-    a[o] = x; a[o + 1] = y; a[o + 2] = z; a[o + 3] = ENV.time; a[o + 4] = vx; a[o + 5] = vy; a[o + 6] = vz; a[o + 7] = kind;
+    a[o] = x; a[o + 1] = y; a[o + 2] = z; a[o + 3] = ENV.time + later; a[o + 4] = vx; a[o + 5] = vy; a[o + 6] = vz; a[o + 7] = kind;
     a[o + 8] = size; a[o + 9] = seconds; a[o + 10] = Math.random(); a[o + 11] = strength; a[o + 12] = tint[0]; a[o + 13] = tint[1]; a[o + 14] = tint[2]; a[o + 15] = spread;
+    if (kind === RING && host.active !== cave) afloat.push({ i: o / bits.w, x, z, up: y - SEA.heightAt(x, z), d: Math.max(.3, size * .5), born: a[o + 3], end: ENV.time + later + seconds });
+  }
+  // rings and foam ride on the waves as long as they last: height and slope of the water below them
+  const afloat = [];
+  function ride() {
+    for (let k = afloat.length; k--;) {
+      const r = afloat[k], a = bits.a, o = r.i * bits.w; if (ENV.time > r.end || a[o + 3] !== r.born) { afloat[k] = afloat[afloat.length - 1]; afloat.pop(); continue; }
+      const h = SEA.heightAt(r.x, r.z); bits.touch(r.i); a[o + 1] = h + r.up; a[o + 4] = (SEA.heightAt(r.x + r.d, r.z) - h) / r.d; a[o + 6] = (SEA.heightAt(r.x, r.z + r.d) - h) / r.d;
+    }
   }
   // sand and earth thrown up at a step. power 0..1, dx dz: the way the thing moves, the sand flies back
   function puff(x, y, z, power, tint, dx = 0, dz = 0) {
@@ -421,9 +437,44 @@ export function buildFx({ world, cave, host }) {
   }
 
   /* ---------- the dog shakes himself ---------- */
-  const EARTH = [.62, .52, .38];
-  // the player comes down after a jump, or into the water
-  function comeDown(x, z, power, wet) { if (wet) return splash(x, z, SEA.heightAt(x, z), .4 + 1.6 * power); const y = host.player.root.position.y; for (let i = 0; i < 2 + 5 * power; i++) { const a = Math.random() * 6.28; bit(DUST, x + Math.cos(a) * .2, y + .05, z + Math.sin(a) * .2, Math.cos(a) * (.5 + power), R(.1, .4), Math.sin(a) * (.5 + power), R(.12, .22), .9, .3 + .3 * power, EARTH); } }
+  // the player comes down after a jump: what lies there flies away to all sides. On walls, roofs and boards only a little dust
+  const STONE = [.70, .64, .54], DARK = [.10, .085, .065], STRAW = [.86, .66, .32], ground = (x, z, y) => sandAt(x, z, y) > .5 ? SAND : distPath(x, z) < 2.2 ? EARTH : SOIL;
+  function comeDown(x, z, power, wet) {
+    if (wet) return splash(x, z, SEA.heightAt(x, z), .4 + 1.6 * power); const y = host.player.root.position.y, land = H(x, z), high = y > land + .3 || onDeck(x, z) || host.active === cave, dry = high ? .45 : 1 - .8 * Math.max(ENV.wet, y < lapped() ? 1 : 0), tint = high ? STONE : ground(x, z, y), n = Math.round((high ? 4 : 6) + 6 * power), turn = R(0, 6.28);
+    for (let i = 0; i < n; i++) { const a = turn + (i + R(-.3, .3)) / n * 6.283, c = Math.cos(a), s = Math.sin(a), v = R(.8, 1.2) * (1 + 1.6 * power); bit(DUST, x + c * .17, y + .05, z + s * .17, c * v, R(.12, .42), s * v, R(.17, .25) * (1 + .7 * power), R(.9, 1.3) * (1 + .4 * power), (.55 + .35 * power) * dry, tint); }
+    if (!high) for (let i = 0; i < 1 + 3 * power; i++) bit(GRAIN, x, y + .03, z, 0, R(.9, 1.4) * (.6 + power), 0, R(.007, .011), 1, dry, tint, .8 + 1.1 * power);
+  }
+  // somebody falls or dives into the sea. v: how fast, in metres per second (from a boat 6, from the high cliff 24)
+  function plunge(x, z, v) {
+    const y = SEA.heightAt(x, z), p = Math.min(1.8, Math.max(.3, v / 12)), n = Math.round(5 + 3 * p), turn = R(0, 6.28), S = Math.sqrt(p);
+    // white water all round the hole, then a column from its middle
+    for (let i = 0; i < n; i++) { const a = turn + (i + R(-.3, .3)) / n * 6.283, c = Math.cos(a), s = Math.sin(a); bit(CROWN, x + c * .3 * p, y - .05, z + s * .3 * p, c * .5 * p, 0, s * .5 * p, R(.24, .34) * (.5 + p), R(.5, .65) * (.8 + .3 * p), .34, FOAM); }
+    bit(CROWN, x, y - .05, z, 0, 0, 0, .25 + .62 * p, .8 + .35 * p, .34, FOAM, 0, .10); bit(CROWN, x + R(-.1, .1), y - .05, z + R(-.1, .1), 0, 0, 0, .15 + .42 * p, .7 + .35 * p, .4, FOAM, 0, .16);
+    for (let i = 0; i < 5 + 6 * p; i++) bit(DROP, x + R(-.25, .25) * p, y + .05, z + R(-.25, .25) * p, 0, R(2.2, 4.6) * S, 0, i % 2 ? R(.008, .014) : R(.016, .026) * S, 1.7, .9, WATER, R(1, 1.9) * S, i % 3 * .06);
+    for (let i = 0; i < 1 + 2 * p; i++) bit(DUST, x + R(-.35, .35) * p, y + .2 * p, z + R(-.35, .35) * p, R(-.8, .8) * S, R(.4, 1.5) * S, R(-.8, .8) * S, R(.24, .38) * (.4 + p), R(.9, 1.3) * (.8 + .3 * p), .10 + .05 * p, FOAM, 0, .08);
+    for (let i = 0; i < 3; i++) bit(RING, x, y + .02, z, 0, 0, 0, (.8 + .9 * i) * (.5 + .7 * p), 1.5 + 1.1 * i + .4 * p, .8 - .2 * i, WATER, 0, i * .22);
+    // it lies there for a while, and bubbles come up
+    bit(RING, x, y + .03, z, 0, 0, 0, .5 + .75 * p, 3.4 + 1.8 * p, .85, FOAM, 1, .1); bit(RING, x + R(-.3, .3), y + .03, z + R(-.3, .3), 0, 0, 0, .35 + .4 * p, 3 + p, .75, FOAM, 1, .9 + .3 * p);
+  }
+  // one stroke of a swimmer; dx, dz: where to, k: how fast (0: he only treads water). The hands go in front, the feet leave foam behind
+  let arm = 1;
+  function stroke(x, z, dx, dz, k) {
+    const y = SEA.heightAt(x, z), at = (f, s) => [x + dx * f - dz * s, z + dz * f + dx * s]; arm = -arm;
+    if (!k) { bit(RING, x + R(-.1, .1), y + .02, z + R(-.1, .1), 0, 0, 0, R(.6, .85), 2, .5, WATER); return; }
+    const [hx, hz] = at(.62, arm * .26), [fx, fz] = at(-.95, arm * .08), [bx, bz] = at(-.35, arm * .3);
+    bit(DROP, hx, y + .03, hz, dx * .7, R(.7, 1.1) * k, dz * .7, R(.005, .008), .8, .9, WATER, .45); bit(CROWN, hx, y - .03, hz, dx * .3, 0, dz * .3, R(.09, .13), .34, .24, FOAM); bit(RING, hx, y + .02, hz, 0, 0, 0, .42, 1.4, .5, WATER);
+    bit(DROP, fx, y + .03, fz, -dx * .3, R(.8, 1.3) * k, -dz * .3, R(.005, .008), .8, .9, WATER, .5); bit(RING, fx, y + .025, fz, 0, 0, 0, R(.26, .38) * (.6 + .5 * k), 2.2, .6, FOAM, 1); bit(RING, bx, y + .02, bz, 0, 0, 0, .95, 2.4, .5, WATER);
+  }
+  // somebody leaps into a heap of straw
+  function chaff(x, y, z) {
+    for (let i = 0; i < 8; i++) { const a = i * .785 + R(0, .6), s = R(.6, 1.6); bit(GRAIN, x + Math.cos(a) * .4, y + .1, z + Math.sin(a) * .4, Math.cos(a) * s, R(2.4, 4.6), Math.sin(a) * s, R(.06, .10), R(1.8, 2.6), 1, STRAW, R(1.2, 2.6)); }
+    for (let i = 0; i < 5; i++) { const a = i * 1.257 + R(0, 1); bit(DUST, x + Math.cos(a) * .7, y - .1, z + Math.sin(a) * .7, Math.cos(a) * 1.3, R(.3, .9), Math.sin(a) * 1.3, R(.26, .4), R(1.1, 1.7), .3, STRAW); }
+  }
+  // small stones come loose under the hands and feet of somebody who climbs. nx, nz: away from the wall
+  function crumble(x, y, z, nx, nz, rock) {
+    const tint = rock ? DARK : EARTH; for (let i = 0; i < (rock ? 3 : 2); i++) { const s = R(-.3, .3), h = i ? R(.1, .5) : R(1.2, 1.7); bit(GRAIN, x + nx * .3 - nz * s, y + h, z + nz * .3 + nx * s, nx * R(.3, .8), R(0, .4), nz * R(.3, .8), R(.010, .017), 1.8, 1, tint, .3); }
+    bit(DUST, x + nx * .22 + nz * .15, y + .25, z + nz * .22 - nx * .15, nx * .25, -.2, nz * .25, R(.11, .16), 1, .28, rock ? EARTH : STONE);
+  }
   function shake(a = host.dog) { const f = a && figure(a, true); if (f) { f.shake = .95; f.shook = 0; } }
   function wring(f, dt, yaw) {
     f.shake -= dt; f.shook += Math.min(dt, .06) * (CALM.matches ? 12 : 42) * Math.min(1, f.shake * 3 + .3);
@@ -506,9 +557,13 @@ export function buildFx({ world, cave, host }) {
   }
   const halo = lamps.length ? ring(lamps.length, ['iLamp', 'iGlow']) : null, there = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
   if (halo) { lamps.forEach((l, i) => halo.a.set([l.x, l.y, l.z, l.size, l.color.r, l.color.g, l.color.b, i % 23 + 1], i * 8)); layer(world, halo, 32, {}, HALO_V, HALO_F, blend(THREE.OneFactor, THREE.OneFactor)); }
-  function lanterns(i) { const l = lamps[i]; if (!l) return; const size = there(l.o) ? l.size : 0; if (halo.a[i * 8 + 3] !== size) { halo.a[halo.touch(i) + 3] = size; halo.send(); } }      // one lamp per frame: a lantern that was taken away has no halo
+  // the lantern of the boat goes along when the boat sails, and rocks with it
+  const carried = []; function carry(root) { root.updateWorldMatrix(true, true); lamps.forEach((l, i) => { for (let o = l.o; o; o = o.parent) if (o === root) { l.root = root; carried.push({ l, i, at: root.worldToLocal(new V(l.x, l.y, l.z)) }); break; } }); }
+  function carryOn() { for (const c of carried) { P.copy(c.at).applyMatrix4(c.l.root.matrixWorld); const k = c.i * 8; if (Math.abs(halo.a[k] - P.x) + Math.abs(halo.a[k + 1] - P.y) + Math.abs(halo.a[k + 2] - P.z) > .002) { halo.touch(c.i); halo.a[k] = P.x; halo.a[k + 1] = P.y; halo.a[k + 2] = P.z; halo.send(); } } }
+  function lanterns(i) { const l = lamps[i]; if (!l) return; const size = there(l.root || l.o) ? l.size : 0; if (halo.a[i * 8 + 3] !== size) { halo.a[halo.touch(i) + 3] = size; halo.send(); } }      // one lamp per frame: a lantern that was taken away has no halo
 
   /* ---------- every frame ---------- */
+  const me = { shake, puff, splash, comeDown, hit, bit, carry, plunge, stroke, crumble, chaff, still: false };      // still: the finds do not glint, a scene has the picture for itself
   let trailed = false;
   every((dt, tt) => {
     const pair = host.pair(), you = pair[0], dog = pair[1], onStage = !!you && you !== host.player, inCave = !onStage && host.active === cave, scene = inCave ? cave : world;
@@ -518,9 +573,9 @@ export function buildFx({ world, cave, host }) {
     outside.value = inCave ? 0 : 1; px.value = innerHeight * .5 * GFX.dpr / Math.tan((host.camera.fov || 55) * Math.PI / 360); washed.value += ENV.rain * dt / 26; readLight(inCave);
     if (you) follow(you, 0, dt, !onStage, inCave); if (dog) follow(dog, 1, dt, !onStage, inCave);
     if (onStage && you.root.parent.visible) { if (!trailed) { trailed = true; trail(you, dog); } } else trailed = false;
-    if (!inCave) { islanders(frameNo.n % 24); playthings(dt); lanterns(frameNo.n % Math.max(lamps.length, 60)); }
-    if (!onStage) glints(tt, inCave);
-    marks.send(); bits.send();
+    if (!inCave) { islanders(frameNo.n % 24); playthings(dt); lanterns(frameNo.n % Math.max(lamps.length, 60)); carryOn(); }
+    if (!onStage && !me.still) glints(tt, inCave);
+    if (!inCave && afloat.length) ride(); marks.send(); bits.send();
   });
-  return { shake, puff, splash, comeDown, hit, bit };
+  return me;
 }

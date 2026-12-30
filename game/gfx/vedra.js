@@ -50,12 +50,18 @@ const FRAGMENT = `#include <common>
 #include <fog_pars_fragment>
 uniform sampler2D uSkin, uForm, uShade; uniform sampler2DArray uRelief, uPaint; uniform vec3 uSun, uSunAt, uSky, uGround; uniform vec4 uHours; varying vec2 vUv;
 void main() {
-  vec4 f = texture2D( uForm, vUv ), c = texture2D( uSkin, vUv ), s = texture2D( uShade, vUv ); vec3 n = f.xyz * 2. - 1., rock = c.rgb * c.rgb * vec3( 1.01, .995, .885 ); float y = vWpos.y, open_ = f.a, sun_ = dot( s, uHours ), eye = distance( cameraPosition, vWpos );
+  // the painted pictures are smeared to diagonal stripes on the scree at the right foot: there, for a boat close by, only their soft version counts; stones come from the pictures of the cliffs below, bushes and gullies from the noise
+  float scree_ = smoothstep( 45., 53., vWpos.x ) * smoothstep( 19., 12., vWpos.y ) * smoothstep( 210., 130., distance( cameraPosition, vWpos ) ); vec4 f = texture2D( uForm, vUv, 5.5 * scree_ ), c = texture2D( uSkin, vUv, 6. * scree_ ), s = texture2D( uShade, vUv ); vec3 n = f.xyz * 2. - 1., rock = c.rgb * c.rgb * vec3( 1.01, .995, .885 ); float y = vWpos.y, open_ = f.a, sun_ = dot( s, uHours ), eye = distance( cameraPosition, vWpos );
+  if ( scree_ > 0. ) {
+    vec2 g_ = vWpos.xz + vec2( 0., -.6 * y ); float a_ = texture2D( uNoise, g_ * .021 ).r * .6 + texture2D( uNoise, g_ * .083 + .3 ).g * .4, b_ = texture2D( uNoise, g_ * .15 + .6 ).r * .55 + texture2D( uNoise, g_ * .47 ).g * .45;
+    rock *= mix( 1., ( .62 + .9 * a_ ) * mix( 1., .34, smoothstep( .54, .62, b_ * .6 + a_ * .4 ) ), scree_ ); n.xz += ( vec2( a_, b_ ) - .5 ) * 1.3 * scree_;
+  }
   /*[open]*/
   // from the boat of the crossing one comes close: cracks and grain of the coast cliffs on top of the big shapes
-  float near_ = smoothstep( 170., 45., eye );
+  float near_ = max( smoothstep( 170., 45., eye ), scree_ );
   if ( near_ > 0. ) {
-    n = normalize( n ); float side = smoothstep( .42, .58, abs( n.x ) / ( abs( n.x ) + abs( n.z ) + 1e-3 ) ), yy = y + .3 * vWpos.x, fine = smoothstep( 90., 25., eye ); vec3 a = vec3( vec2( vWpos.x, yy ) / 13., 6. ), b = vec3( vec2( vWpos.z, yy ) / 13., 6. ), a2 = vec3( vec2( vWpos.x, yy ) / 3.4, 4. ), b2 = vec3( vec2( vWpos.z, yy ) / 3.4, 4. );
+    // ya, yb: height plus the way into the slope, so that nothing is stretched on scree and ledges
+    n = normalize( n ); float side = smoothstep( .42, .58, abs( n.x ) / ( abs( n.x ) + abs( n.z ) + 1e-3 ) ), ya = y + .3 * vWpos.x - .8 * vWpos.z, yb = y - .8 * vWpos.x * sign( n.x ), fine = smoothstep( 90., 25., eye ); vec3 a = vec3( vec2( vWpos.x, ya ) / 13., 6. ), b = vec3( vec2( vWpos.z, yb ) / 13., 6. ), a2 = vec3( vec2( vWpos.x, ya ) / 3.4, 4. ), b2 = vec3( vec2( vWpos.z, yb ) / 3.4, 4. );
     vec4 rl = mix( texture( uRelief, a ), texture( uRelief, b ), side ), pt = mix( texture( uPaint, a ), texture( uPaint, b ), side ), rd = mix( texture( uRelief, a2 ), texture( uRelief, b2 ), side ); vec2 sl = ( ( rl.xy - .5 ) * 1.5 + ( rd.xy - .5 ) * 1.4 * fine ) * near_;
     n = normalize( n - mix( vec3( 1., 0., 0. ), vec3( 0., 0., 1. ), side ) * sl.x - vec3( 0., sl.y, 0. ) ); rock *= mix( 1., ( .45 + 1.9 * dot( pt.rgb * pt.rgb, vec3( .333 ) ) ) * mix( 1., .62 + .76 * rd.z, fine ), .7 * near_ ); open_ *= mix( 1., .55 + .45 * rl.a, near_ );
   }

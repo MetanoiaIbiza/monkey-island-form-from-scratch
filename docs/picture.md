@@ -40,13 +40,15 @@ This is why the version of three.js is fixed. With another version a warning suc
 
 Sand, soil, path, limestone and cliff are scans of real ground (`gfx/scans.js`, files `gx_ground_*`; `_c` is the colour, `_r` height and slope). At the start `gfx/land.js` puts them into the layers of one array texture and adds what a flat scan cannot have: ripples of the wind, beds and gullies of the cliffs. Seaweed and the broad humps are still painted there. If a file is missing, the painted layer of old takes its place and the console says so.
 
+Rock near the camera is read a second time (`rockNear` in `gfx/land.js`): the scan of the cliff at its true size of 5.3 m, laid on from the side the stone really looks to. So steep faces are never drawn out. The slopes, the front of the cliffs and the boulders of the cove all use it.
+
 Each scan has its true size in metres in the list `SIZES`. At high quality the pictures also change their starting point every few metres, so that nothing repeats.
 
 The leaves (`gx_flora_cards`, with the direction of every leaf in `gx_flora_relief`) and wood, plaster, thatch, cloth and metal (`gx_props_skins`) come from scans as well. Where all of them are from stands in [CREDITS.txt](../game/CREDITS.txt).
 
 ## Es Vedrà
 
-The rock is one mesh (`gfx/vedra.js`), carved by scripts from real elevation data. Four things are calculated beforehand and lie in pictures: colour (`gx_vedra_skin`), direction of the surface and openness (`gx_vedra_form`), and the shadows of the sun at four heights (`gx_vedra_light`), between which the game blends. Phones load smaller files that end in `_m`. The crossing (`gfx/crossing.js`) shows the part around the cave with finer stone, but takes colour and light from the same pictures, so there is no seam.
+The rock is one mesh (`gfx/vedra.js`), carved by scripts from real elevation data. Four things are calculated beforehand and lie in pictures: colour (`gx_vedra_skin`), direction of the surface and openness (`gx_vedra_form`), and the shadows of the sun at four heights (`gx_vedra_light`), between which the game blends. Phones load smaller files that end in `_m`. The crossing (`gfx/crossing.js`) shows the part around the cave with finer stone, but takes colour and light from the same pictures, so there is no seam. The painted pictures are smeared on the flat scree at the right foot. When the camera is closer than about 200 m, only their soft version counts there, and stones and bushes come from the pictures of the cliffs and the noise. Close to the gate `gfx/crossing.js` lays a finer picture over the stone; the real direction of the surface decides from which side it is laid on, otherwise walls and roof show long streaks.
 
 In the evening the real sun stands behind the rock. The light on it is moved round to the left on purpose, otherwise it would only be a black shape.
 
@@ -72,7 +74,7 @@ Colours are written as on a web page. `['#ffbd7a', 1.8]` is that colour, 1.8 tim
 |---|---|---|---|---|---|
 | day | late afternoon | golden hour | dusk | blue hour | night |
 
-It follows the story (`storyTime()` in `main.js`): .05 at the start, .34 once Tomeu has the oar, .58 once he has the lantern, .70 to .94 during the boat trip, .88 in the cave and 1 when the chart is found. Every finished side quest moves it on by .025, but not past the next chapter. In the settings the player can choose a fixed hour. Title and ending always play in the golden hour.
+It follows the story (`storyTime()` in `main.js`): .05 at the start, .34 once Tomeu has the oar, .58 once he has the lantern, .70 to .94 during the boat trip, .88 in the cave and 1 when the chart is found. Every finished side quest moves it on by .025, but not past the next chapter. In the settings the player can choose a fixed hour. The title always plays in the golden hour, the way home and the last picture under the first stars (`EVENING` in `duo.js`).
 
 **The weather** (`gfx/weather.js`) changes by itself in the order of the list `DAY`: clear, windy, rain, storm, after the rain, clear, mist and so on, 35 to 95 seconds each. A change takes about half a minute. First comes the wind, then the clouds, then the rain, and they leave the other way round. The ground gets wet within seconds and dries within minutes. The settings can fix the weather too.
 

@@ -322,7 +322,7 @@ void main() {
   #ifdef SHADOW
     if ( a < .4 ) discard; gl_FragColor = packDepthToRGBA( gl_FragCoord.z );
   #else
-    if ( a < mix( .45, .04, uSoft ) || hides( 1. ) ) discard;
+    if ( a < mix( .45, .04, uSoft ) || hides( 1. ) || tooNear() ) discard;
     vec3 m = texture2D( uRelief, vUv ).rgb, n = normalize( vec3( m.xy * 2. - 1., .35 ) + vH * 1.1 ); float leaf = smoothstep( .15, .4, m.b ), flower = smoothstep( .62, .85, m.b );
     vec3 c = mix( s.rgb * mix( vec3( 1.15 ), vTint * 1.4, leaf ), vBloom, flower ); float face = dot( n, vL ), eye = max( - vL.z, 0. );
     // light from the front, light that comes through the leaf (yellower, strongest when one looks into the sun), sky from above, ground from below, and the wax on the leaf
@@ -364,7 +364,7 @@ void main() {
     // the foot of the twig points to the middle of the plant, what faces the eye stands upright. It nods in the wind
     float a = ( chance - .5 ) * .9 + wind.z * E_WIND * .12 * sin( uWind.w + chance * 30. ); up = out_ - f * dot( out_, f ); up += cross( f, aside( f ) ) * mix( .45, 5., k ); up = normalize( up - f * dot( up, f ) + vec3( 0., 1e-4, 0. ) ); side = cross( up, f ); vec3 s0 = side; side = s0 * cos( a ) + up * sin( a ); up = up * cos( a ) - s0 * sin( a );
     float flip = sign( fract( chance * 7.3 ) - .5 ); side *= flip; at = c + ( side * position.x + up * ( position.y + .12 ) * ( kind == 0 ? 1.12 : 1. ) ) * r; n = normalize( out_ * .9 + ( side * position.x + up * position.y ) * .45 + vec3( 0., .12, 0. ) ); vUv = leafUv( position.xy, uCell[ kind ] );
-    open *= .8 + .24 * position.y;
+    open *= .74 + .42 * position.y; root = mix( .45, 1.25, position.y * .5 + .5 );   // dark at the stem of a twig, bright at its tips: so one sees the branches of the bush and not a cushion
   } else {   // a fan of stems from the root
     vec3 foot = vec3( p.x * .34, 0., p.z * .34 ), way = normalize( p - foot + vec3( wind.xy * .35, 0. ).xzy ); float l = s.w * ( .78 + .44 * chance ) * size * ( i < 3 ? 1. : 1. - k ), t = position.y * .5 + .5; l *= clearView( mid, size * .5 );
     f = toLight( mid ); side = normalize( cross( way, f ) + vec3( 1e-4, 0., 0. ) ); f = cross( side, way ); up = way; float flip = sign( fract( chance * 7.3 ) - .5 ); side *= flip; at = place.xyz + foot * size + way * l * t + side * position.x * l * mix( .46, .6, k ); n = normalize( way + vec3( 0., .5, 0. ) + side * position.x * .6 );
@@ -377,6 +377,7 @@ void main() {
     float blooms = kind < 2 ? 0. : smoothstep( .35, .6, fract( look.w * 7.3 ) ); shade( at, side, up, f, n, sun, open, tint, mix( vec3( .07, .075, .035 ) * tint, uBloom[ kind ], blooms ) );
   #endif
 }`;
+const BUSH_F = LEAF_F.replace('mix( vec3( 1.15 ), vTint', 'mix( vTint * vTint.b * 1.15, vTint');   // and its wood is as dark as its leaves
 function bushGeo(cards) {
   const P = [], I = []; for (let i = 0; i < cards; i++) { P.push(-1, -1, i, 1, -1, i, -1, 1, i, 1, 1, i); I.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 1, i * 4 + 3, i * 4 + 2); }
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); return g;
@@ -387,7 +388,7 @@ function bushGeo(cards) {
 function pineGeo(detail, grove) {
   const R = seeded(17), V = { position: [], spot: [], puff: [], hull: [] }, I = [];
   const card = (c, rx, ry, spin, order, n, open, pad) => { const o = V.position.length / 3, l = Math.hypot(...n); for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { V.position.push(x, y, 0); V.spot.push(...c, pad); V.puff.push(rx, ry, spin, order); V.hull.push(n[0] / l, n[1] / l, n[2] / l, open); } I.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); };
-  const tube = (pts, rad, sides, pad) => { const o = V.position.length / 3, w = sides + 1; pts.forEach((p, i) => { for (let s = 0; s < w; s++) { const a = s / sides * 6.283, x = Math.cos(a), z = Math.sin(a); V.position.push(0, 0, 1); V.spot.push(p[0] + x * rad[i], p[1], p[2] + z * rad[i], pad); V.puff.push(1 - Math.abs(s / sides * 4 % 2 - 1), i % 2, 0, 0); V.hull.push(x, .1, z, .55 + .45 * p[1]); } });
+  const tube = (pts, rad, sides, pad) => { const o = V.position.length / 3, w = sides + 1; pts.forEach((p, i) => { for (let s = 0; s < w; s++) { const a = s / sides * 6.283, x = Math.cos(a), z = Math.sin(a); V.position.push(0, 0, 1); V.spot.push(p[0] + x * rad[i], p[1], p[2] + z * rad[i], pad); V.puff.push(s % 2, i % 2, 0, 0); V.hull.push(x, .1, z, .55 + .45 * p[1]); } });
     for (let i = 0; i < pts.length - 1; i++) for (let s = 0; s < sides; s++) { const a = o + i * w + s; I.push(a, a + w, a + 1, a + 1, a + w, a + w + 1); } };
   const trunk = grove ? [[0, -.05, 0], [.03, .10, .012], [-.022, .22, .03], [.012, .36, -.012], [0, .62, 0]] : [[0, -.04, 0], [.014, .16, .012], [-.012, .36, .02], [.02, .56, -.012], [.004, .8, 0]], tr = grove ? [.082, .052, .046, .034, .008] : [.036, .025, .02, .014, .006]; tube(detail === 2 ? trunk : [trunk[0], trunk[2], trunk[4]], detail === 2 ? tr : [tr[0], tr[2], tr[4]], detail === 2 ? 6 : 3, 0);
   // grove: the round, loose crown of the trees people plant, on a short thick trunk that forks low
@@ -475,12 +476,15 @@ const agaveGeo = () => solidGeo(({ add, tri }) => {
     for (let k = 0; k < 2; k++) for (let j = 0; j < 2; j++) { const p = rows[k], q = rows[k + 1]; tri(p[j], p[j + 1], q[j], p[j + 1], q[j + 1], q[j]); }
     tri(rows[2][0], rows[2][1], rows[3][0], rows[2][1], rows[2][2], rows[3][0]);
   }
-  const H = 4.6; let last = null;   // the mast: a pole with flat plates of blossom that get smaller towards the top
+  const H = 4.6; let last = null;   // the mast: a pole with arms that carry cushions of blossom and get smaller towards the top
   for (const [t, r] of [[0, .05], [.5, .035], [1, .012]]) { const row = [0, 1, 2, 3].map(s => { const a = s * 1.571; return add([Math.cos(a) * r, .1 + t * H, Math.sin(a) * r], [Math.cos(a), 0, Math.sin(a)], '#7d7352', .7 + .3 * t, 1); }); if (last) row.forEach((v, s) => { const m = (s + 1) % 4; tri(last[s], last[m], v, last[m], row[m], v); }); last = row; }
-  for (let i = 0; i < 17; i++) {
-    const t = .55 + i * .0275, a = i * 2.4, o = 1.2 * (1.03 - t) + .05, w = .07 + .32 * (1.03 - t), y = .1 + t * H, x = Math.cos(a), z = Math.sin(a), c = [x * o, y + .14 + o * .2, z * o];
+  for (let i = 0; i < 15; i++) {
+    const t = .55 + i * .0312, a = i * 2.4, o = 1.2 * (1.03 - t) + .05, w = .07 + .32 * (1.03 - t), y = .1 + t * H, x = Math.cos(a), z = Math.sin(a), c = [x * o, y + .14 + o * .2, z * o];
     tri(add([0, y - .05, 0], [0, 1, 0], '#73694a', .8, 1), add([0, y + .03, 0], [0, 1, 0], '#73694a', .8, 1), add(c, [0, 1, 0], '#73694a', .8, 1));
-    for (let k = 0; k < 4; k++) { const b = k * 1.571 + a + .78, e = k ? .62 : .1, p = [c[0] + Math.cos(b) * w * e, c[1] + (k ? .05 : .3) * w, c[2] + Math.sin(b) * w * e], v = w * (.5 + .16 * R()), top = add([p[0], p[1] + v * .55, p[2]], [0, 1, 0], '#ab9656', 1, 1), low = add([p[0], p[1] - v * .4, p[2]], [0, -1, 0], '#6b5f40', .75, 1), rim = [0, 1, 2, 3].map(s => { const h = s * 1.571 + b; return add([p[0] + Math.cos(h) * v, p[1] + (s % 2 ? .12 : -.08) * v, p[2] + Math.sin(h) * v], [Math.cos(h), .4, Math.sin(h)], '#b5ac55', .95, 1); }); rim.forEach((q, s) => { const m = rim[(s + 1) % 4]; tri(q, m, top, m, q, low); }); }
+    // plates of upright blossoms, two or three to an arm: small fans that spread from one point, green below, yellow along their upper rim
+    for (let k = 0, n = i < 7 ? 3 : 2; k < n; k++) { const b = k / n * 6.283 + a + .5, v = w * (.86 + .2 * R()), p = [c[0] + Math.cos(b) * w * .52, c[1] + (k ? -.02 : .08) * w, c[2] + Math.sin(b) * w * .52], foot = add([p[0], p[1] - v * .30, p[2]], [0, .3, 0], '#4d5a33', .8, 1);
+      for (let q = 0; q < 11; q++) { const e = Math.sqrt((q + .5) / 11), h = q * 2.4 + b, x = Math.cos(h) * e, z = Math.sin(h) * e, m = [p[0] + x * v * .72, p[1] + v * (.34 - .26 * e * e + .10 * R()), p[2] + z * v * .72], r = h + 1.2 + R() * .8, u = [Math.cos(r) * v * .26, (R() - .5) * v * .16, Math.sin(r) * v * .26], g = .86 + .26 * R();
+        tri(foot, add(m.map((d, t) => d - u[t]), [x * .8, .8, z * .8], '#d2bb5c', g, 1), add(m.map((d, t) => d + u[t]), [x * .8, .8, z * .8], '#a39d4c', g, 1)); } }
   }
 });
 const pearGeo = () => solidGeo(({ add, tri }) => {
@@ -512,7 +516,7 @@ const SOLID_F = GRASS_F.replace('varying vec3 vCol;', '#include <packing>\nvaryi
   #ifdef SHADOW
     gl_FragColor = packDepthToRGBA( gl_FragCoord.z ); return;
   #endif
-  if ( hides( 1. ) ) discard;
+  if ( hides( 1. ) || tooNear() ) discard;
   gl_FragColor = vec4( vCol * ( .72 + .3 * texture2D( uNoise, vSkin ).r + .26 * texture2D( uNoise, vSkin * 3.1 ).b ), 1. );   // dust, scars and old spots on the skin`);
 // Soft dark earth under every plant, so it stands on the ground also where no sun throws a shadow. Drawn after the ground and before the plants, so it never lies over a stem
 const FOOT_V = /* glsl */`#include <common>
@@ -595,7 +599,7 @@ function plantFarms() {
 }
 function buildPlants(world, camera, maps, view, later) {
   const { mats, set } = twigs(), soft = set.uSoft;
-  const make = (vertexShader, geo, uniforms, shadow) => { const m = leafMaterial({ vertexShader, fragmentShader: LEAF_F, defines: shadow ? { SHADOW: 1 } : {} }, { ...set, ...uniforms }, maps); if (!shadow) { mats.push(m); return new THREE.Mesh(geo, m); } const o = new THREE.Mesh(geo, new THREE.MeshBasicMaterial()); o.customDepthMaterial = m; return o; };
+  const make = (vertexShader, geo, uniforms, shadow) => { const m = leafMaterial({ vertexShader, fragmentShader: vertexShader === BUSH_V ? BUSH_F : LEAF_F, defines: shadow ? { SHADOW: 1 } : {} }, { ...set, ...uniforms }, maps); if (!shadow) { mats.push(m); return new THREE.Mesh(geo, m); } const o = new THREE.Mesh(geo, new THREE.MeshBasicMaterial()); o.customDepthMaterial = m; return o; };
   const swapB = { value: new THREE.Vector2() }, swapP = { value: new THREE.Vector2() }, swapT = { value: new THREE.Vector2(40, 58) }, none = { value: new THREE.Vector2(9e3, 9.1e3) }, colour = k => ({ value: KINDS.map(o => new THREE.Vector3(...o[k])) }), kinds = { uCard: { value: KINDS.flatMap(k => k.cards) }, uLight: colour('light'), uBloom: colour('bloom'), uCell: { value: KINDS.map(k => new THREE.Vector2(...k.cell)) } };
   const B = [[bushGeo(CARDS), 0, 45, 200], [bushGeo(3), 45, 330, 900], [bushGeo(CARDS), 0, 90, 160, true]].map(([geo, from, to, room, shadow]) => ({ geo, from, to, room, shadow, mesh: make(BUSH_V, geo, { ...kinds, uSwap: shadow ? none : swapB }, shadow) }));
   const P = [[pineGeo(2), 0, 70, 90], [pineGeo(0), 70, 420, 500], [pineGeo(1), 0, 120, 70, true]].map(([geo, from, to, room, shadow]) => ({ geo, from, to, room, shadow, mesh: make(PINE_V, geo, { uSwap: shadow ? none : swapP }, shadow) }));
@@ -643,15 +647,18 @@ void main() {
   float through = max( dot( -toEye, uSunD ), 0. ) * step( .11, x ); vec3 c = mix( paint.rgb, vec3( .035, .03, .032 ), look.y );
   c *= uSunC * envCloud( at ) * ( .9 * max( dot( n, uSunD ), 0. ) + .12 + .45 * through * through ) + skyLight( n ) * 1.15; gl_Position = projectionMatrix * viewMatrix * vec4( at, 1. ); vCol = envAir( c, at );
 }`;
-// Butterflies: two wings that fold up and down, from JavaScript only the place
+// Butterflies: two pairs of wings that fold up and down and a small body, from JavaScript only the place. position: out along the wing, along the body, and what is there: -1 the middle of a wing, 0 the wing, 1 its rim, 3 the body (what is above or below 3 is its height)
 const FLY_V = /* glsl */`#include <common>
 ${LEAF}
 attribute vec4 place, look;   // x, y, z, heading | size, colour, beat, 0
 uniform vec3 uFly[ 4 ]; varying vec3 vCol;
 void main() {
-  float a = .25 + 1.05 * abs( sin( look.z ) ), s = sign( position.x ), x = abs( position.x ), c = cos( place.w ), d = sin( place.w ); vec3 p = vec3( s * x * cos( a ), x * sin( a ), position.y );
-  vec3 at = place.xyz + vec3( p.x * c + p.z * d, p.y, p.z * c - p.x * d ) * look.x; int kind = int( look.y + .5 ); float rim = step( .9, position.z );
-  vec3 col = mix( uFly[ kind ], uFly[ kind ] * .25, rim ) * ( uSunC * sunAt( at ) * ( .55 + .9 * pow( max( dot( normalize( at - uEye ), uSunD ), 0. ), 2. ) ) + skyLight( vec3( 0., 1., 0. ) ) ); gl_Position = projectionMatrix * viewMatrix * vec4( at, 1. ); vCol = envAir( col, at );
+  bool body = position.z > 1.5; float s = sign( position.x ), x = abs( position.x ), hind = step( position.y, -.06 ), a = .5 + .78 * sin( look.z - x * .5 - hind * .35 ), c = cos( place.w ), d = sin( place.w );
+  vec3 p = body ? vec3( position.x, position.z - 3., position.y ) : vec3( s * x * cos( a ), x * sin( a ) + .03, position.y ), at = place.xyz + vec3( p.x * c + p.z * d, p.y, p.z * c - p.x * d ) * look.x;
+  int kind = int( look.y + .5 ); float rim = clamp( position.z, 0., 1. ), mid = max( - position.z, 0. ), tip = smoothstep( .5, .95, x ) * smoothstep( .15, .6, position.y ); vec3 col = uFly[ kind ];
+  if ( kind == 0 ) col = mix( col, vec3( .95, .36, .06 ), mid * ( 1. - hind ) * .85 ) * ( 1. - .25 * rim ); else if ( kind == 1 ) col *= 1. - .9 * max( rim * .85, tip * .8 ); else if ( kind == 2 ) col = mix( col, vec3( .03, .035, .08 ), rim * .9 ); else col *= 1. - .92 * max( tip, rim * .12 );
+  if ( body ) col = vec3( .045, .036, .03 ); float through = body ? 0. : pow( max( dot( normalize( at - uEye ), uSunD ), 0. ), 2. );
+  col *= uSunC * sunAt( at ) * ( .55 + .9 * through ) + skyLight( vec3( 0., 1., 0. ) ); gl_Position = projectionMatrix * viewMatrix * vec4( at, 1. ); vCol = envAir( col, at );
 }`;
 function buildBirds(world, maps) {
   const R = seeded(23), N = 19, birds = [], calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -681,7 +688,12 @@ function buildBirds(world, maps) {
   });
   // butterflies live where flowers are, around the person, when it is dry, light and not too windy
   const F = 9, fg = new THREE.InstancedBufferGeometry(), fp = [], fi = [], fly = [];
-  for (const s of [-1, 1]) { const o = fp.length / 3; fp.push(0, .3, 0, 0, -.35, 0, .62 * s, .12, 0, .9 * s, .62, 1, .55 * s, -.75, 1); fi.push(o, o + 2, o + 3, o, o + 1, o + 2, o + 1, o + 4, o + 2); }
+  // the outline of the upper and of the lower wing; a ring a little further in carries the colour, so that the rim is a narrow band
+  const UPPER = [[.03, .16], [.34, .56], [.72, .86], [.95, .9], [1, .68], [.88, .34], [.74, .06], [.06, -.03]], LOWER = [[.05, -.07], [.5, -.07], [.76, -.16], [.83, -.4], [.7, -.66], [.44, -.82], [.22, -.74], [.06, -.36]];
+  for (const s of [-1, 1]) for (const W of [UPPER, LOWER]) { const o = fp.length / 3, n = W.length, mx = W.reduce((q, p) => q + p[0], 0) / n, my = W.reduce((q, p) => q + p[1], 0) / n; fp.push(mx * s, my, -1); W.forEach(([x, y]) => fp.push(s * x, y, x > .1 ? 1 : 0, s * (mx + (x - mx) * .8), my + (y - my) * .8, 0));
+    for (let i = 0; i < n; i++) { const a = o + 1 + i * 2, b = o + 1 + (i + 1) % n * 2; fi.push(o, a + 1, b + 1, a + 1, a, b, a + 1, b, b + 1); } }
+  { const o = fp.length / 3, S = [[.4, .012], [.3, .05], [.1, .06], [-.2, .045], [-.52, .012]]; for (const [y, r] of S) for (let i = 0; i < 5; i++) fp.push((Math.cos(i * 1.2566) || .01) * r, y, 3 + Math.sin(i * 1.2566) * r); for (let k = 0; k < 4; k++) for (let i = 0; i < 5; i++) { const a = o + k * 5 + i, b = o + k * 5 + (i + 1) % 5; fi.push(a, b, a + 5, b, b + 5, a + 5); }
+    for (const s of [-1, 1]) { const q = fp.length / 3; fp.push(s * .012, .38, 3.02, s * .03, .36, 3.02, s * .17, .78, 3.16); fi.push(q, q + 1, q + 2); } }      // and two feelers
   fg.setAttribute('position', new THREE.Float32BufferAttribute(fp, 3)); fg.setIndex(fi); const fa = attr(fg, 'place', F), fb = attr(fg, 'look', F); fg.instanceCount = F;
   const fm = new THREE.Mesh(fg, leafMaterial({ vertexShader: FLY_V, fragmentShader: GRASS_F }, { uFly: { value: ['#fff2c0', '#ff9a30', '#7fb2ff', '#fff6ee'].map(c => lin(c)) } }, maps)); fm.frustumCulled = false; fm.onBeforeRender = bindShadow; world.add(fm);
   for (let i = 0; i < F; i++) fly.push({ x: 1e4, z: 0, a: R() * 6.283, off: R() * 99, beat: R() * 6, show: 0 });
@@ -690,8 +702,8 @@ function buildBirds(world, maps) {
     fly.forEach((b, i) => {
       const gone = Math.hypot(b.x - ENV.you[0], b.z - ENV.you[2]) > 17; b.show += ((gone ? 0 : 1) - b.show) * Math.min(1, d * 2);
       if (gone && b.show < .05) { const a = Math.random() * 6.283, r = 3 + Math.random() * 11, x = ENV.you[0] + Math.cos(a) * r, z = ENV.you[2] + Math.sin(a) * r; if (MAP.at('meadow', 0, x, z) > .35) { b.x = x; b.z = z; } }   // a new place in the meadow
-      b.a += (Math.sin(t * 1.9 + b.off) * 2.6 + Math.sin(t * 4.3 + b.off * 2) * 2) * d; const v = (.9 + .5 * Math.sin(t * .7 + b.off)) * (calm ? .3 : 1); b.x += (Math.sin(b.a) * v + ENV.windX * ENV.wind) * d; b.z += (Math.cos(b.a) * v + ENV.windZ * ENV.wind) * d; b.beat = (b.beat + d * 17 * (Math.sin(t * 1.3 + b.off) > .75 ? .15 : 1)) % 6.28318;
-      const o = i * 4; fa.array[o] = b.x; fa.array[o + 1] = MAP.height(b.x, b.z) + .75 + .4 * Math.sin(t * .9 + b.off) + .12 * Math.sin(t * 5.1 + b.off * 3); fa.array[o + 2] = b.z; fa.array[o + 3] = b.a; fb.array[o] = .075 * b.show * nice; fb.array[o + 1] = i % 4; fb.array[o + 2] = b.beat;
+      b.a += (Math.sin(t * 1.9 + b.off) * 2.6 + Math.sin(t * 4.3 + b.off * 2) * 2) * d; const v = (.9 + .5 * Math.sin(t * .7 + b.off)) * (calm ? .3 : 1); b.x += (Math.sin(b.a) * v + ENV.windX * ENV.wind) * d; b.z += (Math.cos(b.a) * v + ENV.windZ * ENV.wind) * d; b.beat = (b.beat + d * 31 * (Math.sin(t * 1.3 + b.off) > .75 ? .15 : 1)) % 6.28318;
+      const o = i * 4; fa.array[o] = b.x; fa.array[o + 1] = MAP.height(b.x, b.z) + .75 + .4 * Math.sin(t * .9 + b.off) + .12 * Math.sin(t * 5.1 + b.off * 3); fa.array[o + 2] = b.z; fa.array[o + 3] = b.a; fb.array[o] = .062 * b.show * nice; fb.array[o + 1] = i % 4; fb.array[o + 2] = b.beat;
     });
     fa.needsUpdate = fb.needsUpdate = true;
   });

@@ -7,9 +7,8 @@
 <meta name="theme-color" content="#0a1c28">
 <title>The Rock of Es Vedrà</title>
 <meta name="claude:search" content="A 3D adventure game on the coast of Ibiza in 1712, played in the browser or on a phone. You and your dog walk the shore of Cala d’Hort, talk to villagers, follow twelve quests, race, fish, light the old watchtower’s beacon and sail to Es Vedrà to solve its mystery. Sunset light and changing weather: rain, storms, mist, rainbows and starry nights over pine woods, sea cliffs and a sea cave. Opens with a short cinematic film. English and Spanish, with voices. Also: open-world exploration game, pirate-style story game, three.js game.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Pirata+One&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<noscript><link href="https://fonts.googleapis.com/css2?family=Pirata+One&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet"></noscript>
+<link rel="preload" href="assets/fonts/pirata_one.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/grenze_400.woff2" as="font" type="font/woff2" crossorigin>
 <script>
 /* The film (intro.js), its still picture, or the quick way back? Decided here, before anything is painted, so that nothing flashes. The first seconds of the film are asked for at once. Reduced motion, saved data or back within ten minutes of playing: its still picture. Quick, as before: hot reload, #preview and tests (?film shows the film there) */
 window.INTRO=(function(){
@@ -27,19 +26,18 @@ window.INTRO=(function(){
  document.documentElement.classList.add('i-'+I.way);return I})();
 </script>
 <style>
+@font-face{font-family:"Pirata One";font-weight:400;src:url(assets/fonts/pirata_one.woff2) format("woff2");font-display:block}@font-face{font-family:Grenze;font-weight:400;src:url(assets/fonts/grenze_400.woff2) format("woff2");font-display:swap}@font-face{font-family:Grenze;font-weight:500;src:url(assets/fonts/grenze_500.woff2) format("woff2");font-display:swap}@font-face{font-family:Grenze;font-weight:400;font-style:italic;src:url(assets/fonts/grenze_400_italic.woff2) format("woff2");font-display:swap}
 /* VOICE: sun-baked pirate yarn, played as a modern open-world adventure
-   IDEA: a cinematic game screen: the live island fills everything, the interface floats on it like brass-and-glass instruments
+   IDEA: the picture is the scene. Words stand in it on a soft dark that is only where they are. One ornament: a golden line, drawn with a broad pen like the course on an old sea chart. What one can do is a harbour on it, a ring. Menus are leaves of the grandfather's log: old paper, brown ink, the same line and the same rings
    PICTURE: real-time Cala d'Hort at sunset with Es Vedrà offshore; the player and the dog stand on the beach in front of it, the menu keeps clear of them
-   COLOUR and TYPE: night-sea glass panels, sunset gold accent, parchment for story text; Pirata One titles, Nunito interface
-   LAYOUT: full-bleed 3D; objective top-left, map and buttons top-right, chest hotbar bottom-centre, dialogue as a bottom sheet */
-:root{color-scheme:dark;--gold:#f2c46d;--coral:#ff6b4a;--glass:rgba(9,24,35,.62);--glass2:rgba(9,24,35,.85);--line:rgba(242,196,109,.28);--cream:#f7ecd4;--ink:#2a1d12}
+   COLOUR and TYPE: night #05141e (only behind words), gold #f2c46d (lines, rings), cream #f7ecd4 (words), ink #2a190f on paper; Pirata One for names and titles, Grenze for everything that is read
+   LAYOUT: full-bleed 3D; course to the next aim top-left, chart and harbours top-right, bag bottom-centre, round instruments for the thumbs in the lower corners */
+:root{color-scheme:dark;--gold:#f2c46d;--cream:#f7ecd4;--pale:#dcd3bc;--ink:#2a190f;--halo:0 0 2px rgba(5,20,30,.9),0 0 6px rgba(5,20,30,.75),0 1px 14px rgba(5,20,30,.6);--glow:0 0 1px #05141e,0 0 4px #05141e,0 0 7px #05141e,0 0 10px #05141e,0 0 16px #05141e,0 1px 26px rgba(5,20,30,.9)}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%;margin:0;overflow:hidden;touch-action:manipulation;background:#06131c;color:var(--cream);font:16px/1.5 Nunito,system-ui,sans-serif;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
-button{font:700 15px Nunito,sans-serif;border:0;cursor:pointer;color:inherit;background:none}
-button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--gold);outline-offset:2px}.screen:focus{outline:none}
+html,body{height:100%;margin:0;overflow:hidden;touch-action:manipulation;background:#06131c;color:var(--cream);font:17px/1.4 Grenze,Georgia,serif;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+button{font:500 17px Grenze,Georgia,serif;border:0;cursor:pointer;color:inherit;background:none}
+button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--gold);outline-offset:3px;border-radius:8px}.rb:focus-visible{outline-color:var(--cream);border-radius:50%}.screen:focus{outline:none}
 [hidden]{display:none!important}
-.glass{background:var(--glass);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);border:1px solid var(--line);box-shadow:0 8px 30px rgba(0,0,0,.35)}
-body.touch .glass{backdrop-filter:none;-webkit-backdrop-filter:none}      /* on phones nothing blurs the moving picture */
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}#bigmsg.go{animation:still 1.1s steps(1) forwards!important}}@keyframes still{0%{opacity:1;transform:translate(-50%,-50%)}100%{opacity:0;transform:translate(-50%,-50%)}}
 </style>
 </head>
@@ -47,131 +45,197 @@ body.touch .glass{backdrop-filter:none;-webkit-backdrop-filter:none}      /* on 
 <style>
 #game{position:fixed;inset:0}
 #c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
-#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-.lb{position:absolute;transform:translate(-50%,-100%);font:700 13px Nunito,sans-serif;color:#fff6df;background:rgba(10,20,28,.72);padding:2px 9px;border-radius:999px;white-space:nowrap;border:1px solid rgba(242,196,109,.35)}
-.lb.on{background:var(--coral);border-color:#fff}
+/* ================= display: words, things and messages stand on a golden line, what one can do is a ring on it (display.js draws the lines) ================= */
+.ln{position:absolute;display:block;pointer-events:none;z-index:-1}
+.hoop{position:absolute;inset:0;width:100%;height:100%;color:var(--gold);pointer-events:none}.ic{display:block;flex:none;pointer-events:none}[data-ic]{display:grid;place-items:center;font-style:normal}
+/* the soft dark behind words: one small picture stretched behind them, it has no edge anywhere. --x --y: how far it runs out */
+.soft{position:relative;isolation:isolate}.soft::before,.tl::before{content:'';position:absolute;z-index:-2;pointer-events:none;inset:calc(-1*var(--y,38px)) calc(-1*var(--x,74px));background:url(assets/soft.webp) 50% 50%/100% 100% no-repeat}
+/* a ring that can be pressed: dark spot, ring, picture. A light goes on in it when it is pressed or on */
+.rb{position:relative;display:grid;place-items:center;isolation:isolate;color:var(--cream);padding:0;border-radius:50%}
+.rb::before,.rb::after{content:'';position:absolute;z-index:-1;border-radius:50%;pointer-events:none}.rb::before{inset:-9px;background:radial-gradient(closest-side,rgba(5,20,30,.72) 0,rgba(5,20,30,.68) 64%,rgba(5,20,30,.34) 82%,rgba(5,20,30,0))}
+.rb::after{inset:1px;background:radial-gradient(closest-side,rgba(255,214,130,.62),rgba(242,196,109,.34) 60%,rgba(242,196,109,.2) 96%,rgba(242,196,109,0));opacity:0;transition:opacity .16s}.rb.on::after,.rb.hit::after,.rb:active::after{opacity:1}.rb.on .hoop g,.rb.hit .hoop g{stroke-width:1.5}
+@media (hover:hover){.rb:hover::after{opacity:.6}.rb.on:hover::after{opacity:1}}
+.rb kbd,.slot kbd{font:500 15px/1 Grenze,Georgia,serif;color:#ffe3ac;text-shadow:var(--halo)}body.touch kbd{display:none}
+
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden;transition:opacity .26s}.news #labels{opacity:0}.news :is(#wp,#wpd){opacity:0!important}
+.lb{position:absolute;left:0;top:0;font:500 calc(16px*var(--k,1))/1 Grenze,Georgia,serif;white-space:nowrap;color:var(--cream);text-shadow:var(--glow);will-change:transform}.lb b{display:block;font-weight:500;transform:translate(-50%,-100%)}.lb.on{color:#ffdf9f;font-size:calc(18px*var(--k,1))}
+/* large monitors: the display grows with the picture as the page of a conversation does (--k comes from marks.js). The round instruments for the thumbs do not: a thumb stays a thumb */
+.tl{transform:scale(var(--k,1));transform-origin:0 0}.tr{transform:scale(var(--k,1));transform-origin:100% 0}body:not(.touch) :is(#paw,#pawmenu){transform:scale(var(--k,1));transform-origin:100% 100%}
 #hud{position:absolute;inset:0;pointer-events:none;transition:opacity .4s}
 #hud>*{pointer-events:auto}
-body.touch #hud .glass{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(9,24,35,.78)}      /* blurring the moving picture under every button costs phones too much */
-body.menu #hud{opacity:0}body.menu #hud>*{pointer-events:none}
-.tl{position:absolute;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));display:grid;gap:8px;max-width:min(360px,58vw);pointer-events:none!important}
-.loc{font:400 clamp(20px,3.2vw,28px)/1 "Pirata One",serif;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.7)}
+body.menu #hud{opacity:0}body.menu #hud>*{pointer-events:none}body.menu :is(#toasts,#qbanner,#caption){visibility:hidden}
+/* top left: where you are, and the course to what is to be done. It comes in from the edge of the screen */
+.tl{position:absolute;left:0;top:0;--in:max(16px,env(safe-area-inset-left));padding:max(12px,env(safe-area-inset-top)) 0 0 var(--in);width:fit-content;max-width:min(370px,58vw);display:grid;justify-items:start;isolation:isolate;pointer-events:none!important}
+.tl::before{inset:0 -150px -104px 0;background-size:200% 200%;background-position:100% 100%}
+.tl>button{pointer-events:auto}.loc{font:400 25px/1 "Pirata One",Georgia,serif;color:var(--cream);text-shadow:var(--halo)}.loc:empty{display:none}
 :root{--qc:#f2c46d}[data-cat=main]{--qc:#f2c46d}[data-cat=villager]{--qc:#ff9a78}[data-cat=explore]{--qc:#7fd3c4}[data-cat=mystery]{--qc:#c3abff}[data-cat=challenge]{--qc:#a6dd6a}
-.tl>button{pointer-events:auto}
-/* the quest that is being followed, below it the next one: a tap changes over */
-.trk{display:grid;gap:3px;text-align:left;padding:8px 12px 10px;border-radius:4px 16px 16px 4px;border-left:4px solid var(--qc);width:fit-content;max-width:100%;min-width:min(200px,100%)}
-.tk-top{display:flex;align-items:baseline;gap:10px;font-weight:700;font-size:13px;color:var(--qc)}.tk-d{margin-left:auto;color:var(--cream);font-variant-numeric:tabular-nums;white-space:nowrap}
-.trk b{font:400 20px/1.1 "Pirata One",serif;color:#fff}.tk-s{font-size:14px;line-height:1.3;font-weight:600}
-.tk-bar{height:4px;border-radius:3px;background:rgba(255,255,255,.16);margin-top:4px;overflow:hidden}.tk-bar[hidden]{display:none}.tk-bar i{display:block;height:100%;width:0;background:var(--qc);border-radius:3px;transition:width .5s}
-.trk2{display:flex;gap:10px;align-items:center;text-align:left;min-height:44px;padding:5px 12px;border-radius:4px 14px 14px 4px;border-left:4px solid var(--qc);width:fit-content;max-width:100%;font-size:13px;line-height:1.25}.trk2[hidden]{display:none}
-.trk2 svg{width:18px;height:18px;flex:none;color:var(--qc)}.trk2 b{display:block;font-size:13.5px;font-weight:800}
-.rankw{position:relative;display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 12px 4px 5px;border-radius:999px;width:154px;text-align:left}
-.lv{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#ffe7a8,#d99a2b);color:#3a2408;font:800 16px Nunito;flex:none}
-.rk-t{display:grid;gap:4px;flex:1;min-width:0}.rk-t b{font-size:13px;line-height:1.1;font-weight:800}
-.rbar{display:block;height:5px;border-radius:3px;background:rgba(255,255,255,.16);overflow:hidden}.rbar i{display:block;height:100%;width:0;background:#f2c46d;transition:width .6s}
-.xpf{position:absolute;right:10px;top:100%;font:800 14px Nunito;color:#ffe3a0;text-shadow:0 1px 4px #000,0 0 2px #000;animation:xpf 1.6s ease forwards;pointer-events:none;white-space:nowrap}@keyframes xpf{0%{opacity:0;transform:translateY(-8px)}15%{opacity:1}100%{opacity:0;transform:translateY(16px)}}
-.tr{position:absolute;right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));display:grid;justify-items:end;gap:8px}
-.mm{width:clamp(134px,20vw,210px);min-height:44px;aspect-ratio:3/1;border-radius:14px;overflow:hidden;padding:0;position:relative;box-shadow:0 0 0 2px rgba(242,196,109,.6),0 6px 18px rgba(0,0,0,.4)}
-.mm canvas{width:100%;height:100%;display:block}
-.mm span{position:absolute;right:6px;bottom:4px;font:800 13px Nunito;background:rgba(0,0,0,.55);padding:1px 6px;border-radius:6px}body.touch .mm span{display:none}
-.ibtns{display:flex;gap:8px}
-.ib{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;position:relative}
-.ib svg{width:22px;height:22px}
-.badge{position:absolute;right:-4px;bottom:-4px;background:var(--gold);color:var(--ink);font:800 13px Nunito;border-radius:9px;padding:0 5px;line-height:18px}
-#wp{position:absolute;left:0;top:0;width:40px;height:40px;margin:-20px;display:none;pointer-events:none!important;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6))}
-#wp svg{width:100%;height:100%}
-#wpd{position:absolute;left:0;top:0;transform:translate(-50%,0);font:800 13px Nunito;color:var(--gold);background:rgba(10,20,28,.72);padding:1px 8px;border-radius:999px;pointer-events:none!important;display:none;white-space:nowrap}
-.bottom{position:absolute;left:50%;transform:translateX(-50%);bottom:max(12px,env(safe-area-inset-bottom));width:min(720px,calc(100vw - 190px));display:grid;gap:10px;pointer-events:none!important}
+.trk{display:grid;grid-template-columns:auto auto 1fr;align-items:center;column-gap:8px;text-align:left;width:fit-content;max-width:100%;min-height:44px;padding:0 6px 2px 0;font-weight:400;text-shadow:var(--halo);text-wrap:balance}
+.tk-l{position:relative;display:block;width:150px;height:22px;margin-top:2px}.tk-m{position:absolute;left:0;top:50%;width:26px;height:26px;display:grid;place-items:center;transform:translateY(-50%)}.tk-e{position:absolute;right:0;top:50%;margin-top:-8px;color:var(--gold)}
+.tk-d{font:500 17px/1 Grenze,Georgia,serif;font-variant-numeric:lining-nums tabular-nums;white-space:nowrap;padding-top:2px}
+.tk-c,.trk b,.tk-s{grid-column:1/-1}.tk-c{font-style:italic;font-size:15.5px;line-height:1.1;color:var(--pale)}.trk b{font:400 25px/1.05 "Pirata One",Georgia,serif;margin:1px 0 2px}.tk-s{font-size:18px;line-height:1.18}
+.trk2{position:relative;display:flex;gap:9px;align-items:flex-start;text-align:left;min-height:44px;padding:8px 6px 4px 0;max-width:100%;font-weight:400;font-size:16px;line-height:1.15;text-shadow:var(--halo)}.trk2[hidden]{display:none}.trk2::before{content:'';position:absolute;z-index:-1;inset:-46px -64px -36px calc(-1*var(--in));background:url(assets/soft.webp) 100% 50%/200% 100% no-repeat;pointer-events:none}.trk2 .tk-l{width:44px;margin:0;flex:none}.trk2 .tk-l i{position:absolute;right:0;top:50%;transform:translateY(-50%)}.trk2 b{display:block;font-weight:500;font-size:17px}.trk2 span:not(.tk-l){color:var(--pale)}
+/* top right: a strip of the chart, the rank, and three harbours on one line */
+.tr{position:absolute;right:max(14px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));display:grid;justify-items:end;gap:7px}
+.mm{width:clamp(154px,20vw,220px);min-height:44px;aspect-ratio:3/1;padding:0;position:relative;margin-right:-4px}.mm canvas{width:100%;height:100%;display:block}.mm kbd{position:absolute;right:10px;bottom:6px;font:500 15px/1 Grenze,Georgia,serif;color:#3b2412}
+.ibtns{display:flex;gap:10px;position:relative;isolation:isolate}.ibtns>.ln,#thumb>.ln{z-index:1}.ib{width:44px;height:44px}
+.badge{position:absolute;right:-5px;bottom:-4px;min-width:20px;height:20px;padding:0 4px;border-radius:10px;background:rgba(5,20,30,.82);color:#ffe3ac;font:500 15px/19px Grenze,Georgia,serif;font-variant-numeric:lining-nums;text-align:center}
+.rankw{position:relative;display:flex;align-items:center;gap:9px;min-height:44px;padding:0 2px 0 4px;text-align:left;--x:64px;--y:36px;text-shadow:var(--halo)}.lv{position:relative;width:34px;height:34px;display:grid;place-items:center;font:400 20px/1 "Pirata One",Georgia,serif;color:#ffe3ac;flex:none}
+.rk-t{display:grid;gap:3px}.rk-t b{font-weight:500;font-size:16px;line-height:1}.rk-l{position:relative;display:block;width:104px;height:10px}
+.xpf{position:absolute;right:4px;top:100%;font:500 19px/1 Grenze,Georgia,serif;font-variant-numeric:lining-nums;color:#ffe3ac;text-shadow:var(--halo);animation:xpf 1.6s ease forwards;pointer-events:none;white-space:nowrap}@keyframes xpf{0%{opacity:0;transform:translateY(-8px)}15%{opacity:1}100%{opacity:0;transform:translateY(16px)}}
+/* the way: a ring with an arrow at the edge of the picture */
+#wp{position:absolute;left:0;top:0;width:40px;height:40px;margin:-20px;display:none;place-items:center;color:#ffdf9f;pointer-events:none!important;will-change:transform}#wp .ic{position:absolute;left:8px;top:8px}#wp::before{content:'';position:absolute;z-index:-1;inset:-9px;border-radius:50%;background:radial-gradient(closest-side,rgba(5,20,30,.72) 0,rgba(5,20,30,.68) 62%,rgba(5,20,30,.34) 82%,rgba(5,20,30,0))}
+#wpd{position:absolute;left:0;top:0;font:500 calc(17px*var(--k,1))/1 Grenze,Georgia,serif;font-variant-numeric:lining-nums tabular-nums;color:var(--cream);text-shadow:var(--glow);pointer-events:none!important;display:none;white-space:nowrap;will-change:transform}#wpd::before{content:'';position:absolute;z-index:-1;inset:-13px -22px;background:url(assets/soft.webp) 50% 50%/100% 100% no-repeat;opacity:.8}
+.bottom{position:absolute;left:50%;transform:translateX(-50%) scale(var(--k,1));transform-origin:50% 100%;bottom:max(10px,env(safe-area-inset-bottom));width:min(760px,calc(100vw - 210px));display:grid;gap:10px;pointer-events:none!important}
 .bottom>*{pointer-events:auto}
-#prompt{justify-self:center;display:none;align-items:center;gap:10px;min-height:48px;max-width:100%;overflow-wrap:anywhere;padding:8px 16px 8px 8px;border-radius:999px;font-weight:800;font-size:15px;animation:pop .25s ease}
-#prompt kbd{display:grid;place-items:center;min-width:30px;height:30px;border-radius:9px;background:var(--gold);color:var(--ink);font:800 14px Nunito;padding:0 6px}
-body.touch #prompt kbd{display:none}body.touch #prompt{padding-left:16px}
-@keyframes pop{from{transform:scale(.85);opacity:0}}
-.sheet{border-radius:18px;padding:14px 16px;position:relative;max-height:42vh;overflow:auto;background:linear-gradient(rgba(246,235,209,.97),rgba(238,224,193,.97));color:var(--ink);border:1px solid #d8c08f;box-shadow:0 10px 30px rgba(0,0,0,.45);animation:up .25s ease;user-select:text}
-.sheet[hidden]{display:none}
-/* a phone held sideways: a card with a task shows its button without scrolling; during a talk the bag is away and the card takes its place, below the faces */
-@media (orientation:landscape) and (max-height:480px) and (max-width:760px){body.touch .bottom.bottom{bottom:calc(84px + env(safe-area-inset-bottom))}body.touch:not(.talking) .sheet{max-height:calc(100vh - 156px)!important}body.touch.talking .sheet{translate:0 72px}body.touch.talking .sheet:has(+ .hotbar:not(.none)){translate:0 146px}}      /* in a talk stick and bag are away: the card moves down and leaves the face free */
-@media (orientation:landscape) and (max-height:480px){.sheet{max-height:calc(100vh - 108px);transition:translate .3s}body.talking .sheet{max-height:50vh}body.talking .sheet:has(+ .hotbar:not(.none)){translate:0 74px}}
-@keyframes up{from{transform:translateY(12px);opacity:0}}
-.sheet{overflow-wrap:anywhere}.sheet .x{position:absolute;z-index:2;right:4px;top:4px;width:44px;height:44px;border-radius:50%;background:rgba(42,29,18,.08);color:var(--ink);font-size:20px;line-height:1}
-.sheet p{margin:0 0 8px;padding-right:36px}.sheet .said{font-size:14.5px;line-height:1.35;opacity:.82}.sheet .said b{color:#8a2f1c}.sheet p:last-child{margin-bottom:0}
-.who{font:400 22px/1.1 "Pirata One",serif;color:#8a2f1c;display:block;margin:0 0 4px;padding-right:44px}
-.verbs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:6px}.who+.verbs{margin-top:11px}
-.verbs button{background:#123a52;color:#f4e7c9;border-radius:14px;min-height:56px;display:grid;justify-items:center;align-content:center;gap:2px;font-size:13px}
-.verbs svg{width:22px;height:22px}
-.opts{display:grid;gap:8px;margin-top:4px}.opts.two{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:8px}.opts button{text-align:left;padding:10px 14px;min-height:46px;line-height:1.3;background:#123a52;color:#f4e7c9;border-radius:12px}
-.opts button:hover,.verbs button:hover{background:#1d4d6a}.opts button[data-cat]{border-left:4px solid var(--qc);border-radius:4px 12px 12px 4px}
-.dials{display:flex;gap:12px;justify-content:center;margin:10px 0 6px}.dial{width:76px;height:76px;border-radius:50%;background:radial-gradient(circle at 40% 32%,#6d5643,#2a1d12);color:#ffe3a0;display:grid;place-items:center;box-shadow:inset 0 2px 0 rgba(255,255,255,.18),inset 0 0 0 5px rgba(0,0,0,.25),0 4px 10px rgba(0,0,0,.35);transition:transform .15s}.dial svg{width:42px;height:42px}.dial:active{transform:rotate(26deg) scale(.96)}
-.cont{background:var(--coral)!important;color:#fff!important;border-radius:12px;min-height:44px;padding:0 18px;margin-top:6px}
-.hotbar{justify-self:center;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding:6px;border-radius:16px}
-.slot{width:clamp(44px,8.5vw,58px);aspect-ratio:1;border-radius:12px;background:radial-gradient(circle at 50% 35%,rgba(255,255,255,.1),rgba(0,0,0,.25));display:grid;place-items:center;padding:4px;cursor:pointer;border:2px solid transparent;position:relative}
-.slot.on{border-color:var(--coral);background:radial-gradient(circle at 50% 35%,rgba(255,107,74,.4),rgba(0,0,0,.2))}
-.slot img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 2px 2px rgba(0,0,0,.6))}
-.slot.empty{opacity:.45;cursor:default}
-.track{position:relative;height:30px;background:#d8c08f;border-radius:15px;margin:4px 0 10px;overflow:hidden}
-.zone{position:absolute;top:0;bottom:0;background:#f2c46d;border-inline:2px solid #c8963a}#reel{width:100%;min-height:52px;font-size:18px}.needle{position:absolute;top:0;bottom:0;width:5px;margin-left:-2px;background:#8a2f1c;border-radius:3px}
-#joy{position:absolute;left:max(18px,env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom));width:124px;height:124px;border-radius:50%;display:none;touch-action:none}
-#joy .knob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:rgba(242,196,109,.85);box-shadow:0 2px 10px rgba(0,0,0,.4);pointer-events:none}
-body.touch #joy{display:block}
-#run{position:absolute;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));width:60px;height:60px;border-radius:50%;font-size:24px;display:none}
-body.touch #run{display:grid;place-items:center}
-#jump,#let{position:absolute;display:none;place-items:center;border-radius:50%;touch-action:none}#jump{right:calc(max(18px,env(safe-area-inset-right)) + 70px);bottom:max(18px,env(safe-area-inset-bottom));width:68px;height:68px;color:var(--gold)}#jump svg{width:32px;height:32px}#let svg{width:24px;height:24px}
-#let{right:calc(max(18px,env(safe-area-inset-right)) + 80px);bottom:calc(max(18px,env(safe-area-inset-bottom)) + 78px);width:48px;height:48px;opacity:0;visibility:hidden;transition:opacity .2s}#let.on{opacity:1;visibility:visible}body.touch :is(#jump,#let){display:grid}#jump.hit,body.touch #hud #jump.hit{background:var(--gold);color:var(--ink)}
-#paw{position:absolute;right:max(20px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));width:56px;height:56px;border-radius:50%;display:grid;place-items:center;color:var(--gold)}
-#paw svg{width:28px;height:28px}#paw.on{background:var(--gold);color:var(--ink)}@media (hover:hover){#paw:hover{background:var(--gold);color:var(--ink)}}#paw.wait{box-shadow:0 0 0 3px var(--coral);animation:call 1.2s ease-in-out infinite}
-@keyframes call{50%{transform:scale(1.1)}}
-body.touch #paw{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 70px)}
-#paw kbd{position:absolute;right:-5px;bottom:-3px;min-width:20px;border-radius:7px;background:var(--gold);color:var(--ink);font:800 13px/19px Nunito;text-align:center;box-shadow:0 0 0 2px rgba(9,24,35,.85)}body.touch #paw kbd{display:none}
-#pawmenu{position:absolute;right:max(18px,env(safe-area-inset-right));bottom:calc(max(18px,env(safe-area-inset-bottom)) + 66px);display:grid;gap:4px;padding:6px;border-radius:18px;background:var(--glass2);animation:pop .18s ease;transform-origin:100% 100%;z-index:3}
-body.touch #hud #pawmenu{background:#0b1a26}body.touch #pawmenu{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 136px)}
-#pawmenu button{display:flex;align-items:center;gap:12px;min-height:50px;padding:0 18px 0 14px;border-radius:13px;font-size:16px;text-align:left}
-#pawmenu button:hover,#pawmenu button:focus-visible{background:rgba(242,196,109,.18)}#pawmenu svg{width:24px;height:24px;flex:none;color:var(--gold)}
-#whisper{justify-self:center;max-width:100%;pointer-events:none!important}#whisper:empty{margin-bottom:-10px}
-#whisper p{margin:0;padding:10px 18px;border-radius:18px;background:var(--glass2);font-weight:600;font-size:15.5px;line-height:1.4;text-align:center;overflow-wrap:anywhere;animation:pop .25s ease}
-#run.on,body.touch #hud #run.on{background:var(--coral);border-color:#fff}body.touch #hud #paw.on{background:var(--gold);color:var(--ink)}
-body.touch .bottom{width:min(720px,calc(100vw - 320px))}
-@media (max-width:760px){body.touch .bottom{width:calc(100vw - 24px);bottom:calc(150px + env(safe-area-inset-bottom))}.slot{width:44px}.tl{max-width:calc(100vw - 190px)}.trk b{font-size:18px}.tk-s{font-size:13px}.trk2 span{display:none}.mm{width:154px}}
-/* phones: when nothing is new the card shrinks to what is to be done, and the rank waits in the quest log until there are new points */
-@media (max-width:760px) and (orientation:portrait),(orientation:landscape) and (max-height:480px){.tl.slim .trk{grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:10px;min-height:44px;padding:5px 12px;min-width:0}.tl.slim .trk b,.tl.slim .tk-top>span:first-child,.tl.slim .trk2{display:none}.tl.slim .tk-top{order:2}.tl.slim .tk-bar{order:3;grid-column:1/-1;margin:0}
- .rankw{position:absolute;right:0;top:calc(100% + 8px);opacity:0;visibility:hidden;transform:translateY(-6px);transition:opacity .35s,transform .35s,visibility 0s .35s}.rankw.show{opacity:1;visibility:visible;transform:none;transition:opacity .35s,transform .35s}}
-.hotbar.none{display:none}
-@media (max-width:384px) and (orientation:portrait){.tl{max-width:calc(100vw - 178px)}.mm,.rankw{width:146px}.ibtns{gap:4px}}
-#toasts{position:absolute;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);display:grid;gap:8px;justify-items:center;pointer-events:none;z-index:6}
-.toast{display:flex;align-items:center;gap:10px;padding:8px 14px 8px 8px;border-radius:14px;animation:toast 3.6s ease forwards}
-.toast img{width:36px;height:36px;object-fit:contain}.toast small{display:block;font-size:13px;color:var(--gold);font-weight:800}.toast b{font-size:14px}
-/* news about quests, the lines of a short film, the clock of a race */
-.qb{position:absolute;left:50%;top:18%;width:max-content;max-width:min(460px,92vw);transform:translate(-50%,-14px) scale(.96);opacity:0;z-index:8;pointer-events:none;text-align:center;padding:12px 24px 14px;border-radius:18px;background:rgba(9,24,35,.9);border-bottom:4px solid var(--qc);box-shadow:0 12px 40px rgba(0,0,0,.45);transition:opacity .35s,transform .4s}.qb[hidden]{display:none}
-.qb.in{opacity:1;transform:translate(-50%,0)}.qb small{display:block;font-weight:800;font-size:14px;color:var(--qc)}.qb b{display:block;font:400 clamp(26px,5.2vw,36px)/1.05 "Pirata One",serif;color:#fff;margin-top:2px}.qb em{display:block;font-style:normal;font-size:14.5px;line-height:1.35;margin-top:5px}
-#caption{position:absolute;left:50%;bottom:calc(12% + env(safe-area-inset-bottom));transform:translate(-50%,10px);opacity:0;z-index:8;text-align:center;width:max-content;max-width:min(560px,88vw);pointer-events:none;transition:opacity .6s,transform .6s}#caption[hidden]{display:none}#caption.in{opacity:1;transform:translate(-50%,0)}
-#caption b{display:block;font:400 clamp(30px,6vw,46px)/1 "Pirata One",serif;color:#fff;text-shadow:0 3px 18px rgba(0,0,0,.7)}#caption span{display:block;margin-top:8px;font-size:16px;font-weight:600;text-shadow:0 1px 6px #000,0 0 2px #000}
-#bigmsg{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%) scale(.6);font:400 clamp(60px,15vw,116px)/1 "Pirata One",serif;color:#fff3c8;text-shadow:0 6px 30px rgba(0,0,0,.6);opacity:0;pointer-events:none;z-index:8}#bigmsg.go{animation:big 1.1s ease forwards}@keyframes big{0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}25%{opacity:1;transform:translate(-50%,-50%) scale(1.05)}70%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1.25)}}
-#racehud{position:absolute;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);display:flex;gap:16px;align-items:baseline;padding:6px 18px;border-radius:999px;font-variant-numeric:tabular-nums;pointer-events:none!important}#racehud[hidden]{display:none}#racehud b{font:800 26px Nunito;color:#ffe3a0}#racehud .rc{font-weight:800;font-size:16px}
+/* what is in reach: its name stands on the line, the harbour below says what will be done */
+#prompt{position:relative;isolation:isolate;justify-self:center;display:none;justify-content:center;min-width:230px;max-width:100%;padding:0;color:var(--cream);text-shadow:var(--halo);animation:come .22s ease-out}.pr-w{display:grid;justify-items:center;--x:56px;--y:30px}.pr-w::before{opacity:.9}
+#promptT{font:500 21px/1.1 Grenze,Georgia,serif;text-align:center;overflow-wrap:anywhere;padding-bottom:1px}.pr-l{position:absolute;left:0;right:0;bottom:0;height:46px;z-index:1;pointer-events:none}.pr-i{width:46px;height:46px;pointer-events:none}
+.pr-i kbd{font-size:22px;line-height:1}body:not(.touch) .pr-i .ic{display:none}#prompt:active .pr-i::after{opacity:1}
+@keyframes come{from{transform:translateY(8px);opacity:0}}
+/* ================= talk: the words of the game (talk.js decides what stands there, talkview.js where) ================= */
+.sheet{color:var(--cream);font-family:Grenze,Georgia,serif;overflow-wrap:break-word;--safe-top:env(safe-area-inset-top,0px);--safe-right:env(safe-area-inset-right,0px);--safe-bottom:env(safe-area-inset-bottom,0px);--safe-left:env(safe-area-inset-left,0px)}.sheet[hidden]{display:none}
+.sheet button{font-family:inherit;font-weight:400;background:none;-webkit-appearance:none;appearance:none}.sheet p{margin:0}
+.who{font:400 25px/1 "Pirata One",Georgia,serif;color:var(--gold);display:block}.base{display:inline-block;width:0;height:0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.told{font-style:italic}
+/* a word comes in the light of the pen and cools down to cream. What is named as a thing stays golden */
+.w{opacity:0;color:#ffd98e;transition:opacity .16s linear,color .9s .12s ease-out}.w.on{opacity:1;color:var(--cream)}.w.thing,.w.thing.on,.sheet p b,.sheet p b .w.on{color:var(--gold);font-weight:500}
+/* ---- a scene: the words stand in the picture, on a soft dark that is only where they are. --t: their upper edge (upright), --x: their left edge (wide) ---- */
+#hud>.sheet{position:absolute;inset:0;overflow:hidden;pointer-events:none;animation:dusk .28s ease-out}@keyframes dusk{from{opacity:0}}
+#hud>.sheet #msg{position:absolute;inset:0}#hud>.sheet #msg>*{position:absolute;margin:0}#hud>.sheet button{pointer-events:auto}
+.shade{position:absolute;inset:0;background:linear-gradient(to bottom,rgba(5,20,30,0) calc(var(--t) - 132px),rgba(5,20,30,.07) calc(var(--t) - 104px),rgba(5,20,30,.23) calc(var(--t) - 74px),rgba(5,20,30,.46) calc(var(--t) - 42px),rgba(5,20,30,.67) calc(var(--t) - 12px),rgba(5,20,30,.79) calc(var(--t) + 20px),rgba(5,20,30,.85) calc(var(--t) + 64px),rgba(5,20,30,.88) 100%)}
+.wide .shade{background:linear-gradient(to right,rgba(5,20,30,0) calc(var(--x) - var(--s)*2.5),rgba(5,20,30,.06) calc(var(--x) - var(--s)*2.08),rgba(5,20,30,.2) calc(var(--x) - var(--s)*1.58),rgba(5,20,30,.42) calc(var(--x) - var(--s)*1.04),rgba(5,20,30,.63) calc(var(--x) - var(--s)*.54),rgba(5,20,30,.78) calc(var(--x) - var(--s)*.1),rgba(5,20,30,.84) calc(var(--x) + var(--s)*.5),rgba(5,20,30,.87) 100%);-webkit-mask-image:linear-gradient(to bottom,rgba(0,0,0,var(--m0,1)),#000 var(--m1,0%),#000 var(--m2,100%),rgba(0,0,0,var(--m3,1)));mask-image:linear-gradient(to bottom,rgba(0,0,0,var(--m0,1)),#000 var(--m1,0%),#000 var(--m2,100%),rgba(0,0,0,var(--m3,1)))}
+.shade::after{content:"";position:absolute;top:0;right:0;width:240px;height:200px;background:radial-gradient(240px 200px at 100% 0,rgba(5,20,30,.4),rgba(5,20,30,.25) 34%,rgba(5,20,30,.09) 68%,rgba(5,20,30,0) 100%)}
+.course{position:absolute;display:none;pointer-events:none}.bottom>.sheet :is(.shade,.course){display:none!important}
+#hud>.sheet .who{white-space:nowrap;text-shadow:0 0 14px rgba(5,20,30,.55)}#hud>.sheet :is(.line,.said,.opts,.verbs){text-shadow:0 0 1px rgba(5,20,30,.7),0 0 12px rgba(5,20,30,.5)}#hud>.sheet .line{overflow:auto;scrollbar-width:none;padding-bottom:5px}
+#hud>.sheet .x{position:absolute;z-index:2;top:var(--safe-top);right:var(--safe-right);width:56px;height:56px;padding:0;color:var(--cream)}.sheet .x svg{position:absolute;left:50%;top:50%;width:24px;height:24px;margin:-12px}.case{fill:none;stroke:rgba(5,20,30,.55);stroke-width:4.6;stroke-linecap:round}
+/* what you have asked: small at your end of the line, and large while you ask it */
+.said{text-align:right;font-style:italic;line-height:1.15;opacity:.92;transition:opacity .35s}.said.away{opacity:0}.said b{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);font-weight:400}
+#hud>.sheet .said.big{opacity:1}.said.big b{width:auto;height:auto;overflow:visible;clip-path:none;font:400 40px/1 "Pirata One",Georgia,serif;color:var(--gold);white-space:nowrap}.said.big span{position:absolute;transform-origin:100% 0}
+/* the answers that were not taken go out */
+.ghost{position:absolute;inset:0;pointer-events:none;animation:gone .32s ease-out forwards}@keyframes gone{to{opacity:0}}.ghost>*{position:absolute}.ghost i{font-style:normal;text-align:right;line-height:1.06}.ghost .spread{border:2px solid var(--gold);border-radius:50%;animation:spread .32s ease-out forwards}@keyframes spread{from{transform:scale(.6)}to{transform:scale(2.3)}}
+.tie{white-space:nowrap}
+.asking :is(.line,.who,.things,.cont,.fin){visibility:hidden}
+/* things come up from behind the line like a ship over the horizon */
+.things{left:0;top:0;pointer-events:none}.rise{position:absolute;overflow:hidden;transform-origin:50% 100%}.rise img{position:absolute;left:0;width:100%;transform:translateY(104%)}
+/* your harbour: go on */
+#hud>.sheet :is(.cont,.fin){border-radius:50%;padding:0}:is(.cont,.fin)>svg{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;opacity:0;transform:scale(.3);transition:opacity .2s,transform .3s cubic-bezier(.3,1.6,.5,1)}:is(.cont,.fin).ready>svg{opacity:1;transform:none}
+/* your ways */
+.opts[hidden],.bag[hidden],.line[hidden]{display:none!important}
+#hud>.sheet :is(.opts,.verbs) button{position:absolute;display:flex;align-items:center;justify-content:flex-end;text-align:right;line-height:1.06;color:var(--cream);opacity:0;transition:opacity .22s,color .2s;pointer-events:none}#hud>.sheet :is(.opts,.verbs) button.on{opacity:1;pointer-events:auto}.fresh button.on{pointer-events:none!important}
+:is(.opts,.verbs) .mark{position:absolute;transition:transform .2s}.opts button[data-old]{color:#c2bcaa!important}.opts button[data-kind=bye] span{font-style:italic}.verbs button.chosen{color:var(--gold)!important}
+.tools button{position:absolute;padding:0;color:var(--cream);opacity:.86}.tools svg{position:absolute;left:50%;top:50%;margin:-13px}
+.unpacked :is(.opts,.verbs){visibility:hidden}.bag{left:0;top:0}.bag button{position:absolute;padding:0}.bag img{position:absolute;object-fit:contain}
+@media (hover:hover){#hud>.sheet :is(.opts,.verbs,.tools) button:hover{color:#fff!important;opacity:1}:is(.opts,.verbs,.tools) button:hover .mark{transform:scale(1.2)}.bag button:hover img{filter:brightness(1.18)}#hud>.sheet .x:hover{color:#fff}}
+#hud>.sheet button:focus-visible{outline:none}:is(.opts,.verbs) button:focus-visible span{text-decoration:underline;text-decoration-color:var(--gold);text-decoration-thickness:2px;text-underline-offset:.28em}
+:is(.opts,.verbs) button:focus-visible .mark{transform:scale(1.35)}#hud>.sheet :is(.cont,.fin,.x,.tools button,.bag button):focus-visible{outline:2px solid var(--cream);outline-offset:-6px;border-radius:50%}#hud>.sheet .bag button:focus-visible{border-radius:10px;outline-offset:0}
+/* a small task */
+#hud>.sheet[data-mode=play] #msg{inset:auto}#hud>.sheet[data-mode=play] #msg>*{position:relative}.sheet[data-mode=play] p:not(.sr){line-height:1.25}#hud>.sheet .sr{position:absolute!important}
+.sheet[data-mode=play] .cont{display:flex;align-items:center;gap:12px;width:auto!important;height:auto!important;margin:16px 0 0 auto!important;min-height:56px;padding:0 4px 0 24px!important;font-size:1.4em;color:var(--gold);border-radius:12px!important}.sheet[data-mode=play] .cont>svg{position:static;margin:0;opacity:1;transform:none;width:34px;height:34px}.sheet[data-mode=play] .cont:active>svg{transform:scale(.86)}.sheet[data-mode=play] p{text-wrap:pretty}
+/* the riddle: a verse, three courses */
+.verse{display:block;padding-left:1.1em;text-indent:-1.1em}#hud>.sheet .fork button{flex-direction:column;justify-content:flex-start;text-align:center;line-height:1.05;padding-left:0;padding-right:0}.reef{opacity:0;pointer-events:none}
+/* the lock of the chest: three brass rings, each turns on with a click */
+.dials{display:flex;gap:14px;margin:26px 0 2px!important}#hud>.sheet .dial{position:relative;width:88px;height:88px;padding:0;border-radius:50%;color:#ffdf9f;background:radial-gradient(circle at 50% 50%,#20323c 0,#0c1a22 51%,#050e14 57%,rgba(5,14,20,0) 58%),conic-gradient(from 210deg,#6f4a1c,#f6d592 12%,#b5843c 24%,#5e3d16 38%,#d8aa58 52%,#fff0c4 60%,#a87634 72%,#6b471b 86%,#6f4a1c);box-shadow:0 6px 16px rgba(0,0,0,.5),inset 0 0 0 1px rgba(255,240,200,.35)}
+.dial::before{content:"";position:absolute;left:50%;top:-9px;margin-left:-5px;border:5px solid transparent;border-top:8px solid var(--gold);border-bottom:0}.dial svg{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;animation:turn .3s cubic-bezier(.3,1.5,.5,1)}@keyframes turn{from{transform:rotate(-90deg) scale(.7);opacity:0}}#hud>.sheet .dial:focus-visible{outline:2px solid var(--cream);outline-offset:4px}
+/* the fishing line: the float has to be over the golden water */
+.track{position:relative;height:50px;margin:12px 9px 0!important}.track::before{content:"";position:absolute;left:-9px;right:-9px;top:27px;border-top:2px dashed rgba(242,196,109,.6)}.zone{position:absolute;top:21px;height:14px;border-radius:7px;background:linear-gradient(90deg,#e0ac56,#ffdf9f 40%,#e5b260);box-shadow:0 0 18px rgba(255,214,140,.5);transition:left .2s,width .2s}
+.needle{position:absolute;top:0;width:22px;height:40px;margin-left:-11px}.needle::before{content:"";position:absolute;left:10px;top:0;width:2px;height:16px;background:#fff6df}.needle::after{content:"";position:absolute;left:1px;top:14px;width:20px;height:24px;border-radius:50%;background:linear-gradient(#ff6b4a 52%,#fff6df 52%);box-shadow:0 2px 6px rgba(0,0,0,.5)}
+/* good pulls fill the rings, slips are crosses */
+.catch{position:absolute!important;left:0;bottom:0;height:56px;display:flex;align-items:center;gap:20px}.catch span{display:flex;gap:9px}.catch i{position:relative;width:17px;height:17px;border:2px solid var(--gold);border-radius:50%;opacity:.75;transition:background .2s,opacity .2s}.catch .good .on{opacity:1;background:var(--gold);box-shadow:inset 0 0 0 3px #0d1f29}.catch .bad i{border-color:transparent;width:15px;opacity:.45}.catch .bad i::before,.catch .bad i::after{content:"";position:absolute;left:-2px;right:-2px;top:6px;height:2px;background:#ffd0b4;transform:rotate(45deg)}.catch .bad i::after{transform:rotate(-45deg)}.catch .bad .on{opacity:1}.catch .bad .on::before,.catch .bad .on::after{background:#ff8d6b;height:3px}
+/* an old story: an engraving on old paper instead of the picture. Its brown runs into the dark behind the words */
+.plates{position:absolute;inset:0;background:#d9c08c;opacity:0;visibility:hidden;transition:opacity .22s,visibility 0s .22s;pointer-events:none;overflow:hidden}.plates.near{background:#d9c08c url(assets/plate_paper.webp) 50% 38%/cover}.plates.on{opacity:1;visibility:visible;transition:opacity .28s}.plates::after{content:"";position:absolute;inset:0;background:radial-gradient(120% 90% at 22% 18%,rgba(255,236,190,.34),rgba(255,226,160,0) 46%),radial-gradient(130% 120% at 46% 40%,rgba(60,30,8,0) 48%,rgba(60,30,8,.4) 100%)}
+.plates div,.plates canvas,.plates i{position:absolute}.plates div{overflow:hidden}.plates i{border-radius:2px;background:rgba(112,74,34,.055);box-shadow:inset 1px 1px 1px rgba(80,48,18,.28),1px 1px 0 rgba(255,250,232,.5)}.plates div canvas{animation:drift 18s linear forwards}@keyframes drift{to{transform:scale(1.09)}}
+/* the small Latin line is written last */
+.plates>canvas{clip-path:inset(-20% 100% -20% 0)}.plates.told>canvas{clip-path:inset(-20% 0 -20% 0);transition:clip-path .8s ease-out}
+.sheet.old .shade{background:linear-gradient(to bottom,rgba(48,28,12,0) calc(var(--t) - 126px),rgba(44,26,12,.14) calc(var(--t) - 94px),rgba(38,23,12,.42) calc(var(--t) - 60px),rgba(28,20,15,.72) calc(var(--t) - 27px),rgba(16,20,22,.87) calc(var(--t) + 4px),rgba(7,20,29,.93) calc(var(--t) + 56px),rgba(5,20,30,.95) 100%)}
+.sheet.old.wide .shade{background:linear-gradient(to right,rgba(48,28,12,0) calc(var(--x) - var(--s)*1.02),rgba(44,26,12,.15) calc(var(--x) - var(--s)*.8),rgba(36,22,12,.46) calc(var(--x) - var(--s)*.55),rgba(24,20,17,.76) calc(var(--x) - var(--s)*.29),rgba(10,20,26,.9) calc(var(--x) - var(--s)*.04),rgba(5,20,30,.95) calc(var(--x) + var(--s)*.6))}
+.sheet.old:not(.wide) .shade::after,.sheet.old:not(.wide) .case{display:none}#hud>.sheet.old:not(.wide) .x{color:#4a2d15}
+/* a leaf of the log */
+.sheet[data-mode=page] .shade{background:#d9c08c url(assets/plate_paper.webp) 50% 38%/cover;-webkit-mask:none;mask:none}.sheet[data-mode=page] .shade::after{width:auto;height:auto;inset:0;background:radial-gradient(120% 90% at 22% 18%,rgba(255,236,190,.34),rgba(255,226,160,0) 46%),radial-gradient(120% 110% at 50% 42%,rgba(60,30,8,0) 46%,rgba(60,30,8,.46) 100%)}.sheet[data-mode=page] :is(.who,h3,.line,b,.w,.w.on,.x){color:#4a2d15!important;text-shadow:none!important}.sheet[data-mode=page] .case{display:none}.sheet h3{font:400 40px/1.02 "Pirata One",Georgia,serif;margin:0}.sheet[data-mode=page] .who{font-family:Grenze,Georgia,serif;font-style:italic}
+/* ---- a note: the game goes on ---- */
+.bottom>.sheet{position:relative;padding:12px 46px 12px 24px;isolation:isolate}.bottom>.sheet::before{content:"";position:absolute;z-index:-1;inset:5px 9px;border-radius:26px;background:rgba(5,20,30,.88);filter:blur(12px)}.bottom>.sheet #msg{max-height:min(46vh,232px);overflow:auto;scrollbar-width:none}
+.bottom>.sheet .who{font-size:26px;padding-bottom:5px;margin-bottom:6px;background:linear-gradient(90deg,#e0ac56,#ffdf9f 34%,#f2c46d 60%,rgba(242,196,109,0)) 0 100%/100% 2px no-repeat}.bottom>.sheet .line{font-size:19px;line-height:1.24}.bottom>.sheet .w{opacity:1;transition:none;color:inherit}.bottom>.sheet :is(.fin,.things){display:none}
+.bottom>.sheet .x{position:absolute;right:2px;top:2px;width:44px;height:44px;padding:0;color:var(--cream);opacity:.85}
+@media (prefers-reduced-motion:reduce){.w,.plates,.plates.on,.plates.told>canvas{transition:none}.plates div canvas{animation:none}}
+/* ================= end of talk ================= */
+
+/* a note is only as wide as its words. Its dark reaches to their corners and runs out in a long, soft edge */
+.bottom>.sheet{justify-self:center;width:fit-content;max-width:min(620px,100%);min-width:min(330px,100%)}.bottom>.sheet::before{inset:-12px -22px -10px -18px;border-radius:46px;background:rgba(5,20,30,.8);filter:blur(20px)}
+/* the bag: a shelf, and the shelf is the line */
+.hotbar{position:relative;isolation:isolate;justify-self:center;display:flex;flex-wrap:wrap;justify-content:center}.hotbar.none{display:none}
+.hotbar::before{content:'';position:absolute;z-index:-2;inset:2px -90px -16px;pointer-events:none;background:linear-gradient(rgba(5,20,30,0),rgba(5,20,30,.07) 14%,rgba(5,20,30,.25) 34%,rgba(5,20,30,.46) 56%,rgba(5,20,30,.52) 70%,rgba(5,20,30,.36) 82%,rgba(5,20,30,.12) 93%,rgba(5,20,30,0));--m:linear-gradient(90deg,transparent,rgba(0,0,0,.35) 9%,#000 24%,#000 76%,rgba(0,0,0,.35) 91%,transparent);-webkit-mask-image:var(--m);mask-image:var(--m)}
+body:not(.touch) .hotbar::before{inset:2px -150px -34px;background:linear-gradient(rgba(5,20,30,0),rgba(5,20,30,.07) 12%,rgba(5,20,30,.25) 28%,rgba(5,20,30,.48) 48%,rgba(5,20,30,.68) 66%,rgba(5,20,30,.68) 78%,rgba(5,20,30,.4) 88%,rgba(5,20,30,.13) 95%,rgba(5,20,30,0))}      /* the numbers of the keys stand below the shelf */
+.slot{position:relative;width:var(--c,50px);height:var(--h,54px);cursor:pointer}.slot img{position:absolute;object-fit:contain;transition:transform .2s ease-out;transform-origin:50% 80%}
+.slot::before{content:'';position:absolute;z-index:-1;left:50%;top:50%;width:84px;height:84px;margin:-48px -42px;border-radius:50%;background:radial-gradient(closest-side,rgba(255,232,176,.86),rgba(255,214,130,.42) 42%,rgba(255,200,110,.12) 74%,rgba(255,200,110,0));opacity:0;transform:scale(.7);transition:opacity .2s,transform .2s;pointer-events:none}
+.slot.on img{transform:translateY(-9px) scale(1.16)}.slot.on::before{opacity:1;transform:none}@media (hover:hover){.slot:not(.on):hover img{transform:translateY(-4px)}}.slot kbd{position:absolute;left:0;right:0;bottom:0;text-align:center;color:var(--pale)}.slot.on kbd{color:#ffdf9f}
+/* two round instruments for the thumbs: the stick at the left, at the right jump and a circle around it */
+#joy{position:absolute;left:max(18px,env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom));width:124px;height:124px;border-radius:50%;display:none;touch-action:none;color:var(--gold)}#joy::before{content:'';position:absolute;inset:-12px;border-radius:50%;background:radial-gradient(closest-side,rgba(5,20,30,.36) 0,rgba(5,20,30,.3) 64%,rgba(5,20,30,.52) 82%,rgba(5,20,30,.26) 91%,rgba(5,20,30,0))}
+#joy>svg{position:absolute;inset:0;width:100%;height:100%}#joy .knob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;pointer-events:none;will-change:transform}#joy .knob::after{opacity:.55}body.touch #joy{display:block}
+#thumb{position:absolute;right:0;bottom:0;width:190px;height:190px;display:none;isolation:isolate;pointer-events:none!important}body.touch #thumb{display:block}
+#run,#jump,#let,#paw{position:absolute;--r:max(20px,env(safe-area-inset-right));--b:max(16px,env(safe-area-inset-bottom))}#run,#jump,#let{display:none;touch-action:none}body.touch :is(#run,#jump,#let){display:grid}
+#jump{right:var(--r);bottom:var(--b);width:66px;height:66px}#run{right:calc(var(--r) + 87px);bottom:calc(var(--b) - 1px);width:54px;height:54px}#let{right:calc(var(--r) + 67px);bottom:calc(var(--b) + 66px);width:48px;height:48px;opacity:0;visibility:hidden;transition:opacity .2s}#let.on{opacity:1;visibility:visible}
+#paw{right:var(--r);bottom:var(--b);width:56px;height:56px}body.touch #paw{right:calc(var(--r) - 6px);bottom:calc(var(--b) + 86px);width:54px;height:54px}#paw.wait .hoop{animation:call 1.2s ease-in-out infinite}#paw kbd{position:absolute;right:-3px;bottom:-1px;width:21px;height:21px;border-radius:50%;background:rgba(5,20,30,.84);line-height:20px;text-align:center}
+@keyframes call{50%{transform:scale(1.16)}}
+/* the menu of the paw: words with harbours on an upright line, above the paw */
+#pawmenu{position:absolute;isolation:isolate;right:max(22px,env(safe-area-inset-right));bottom:calc(max(16px,env(safe-area-inset-bottom)) + 74px*var(--k,1));display:grid;padding:6px 0;--x:96px;--y:76px;animation:rise .16s ease-out;z-index:3}@keyframes rise{from{transform:translateY(8px) scale(var(--k,1));opacity:0}}#paw{z-index:4}.bottom{transition:opacity .16s}@media (orientation:portrait){.paws .bottom{opacity:.1}}      /* upright its words lie where the bag is: the bag steps back as long as it is open */body.touch #pawmenu{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 152px)}
+#pawmenu button{display:flex;flex-direction:row-reverse;align-items:center;gap:12px;min-height:50px;padding:0 5px 0 12px;font-weight:400;font-size:21px;text-align:right;text-shadow:var(--halo);color:var(--cream)}#pawmenu button i{position:relative;width:40px;height:40px;flex:none}#pawmenu button:hover,#pawmenu button:focus-visible{color:#ffdf9f;outline:none}#pawmenu button:focus-visible span{text-decoration:underline;text-decoration-color:var(--gold);text-decoration-thickness:2px;text-underline-offset:.28em}#pawmenu button:is(:hover,:focus-visible) .hoop g{stroke-width:1.5}
+/* a line that closes itself: what the dog is up to */
+#whisper{justify-self:center;max-width:min(560px,100%);pointer-events:none!important}#whisper:empty{margin-bottom:-10px}
+#whisper p{margin:0 10px;font-style:italic;font-size:19.5px;line-height:1.25;text-align:center;overflow-wrap:anywhere;text-shadow:var(--halo);animation:come .25s ease-out;--x:72px;--y:44px}
+body.touch .bottom{width:min(760px,calc(100vw - 420px))}@media (orientation:landscape) and (max-width:860px){body.touch .bottom{width:calc(100vw - 332px)}}
+@media (max-width:760px) and (orientation:portrait){body.touch .bottom{width:calc(100vw - 20px);bottom:calc(166px + env(safe-area-inset-bottom))}}@media (max-width:345px) and (orientation:portrait){body.touch .bottom{width:calc(100vw - 8px)}}
+@media (max-width:760px){.tl{max-width:calc(100vw - 172px)}.loc{font-size:23px}.trk b{font-size:22px}.tk-s{font-size:17px}.tk-l{width:124px}.trk2 span:not(.tk-l){display:none}.trk2 .tk-l{width:34px}.trk2 b{font-size:16.5px}.mm{width:158px}}
+/* phones: when nothing is new only the place, the course and what is to be done stay, and the rank waits in the log until there are new points */
+@media (max-width:760px) and (orientation:portrait),(orientation:landscape) and (max-height:480px){.tl.slim :is(.trk b,.tk-c,.trk2){display:none}
+ .rankw{position:absolute;right:0;top:calc(100% + 12px);opacity:0;visibility:hidden;transform:translateY(-6px);transition:opacity .35s,transform .35s,visibility 0s .35s}.rankw.show{opacity:1;visibility:visible;transform:none;transition:opacity .35s,transform .35s}}
+@media (orientation:portrait) and (max-height:600px){.tl:not(.slim) :is(.loc,.tk-c),.trk2{display:none}}      /* very low phones: while there is news the name of the place makes room for it, and the second quest waits in the log */
+@media (max-width:384px) and (orientation:portrait){.tl{max-width:calc(100vw - 164px)}.mm{width:148px}.ibtns{gap:7px}.tk-l{width:108px}.rk-l{width:94px}}@media (max-width:345px) and (orientation:portrait){.tk-l{width:90px}}
+/* messages: the thing stands on the line, the words beside it */
+#toasts{position:absolute;left:50%;top:max(20px,env(safe-area-inset-top));transform:translateX(-50%) scale(var(--k,1));transform-origin:50% 0;display:grid;justify-items:center;pointer-events:none;z-index:6;width:max-content;max-width:calc(100vw - 56px)}
+.toast{display:flex;align-items:flex-end;gap:10px;padding:2px 0 9px;--x:112px;--y:60px;text-shadow:var(--halo);animation:toast 3.6s ease forwards}.toast img{width:52px;height:52px;object-fit:contain;flex:none}.toast small{display:block;font-size:16px;line-height:1.1;font-style:italic;color:var(--pale)}.toast b{display:block;font-weight:500;font-size:20px;line-height:1.15}
+/* a new quest: the name of a chapter. The line draws itself, the name stands on it, and it leaves quickly */
+.qb,#caption{position:absolute;left:50%;top:15%;width:max-content;max-width:min(560px,calc(100vw - 48px));transform:translateX(-50%) scale(var(--k,1));transform-origin:50% 0;z-index:8;pointer-events:none;text-align:center;opacity:0;transition:opacity .26s;--x:120px;--y:78px;text-shadow:var(--halo)}:is(.qb,#caption)[hidden]{display:none}:is(.qb,#caption).in{opacity:1}
+.qb small{display:block;font-style:italic;font-size:19px;line-height:1.1;color:var(--pale)}.qb b,#caption b{display:block;font:400 clamp(38px,5.4vw,54px)/1.02 "Pirata One",Georgia,serif;color:var(--cream);margin:2px 0 4px}.qb em,.cp{display:block;font-style:normal;font-size:19px;line-height:1.22;margin-top:4px}.qb b,.qb em,#caption b,.cp{text-wrap:balance}
+.qb-l{position:relative;display:grid;place-items:center;width:min(420px,calc(100vw - 60px));height:26px;margin:0 auto}.qb-l .ln{clip-path:inset(0 50%);transition:clip-path .62s cubic-bezier(.3,.1,.2,1) .06s}.in .qb-l .ln{clip-path:inset(0 0)}.qb-l i{transform:scale(.4);opacity:0;transition:transform .3s ease-out,opacity .2s}.in .qb-l i{transform:none;opacity:1}
+.qb b,.qb small,.qb em,#caption b,.cp{opacity:0;transform:translateY(7px);transition:opacity .34s .18s,transform .42s cubic-bezier(.2,.7,.3,1) .18s}.qb em,.cp{transform:translateY(-6px);transition-delay:.34s}:is(.qb,#caption).in :is(b,small,em,.cp){opacity:1;transform:none}.qb.upd b{font-size:clamp(30px,4vw,40px)}
+#caption{top:auto;transform-origin:50% 100%;bottom:calc(12% + env(safe-area-inset-bottom));transition:opacity .5s}#caption .qb-l{height:12px}
+#bigmsg{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%) scale(.6);font:400 clamp(72px,17vw,128px)/1 "Pirata One",Georgia,serif;color:#ffe9bd;text-shadow:0 2px 3px rgba(5,20,30,.6),0 4px 34px rgba(5,20,30,.8);opacity:0;pointer-events:none;z-index:8}#bigmsg.go{animation:big 1.1s ease forwards}@keyframes big{0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}25%{opacity:1;transform:translate(-50%,-50%) scale(1.05)}70%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1.25)}}
+/* a race: the time, and a course with a harbour for every ring */
+#racehud{position:absolute;isolation:isolate;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%) scale(var(--k,1));transform-origin:50% 0;display:grid;grid-template-columns:auto 1fr;align-items:baseline;column-gap:14px;width:236px;pointer-events:none!important;--x:92px;--y:52px;text-shadow:var(--halo)}#racehud[hidden]{display:none}#racehud b{font:500 40px/1 Grenze,Georgia,serif;font-variant-numeric:lining-nums tabular-nums;color:#ffe9bd;min-width:2.1em}#racehud .rc{font-weight:500;font-size:20px;font-variant-numeric:lining-nums tabular-nums;justify-self:end}
+.rc-l{position:relative;display:block;grid-column:1/-1;height:18px}.rc-l svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.rc-l .next{animation:next 1s ease-in-out infinite alternate}@keyframes next{to{fill:rgba(255,223,159,.75)}}
 body.racing .tl,body.racing #rankw,body.racing .ibtns,body.racing #paw{visibility:hidden!important}body.racing #mapbtn{pointer-events:none!important}
 /* films: black bars, no buttons. Conversations: only the card stays */
 #game::before,#game::after{content:'';position:absolute;left:0;right:0;height:0;background:#05080c;z-index:5;transition:height .7s ease;pointer-events:none}#game::before{top:0}#game::after{bottom:0}body.cine #game::before,body.cine #game::after{height:9%}
 body.cine #hud{opacity:0}body.cine #hud *,body.cine #hud{pointer-events:none!important}body.cine #labels{display:none}
-.tl,.tr,#joy,#run,#paw,#jump,#let,.hotbar{transition:opacity .35s}body.talking :is(.tl,.tr,#joy,#run,#paw,#jump,#let,.hotbar){opacity:0;pointer-events:none!important}body.talking :is(.tl,.tr) *{pointer-events:none!important}body.crowded :is(.tl,.tr){opacity:0;pointer-events:none!important}body.crowded :is(.tl,.tr) *{pointer-events:none!important}      /* a high card on a small phone: the display at the top makes room */
-@media (orientation:portrait) and (max-width:760px){.qb{top:27%}#toasts{top:39%}body.talking .qb{top:max(14px,env(safe-area-inset-top))}body.talking #toasts{top:calc(max(14px,env(safe-area-inset-top)) + 108px)}#racehud{top:max(12px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));transform:none}}
-@media (orientation:landscape) and (max-height:480px){.loc,.trk2{display:none}.tl{max-width:min(300px,38vw)}.qb{top:max(8px,env(safe-area-inset-top));padding:8px 18px 9px}.qb b{font-size:24px}#toasts{top:calc(max(8px,env(safe-area-inset-top)) + 84px)}body:has(#sail:not([hidden])) .qb{top:calc(max(8px,env(safe-area-inset-top)) + 58px)}body:has(#sail:not([hidden])) #toasts{top:calc(max(8px,env(safe-area-inset-top)) + 142px)}}      /* at sea the way still to go stands at the top */
-@media (prefers-reduced-motion:reduce){.qb,#caption,#game::before,#game::after{transition:none}}
-@keyframes toast{0%{opacity:0;transform:translateY(-10px)}8%,82%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-8px)}}
+.tl,.tr,#joy,#thumb,#run,#paw,#jump,#let,.hotbar{transition:opacity .35s,visibility .35s}body.talking :is(.tl,.tr,#joy,#thumb,#run,#paw,#jump,#let,.hotbar){opacity:0;visibility:hidden;pointer-events:none!important}body.talking :is(.tl,.tr) *{pointer-events:none!important}body.crowded :is(.tl,.tr){opacity:0;visibility:hidden;pointer-events:none!important}body.crowded :is(.tl,.tr) *{pointer-events:none!important}      /* a high card on a small phone: the display at the top makes room */
+@media (orientation:portrait) and (max-width:760px){.qb{top:25%}#toasts{top:27%}body.talking .qb{top:max(20px,env(safe-area-inset-top))}body.talking #toasts{top:calc(max(20px,env(safe-area-inset-top)) + 118px)}#racehud{left:max(16px,env(safe-area-inset-left));transform:none;width:190px}}
+@media (orientation:portrait) and (max-width:384px){#racehud{width:calc(100vw - 182px);column-gap:8px}#racehud b{font-size:36px}}
+/* small phones: a new quest stands where the display is, and the display comes back after it */
+@media (orientation:portrait) and (max-height:700px){.qb{top:max(12px,env(safe-area-inset-top))}}@media (orientation:portrait) and (min-width:761px){.qb{top:24%}}@media (max-height:700px),(orientation:landscape) and (max-width:1200px){body.news :is(.tl,.tr){opacity:0}.news #whisper{visibility:hidden}}
+@media (orientation:landscape) and (max-height:480px){body.touch #pawmenu{right:calc(max(22px,env(safe-area-inset-right)) + 74px);bottom:calc(max(16px,env(safe-area-inset-bottom)) + 104px);--x:80px;--y:46px}#pawmenu button{min-height:44px}.trk2{display:none}.tl{max-width:min(320px,38vw)}.qb{top:max(12px,env(safe-area-inset-top))}.qb b{font-size:34px}#toasts{top:calc(max(12px,env(safe-area-inset-top)) + 96px)}body.sailing .qb{top:calc(max(12px,env(safe-area-inset-top)) + 58px)}body.sailing #toasts{top:calc(max(12px,env(safe-area-inset-top)) + 150px)}body.racing .qb{top:calc(max(12px,env(safe-area-inset-top)) + 62px)}}      /* at sea the way still to go stands at the top, in a race the time */
+@media (orientation:portrait) and (max-width:760px) and (max-height:700px){body.racing .qb{top:calc(max(12px,env(safe-area-inset-top)) + 66px)}body.sailing .qb{top:calc(max(12px,env(safe-area-inset-top)) + 136px)}}
+@media (prefers-reduced-motion:reduce){#game::before,#game::after{transition:none}}
+@keyframes toast{0%{opacity:0;transform:translateY(8px)}7%,88%{opacity:1;transform:none}100%{opacity:0;transform:none}}
 #fade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .6s;z-index:7}#fade.on{opacity:1}
 /* loading: Es Vedrà at dusk, the horizon lights up from left to right as the island loads */
 #loader{--sea:62%;position:fixed;inset:0;z-index:30;overflow:hidden;background:radial-gradient(46vmax 24vmax at 16% 100%,rgba(255,226,150,.95),rgba(255,176,92,.55) 32%,rgba(236,104,72,0) 100%) 0 0/100% var(--sea) no-repeat,linear-gradient(180deg,#120e30 0,#38205f 24%,#83376a 42%,#dc6547 54%,#ffb364 var(--sea),#6d3352 var(--sea),#2a1a45 76%,#0b0e22 100%);transition:opacity .8s}
 #loader.done{opacity:0;pointer-events:none!important}
 .lrock{position:absolute;left:50%;top:var(--sea);width:min(440px,96vw,74vh);transform:translate(-52%,-99%)}.lrock svg{display:block;width:100%;height:auto}
 .lrock.low{transform:translate(-52%,-13%) scaleY(-.74);opacity:.5;-webkit-mask:repeating-linear-gradient(0deg,#000 0 5px,transparent 5px 8px);mask:repeating-linear-gradient(0deg,#000 0 5px,transparent 5px 8px)}
-.lt{position:absolute;left:0;right:0;top:calc(var(--sea) - 1px);height:3px;background:rgba(255,226,170,.16)}#lbar{height:100%;width:0;background:linear-gradient(90deg,rgba(255,214,140,.2),#ffe2a6);box-shadow:0 0 14px 1px rgba(255,205,120,.85);transition:width .3s}
-.lbox{position:absolute;left:0;right:0;top:calc(var(--sea) + 11%);text-align:center;text-shadow:0 2px 12px rgba(8,6,24,.8)}.lbox b{font:400 44px/1 "Pirata One",serif;display:block;color:var(--gold)}#lmsg{font-size:14px;font-weight:600;margin-top:10px;color:#f3e4d6}
+.lt{position:absolute;left:0;right:0;top:calc(var(--sea) - 1px);height:3px;background:rgba(255,226,170,.16)}#lbar{height:100%;width:0;background:linear-gradient(90deg,rgba(255,214,140,.2),#ffe2a6);box-shadow:0 0 14px 1px rgba(255,205,120,.85);transition:width .3s;position:relative}#lbar::after{content:"";position:absolute;right:-8px;top:-7px;width:17px;height:17px;border:2px solid #ffe2a6;border-radius:50%;background:#54274c}
+.lbox{position:absolute;left:0;right:0;top:calc(var(--sea) + 11%);text-align:center;text-shadow:0 2px 12px rgba(8,6,24,.8)}.lbox b{font:400 50px/1 "Pirata One",Georgia,serif;display:block;color:var(--gold)}#lmsg{font-size:19px;line-height:1.3;margin-top:8px;padding:0 18px;text-wrap:balance;color:var(--cream)}
+/* something went wrong: what can be done stands on the line, as in every menu. No picture and no script is needed for it */
+.lbox .try{position:relative;display:flex;align-items:center;gap:14px;width:316px;max-width:88vw;min-height:58px;margin:0 auto;padding:6px 0;font-size:22px;line-height:1.1;text-align:left;color:var(--cream)}#lmsg+.try{margin-top:18px}.lbox .try:only-of-type{width:fit-content;padding-right:12px}
+.try i{flex:none;display:grid;place-items:center;width:44px;height:44px;border:2px solid var(--gold);border-radius:50%;background:rgba(5,20,30,.72)}.try svg{width:22px;height:22px}#lmsg+.try i{background:var(--gold);color:#05141e}.try+.try::before{content:"";position:absolute;left:21px;top:-7px;width:2px;height:14px;background:var(--gold)}.i-quick #loader.says::before{content:"";position:absolute;z-index:1;inset:0;background:rgba(5,20,30,.76)}.i-quick .says .lbox{z-index:2;top:50%;transform:translateY(-50%)}.says .lt{visibility:hidden}
 /* the film (intro.js) lies between the game and the words of the loader. A tiny blurred picture stands there from the first moment on */
 .film{display:none;position:fixed;inset:0;z-index:29;overflow:hidden;background:#150b1a;cursor:default;-webkit-user-select:none;user-select:none}.i-film #film,.i-still #film,.film.again{display:block}.film.leaving{background:none}.film.again{z-index:60}
 .fwait{position:absolute;z-index:5;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:radial-gradient(closest-side,rgba(255,240,200,.9),rgba(255,205,120,.35) 40%,rgba(255,180,90,0));animation:fwait 1.8s ease-in-out .5s infinite both}.runs .fwait{display:none}@keyframes fwait{0%,100%{opacity:.15;transform:scale(.7)}50%{opacity:.9;transform:scale(1)}}
 .fpic{position:absolute;inset:0;transform-origin:50% 60%;will-change:transform,opacity}.fv{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 50%;display:block;border:0;pointer-events:none}
 @media (min-aspect-ratio:2/1){.fv{object-position:50% 75%}}      /* a phone held sideways: feet and paws stay in the picture */
 .ftiny{position:absolute;inset:-8%;background:center/cover no-repeat;filter:blur(3vmax) brightness(.42)}.ftiny{background-image:url(data:image/webp;base64,UklGRuIAAABXRUJQVlA4INYAAADwBQCdASoaABoAPrFQoU0nJKMiKAgA4BYJYgCo9A44Yo0XcSk8LTjMT+DuOpr4dxkbfmT8tvhzAAD+8zOzBgYZJy8mc55hDKO9Su6SDMCTthmlzRfSm+NkJOpvYHn5ju6UvYiD6t2hqwrNWNdGHmS8fxM6kK24htglqE2zn1Iyix/5wUFJ9hrcMQyLDhy8PHybwH66oAvtoT6mHFZsOKSvKAJEe/6fFOPiBDFRahTbkoUPju3tEuaIUmv1+iRRoceuDkzp7LpZfz0i5ge43FKjavgAAAAA)/*T0*/}.ftiny.end{background-image:url(data:image/webp;base64,UklGRgoBAABXRUJQVlA4IP4AAADQBQCdASoaABoAPrFKnkmnJKKhMAgA4BYJZAB4hCMkgSKzq66O/J33DdxuyiA/Ze1OmELXqCvAAPnbYD2gjuKqO4RPZ6tghkHFehYdx610fJbyEQEpxU812/G9+m3wA8YBW0jbZl/kGS94eeALAPPTV1PAhFsp0arvG3rYxzw0hi/XeERbaIqVyvCtiNJnitJamxogdlQNSV1nV6qPbCm35+vWncs8aOdjd25j0UI2CUUS7W6yWRSkX9l1oJKuC3br1u5jahWK8w2nMkGibiWbeHJE2ENcFLgai7hH3SlYRHv7+X5Pgz80F0wNOIk8WBuumOGIXsWTbGFa2XMAAA==)/*T1*/;filter:blur(3vmax)}
-.fskip{position:absolute;z-index:6;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));display:flex;align-items:center;gap:7px;height:44px;padding:0 14px 0 17px;border-radius:22px;font:700 15px/1 Nunito,system-ui,sans-serif;color:#ffe9bd;background:rgba(24,12,30,.44);border:1px solid rgba(242,196,109,.42);opacity:0;visibility:hidden;transform:translateY(-6px);transition:opacity .5s,transform .5s,visibility 0s .5s;cursor:pointer}.fskip svg{width:15px;height:15px;opacity:.85}
-.fskip.on{opacity:1;visibility:visible;transform:none;transition:opacity .5s,transform .5s}.fskip:hover{background:rgba(24,12,30,.64)}.fskip:focus-visible{outline:3px solid #f2c46d;outline-offset:2px}
-@media (min-aspect-ratio:11/10){.fskip{right:auto;left:max(14px,env(safe-area-inset-left))}}
+.fskip{position:absolute;z-index:6;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));display:flex;align-items:center;gap:11px;height:46px;padding:0;font:500 19px/1 Grenze,Georgia,serif;color:#fff3da;text-shadow:var(--halo);opacity:0;visibility:hidden;transform:translateY(-6px);transition:opacity .5s,transform .5s,visibility 0s .5s;cursor:pointer}.fskip::before{content:"";position:absolute;z-index:-1;inset:-30px -48px -30px -64px;background:radial-gradient(closest-side,rgba(5,20,30,.7),rgba(5,20,30,.56) 44%,rgba(5,20,30,.2) 74%,rgba(5,20,30,0))}.fskip svg{width:46px;height:46px;padding:11px;border:2px solid #f2c46d;border-radius:50%;background:rgba(5,20,30,.5)}
+.fskip.on{opacity:1;visibility:visible;transform:none;transition:opacity .5s,transform .5s}.fskip:hover svg,.fskip:active svg{background:rgba(242,196,109,.34)}.fskip:focus-visible{outline:none}.fskip:focus-visible svg{box-shadow:0 0 0 3px #fff3da}
+@media (min-aspect-ratio:11/10){.fskip{right:auto;left:max(14px,env(safe-area-inset-left));flex-direction:row-reverse}.fskip::before{inset:-30px -64px -30px -48px}}
 .film .snd.off{opacity:0;pointer-events:none;transition:opacity .3s}
 /* the sun flares up and covers the cut */
 .flare{display:none;position:absolute;inset:0;z-index:2;pointer-events:none}.flare i{position:absolute;display:block;opacity:0;will-change:transform,opacity}
@@ -181,7 +245,7 @@ body.cine #hud{opacity:0}body.cine #hud *,body.cine #hud{pointer-events:none!imp
 .flare .ray{width:380px;height:24px;margin:-12px -190px;background:radial-gradient(closest-side,rgba(255,253,246,.95) 0,rgba(255,250,236,.6) 16%,rgba(255,246,222,.26) 42%,rgba(255,240,210,.08) 70%,rgba(255,236,200,0))}
 /* the loader above it only speaks when something went wrong */
 .i-film #loader,.i-still #loader{background:none;pointer-events:none}.i-film #loader .lrock,.i-still #loader .lrock,.i-film #loader .lt,.i-still #loader .lt{display:none}.i-film .lbox,.i-still .lbox{visibility:hidden}
-.i-film #loader.says,.i-still #loader.says{pointer-events:auto;background:rgba(18,8,24,.66)}.i-film .says .lbox,.i-still .says .lbox{visibility:visible;top:50%;transform:translateY(-50%);padding:0 20px}.i-film .says #lmsg,.i-still .says #lmsg{font-size:17px;line-height:1.45;max-width:26em;margin:12px auto 0}.i-film .says .lbox b,.i-still .says .lbox b{display:none}.film.dim>:not(.fpic){visibility:hidden}
+.i-film #loader.says,.i-still #loader.says{pointer-events:auto;background:rgba(5,20,30,.78)}.i-film .says .lbox,.i-still .says .lbox{visibility:visible;top:50%;transform:translateY(-50%);padding:0 20px}.i-film .says #lmsg,.i-still .says #lmsg{font-size:21px;line-height:1.35;max-width:23em;margin:12px auto 0}.i-film .says .lbox b,.i-still .says .lbox b{display:none}.film.dim>:not(.fpic){visibility:hidden}
 @media (prefers-reduced-motion:reduce){.fskip{transform:none}}
 </style>
 <div id="game">
@@ -190,40 +254,41 @@ body.cine #hud{opacity:0}body.cine #hud *,body.cine #hud{pointer-events:none!imp
  <div id="hud">
   <div class="tl">
    <div class="loc" id="where"></div>
-   <button class="trk glass" id="trk" data-cat="main"><span class="tk-top"><span id="trkCat"></span><span class="tk-d" id="trkDist"></span></span><b id="trkTitle"></b><span class="tk-s" id="trkStep"></span><span class="tk-bar" id="trkBar" hidden><i></i></span></button>
-   <button class="trk2 glass" id="trk2" data-cat="villager" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v15M3.5 15.500L7 19l3.5-3.5M17 20V5M13.5 8.500L17 5l3.5 3.5"/></svg><div><b id="trk2T"></b><span id="trk2S"></span></div></button>
+   <button class="trk" id="trk" data-cat="main"><span class="tk-l"><i class="tk-m"></i><i class="tk-e" data-ic="ring" data-size="16"></i></span><span class="tk-d" id="trkDist"></span><span class="tk-c" id="trkCat"></span><b id="trkTitle"></b><span class="tk-s" id="trkStep"></span></button>
+   <button class="trk2" id="trk2" data-cat="villager" hidden><span class="tk-l"><i></i></span><div><b id="trk2T"></b><span id="trk2S"></span></div></button>
   </div>
   <div class="tr">
-   <button class="mm" id="mapbtn" data-t-aria="U.map" aria-label="Map"><canvas id="map" width="420" height="140"></canvas><span>M</span></button>
-   <button class="rankw glass" id="rankw"><span class="lv" id="rankL">1</span><span class="rk-t"><b id="rankN"></b><span class="rbar"><i id="rankBar"></i></span></span></button>
+   <button class="mm" id="mapbtn" data-t-aria="U.map" aria-label="Map"><canvas id="map" width="420" height="140"></canvas><kbd aria-hidden="true">M</kbd></button>
+   <button class="rankw soft" id="rankw"><span class="lv"><i data-hoop="34"></i><span id="rankL">1</span></span><span class="rk-t"><b id="rankN"></b><span class="rk-l"></span></span></button>
    <div class="ibtns">
-    <button class="ib glass" id="hintbtn" data-t-aria="hint" aria-label="Hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg></button>
-    <button class="ib glass" id="jbtn" data-t-aria="QU.quests" aria-label="Quests"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h11a2 2 0 0 1 2 2v2h-4M16 7v11a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-1h10v1a3 3 0 0 0 3 3M5 17V5a2 2 0 0 1 2-2 2 2 0 0 1 2 2M9 9h3.5M9 13h3.5"/></svg><span class="badge" id="qcount" hidden></span></button>
-    <button class="ib glass" id="menubtn" data-t-aria="menu" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <button class="ib rb" id="hintbtn" data-t-aria="hint" aria-label="Hint"><i data-ic="hint" data-ring="44"></i></button>
+    <button class="ib rb" id="jbtn" data-t-aria="QU.quests" aria-label="Quests"><i data-ic="log" data-ring="44"></i><span class="badge" id="qcount" hidden></span></button>
+    <button class="ib rb" id="menubtn" data-t-aria="menu" aria-label="Menu"><i data-ic="menu" data-ring="44"></i></button>
    </div>
   </div>
-  <div id="wp"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="rgba(9,24,35,.75)" stroke="#f2c46d" stroke-width="2"/><path d="M20 9l8 14h-16z" fill="#f2c46d"/></svg></div>
+  <div id="wp"></div>
   <div id="wpd"></div>
   <div class="bottom">
    <div id="whisper" role="status" aria-live="polite"></div>
-   <button id="prompt" class="glass"><kbd>E</kbd><span id="promptT"></span></button>
+   <button id="prompt"><span class="pr-w soft"><span id="promptT"></span><i class="pr-i rb"></i></span><span class="pr-l"></span></button>
    <div class="sheet" id="sheet" hidden><button class="x" id="sheetX" data-t-aria="U.close" aria-label="Close">×</button><div id="msg" aria-live="polite"></div></div>
-   <div class="hotbar glass" id="inv" role="group" data-t-aria="U.bag" aria-label="Your bag"></div>
+   <div class="hotbar" id="inv" role="group" data-t-aria="U.bag" aria-label="Your bag"></div>
   </div>
-  <div id="joy" class="glass"><div class="knob"></div></div>
-  <button id="run" class="glass" data-t-aria="U.run" aria-label="Run" aria-pressed="false">»</button>
-  <button id="jump" class="glass" data-t-aria="U.jump" aria-label="Jump and climb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V6M5.500 12 12 5.500 18.500 12"/></svg></button>
-  <button id="let" class="glass" aria-label="Climb down" tabindex="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v14M5.500 12 12 18.500 18.500 12"/></svg></button>
-  <button id="paw" class="glass" data-t-aria="duo.paw" aria-label="Your dog" aria-haspopup="menu" aria-expanded="false" aria-controls="pawmenu"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4.5 11a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5zm15 0a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5zM9 7a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5zm6 0a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5zm-3 3c3 0 6 4 6 7 0 2-1.5 3-3 3-1.2 0-2-.6-3-.6s-1.8.6-3 .6c-1.5 0-3-1-3-3 0-3 3-7 6-7z"/></svg><kbd aria-hidden="true">F</kbd></button>
-  <div id="pawmenu" class="glass" role="menu" data-t-aria="duo.paw" aria-label="Your dog" hidden>
-   <button role="menuitem" data-dog="pet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"/></svg><span data-t="duo.pet"></span></button>
-   <button role="menuitem" data-dog="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/></svg><span data-t="duo.search"></span></button>
-   <button role="menuitem" data-dog="throw" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="15.5" cy="8.5" r="5"/><path d="M12 6.5c2.5.5 5 2.5 6 5M3 20c1-4 3-6.5 5.5-8M7 20.5c.7-2.200 1.700-3.800 3-5"/></svg><span data-t="duo.throwBall"></span></button>
+  <div id="joy"><i class="rose"></i><div class="knob rb"><i data-hoop="54"></i></div></div>
+  <div id="thumb" aria-hidden="true"></div>
+  <button id="run" class="rb" data-t-aria="U.run" aria-label="Run" aria-pressed="false"><i data-ic="run" data-ring="54" data-size="28"></i></button>
+  <button id="jump" class="rb" data-t-aria="U.jump" aria-label="Jump and climb"><i data-ic="jump" data-ring="66" data-size="35"></i></button>
+  <button id="let" class="rb" aria-label="Climb down" tabindex="-1"><i data-ic="let" data-ring="48" data-size="25"></i></button>
+  <button id="paw" class="rb" data-t-aria="duo.paw" aria-label="Your dog" aria-haspopup="menu" aria-expanded="false" aria-controls="pawmenu"><i data-ic="paw" data-ring="54" data-size="31"></i><kbd aria-hidden="true">F</kbd></button>
+  <div id="pawmenu" class="soft" role="menu" data-t-aria="duo.paw" aria-label="Your dog" hidden>
+   <button role="menuitem" data-dog="pet"><i data-ic="pet" data-ring="40" data-size="23"></i><span data-t="duo.pet"></span></button>
+   <button role="menuitem" data-dog="search"><i data-ic="search" data-ring="40" data-size="23"></i><span data-t="duo.search"></span></button>
+   <button role="menuitem" data-dog="throw" hidden><i data-ic="throw" data-ring="40" data-size="24"></i><span data-t="duo.throwBall"></span></button>
   </div>
-  <div id="racehud" class="glass" hidden><b id="raceT">0.0</b><span class="rc" id="raceC"></span></div>
+  <div id="racehud" class="soft" hidden><b id="raceT">0.0</b><span class="rc" id="raceC"></span><span class="rc-l" aria-hidden="true"><svg></svg></span></div>
  </div>
  <div id="toasts"></div>
- <div id="qbanner" class="qb" role="status" hidden></div><div id="caption" role="status" hidden></div><div id="bigmsg" aria-hidden="true"></div>
+ <div id="qbanner" class="qb" role="status" hidden></div><div id="caption" class="soft" role="status" hidden></div><div id="bigmsg" aria-hidden="true"></div>
  <div id="fade"></div>
 </div>
 <div id="film" class="film"></div>
@@ -231,207 +296,217 @@ body.cine #hud{opacity:0}body.cine #hud *,body.cine #hud{pointer-events:none!imp
 <script src="intro.js"></script>
 
 <style>
-.screen{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:20px}
-.screen[hidden]{display:none}
-/* title: the free cell .tview belongs to the pair on the beach, nothing may lie on top of it (main.js frames them into it) */
-#title{--pad:max(18px,env(safe-area-inset-left));padding:max(14px,env(safe-area-inset-top)) var(--pad) max(16px,env(safe-area-inset-bottom));gap:12px 14px;place-items:stretch;grid-template:"head lang" auto "view view" minmax(0,1fr) "menu menu" auto/minmax(0,1fr) auto;background:linear-gradient(180deg,rgba(4,14,22,.72) 0,rgba(4,14,22,0) 24%)}
-/* the dark ground of the buttons ends below shoes and paws */
-#title .mbtns{position:relative;isolation:isolate}#title .mbtns::before{content:'';position:absolute;z-index:-1;inset:-44px auto calc(-1*max(16px,env(safe-area-inset-bottom))) calc(-1*var(--pad));width:100vw;pointer-events:none;background:linear-gradient(0deg,rgba(4,14,22,.92) 0,rgba(4,14,22,.74) 66%,rgba(4,14,22,0))}
-.thead{grid-area:head;animation:up .6s ease}#title .mbtns{grid-area:menu;grid-template-columns:repeat(2,minmax(0,1fr));animation:up .6s ease}#title .lseg{grid-area:lang;align-self:start}.tview{grid-area:view;min-height:0}
-#title .mb{min-height:52px;padding:4px 14px;gap:10px;font-size:15.5px;line-height:1.2}#title .mb.primary{grid-column:1/-1;font-size:18px;min-height:56px}#title .mb:hover{transform:none}
-.logo{font:400 clamp(44px,13vw,78px)/.88 "Pirata One",serif;margin:0;color:#fff;text-shadow:0 3px 16px rgba(0,0,0,.65)}
-.logo span{display:block;color:var(--gold);font-size:.52em;letter-spacing:1px}
-.logo.gold{position:relative;width:clamp(210px,min(46vw,26vh),340px);aspect-ratio:2;font-size:0;color:transparent;text-shadow:none}.logo img{display:none}.logo.gold img{display:block;position:absolute;inset:0;width:100%;height:100%;filter:brightness(1.18)}.logo.wait{visibility:hidden}
-.tag{text-wrap:balance;margin:6px 0 0;font-size:15px;line-height:1.35;font-weight:600;text-shadow:0 1px 8px #000,0 0 3px #000}
+/* ================= menus: the title stands in the picture. Everything else is a leaf of the grandfather's log: old paper, brown ink, the same line and the same rings (leaf.js draws the ink) ================= */
+:root{--ink2:#5a3a22;--red:#771a10;--wet:#0b2a41;--pencil:#554e45}
+.screen{position:fixed;inset:0;z-index:20;display:grid;overflow:hidden}.screen[hidden]{display:none}
+/* large monitors: a screen is laid out in a smaller window and shown larger (--z comes from leaf.js) */
+@media (orientation:landscape) and (min-width:1300px) and (min-height:750px){.screen{right:auto;bottom:auto;width:calc(100%/var(--z,1));height:calc(100%/var(--z,1));transform:scale(var(--z,1));transform-origin:0 0}}
+/* entries: harbours on a line. The first one is lit */
+.mbtns{position:relative;isolation:isolate;display:grid;align-content:start;justify-items:start}
+.mb{display:flex;align-items:center;gap:14px;min-height:46px;max-width:100%;padding:0 8px 0 0;text-align:left;font:400 24px/1.1 Grenze,Georgia,serif}.mb[hidden]{display:none}
+.mb .rb{width:40px;height:40px;margin:0 4px;flex:none}.mb.primary,#mContinue[hidden]+.mb{min-height:58px;font-weight:500;font-size:30px}.mb.primary .rb,#mContinue[hidden]+.mb .rb{width:48px;height:48px;margin:0}.mb.primary .rb::after,#mContinue[hidden]+.mb .rb::after,.mb:active .rb::after{opacity:1}
+.mb:focus-visible{outline:none}.mb:focus-visible span{text-decoration:underline 2px;text-underline-offset:5px}.mb:focus-visible .rb::after{opacity:1}.mb:focus-visible .hoop g{stroke-width:1.9}
+@media (hover:hover){.mb:hover .rb::after{opacity:.8}.mb.primary:hover .rb::after{opacity:1}.mb.primary:hover .hoop g{stroke-width:1.5}}
+/* words to choose from: a ring is drawn around the chosen one */
+.ch{display:inline-flex;flex-wrap:wrap}.ch button,.ch label{position:relative;isolation:isolate;min-width:46px;min-height:44px;padding:0 14px;font:400 21px/1 Grenze,Georgia,serif}.ch .on{font-weight:500}
+
+/* ---- title: the free cell .tview belongs to the pair on the beach, nothing may lie on it (main.js frames them into it) ---- */
+#title{--pad:max(20px,env(safe-area-inset-left));padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) var(--pad);gap:10px;grid-template:"head lang" auto "view view" minmax(0,1fr) "menu menu" auto/minmax(0,1fr) auto;color:var(--cream);background:linear-gradient(180deg,rgba(5,20,30,.7) 0,rgba(5,20,30,.42) 12%,rgba(5,20,30,0) 25%)}
+.thead{grid-area:head;animation:up .6s ease}.tview{grid-area:view;min-height:0}#title .lseg{grid-area:lang;align-self:start;color:var(--cream);text-shadow:var(--halo)}.lseg .full{display:none}
+#title .mbtns{grid-area:menu;text-shadow:var(--halo);animation:up .6s ease}#title .mb .rb::before{inset:1px;background:rgba(5,20,30,.62)}#title .mbtns::before{content:'';position:absolute;z-index:-2;inset:-64px auto calc(-1*max(14px,env(safe-area-inset-bottom))) calc(-1*var(--pad));width:100vw;pointer-events:none;background:linear-gradient(0deg,rgba(5,20,30,.88) 0,rgba(5,20,30,.8) 46%,rgba(5,20,30,.62) 74%,rgba(5,20,30,.24) 90%,rgba(5,20,30,0))}@keyframes up{from{opacity:0;transform:translateY(14px)}}
+.logo{font:400 clamp(44px,13vw,78px)/.88 "Pirata One",Georgia,serif;margin:0;color:#fff;text-shadow:0 3px 16px rgba(0,0,0,.65)}.logo span{display:block;color:var(--gold);font-size:.52em;letter-spacing:1px}
+.logo.gold{position:relative;margin-left:-7px;width:clamp(210px,min(46vw,26vh),340px);aspect-ratio:2;font-size:0;color:transparent;text-shadow:none}.logo img{display:none}.logo.gold img{display:block;position:absolute;inset:0;width:100%;height:100%;filter:brightness(1.18)}.logo.wait{visibility:hidden}
+.tag{text-wrap:balance;margin:6px 0 0;font-size:18.5px;line-height:1.2;color:var(--cream);text-shadow:var(--halo)}
 @media (orientation:landscape){
-#title{--pad:max(24px,4vw,env(safe-area-inset-left));grid-template:"head view" auto "menu view" auto "lang view" auto/minmax(0,min(430px,46vw)) minmax(0,1fr);align-content:center;gap:clamp(10px,2.6vh,26px) 24px;background:linear-gradient(90deg,rgba(4,14,22,.9) 0,rgba(4,14,22,.66) 32%,rgba(4,14,22,0) 56%)}
-.tview{align-self:stretch;margin-block:calc(-1*max(14px,env(safe-area-inset-top)))}#title .mbtns::before{content:none}.logo{font-size:clamp(46px,7.4vw,96px)}}
-@media (orientation:landscape) and (min-height:560px){.logo.gold{width:clamp(240px,min(31vw,40vh),430px)}#title .mbtns{grid-template-columns:1fr}#title .mb{min-height:54px;font-size:17px;padding:4px 18px}}
-@media (orientation:portrait) and (min-width:700px){#title .mbtns,.thead{width:min(560px,100%)}}
-@media (orientation:portrait) and (max-height:700px){#title .mb{min-height:46px}#title .mb.primary{min-height:48px}#title .mbtns{gap:8px}.logo{font-size:44px}.tag{font-size:14px}}
-@media (orientation:landscape) and (max-height:430px){.logo{font-size:44px}#title .mb,#title .mb.primary{min-height:46px}#title .mbtns{gap:8px}}
-.mbtns{display:grid;gap:10px}
-.mb{display:flex;align-items:center;gap:12px;padding:0 18px;min-height:54px;border-radius:14px;font-size:17px;text-align:left;transition:transform .15s,background .15s}
-.mb[hidden]{display:none}
-.mb:hover{transform:translateX(4px);background:rgba(18,58,82,.85)}
-.mb.primary{background:var(--gold);color:var(--ink);border-color:transparent}
-.mb.primary:hover{background:#ffd27f}
-.mb svg{width:20px;height:20px;flex:none}
-.lseg{display:inline-flex;padding:4px;border-radius:12px;gap:4px;justify-self:start}
-.lseg button{min-height:44px;min-width:44px;padding:0 16px;border-radius:9px;font-weight:800;color:#cfe0ea}
-.lseg .abbr{display:none}@media (max-width:460px) and (orientation:portrait){#title .lseg .full{display:none}#title .lseg .abbr{display:inline}#title .lseg button{padding:0 10px}}
-.lseg button.on{background:var(--gold);color:var(--ink)}
-.panel{width:min(540px,100%);max-height:88vh;overflow:auto;border-radius:22px;padding:22px;background:var(--glass2);animation:up .3s ease}
-.panel h2{font:400 34px/1 "Pirata One",serif;margin:0 0 14px;color:var(--gold)}
-/* you and your dog: the live pair above (portrait) or beside (landscape) the choices */
-#duo{padding:0;gap:0;place-items:stretch;grid-template:minmax(0,1fr) auto/minmax(0,1fr)}
-.dview{position:relative;min-height:0;touch-action:pan-y;cursor:grab}.dview [data-view]{position:absolute;inset:max(10px,env(safe-area-inset-top)) 12px 12px}
-#duoTurn{position:absolute;right:14px;bottom:14px;width:52px;height:52px;border-radius:50%}#duoTurn svg{width:26px;height:26px}
-.dform{background:rgba(9,24,35,.94);width:100%;max-height:58vh;max-height:58dvh;border-radius:24px 24px 0 0;border-width:1px 0 0;padding:16px max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left));display:grid;gap:12px;overscroll-behavior:contain}
-.dform h2{margin:0;font-size:30px}.dform .names{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:12px}
-.fld{display:grid;gap:4px;align-content:end}.cap{font-weight:800;font-size:13.5px;color:var(--gold)}
-.fld input{width:100%;height:48px;padding:0 11px;border-radius:12px;border:1px solid var(--line);text-overflow:ellipsis;background:rgba(255,255,255,.09);color:#fff;font:700 16.5px Nunito,sans-serif;-webkit-user-select:text;user-select:text}.fld input::placeholder{color:#b4c8d3;font-weight:600;font-size:13.5px}
-.dform fieldset{border:0;margin:0;padding:0;min-width:0}.dform legend{padding:0;margin:0 0 4px;float:none}
-.picks{display:flex;gap:3px;padding:3px;border-radius:13px;background:rgba(255,255,255,.08)}.picks label{flex:1 1 auto;min-width:0;position:relative;cursor:pointer}
-.picks input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}.picks span{display:grid;place-items:center;min-height:44px;padding:2px 5px;border-radius:10px;font-weight:700;font-size:14.5px;line-height:1.15;text-align:center;color:#dbe8ef}
-.picks input:checked+span{background:var(--gold);color:var(--ink)}.picks input:focus-visible+span{outline:3px solid #fff;outline-offset:-1px}
-.dform .end{position:sticky;bottom:0;margin:0 -16px;padding:8px 16px max(14px,env(safe-area-inset-bottom));display:grid;background:linear-gradient(0deg,rgb(9,24,35) 82%,rgba(9,24,35,0))}.dform .end .mb{justify-content:center}
-.dform .small{margin:-2px 0 0;text-align:center;font-size:13.5px}
-.dform .picksrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:12px}
-@media (orientation:landscape){#duo{grid-template:minmax(0,1fr)/minmax(0,1fr) min(470px,56vw)}.dform{max-height:100vh;max-height:100dvh;height:100%;align-content:start;border-radius:24px 0 0 24px;border-width:0 0 0 1px;padding-top:max(16px,env(safe-area-inset-top))}}
-@media (orientation:landscape) and (min-height:560px){.dform{align-content:center;padding-inline:28px;gap:18px}.dform .picksrow{grid-template-columns:1fr;gap:18px}.dform .end{margin:0;padding-inline:0;background:none;position:static}}
-.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.08);flex-wrap:wrap}
-.row[hidden]{display:none}.row label{font-weight:700}
-.seg{display:inline-flex;background:rgba(255,255,255,.08);border-radius:10px;padding:3px;gap:2px;flex-wrap:wrap}
-.row .lbl{font-weight:700}
-.wx{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;width:100%}
-.wx.five{grid-template-columns:repeat(5,minmax(0,1fr))}
-.wx button{min-height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:4px 1px;border-radius:10px;background:rgba(255,255,255,.08);font-size:13px;font-weight:600;letter-spacing:-.01em;color:#cfe0ea}.wx svg{width:22px;height:22px}.wx button.on{background:var(--gold);color:var(--ink)}
-.seg button{min-height:44px;min-width:46px;padding:0 12px;border-radius:8px;font-size:14px;color:#cfe0ea}.seg button.on{background:var(--gold);color:var(--ink)}
-input[type=range]{accent-color:var(--gold);flex:0 1 170px;min-width:96px;width:auto;height:44px}
-.prow{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}.prow .mb{flex:1;justify-content:center;text-align:center}
-/* long panels: the button stays in view, a small arrow above it says that there is more below */
-:where(#how,#settings,.ecard) .prow::before{content:'';position:absolute;top:10px;left:50%;width:9px;height:9px;border:solid;border-width:0 3px 3px 0;border-radius:2px;color:var(--gold);transform:translate(-50%,-3px) rotate(45deg);opacity:0;transition:opacity .2s}.card .prow::before{color:#a04a2f}.more .prow::before{opacity:1}
-:is(#how,#settings) .prow{position:sticky;bottom:-22px;margin:0 -22px -22px;padding:28px 22px 22px;background:linear-gradient(0deg,rgb(8,22,32) 82%,rgba(8,22,32,0))}
-.how{display:grid;gap:10px;margin:0;padding:0;list-style:none}.how li{display:grid;gap:2px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.06)}.how b.h{color:var(--gold);font-weight:800}
-.mapov{display:grid;gap:12px;justify-items:center;width:100%}
-#mapscreen{overflow:auto}.mapwrap{position:relative;width:min(1000px,100%);aspect-ratio:3/1;border-radius:18px;overflow:hidden;box-shadow:0 0 0 2px var(--gold)}
-#bigmap{width:100%;height:100%;display:block}
-.pin{position:absolute;transform:translate(-50%,-100%);display:grid;place-content:end center;width:44px;height:44px;font-weight:800;font-size:13px;color:#fff;text-shadow:0 1px 3px #000;padding:4px}
-.pin i{width:20px;height:20px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--gold);border:2px solid #fff;display:block}
-.pin.locked{opacity:.6;cursor:not-allowed}
-/* phones: the names do not fit on the map, there the places are a list of buttons */
-#plist{display:none}@media (max-width:760px){.pin span{display:none}#plist{display:grid;gap:8px;width:100%;max-width:420px}#plist .mb{min-height:50px;font-size:16px}#plist .mb[disabled]{opacity:.5}#plist i{width:16px;height:16px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--gold);border:2px solid #fff;flex:none}#plist .here i{background:var(--coral)}#plist [disabled] i{background:#7a7a7a}}
-@media (max-width:760px) and (orientation:landscape){#plist{grid-template-columns:repeat(2,minmax(0,1fr));max-width:none}.mapwrap{width:min(60vw,100%)}}
-.pin.locked i{background:#7a7a7a}
-.pin.here i{background:var(--coral)}
-.pin span{position:absolute;left:50%;top:100%;translate:-50% 0;background:rgba(9,24,35,.8);padding:1px 8px;border-radius:8px;white-space:nowrap}
-.card{width:min(480px,100%);max-height:88vh;overflow:auto;border-radius:22px;padding:22px;background:linear-gradient(#f6ebd1,#eadbb8);color:var(--ink);animation:up .3s ease;user-select:text}
-.card h2{font:400 36px/1.05 "Pirata One",serif;margin:0 0 10px;color:#8a2f1c}
-/* ending: the upper part of the card is a window to the pair on the beach, everything around it is dimmed by its shadow */
-#end{place-items:center;grid-template:minmax(0,1fr)/minmax(0,1fr)}.ecard{width:min(480px,100%);max-height:100%;display:flex;flex-direction:column;animation:up .3s ease}
-#endView{flex:0 1 min(46vh,330px);min-height:min(38vh,300px);border-radius:22px 22px 0 0;box-shadow:0 0 0 200vmax rgba(4,14,22,.72),inset 0 -1px 0 rgba(42,29,18,.35)}#endView.still{background:#0b1a26 url(assets/hero_end.webp) center 45%/cover no-repeat}
-.ecard .card{position:relative;width:auto;max-height:none;flex:0 1 auto;min-height:0;border-radius:0 0 22px 22px;animation:none;overflow-wrap:anywhere}
-.ecard .prow{position:sticky;bottom:-22px;margin:0 -22px -22px;padding:28px 22px max(18px,env(safe-area-inset-bottom));background:linear-gradient(0deg,#eadbb8 82%,rgba(234,219,184,0))}
-@media (orientation:landscape) and (max-height:560px){.ecard{width:min(860px,100%);height:100%;flex-direction:row}#endView{flex:1 1 44%;min-height:0;border-radius:22px 0 0 22px}.ecard .card{flex:1 1 56%;border-radius:0 22px 22px 0}}
-/* the quest log */
-.qpanel{width:min(760px,100%);height:min(86vh,780px);border-radius:22px;padding:18px 18px 0;background:rgba(9,24,35,.95);display:grid;grid-template:auto auto auto minmax(0,1fr)/minmax(0,1fr);gap:12px;animation:up .3s ease}
-.qhead{display:flex;align-items:center;justify-content:space-between}.qhead h2{font:400 34px/1 "Pirata One",serif;margin:0;color:var(--gold)}.qx{width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.1);font-size:24px;line-height:1}
-.rk{display:flex;gap:12px;align-items:center}.rk .lv{width:44px;height:44px;font-size:20px}.rk>div{flex:1;display:grid;gap:4px}.rk b{font-size:16px}.rk small{font-size:13.5px;opacity:.85}
-.qtabs{display:flex;gap:3px;padding:3px;border-radius:13px;background:rgba(255,255,255,.08)}.qtabs button{flex:1;min-height:44px;border-radius:10px;font-weight:700;font-size:15px;color:#dbe8ef}.qtabs button.on{background:var(--gold);color:var(--ink)}
-.qbody{overflow:auto;min-height:0;padding:0 2px max(16px,env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}#qlist{display:grid;gap:8px}#qlist[hidden]{display:none}
-.qcard{display:grid;gap:3px;text-align:left;padding:12px 14px 13px;border-radius:4px 14px 14px 4px;background:rgba(255,255,255,.07);border-left:4px solid var(--qc);color:var(--cream)}.qcard:hover{background:rgba(255,255,255,.11)}
-.qc-cat{display:flex;justify-content:space-between;gap:10px;font-weight:700;font-size:13px;color:var(--qc)}.qc-cat i{font-style:normal;color:var(--cream)}.qcard b{font:400 23px/1.1 "Pirata One",serif}.qc-step{font-size:14.5px;line-height:1.35}
-.qc-prog{display:flex;gap:4px;margin-top:6px}.qc-prog i{height:4px;flex:1;border-radius:2px;background:rgba(255,255,255,.16)}.qc-prog i.ok{background:var(--qc)}.qc-prog i.cur{background:linear-gradient(90deg,var(--qc) 50%,rgba(255,255,255,.16) 50%)}
-.empty{text-align:center;padding:30px 14px;line-height:1.5}
-#qdetail{padding:0 0 10px 16px;border-left:4px solid var(--qc)}#qdetail[hidden]{display:none}#qdetail h3{font:400 32px/1.05 "Pirata One",serif;margin:4px 0 6px}#qdetail h4{font-weight:800;font-size:14.5px;color:var(--qc);margin:18px 0 8px}#qdetail p{line-height:1.45}
-.qback{min-height:44px;padding:0 16px 0 12px;border-radius:12px;background:rgba(255,255,255,.1);margin-bottom:10px;font-weight:700}.qgiver{font-size:14px;margin:0 0 8px;opacity:.85}
-.qsteps{margin:0;padding:0;list-style:none;display:grid;gap:6px}.qsteps li{position:relative;padding:9px 12px 9px 40px;border-radius:12px;background:rgba(255,255,255,.07);font-size:15px;line-height:1.35}.qsteps li::before{content:"";position:absolute;left:12px;top:11px;width:12px;height:12px;border-radius:50%;border:2px solid var(--qc)}
-.qsteps li.ok{opacity:.72}.qsteps li.ok::before{width:7px;height:12px;left:15px;top:8px;border-radius:0;border-width:0 3px 3px 0;transform:rotate(42deg)}.qmore{font-size:14px;opacity:.8;margin:8px 0 0}.qsteps em{font-style:normal;font-weight:800;color:var(--qc)}
-.qrew{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:0}.qrew img{width:44px;height:44px;object-fit:contain}.xpchip{font-weight:800;font-size:15px;padding:6px 14px;border-radius:999px;background:var(--gold);color:var(--ink)}
-.jl2{list-style:none;padding:0;margin:0;display:grid;gap:10px}.jl2 li{background:#f6ebd1;color:var(--ink);border-radius:12px;padding:12px 14px;line-height:1.45;user-select:text}.jl2 b{font:400 21px "Pirata One",serif;color:#8a2f1c;display:block}.jl2 .miss{background:rgba(246,235,209,.14);color:var(--cream)}.jl2 .miss b{color:var(--gold)}
-@media (max-width:640px){#quests{padding:0;grid-template-rows:minmax(0,1fr)}.qpanel{width:100%;height:100%;border-radius:0;border:0;padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}}
-@media (max-height:480px) and (orientation:landscape){#quests{padding:0;grid-template-rows:minmax(0,1fr)}.qpanel{width:100%;height:100%;border-radius:0;border:0;grid-template:auto auto minmax(0,1fr)/minmax(200px,32%) minmax(0,1fr);gap:10px 18px;padding:max(10px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}.qtabs{flex-direction:column;align-self:start}.qbody{grid-area:1/2/4/3}.qhead h2{font-size:28px}}
-@media (max-height:560px) and (orientation:landscape){#pause .panel{width:min(660px,100%);padding:16px 20px}#pause h2{margin-bottom:10px}#pause .mbtns{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#pause .mb{min-height:48px}#pause .mb.primary{grid-column:1/-1}}
-.card .mb{background:var(--coral);color:#fff;justify-content:center}.card .mb.quiet{background:none;color:#7a3a20;box-shadow:inset 0 0 0 2px rgba(122,58,32,.45)}
-.small{font-size:14px;opacity:.85}
+#title{--pad:max(26px,4.4vw,env(safe-area-inset-left));grid-template:"head view" auto "menu view" auto/minmax(0,min(460px,47vw)) minmax(0,1fr);align-content:center;gap:clamp(4px,2.4vh,26px) 20px;background:linear-gradient(90deg,rgba(5,20,30,.86) 0,rgba(5,20,30,.76) 24%,rgba(5,20,30,.4) 42%,rgba(5,20,30,.12) 54%,rgba(5,20,30,0) 62%)}
+.tview{align-self:stretch;margin-block:calc(-1*max(12px,env(safe-area-inset-top)))}#title .mbtns::before{content:none}#title .lseg{position:absolute;isolation:isolate;right:max(16px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top))}#title .lseg::before{content:'';position:absolute;z-index:-2;inset:calc(-1*max(12px,env(safe-area-inset-top))) calc(-1*max(16px,env(safe-area-inset-right))) -78px -150px;background:url(assets/soft.webp) 0 100%/200% 200% no-repeat;opacity:.68;pointer-events:none}.logo{font-size:clamp(46px,7.4vw,96px)}.logo.gold{width:clamp(168px,48vh,430px)}}
+@media (min-width:640px) and (min-height:481px){.lseg .full{display:inline}.lseg .abbr{display:none}}
+@media (orientation:landscape) and (min-height:560px){#title .mb{min-height:54px;font-size:27px;gap:18px}#title .mb.primary{min-height:66px;font-size:34px}.tag{font-size:22px}}
+@media (orientation:portrait) and (min-width:700px){#title .mb{min-height:58px;font-size:30px;gap:18px}#title .mb.primary{min-height:70px;font-size:38px}.tag{font-size:23px}}
+@media (max-height:620px){#title .mb{min-height:44px;font-size:22px}#title .mb.primary{min-height:50px;font-size:26px}#title .mb .rb{width:36px;height:36px;margin:0 4px}#title .mb.primary .rb{width:44px;height:44px;margin:0}.tag{font-size:17px;margin-top:3px}}
+
+/* ---- the leaf ---- */
+.log{color:var(--ink);--halo:none;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);background:rgba(4,12,19,.62)}
+.log .hoop{color:#4a2b15}.log .rb{color:var(--ink)}.log .rb::before{content:none}.log .rb::after{inset:2px;background:rgba(58,33,17,.17)}.log .mb.primary .rb,.log .rb.on{color:#f3dfb0}.log .mb.primary .rb::after,.log .rb.on::after{inset:2.5px;background:#3a2111}
+.log :is(button,input,label):focus-visible,.log .ch input:focus-visible+span{outline:2.5px solid var(--wet);outline-offset:1px;border-radius:22px}.log .mb:focus-visible{outline:none;color:var(--wet)}.log .qcard:focus-visible,.log .qback:focus-visible{outline:none;color:var(--wet)}.log .qcard:focus-visible b,.log .qback:focus-visible span{text-decoration:underline 2px;text-underline-offset:4px}.log .rb:focus-visible{border-radius:50%}
+.leaf{--l:clamp(27px,8.4vw,60px);--r:clamp(29px,9vw,64px);position:relative;isolation:isolate;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr);width:min(100%,680px);--t:clamp(24px,4.1vh,52px);--u:clamp(22px,3.3vh,46px);height:100%;padding:var(--t) var(--r) var(--u) var(--l);animation:lay .36s cubic-bezier(.2,.8,.3,1)}
+.leaf::before{content:'';position:absolute;z-index:-2;inset:0;background:url(assets/leaf.webp) 50% 50%/100% 100% no-repeat}@keyframes lay{from{opacity:0;transform:translateY(26px) rotate(.7deg)}}
+.log b{font-weight:500}.leaf h2{margin:0;padding-right:52px;font:400 41px/1 "Pirata One",Georgia,serif;color:var(--ink)}.rule{position:relative;display:block;height:10px;margin:3px 0 0}.leaf .ln{animation:write .5s .12s cubic-bezier(.4,0,.3,1) backwards}@keyframes write{from{clip-path:inset(0 100% 100% 0)}to{clip-path:inset(0)}}
+.x{position:absolute;z-index:3;right:calc(var(--r) - 10px);top:calc(var(--t) - 6px);width:44px;height:44px}
+.panel{position:relative;isolation:isolate;overflow:auto;overscroll-behavior:contain;margin:0 -12px;padding:10px 12px 30px;scrollbar-width:none;--a:0px;--b:0px;-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 var(--a),#000 calc(100% - var(--b)),transparent calc(100% - var(--b)*.38));mask-image:linear-gradient(180deg,transparent 0,#000 var(--a),#000 calc(100% - var(--b)),transparent calc(100% - var(--b)*.38))}.panel.past{--a:16px}.panel.more{--b:42px}.panel::-webkit-scrollbar{display:none}
+/* long leaves: a small arrow says that there is more below */
+.dn{position:absolute;left:50%;bottom:calc(var(--u) - 10px);margin-left:-11px;color:var(--ink);opacity:0;transition:opacity .2s;pointer-events:none}.more+.dn{opacity:.9}
+.fit{--u:clamp(30px,5vh,56px);height:auto;max-height:100%;width:min(100% - 14px,430px)}.fit .panel{padding-bottom:12px}
+.slip{height:auto;max-height:100%;width:min(100% - 8px,440px);padding:42px 46px 38px 44px;grid-template-rows:auto auto}.slip::before{background-image:url(assets/slip.webp)}.slip p{margin:0 0 12px;font-size:23px;line-height:1.28;text-wrap:balance}
+.small{font-size:16.5px;line-height:1.32;color:var(--ink2);margin:12px 0 0}
+/* wide screens: the open book, two pages side by side */
+@media (orientation:landscape){.book{--l:min(6.3vw,80px);--r:min(6.8vw,86px);--gap:min(7vw,92px);width:min(100%,1240px);height:min(100%,740px);--t:clamp(26px,7.4vh,60px);--u:clamp(26px,7.6vh,62px)}.book::before{background-image:url(assets/book.webp)}.book>.panel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 var(--gap);align-content:start}.book .rule{width:calc(50% - var(--gap)/2)}.book .x{right:calc(var(--r) - 12px)}}
+@media (orientation:landscape) and (max-height:480px){.book::before{background-image:url(assets/book_s.webp)}.leaf h2{font-size:34px}.rule{margin-top:0}}
+
+@media (orientation:portrait) and (min-width:700px) and (min-height:900px){.leaf:not(.half):not(.slip){height:auto;min-height:min(100%,840px);max-height:100%}.leaf.fit:not(.half){min-height:0}}
+
+/* pause */
+@media (orientation:landscape) and (max-height:560px){#pause .leaf{width:min(100%,1000px);height:100%;--l:min(6.8vw,80px);--r:min(6.8vw,86px);--t:clamp(24px,7.4vh,60px);--u:24px}#pause .leaf::before{background-image:url(assets/book_s.webp)}#pause .mbtns{grid-auto-flow:column;grid-template:repeat(4,auto)/repeat(2,minmax(0,1fr));column-gap:min(7vw,92px)}#pause .rule{width:calc(50% - min(3.5vw,46px))}#pause .mb.primary{min-height:52px;font-size:26px}}
+/* settings */
+@media (orientation:landscape){.side:nth-child(2){grid-area:1/2/3/3}}@media (orientation:landscape) and (min-width:1000px){.side .wx{grid-template-columns:repeat(7,minmax(0,1fr))}.side .wx.five{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0 12px;min-height:49px}.row[hidden]{display:none}.row label,.row .lbl{font:400 21px/1.12 Grenze,Georgia,serif;flex:1 1 auto}.row .ch{margin-right:-3px;color:var(--ink2)}.row .ch .on{color:var(--ink)}
+.row.tall{display:block;padding:5px 0 7px}.wx{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:2px -8px 0}.wx.five{grid-template-columns:repeat(5,minmax(0,1fr))}
+.wx button{display:grid;justify-items:center;align-content:center;gap:1px;min-height:64px;padding:2px 0;font:400 17px/1.05 Grenze,Georgia,serif;color:var(--ink2)}.wx i{position:relative;width:42px;height:42px}.wx .hoop{opacity:0}.wx .on{color:var(--ink);font-weight:500}.wx .on .hoop{opacity:1}
+.sea{position:relative;isolation:isolate;flex:0 1 178px;min-width:130px;height:46px}.sea input{position:absolute;left:0;top:1px;width:100%;height:44px;margin:0;-webkit-appearance:none;appearance:none;background:none;cursor:pointer}.sea input::-webkit-slider-runnable-track{height:44px;background:none}.sea input::-moz-range-track{background:none}.sea input::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:44px;border:0;background:none}.sea input::-moz-range-thumb{width:30px;height:44px;border:0;background:none}.boat{position:absolute;left:0;top:4px;width:34px;height:34px;color:var(--ink);pointer-events:none}.leaf .sea .ln{animation:none}
+/* how to play */
+.how{margin:0;padding:0;list-style:none}.how li{break-inside:avoid;padding:0 0 13px}.how b.h{display:block;font:400 25px/1.15 "Pirata One",Georgia,serif;color:var(--red)}.how span{font-size:20px;line-height:1.3}.how span b{font-weight:500}
+@media (orientation:landscape){.book>.panel.one{display:block}.book .how{columns:2;column-gap:var(--gap)}}
+@media (orientation:landscape) and (min-height:600px){.how span{font-size:21px}.how b.h{font-size:28px}.how li{padding-bottom:18px}.row{min-height:54px}.row label,.row .lbl,.row .ch button{font-size:23px}.leaf h2{font-size:48px}}
+/* you and your dog, end of the story: the pair stands in the picture, the leaf lies below it (upright) or beside it (wide) */
+#duo,#end{background:none;padding:0;grid-template:minmax(0,1fr) auto/minmax(0,1fr);place-items:stretch}.dview{position:relative;min-height:0;touch-action:pan-y;cursor:grab}.dview [data-view]{position:absolute;inset:max(10px,env(safe-area-inset-top)) 12px 12px}
+#duoTurn{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:14px;width:50px;height:50px}#duo .dview .hoop{color:var(--gold)}#duoTurn.rb{color:var(--cream)}#duoTurn.rb::before{content:''}#duoTurn.rb::after{background:radial-gradient(closest-side,rgba(255,214,130,.62),rgba(242,196,109,.2) 96%,rgba(242,196,109,0))}
+.half{justify-self:center;height:auto;max-height:62vh;--t:clamp(24px,3.3vh,40px);--u:0px}.half>.dn{bottom:8px}.half .panel{padding-top:7px}.half .panel.more{--b:74px}.half::before{inset:0 0 auto;aspect-ratio:82/172}.half>.panel{padding-bottom:max(26px,env(safe-area-inset-bottom))}
+@media (orientation:landscape){#duo,#end{grid-template:minmax(0,1fr)/minmax(0,1fr) auto}.half .panel.more{--b:42px}.half{--l:clamp(34px,4.2vw,56px);--r:clamp(36px,4.6vw,60px);width:min(500px,57vw);height:100%;max-height:none;--u:clamp(20px,4vh,46px);padding-right:max(var(--r),env(safe-area-inset-right))}.half>.dn{bottom:calc(var(--u) - 10px)}.half::before{inset:0;aspect-ratio:auto}}
+@media (orientation:landscape) and (min-height:600px){.half{--t:46px;align-self:center;height:auto;max-height:100%;margin-right:clamp(0px,2vw,60px);--u:44px}.half>.panel{padding-bottom:8px}}
+.dform{display:grid;gap:5px 26px;align-content:start}.names{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.fld{display:grid;gap:0;align-content:end}.cap{font-style:italic;font-size:17.5px;line-height:1.15;color:var(--ink2)}
+.fld input{width:100%;height:44px;padding:4px 2px 0;border:0;border-bottom:1.7px solid rgba(58,33,17,.78);border-radius:0;background:none;text-overflow:ellipsis;color:var(--ink);font:500 21.5px Grenze,Georgia,serif;-webkit-user-select:text;user-select:text}.fld input::placeholder{color:var(--ink2);opacity:1;font-weight:400;font-size:17px;font-style:italic}
+.dform fieldset{border:0;margin:0;padding:0;min-width:0}.dform legend{padding:0}.picks{display:flex;margin-left:-10px}.picks label{padding:0;min-width:0;cursor:pointer}.picks input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}.picks span{position:relative;isolation:isolate;display:grid;place-items:center;min-width:45px;min-height:44px;padding:0 13px;line-height:1;color:var(--ink2);white-space:nowrap}.picks input:checked+span{color:var(--ink);font-weight:500}
+.picksrow{display:flex;flex-wrap:wrap;gap:inherit}.dform .small{margin:3px 0 0;font-size:16px}.end .mb.primary{min-height:52px;font-size:27px}
+#endView{min-height:0}#endView.still{background:#0b1a26 url(assets/hero_end.webp) center 45%/cover no-repeat}.ecard{display:contents}.card{overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}#end h2{padding:0;color:var(--red);text-wrap:balance}.card p{margin:10px 0 0;font-size:21px;line-height:1.32}.card #theEnd{font:400 30px/1.1 "Pirata One",Georgia,serif;color:var(--red);margin-top:14px}.card .mbtns{margin-top:12px}
+/* the map: the real chart lies on the leaf. Upright it is moved with the finger */
+.mapov{min-height:0;display:grid;grid-template:auto auto minmax(0,1fr)/minmax(0,1fr);padding-top:8px}.mapwrap{position:relative;z-index:1;margin:0 calc(-1*var(--r)) 0 calc(-1*var(--l));overflow:auto hidden;scrollbar-width:none;overscroll-behavior-x:contain}.mapwrap::-webkit-scrollbar{display:none}.chart{position:relative;height:clamp(200px,calc(100vh - 470px),380px);height:clamp(200px,calc(100dvh - 470px),380px);aspect-ratio:3/1;filter:drop-shadow(0 2px 5px rgba(30,16,6,.35))}#bigmap{width:100%;height:100%;display:block}
+@media (orientation:portrait) and (min-width:640px){#mapscreen .leaf{width:100%}.chart{height:auto;width:100%}}
+@media (orientation:landscape){.mapov{align-content:start}.mapwrap{justify-self:center;margin:0;overflow:visible}.chart{height:auto;width:min(100vw - 20px,300vh - 330px,1700px)}#plist{display:none}.mapov{justify-items:center;padding-top:5px}#mapscreen .small{position:absolute;left:calc(50% + var(--gap)/2);right:calc(var(--r) + 46px);top:calc(var(--t) + 5px);margin:0;text-wrap:balance}}
+@media (orientation:landscape) and (min-height:600px){.chart{width:min((100vw - 32px)/var(--z,1),300vh/var(--z,1) - 600px,1700px)}.mapov{grid-template-rows:auto;align-content:center;padding-bottom:22px}.pin b{font-size:22px;top:41px}#mapscreen .small{font-size:21px;top:calc(var(--t) + 11px)}}
+.pin{position:absolute;width:46px;height:46px;margin:-23px;display:grid;place-items:center;color:var(--ink)}.pin i{position:relative;width:30px;height:30px}.pin i::before{content:'';position:absolute;inset:2px;border-radius:50%;background:rgba(250,234,196,.92)}.log .pin .hoop{color:#3a2111}.pin:hover i::before{background:#fff3d2}.pin.here i::before{content:none}.log .pin.here .hoop{color:#8f2314}.pin.here .hoop g{stroke-width:2.1}
+.pin b{position:absolute;left:50%;top:39px;transform:translateX(-50%);white-space:nowrap;font:500 19px/1 Grenze,Georgia,serif;text-shadow:0 0 3px #f3dfb0,0 0 3px #f3dfb0,0 0 6px #f3dfb0,0 0 9px #f3dfb0}.pin.locked{cursor:default}.pin.locked i::before{content:none}.log .pin.locked .hoop{opacity:0}.pin .ic{position:relative}.pin.locked .ic{color:#4c3f32}
+#mapscreen .small{font-size:18px;margin:8px 0 0;text-wrap:balance}#plist{margin-top:0;padding-top:12px;row-gap:0}#plist .rb{width:32px;height:32px;margin:0 2px}#plist .mb{font-size:22px;min-height:45px}#plist .here .rb::after{opacity:1;inset:7px;background:var(--red)}#plist em{font-size:18px;color:var(--red);margin-left:7px}#plist [disabled]{color:var(--pencil);font-style:italic;font-size:20px;cursor:default}#plist [disabled] .hoop{opacity:.45}
+@media (max-width:760px) and (orientation:portrait){.pin b{transition:opacity .2s;white-space:normal;width:max-content;max-width:8.4em;text-align:center;text-wrap:balance}.pin b.cut{opacity:0}}@media (max-width:379px){.pin b{font-size:17.5px}}
+/* the quests */
+.qside{display:grid;gap:4px}.rk{display:flex;gap:13px;align-items:center;padding-top:8px}.rk .lv{width:46px;height:46px;font-size:26px;color:var(--ink)}.rk>div{flex:1;display:grid}.rk b{font:400 24px/1.05 "Pirata One",Georgia,serif}.rk small{text-wrap:balance;font-size:17px;line-height:1.15;color:var(--ink2);font-variant-numeric:lining-nums}.part{position:relative;display:block;height:14px}
+.qtabs{display:flex;flex-wrap:nowrap;justify-content:space-between;margin:0 -10px;color:var(--ink2)}.qtabs .on{color:var(--ink)}
+.qleaf{grid-template-rows:auto auto minmax(0,1fr)}.qbody{min-height:0;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);margin:0}.qbody>.panel{grid-area:1/1}.panel[hidden]+.dn{display:none}
+[data-cat=main]{--qi:#7a4a12}[data-cat=villager]{--qi:#93291a}[data-cat=explore]{--qi:#1d5c57}[data-cat=mystery]{--qi:#553788}[data-cat=challenge]{--qi:#466416}
+#qlist{align-content:start}#qlist:not([hidden]){display:grid}.qs{position:relative;isolation:isolate;display:grid;gap:6px}.qcard{display:grid;grid-template-columns:30px minmax(0,1fr);column-gap:13px;text-align:left;padding:7px 0 9px;color:var(--ink);overflow-wrap:anywhere}.qcard>*{grid-column:2}.mk{position:relative;display:grid;place-items:center;grid-column:1!important;grid-row:1;width:30px;height:30px;color:var(--qi)}.log .mk .hoop{color:var(--qi)}.mk.lit::before{content:'';position:absolute;inset:6.5px;border-radius:50%;background:var(--qi)}.qcard b{font:400 28px/1.04 "Pirata One",Georgia,serif}.qc-cat{font-style:italic;font-size:17.5px;line-height:1.15;color:var(--ink2)}.qc-cat em{margin-left:9px;color:var(--qi);font-weight:500}.qc-step{font-size:20.5px;line-height:1.2}
+.qc-prog{display:flex;align-items:center;margin-top:6px}.qc-prog i{flex:none;width:11px;height:11px;border:1.6px solid var(--qi);border-radius:50%}.qc-prog i+i{margin-left:17px;position:relative}.qc-prog i+i::before{content:'';position:absolute;right:calc(100% + 3px);top:3.4px;width:12px;border-top:1.6px dotted var(--qi)}.qc-prog .ok,.qc-prog .cur{background:var(--qi)}.qc-prog .cur{box-shadow:inset 0 0 0 1.7px #ecd3a0}.qc-prog .ok+i::before{border-top-style:solid}
+.empty{padding:26px 0;font-size:21px;line-height:1.35;font-style:italic}
+#qdetail{align-content:start;font-size:20.5px;line-height:1.3}#qdetail:not([hidden]){display:block}#qdetail h3{font:400 35px/1.02 "Pirata One",Georgia,serif;margin:2px 0 3px}#qdetail h4{font:400 24px/1 "Pirata One",Georgia,serif;color:var(--red);margin:17px 0 6px}#qdetail p{margin:0 0 8px}.qgiver{font-style:italic;font-size:18px;color:var(--ink2)}
+.qback{display:flex;align-items:center;gap:8px;min-height:44px;margin:-4px 0 7px -3px;padding:0 12px 0 0;font:400 21px/1 Grenze,Georgia,serif}
+.qsteps{position:relative;isolation:isolate;margin:0;padding:0;list-style:none;display:grid;gap:9px}.qsteps li{display:grid;grid-template-columns:22px minmax(0,1fr);column-gap:13px;line-height:1.2}.qsteps li>span{grid-column:2;padding-top:0}.qsteps .mk{width:22px;height:25px}.qsteps .ok{color:var(--ink2)}.qmore{font-style:italic;font-size:18px;color:var(--ink2);padding:9px 0 0 35px}.qsteps em{font-style:normal;font-weight:500}
+.qrew{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px}.qrew img{width:52px;height:52px;object-fit:contain}.xpchip{font-weight:500;font-size:22px;font-variant-numeric:lining-nums}.qend{font-style:italic}.prow{padding-top:8px}
+.jl2{list-style:none;margin:0;padding:0}.jl2 li{break-inside:avoid;padding:2px 0 16px;font-style:italic;font-size:21px;line-height:1.32;user-select:text;-webkit-user-select:text}.jl2 b{display:block;font:400 27px/1.08 "Pirata One",Georgia,serif;color:var(--red)}.jl2 .miss{color:var(--pencil)}.jl2 .miss b{color:var(--pencil);font:italic 500 21px/1.2 Grenze,Georgia,serif}
+@media (orientation:portrait){.qleaf.open #qrank{display:none}}
+@media (orientation:landscape){#qlist+.dn{left:26.5%}#qdetail+.dn{left:73.5%}.qleaf{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:var(--gap)}.qleaf .rule{width:100%}.qleaf .qbody{display:contents}#qlist{grid-area:3/1}.qside{grid-area:1/1}.qtabs{grid-area:2/1}#qlist[hidden]{display:grid!important}#qlist[hidden]+.dn{display:block}#qdetail{grid-area:1/2/4/3;padding-right:46px}.qleaf .qback{display:none}.qleaf.journal #qlist{grid-area:3/1/4/3;margin-right:-12px}.qleaf.journal .jl2{columns:2;column-gap:calc(var(--gap))}.qcard.on b{color:var(--wet)}}
+@media (orientation:landscape) and (max-height:480px){.qside{grid-template-columns:auto minmax(0,1fr);gap:0 20px;align-items:center}.qside h2{padding:0}.qside .rule{grid-area:2/1/3/3}.rk{padding:0;gap:9px}.rk .lv{width:36px;height:36px;font-size:21px}.rk b{font-size:20px;line-height:1}.rk small{font-size:15.5px;line-height:1.05}.rk .part{display:none}.qcard b{font-size:25px}#mapscreen .small{top:calc(var(--t) - 12px);font-size:17.5px;line-height:1.14}.qc-step,#qdetail{font-size:19px}#qdetail h3{font-size:31px}}
+@media (orientation:landscape) and (max-height:480px) and (max-width:799px){.qside{gap:0 14px}.rk{gap:8px}.rk .nx{display:none}.rk b{font-size:18px}}
+/* narrow phones: smaller words and less air instead of broken rows */
+@media (max-width:760px){.fld input{font-size:20.4px}.names{gap:12px}}
+@media (max-width:430px){.picks{margin-left:-7px}.picks span{padding:0 10px}}
+@media (max-width:379px){.names{grid-template-columns:minmax(0,1fr);gap:5px}.log .ch button,.log .ch label{padding:0 9px;font-size:19.5px}.log .ch label{padding:0}.end .mb.primary{font-size:24px;gap:11px}}
+@media (max-width:345px){.logo.gold{width:186px}.leaf h2{font-size:36px}.slip{padding:36px 28px 32px 36px}.slip p{font-size:21px}.slip .mb{font-size:22px;gap:11px}}
 </style>
 <div class="screen" id="title" hidden>
  <header class="thead"><h1 class="logo"><span data-t="title1">The Rock of</span>Es Vedrà</h1><p class="tag" data-t="U.tagline"></p></header>
  <div class="tview" data-view role="img" data-t-aria="duo.view"></div>
  <nav class="mbtns" data-t-aria="menu">
-  <button class="mb primary" id="mContinue" hidden><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg><span data-t="U.cont"></span></button>
-  <button class="mb glass" id="mNew"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 17l9 4 9-4M12 3v14M12 3c3 2 6 6 6 10M12 3c-3 2-6 6-6 10"/></svg><span data-t="U.newGame"></span></button>
-  <button class="mb glass" data-open="duo"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4.5 11a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5zm15 0a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5zM9 7a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5zm6 0a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5zm-3 3c3 0 6 4 6 7 0 2-1.5 3-3 3-1.2 0-2-.6-3-.6s-1.8.6-3 .6c-1.5 0-3-1-3-3 0-3 3-7 6-7z"/></svg><span data-t="duo.menu"></span></button>
-  <button class="mb glass" data-open="how"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.1"/></svg><span data-t="U.howTo"></span></button>
-  <button class="mb glass" data-open="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><span data-t="U.settings"></span></button>
+  <button class="mb primary" id="mContinue" hidden><i class="rb" data-ic="sail" data-ring="48" data-size="28"></i><span data-t="U.cont"></span></button>
+  <button class="mb" id="mNew"><i class="rb" data-ic="anchor" data-ring="40" data-size="24"></i><span data-t="U.newGame"></span></button>
+  <button class="mb" data-open="duo"><i class="rb" data-ic="paw" data-ring="40" data-size="24"></i><span data-t="duo.menu"></span></button>
+  <button class="mb" data-open="how"><i class="rb" data-ic="ask" data-ring="40" data-size="24"></i><span data-t="U.howTo"></span></button>
+  <button class="mb" data-open="settings"><i class="rb" data-ic="wheel" data-ring="40" data-size="24"></i><span data-t="U.settings"></span></button>
  </nav>
- <div class="lseg glass" role="group" aria-label="Language / Idioma"><button data-lang="en" lang="en" aria-label="English"><span class="full">English</span><span class="abbr" aria-hidden="true">EN</span></button><button data-lang="es" lang="es" aria-label="Español"><span class="full">Español</span><span class="abbr" aria-hidden="true">ES</span></button></div>
+ <div class="lseg ch" role="group" aria-label="Language / Idioma"><button data-lang="en" lang="en" aria-label="English"><span class="full">English</span><span class="abbr" aria-hidden="true">EN</span></button><button data-lang="es" lang="es" aria-label="Español"><span class="full">Español</span><span class="abbr" aria-hidden="true">ES</span></button></div>
 </div>
-<div class="screen" id="duo" role="dialog" aria-modal="true" aria-labelledby="duoH" tabindex="-1" hidden>
+<div class="screen log" id="duo" role="dialog" aria-modal="true" aria-labelledby="duoH" tabindex="-1" hidden>
  <div class="dview"><div data-view role="img" data-t-aria="duo.view"></div>
-  <button class="ib glass" id="duoTurn" type="button" data-t-aria="duo.turn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 0 1 12.8-5.3L20 9.4M20 4v5.4h-5.4M19.5 12a7.5 7.5 0 0 1-12.8 5.3L4 14.6M4 20v-5.4h5.4"/></svg></button></div>
- <form class="panel glass dform" onsubmit="return false">
-  <h2 id="duoH" data-t="duo.title">You and your dog</h2>
-  <div class="names">
-   <label class="fld"><span class="cap" data-t="duo.you"></span><input id="dYou" type="text" maxlength="180" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="done" data-t-ph="duo.youPh"></label>
-   <label class="fld"><span class="cap" data-t="duo.dog"></span><input id="dDog" type="text" maxlength="180" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="done" data-t-ph="duo.dogPh"></label>
+  <button class="rb" id="duoTurn" type="button" data-t-aria="duo.turn"><i data-ic="turn" data-ring="50" data-size="29"></i></button></div>
+ <div class="leaf half">
+  <header><h2 id="duoH" data-t="duo.title">You and your dog</h2><i class="rule"></i></header><button class="x rb" type="button" data-back data-t-aria="U.close" aria-label="Close"><i data-ic="close" data-ring="44" data-size="21"></i></button>
+  <form class="panel dform" onsubmit="return false">
+   <div class="names">
+    <label class="fld"><span class="cap" data-t="duo.you"></span><input id="dYou" type="text" maxlength="180" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="done" data-t-ph="duo.youPh"></label>
+    <label class="fld"><span class="cap" data-t="duo.dog"></span><input id="dDog" type="text" maxlength="180" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="done" data-t-ph="duo.dogPh"></label>
+   </div>
+   <fieldset><legend class="cap" data-t="duo.outfit"></legend><div class="picks ch"><label><input type="radio" name="outfit" value="island"><span data-t="duo.island"></span></label><label><input type="radio" name="outfit" value="gala"><span data-t="duo.gala"></span></label></div></fieldset>
+   <fieldset><legend class="cap" data-t="duo.hat"></legend><div class="picks ch"><label><input type="radio" name="hat" value="none"><span data-t="duo.hatNone"></span></label><label><input type="radio" name="hat" value="cap"><span data-t="duo.hatCap"></span></label><label><input type="radio" name="hat" value="black"><span data-t="duo.hatBlack"></span></label></div></fieldset>
+   <div class="picksrow">
+   <fieldset><legend class="cap" data-t="duo.glasses"></legend><div class="picks ch"><label><input type="radio" name="glasses" value="on"><span data-t="duo.on"></span></label><label><input type="radio" name="glasses" value="off"><span data-t="duo.off"></span></label></div></fieldset>
+   <fieldset><legend class="cap" data-t="duo.neck"></legend><div class="picks ch"><label><input type="radio" name="neck" value="collar"><span data-t="duo.collar"></span></label><label><input type="radio" name="neck" value="bow"><span data-t="duo.bow"></span></label></div></fieldset>
+   </div>
+   <p class="small" data-t="duo.privacy"></p>
+   <div class="end"><button class="mb primary" type="button" data-back><i class="rb" data-ic="yes" data-ring="48" data-size="27"></i><span data-t="duo.done"></span></button></div>
+  </form><i class="dn" data-ic="down"></i>
+ </div>
+</div>
+<div class="screen log" id="pause" role="dialog" aria-modal="true" data-t-aria="U.paused" tabindex="-1" hidden>
+ <div class="leaf fit">
+  <header><h2 data-t="U.paused">Paused</h2><i class="rule"></i></header><button class="x rb" type="button" data-back data-t-aria="U.close" aria-label="Close"><i data-ic="close" data-ring="44" data-size="21"></i></button>
+  <div class="panel"><div class="mbtns">
+   <button class="mb primary" id="pResume"><i class="rb" data-ic="sail" data-ring="48" data-size="28"></i><span data-t="U.resume"></span></button>
+   <button class="mb" id="pQuests"><i class="rb" data-ic="log" data-ring="40" data-size="24"></i><span data-t="QU.quests"></span></button>
+   <button class="mb" data-open="mapscreen"><i class="rb" data-ic="chart" data-ring="40" data-size="24"></i><span data-t="U.map"></span></button>
+   <button class="mb" data-open="duo"><i class="rb" data-ic="paw" data-ring="40" data-size="24"></i><span data-t="duo.menu"></span></button>
+   <button class="mb" data-open="how"><i class="rb" data-ic="ask" data-ring="40" data-size="24"></i><span data-t="U.howTo"></span></button>
+   <button class="mb" data-open="settings"><i class="rb" data-ic="wheel" data-ring="40" data-size="24"></i><span data-t="U.settings"></span></button>
+   <button class="mb" id="pFull" hidden><i class="rb" data-ic="full" data-ring="40" data-size="23"></i><span data-t="QU.fullscreen"></span></button>
+   <button class="mb" id="pMain"><i class="rb" data-ic="rock" data-ring="40" data-size="24"></i><span data-t="U.mainMenu"></span></button>
+  </div></div><i class="dn" data-ic="down"></i>
+ </div>
+</div>
+<div class="screen log" id="settings" role="dialog" aria-modal="true" data-t-aria="U.settings" tabindex="-1" hidden>
+ <div class="leaf book">
+  <header><h2 data-t="U.settings">Settings</h2><i class="rule"></i></header><button class="x rb" type="button" data-back data-t-aria="U.close" aria-label="Close"><i data-ic="close" data-ring="44" data-size="21"></i></button>
+  <div class="panel"><div class="side">
+  <div class="row"><label id="lS0" data-t="U.language"></label><div class="seg ch" role="group" aria-labelledby="lS0"><button data-lang="en">English</button><button data-lang="es">Español</button></div></div>
+  <div class="row"><label id="lS1" data-t="U.quality"></label><div class="seg ch" id="sQ" role="group" aria-labelledby="lS1"><button data-q="low" data-t="U.low"></button><button data-q="med" data-t="U.med"></button><button data-q="high" data-t="U.high"></button></div></div>
+  <div class="row tall"><span class="lbl" id="lMood" data-t="U.light"></span><div class="wx five" id="sMood" role="group" aria-labelledby="lMood"><button data-m="auto"><i data-ic="story" data-ring="42"></i><span data-t="U.liAuto"></span></button><button data-m="day"><i data-ic="day" data-ring="42"></i><span data-t="U.liDay"></span></button><button data-m="gold"><i data-ic="golden" data-ring="42"></i><span data-t="U.liGold"></span></button><button data-m="dusk"><i data-ic="dusk" data-ring="42"></i><span data-t="U.liDusk"></span></button><button data-m="night"><i data-ic="night" data-ring="42"></i><span data-t="U.liNight"></span></button></div></div>
+  <div class="row tall"><span class="lbl" id="lWx" data-t="U.weather"></span><div class="wx" id="sWx" role="group" aria-labelledby="lWx"><button data-w="auto"><i data-ic="auto" data-ring="42"></i><span data-t="U.wxAuto"></span></button><button data-w="clear"><i data-ic="clear" data-ring="42"></i><span data-t="U.wxClear"></span></button><button data-w="windy"><i data-ic="windy" data-ring="42"></i><span data-t="U.wxWindy"></span></button><button data-w="mist"><i data-ic="mist" data-ring="42"></i><span data-t="U.wxMist"></span></button><button data-w="rain"><i data-ic="rain" data-ring="42"></i><span data-t="U.wxRain"></span></button><button data-w="storm"><i data-ic="storm" data-ring="42"></i><span data-t="U.wxStorm"></span></button><button data-w="after"><i data-ic="rainbow" data-ring="42"></i><span data-t="U.wxAfter"></span></button></div></div>
+  </div><div class="side">
+  <div class="row"><label id="lS2" data-t="QU.sound"></label><div class="seg ch" id="sSnd" role="group" aria-labelledby="lS2"><button data-v="1" data-t="U.on"></button><button data-v="0" data-t="U.off"></button></div></div>
+  <div class="row"><label id="lS3" data-t="U.voices"></label><div class="seg ch" id="sVoi" role="group" aria-labelledby="lS3"><button data-v="1" data-t="U.on"></button><button data-v="0" data-t="U.off"></button></div></div>
+  <div class="row"><label for="sMus" data-t="QU.music"></label><span class="sea"><input type="range" id="sMus" min="0" max="1" step="0.05"><i class="boat" data-ic="boat" data-size="34"></i></span></div>
+  <div class="row"><label for="sFx" data-t="QU.effects"></label><span class="sea"><input type="range" id="sFx" min="0" max="1" step="0.05"><i class="boat" data-ic="boat" data-size="34"></i></span></div>
+  <div class="row"><label for="sAmb" data-t="QU.nature"></label><span class="sea"><input type="range" id="sAmb" min="0" max="1" step="0.05"><i class="boat" data-ic="boat" data-size="34"></i></span></div>
+  <div class="row" id="rowHap"><label id="lS4" data-t="QU.haptics"></label><div class="seg ch" id="sHap" role="group" aria-labelledby="lS4"><button data-v="1" data-t="U.on"></button><button data-v="0" data-t="U.off"></button></div></div>
+  <div class="row"><label for="sSens" data-t="U.sens"></label><span class="sea"><input type="range" id="sSens" min="0.4" max="2" step="0.1"><i class="boat" data-ic="boat" data-size="34"></i></span></div>
+  <div class="row"><label id="lS5" data-t="U.invert"></label><div class="seg ch" id="sInv" role="group" aria-labelledby="lS5"><button data-v="1" data-t="U.on"></button><button data-v="0" data-t="U.off"></button></div></div>
+  <div class="row"><label id="lS6" data-t="U.marker"></label><div class="seg ch" id="sWp" role="group" aria-labelledby="lS6"><button data-v="1" data-t="U.on"></button><button data-v="0" data-t="U.off"></button></div></div>
+  </div><div class="side">
+  <div class="row" id="rowFilm"><span class="lbl" id="lFilm" data-t="U.intro"></span><button class="mb" id="sFilm"><i class="rb" data-ic="play" data-ring="40" data-size="22"></i><span data-t="U.introAgain"></span></button></div>
+  <p class="small" data-t="QU.credits"></p>
+  <p class="small">Version 2026-12-30 / 1</p>
+  </div></div><i class="dn" data-ic="down"></i>
+ </div>
+</div>
+<div class="screen log" id="how" role="dialog" aria-modal="true" data-t-aria="U.howTo" tabindex="-1" hidden>
+ <div class="leaf book">
+  <header><h2 data-t="U.howTo">How to play</h2><i class="rule"></i></header><button class="x rb" type="button" data-back data-t-aria="U.close" aria-label="Close"><i data-ic="close" data-ring="44" data-size="21"></i></button>
+  <div class="panel one"><ul class="how" id="howList"></ul></div><i class="dn" data-ic="down"></i>
+ </div>
+</div>
+<div class="screen log" id="mapscreen" role="dialog" aria-modal="true" data-t-aria="U.map" tabindex="-1" hidden>
+ <div class="leaf book">
+  <header><h2 data-t="U.map">Map</h2><i class="rule"></i></header><button class="x rb" type="button" data-back data-t-aria="U.close" aria-label="Close"><i data-ic="close" data-ring="44" data-size="21"></i></button>
+  <div class="mapov">
+   <div class="mapwrap"><div class="chart"><canvas id="bigmap" width="1200" height="400"></canvas><div id="pins"></div></div></div>
+   <p class="small" data-t="U.travel"></p>
+   <div class="panel mbtns" id="plist"></div><i class="dn" data-ic="down"></i>
   </div>
-  <fieldset><legend class="cap" data-t="duo.outfit"></legend><div class="picks"><label><input type="radio" name="outfit" value="island"><span data-t="duo.island"></span></label><label><input type="radio" name="outfit" value="gala"><span data-t="duo.gala"></span></label></div></fieldset>
-  <fieldset><legend class="cap" data-t="duo.hat"></legend><div class="picks"><label><input type="radio" name="hat" value="none"><span data-t="duo.hatNone"></span></label><label><input type="radio" name="hat" value="cap"><span data-t="duo.hatCap"></span></label><label><input type="radio" name="hat" value="black"><span data-t="duo.hatBlack"></span></label></div></fieldset>
-  <div class="picksrow">
-  <fieldset><legend class="cap" data-t="duo.glasses"></legend><div class="picks"><label><input type="radio" name="glasses" value="on"><span data-t="duo.on"></span></label><label><input type="radio" name="glasses" value="off"><span data-t="duo.off"></span></label></div></fieldset>
-  <fieldset><legend class="cap" data-t="duo.neck"></legend><div class="picks"><label><input type="radio" name="neck" value="collar"><span data-t="duo.collar"></span></label><label><input type="radio" name="neck" value="bow"><span data-t="duo.bow"></span></label></div></fieldset>
-  </div>
-  <p class="small" data-t="duo.privacy"></p>
-  <div class="end"><button class="mb primary" type="button" data-back><span data-t="duo.done"></span></button></div>
- </form>
-</div>
-<div class="screen" id="pause" role="dialog" aria-modal="true" data-t-aria="U.paused" tabindex="-1" hidden style="background:rgba(4,14,22,.55)">
- <div class="panel glass">
-  <h2 data-t="U.paused">Paused</h2>
-  <div class="mbtns">
-   <button class="mb primary" id="pResume"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg><span data-t="U.resume"></span></button>
-   <button class="mb glass" data-open="duo"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4.5 11a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5zm15 0a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5zM9 7a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5zm6 0a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5zm-3 3c3 0 6 4 6 7 0 2-1.5 3-3 3-1.2 0-2-.6-3-.6s-1.8.6-3 .6c-1.5 0-3-1-3-3 0-3 3-7 6-7z"/></svg><span data-t="duo.menu"></span></button>
-   <button class="mb glass" data-open="mapscreen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"/></svg><span data-t="U.map"></span></button>
-   <button class="mb glass" id="pQuests"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h11a2 2 0 0 1 2 2v2h-4M16 7v11a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-1h10v1a3 3 0 0 0 3 3M5 17V5a2 2 0 0 1 2-2 2 2 0 0 1 2 2M9 9h3.5M9 13h3.5"/></svg><span data-t="QU.quests"></span></button>
-   <button class="mb glass" data-open="how"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.1"/></svg><span data-t="U.howTo"></span></button>
-   <button class="mb glass" data-open="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><span data-t="U.settings"></span></button>
-   <button class="mb glass" id="pFull" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span data-t="QU.fullscreen"></span></button>
-   <button class="mb glass" id="pMain"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg><span data-t="U.mainMenu"></span></button>
-  </div>
  </div>
 </div>
-<div class="screen" id="settings" role="dialog" aria-modal="true" data-t-aria="U.settings" tabindex="-1" hidden style="background:rgba(4,14,22,.55)">
- <div class="panel glass">
-  <h2 data-t="U.settings">Settings</h2>
-  <div class="row"><label id="lS0" data-t="U.language"></label><div class="seg" role="group" aria-labelledby="lS0"><button data-lang="en">English</button><button data-lang="es">Español</button></div></div>
-  <div class="row"><label id="lS1" data-t="U.quality"></label><div class="seg" id="sQ" role="group" aria-labelledby="lS1"><button data-q="low" data-t="U.low"></button><button data-q="med" data-t="U.med"></button><button data-q="high" data-t="U.high"></button></div></div>
-  <div class="row"><span class="lbl" id="lMood" data-t="U.light"></span><div class="wx five" id="sMood" role="group" aria-labelledby="lMood"><button data-m="auto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5zM4 20.5A2.5 2.5 0 0 0 6.5 21H20v-3"/></svg><span data-t="U.liAuto"></span></button><button data-m="day"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M5 5l1.8 1.8M17.2 17.2L19 19M5 19l1.8-1.8M17.2 6.8L19 5"/></svg><span data-t="U.liDay"></span></button><button data-m="gold"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15a6 6 0 0 1 12 0M2 15h20M12 3v3M4.5 7.5l2 2M19.5 7.5l-2 2M6 19h12"/></svg><span data-t="U.liGold"></span></button><button data-m="dusk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 14a5 5 0 0 1 10 0M2 14h20M5 18h14M9 21.5h6M12 2.5v4M10 5l2 2 2-2"/></svg><span data-t="U.liDusk"></span></button><button data-m="night"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg><span data-t="U.liNight"></span></button></div></div>
-  <div class="row"><span class="lbl" id="lWx" data-t="U.weather"></span><div class="wx" id="sWx" role="group" aria-labelledby="lWx"><button data-w="auto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 3v4h-4"/></svg><span data-t="U.wxAuto"></span></button><button data-w="clear"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M5 5l1.8 1.8M17.2 17.2L19 19M5 19l1.8-1.8M17.2 6.8L19 5"/></svg><span data-t="U.wxClear"></span></button><button data-w="windy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h11a3 3 0 1 0-3-3M3 13h15a3 3 0 1 1-3 3M3 17h7a2.5 2.5 0 1 1-2.5 2.5"/></svg><span data-t="U.wxWindy"></span></button><button data-w="mist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M7 11h13M4 15h13M8 19h12"/></svg><span data-t="U.wxMist"></span></button><button data-w="rain"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 14a4 4 0 1 1 .8-7.9A5.5 5.5 0 0 1 18 8a3 3 0 0 1 0 6M9 17l-1 3.5M13 17l-1 3.5M17 17l-1 3.5"/></svg><span data-t="U.wxRain"></span></button><button data-w="storm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 14a4 4 0 1 1 .8-7.9A5.5 5.5 0 0 1 18 8a3 3 0 0 1 0 6M13 11.5l-3 4.5h4l-3 5"/></svg><span data-t="U.wxStorm"></span></button><button data-w="after"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18a9 9 0 0 1 18 0M6.5 18a5.5 5.5 0 0 1 11 0M10 18a2 2 0 0 1 4 0"/></svg><span data-t="U.wxAfter"></span></button></div></div>
-  <div class="row"><label id="lS2" data-t="QU.sound"></label><div class="seg" id="sSnd" role="group" aria-labelledby="lS2"><button data-v="1" data-t="U.on"></button><button data-v="0" data-t="U.off"></button></div></div>
-  <div class="row"><label id="lS3" data-t="U.voices"></label><div class="seg" id="sVoi" role="group" aria-labelledby="lS3"><button data-v="1" data-t="U.on"></button><button data-v="0" data-t="U.off"></button></div></div>
-  <div class="row"><label for="sMus" data-t="QU.music"></label><input type="range" id="sMus" min="0" max="1" step="0.05"></div>
-  <div class="row"><label for="sFx" data-t="QU.effects"></label><input type="range" id="sFx" min="0" max="1" step="0.05"></div>
-  <div class="row"><label for="sAmb" data-t="QU.nature"></label><input type="range" id="sAmb" min="0" max="1" step="0.05"></div>
-  <div class="row" id="rowHap"><label id="lS4" data-t="QU.haptics"></label><div class="seg" id="sHap" role="group" aria-labelledby="lS4"><button data-v="1" data-t="U.on"></button><button data-v="0" data-t="U.off"></button></div></div>
-  <div class="row"><label for="sSens" data-t="U.sens"></label><input type="range" id="sSens" min="0.4" max="2" step="0.1"></div>
-  <div class="row"><label id="lS5" data-t="U.invert"></label><div class="seg" id="sInv" role="group" aria-labelledby="lS5"><button data-v="0" data-t="U.off"></button><button data-v="1" data-t="U.on"></button></div></div>
-  <div class="row"><label id="lS6" data-t="U.marker"></label><div class="seg" id="sWp" role="group" aria-labelledby="lS6"><button data-v="1" data-t="U.on"></button><button data-v="0" data-t="U.off"></button></div></div>
-  <div class="row" id="rowFilm"><span class="lbl" id="lFilm" data-t="U.intro"></span><button class="mb glass" id="sFilm" style="min-height:44px;font-size:15px;padding:0 14px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.500v15l12-7.500z"/></svg><span data-t="U.introAgain"></span></button></div>
-  <p class="small" data-t="QU.credits" style="margin:14px 0 0"></p>
-  <p class="small" style="margin:6px 0 0">Version 2026-12-29 / 3</p>
-  <div class="prow"><button class="mb primary" data-back><span data-t="U.back"></span></button></div>
+<div class="screen log" id="quests" role="dialog" aria-modal="true" data-t-aria="QU.quests" tabindex="-1" hidden>
+ <div class="leaf book qleaf">
+  <header class="qside"><h2 data-t="QU.quests">Quests</h2><i class="rule"></i><div id="qrank"></div></header><button class="x rb" type="button" data-back data-t-aria="U.close" aria-label="Close"><i data-ic="close" data-ring="44" data-size="21"></i></button>
+  <div class="qtabs ch" id="qtabs" role="group" data-t-aria="QU.quests"><button data-tab="active" data-t="QU.active"></button><button data-tab="done" data-t="QU.done"></button><button data-tab="journal" data-t="QU.journal"></button></div>
+  <div class="qbody"><div id="qlist" class="panel"></div><i class="dn" data-ic="down"></i><div id="qdetail" class="panel" hidden></div><i class="dn" data-ic="down"></i></div>
  </div>
 </div>
-<div class="screen" id="how" role="dialog" aria-modal="true" data-t-aria="U.howTo" tabindex="-1" hidden style="background:rgba(4,14,22,.55)">
- <div class="panel glass"><h2 data-t="U.howTo">How to play</h2><ul class="how" id="howList"></ul><div class="prow"><button class="mb primary" data-back><span data-t="U.back"></span></button></div></div>
+<div class="screen log" id="confirm" role="dialog" aria-modal="true" data-t-aria="U.newGame" tabindex="-1" hidden>
+ <div class="leaf slip"><p data-t="U.confirmNew"></p>
+  <div class="mbtns"><button class="mb" id="cYes"><i class="rb" data-ic="anchor" data-ring="40" data-size="24"></i><span data-t="U.yes"></span></button><button class="mb" data-back><i class="rb" data-ic="back" data-ring="40" data-size="24"></i><span data-t="U.no"></span></button></div></div>
 </div>
-<div class="screen" id="mapscreen" role="dialog" aria-modal="true" data-t-aria="U.map" tabindex="-1" hidden style="background:rgba(4,14,22,.78)">
- <div class="mapov">
-  <div class="mapwrap"><canvas id="bigmap" width="1200" height="400"></canvas><div id="pins"></div></div>
-  <p class="small" data-t="U.travel" style="margin:0;color:var(--cream)"></p>
-  <div id="plist"></div>
-  <button class="mb primary" data-back style="min-width:200px;justify-content:center"><span data-t="U.close"></span></button>
- </div>
-</div>
-<div class="screen" id="quests" role="dialog" aria-modal="true" data-t-aria="QU.quests" tabindex="-1" hidden style="background:rgba(4,14,22,.6)">
- <div class="qpanel glass">
-  <div class="qhead"><h2 data-t="QU.quests">Quests</h2><button class="qx" data-back data-t-aria="U.close" aria-label="Close">×</button></div>
-  <div id="qrank"></div>
-  <div class="qtabs" id="qtabs" role="group" data-t-aria="QU.quests"><button data-tab="active" data-t="QU.active"></button><button data-tab="done" data-t="QU.done"></button><button data-tab="journal" data-t="QU.journal"></button></div>
-  <div class="qbody"><div id="qlist"></div><div id="qdetail" hidden></div></div>
- </div>
-</div>
-<div class="screen" id="confirm" role="dialog" aria-modal="true" data-t-aria="U.newGame" tabindex="-1" hidden style="background:rgba(4,14,22,.6)">
- <div class="panel glass"><p data-t="U.confirmNew" style="font-size:17px;margin:0 0 6px"></p><div class="prow"><button class="mb primary" id="cYes"><span data-t="U.yes"></span></button><button class="mb glass" data-back><span data-t="U.no"></span></button></div></div>
-</div>
-<div class="screen" id="end" role="dialog" aria-modal="true" aria-labelledby="endTitle" tabindex="-1" hidden>
+<div class="screen log" id="end" role="dialog" aria-modal="true" aria-labelledby="endTitle" tabindex="-1" hidden>
  <div class="ecard">
   <div id="endView" data-view role="img" data-t-aria="duo.endAlt"></div>
-  <div class="card">
-   <h2 id="endTitle"></h2><p id="endP1"></p><p id="endP2"></p><p id="pages"></p><p class="small" id="theEnd"></p>
-   <div class="prow"><button class="mb" id="endBack"><span data-t="toIsland">Back to the island</span></button><button class="mb quiet" id="again"><span data-t="sailAgain">Sail again</span></button></div>
+  <div class="leaf half">
+   <header><h2 id="endTitle"></h2><i class="rule"></i></header>
+   <div class="card panel"><p id="endP1"></p><p id="endP2"></p><p id="pages"></p><p id="theEnd"></p>
+   <div class="mbtns"><button class="mb primary" id="endBack"><i class="rb" data-ic="rock" data-ring="48" data-size="27"></i><span data-t="toIsland">Back to the island</span></button><button class="mb" id="again"><i class="rb" data-ic="anchor" data-ring="40" data-size="24"></i><span data-t="sailAgain">Sail again</span></button></div></div><i class="dn" data-ic="down"></i>
   </div>
  </div>
 </div>
@@ -440,10 +515,12 @@ input[type=range]{accent-color:var(--gold);flex:0 1 170px;min-width:96px;width:a
 (function () {
   var box = document.getElementById('loader'), msg = document.getElementById('lmsg'), bar = document.getElementById('lbar'), es = /^es/i.test(navigator.language || ''), last = '', since = Date.now(), btn = null, stay = false, lost = false;      // stay: this message waits for an answer. lost: a script did not arrive
   try { var s = JSON.parse(localStorage.getItem('esvedra-3d-v1')); if (s && s.lang) es = s.lang === 'es'; } catch (e) {}
+  msg.textContent = es ? 'Cargando la isla…' : 'Loading the island…';      // the same words as in story.js, which arrives later
   var old = !('noModule' in document.createElement('script'));
+  function entry(mark, text, go) { var b = document.createElement('button'); b.className = 'try'; b.innerHTML = '<i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="' + mark + '"/></svg></i>'; b.appendChild(document.createTextNode(text)); b.onclick = go; return b; }
   function say(text) {
     if (box.classList.contains('done')) return; msg.textContent = text; box.classList.add('says'); if (window.INTRO && INTRO.trouble) INTRO.trouble(true); if (btn) return;
-    btn = document.createElement('button'); btn.className = 'mb primary'; btn.style.cssText = 'margin:14px auto 0;justify-content:center;min-width:180px'; btn.textContent = es ? 'Probar de nuevo' : 'Try again'; btn.onclick = function () { location.reload(); }; msg.parentNode.appendChild(btn);
+    btn = entry('M19 8.5A8 8 0 1 0 20 13M19.6 3.6v5h-5', es ? 'Probar de nuevo' : 'Try again', function () { location.reload(); }); msg.parentNode.insertBefore(btn, msg.nextSibling);
   }
   function hush() { if (btn) { btn.remove(); btn = null; } box.classList.remove('says'); if (window.INTRO && INTRO.trouble) INTRO.trouble(false); }
   var help = es ? 'No se pudo cargar la isla. Revisa la conexión y prueba de nuevo.' : 'The island could not be loaded. Check your connection and try again.';
@@ -457,7 +534,7 @@ input[type=range]{accent-color:var(--gold);flex:0 1 170px;min-width:96px;width:a
   window.figuresLost = function () {
     return new Promise(function (go) {
       stay = true; say(es ? 'No se han podido cargar las figuras. Prueba de nuevo.' : 'The figures could not be loaded. Please try again.');
-      var b = document.createElement('button'); b.className = 'mb glass'; b.style.cssText = 'margin:8px auto 0;justify-content:center;min-width:180px'; b.textContent = es ? 'Jugar con figuras sencillas' : 'Play with simple figures'; b.onclick = function () { b.remove(); stay = false; since = Date.now(); hush(); go(); }; msg.parentNode.appendChild(b);
+      var b = entry('M5 12h14M13 6l6 6-6 6', es ? 'Jugar con figuras sencillas' : 'Play with simple figures', function () { b.remove(); stay = false; since = Date.now(); hush(); go(); }); msg.parentNode.appendChild(b);
     });
   };
   var timer = setInterval(function () {      // nothing has moved for 40 seconds

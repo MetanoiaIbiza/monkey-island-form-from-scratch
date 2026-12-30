@@ -1,0 +1,58 @@
+// node n_timing.js      when is which word spoken? For every spoken text in both languages, with different names, voice.js has to give as many times as there are words on the screen, in the right order,
+// and a mouth for the whole recording. Then a line is "played" with a made-up sound card: track() has to follow its clock. At the end the shot list is checked too (check_cues.mjs). No browser is needed
+const { log, book, ROOT } = require('./g_lib.js'), fs = require('fs'), path = require('path'), { pathToFileURL } = require('url');
+const GAME = process.env.GAME_DIR || path.join(ROOT, 'game'), DIR = GAME + '/assets/voice/', load = f => import(pathToFileURL(GAME + '/' + f));
+const NAMES = [['Ferrer', 'Happy'], ['Ana', 'Bobby'], ['María José', 'Don Quijote de la Mancha'], ['Zoë <3', 'Mr. O’Neil & "Co" (2)'], ['Ferrer Ferrer', 'happy']];
+// what stands on the screen, counted here in its own way: a line break ends a word, other tags do not
+const count = html => { let n = 0, word = false; for (const p of html.split(/(<[^>]+>)/)) { if (p[0] === '<') { if (/^<br/i.test(p)) word = false; continue; } for (const c of p) if (/\s/.test(c)) word = false; else if (!word) { word = true; n++; } } return n; };
+(async () => {
+  const B = book('timing'), { TXT } = await load('story.js'); await load('story_quests.js'); let without = false;
+  // the game's own files, read from the disk
+  globalThis.fetch = async f => { const p = GAME + '/' + f; return without && /timing/.test(f) || !fs.existsSync(p) ? { ok: false, status: 404 } : { ok: true, status: 200, json: async () => JSON.parse(fs.readFileSync(p, 'utf8')), arrayBuffer: async () => { const b = fs.readFileSync(p); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); } }; };
+  let L = 'en'; const { createVoices, lookup } = await load('voice.js'), make = audio => createVoices({ audio, lang: () => L, settings: {} }), V = make({ ctx: null }); await V.ready;
+  const index = JSON.parse(fs.readFileSync(DIR + 'index.json')), times = JSON.parse(fs.readFileSync(DIR + 'timing.json')), size = fs.statSync(DIR + 'timing.json').size, zip = require('zlib').gzipSync(fs.readFileSync(DIR + 'timing.json')).length; B.is(size < 170e3 && zip < 70e3, 'timing.json is small', { size, zip });
+  const at = (l, k) => k.split('.').reduce((o, x) => o && o[x], TXT[l]), esc = s => String(s).replace(/[&<>"'`]/g, c => `&#${c.charCodeAt(0)};`), fill = (s, [you, dog], v = {}) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? (k === 'you' ? esc(you) : k === 'dog' ? esc(dog) : ''));
+  const keys = []; (function walk(o, p) { for (const k in o) { const q = p ? p + '.' + k : k; if (typeof o[k] === 'string') keys.push(q); else if (o[k] && typeof o[k] === 'object' && !Array.isArray(o[k])) walk(o[k], q); } })(TXT.en, '');
+  const heard = new Map(), rec = x => `${L} ${x}`; let texts = 0, words = 0, equal = 0;
+  // one text as it stands on the screen
+  function look(who, key, html, names, told = 0) {
+    const l = lookup(index[L][who], html), id = `${L} ${who} ${key} (${names.join(', ')})`; if (!l || !l.length) return false; for (const r of l) heard.set(rec(who + ' ' + r[0]), 1);
+    const t = V.timing(who, html), n = count(html), end = l.reduce((s, r) => s + r[2], 0); texts++; words += n; if (!t) return B.is(false, `${id}: has times`);
+    const up = t.every((x, i) => x >= 0 && (!i || x >= t[i - 1])), last = t[t.length - 1 - told]; if (t.length !== n || !up || !(last < end) || !t.every(Number.isFinite)) B.is(false, `${id}: one time for every word, rising, the last one before the end`, { n, times: t.length, up, last, end }); for (let i = 1; i < t.length - told; i++) if (t[i] === t[i - 1]) equal++; return true;
+  }
+  for (L of ['en', 'es']) {
+    let n = 0; for (const who in index[L]) for (const k of keys) { const s = at(L, k); if (typeof s !== 'string' || /^(D\.p2r|QS\.race)/.test(k)) continue; for (const names of NAMES) n += look(who, k, fill(s, names), names) ? 1 : 0; }
+    for (const [r, f] of [['', ''], [at(L, 'D.p2rose'), ''], ['', at(L, 'D.p2fish')]]) B.is(look('pepa', 'D.p2r', fill(at(L, 'D.p2r'), NAMES[0], { r, f }), NAMES[0]), L + ' D.p2r: what Pepa wants');
+    // the race: three recordings in a row, and then a text nobody speaks
+    const md = TXT[L].QU.medals; for (let s = 15; s < 76; s += .7) for (const m of [0, 1, 2, 3]) { const a = fill(at(L, 'QS.raceDone'), NAMES[1], { s: s.toFixed(1), m: m > 2 ? at(L, 'QS.raceFail') : fill(at(L, 'QS.raceMedal'), NAMES[1], { m: md[m] }) }), b = m > 2 ? '' : fill(at(L, 'Q.race.end'), NAMES[1]); if (!look('tomeu', 'QS.raceDone', a + (b && '<br><br>' + b), NAMES[1], count(b))) B.is(false, `${L} race ${s.toFixed(1)}: has a voice`, a); }
+    log(L, n / NAMES.length, 'texts and the race'); B.is(n / NAMES.length > 80, L + ': the lines of the four are there', n);
+  }
+  // every recording has its times, and its mouth fits
+  let recs = 0, never = []; for (L of ['en', 'es']) for (const who in index[L]) { const all = new Map(); (function walk(x) { if (Array.isArray(x) && x.length === 3 && x.every(Number.isFinite)) all.set(x[0], x); else if (x && typeof x === 'object') Object.values(x).forEach(walk); })(index[L][who]);
+    B.is(Object.keys(times[L][who]).length === all.size, `${L} ${who}: as many timings as recordings`, [Object.keys(times[L][who]).length, all.size]);
+    for (const [o, r] of all) { const x = times[L][who][o], id = `${L} ${who} ${o}`; recs++; if (!heard.has(rec(who + ' ' + o))) never.push(id); if (!x) { B.is(false, id + ': has times'); continue; } const m = x.m, open = m.replace(/[.mf]/g, '').length / m.length;
+      if (!/^[.mfaeiouAEIOU]+$/.test(m) || Math.abs(m.length * .04 - r[2]) > .06 || !/[AEIOU]/.test(m) || open < .35 || !(x.w[x.w.length - 1] < r[2] * 100)) B.is(false, `${id}: the mouth fits`, { m, sec: r[2], open }); } }
+  B.is(never.length === 0, 'every recording belongs to a text', never.slice(0, 5)); log(texts, 'texts with', words, 'words,', recs, 'recordings, two words at the same moment:', equal);
+
+  // a made-up sound card: its clock moves in jumps of 40 ms, and what it plays is heard 90 ms later
+  let now = 0, halt = 0; const pn = performance.now.bind(performance), t0 = pn(); performance.now = () => t0 + now * 1000; const played = [], node = () => ({ connect() {}, getFloatTimeDomainData() {} });
+  const secs = new Map(); for (const l in index) for (const w in index[l]) (function walk(x) { if (Array.isArray(x) && x.length === 3 && x.every(Number.isFinite)) secs.set(x[1], x[2]); else if (x && typeof x === 'object') Object.values(x).forEach(walk); })(index[l][w]);
+  const ctx = { get currentTime() { return Math.floor((now - halt) / .04 + 1e-9) * .04; }, outputLatency: .09, decodeAudioData: async b => { const d = secs.get(b.byteLength), n = Math.round(d * 24000), a = new Float32Array(n); return { duration: n / 24000, length: n, sampleRate: 24000, getChannelData: () => a }; }, createBuffer: (c, n, r) => ({ duration: n / r, length: n, sampleRate: r, copyToChannel() {} }), createBufferSource: () => { const s = { ...node(), start() { played.push(s); }, stop() { s.stopped = 1; } }; return s; }, createAnalyser: node };
+  const audio = { ctx, duck() {}, voiceTo() {} }, wait = async () => { for (let i = 0; i < 40; i++) await new Promise(r => setImmediate(r)); }; L = 'en';
+  { const P = make(audio); await P.ready; const txt = fill(TXT.en.D.t1r, NAMES[0]); B.is(P.track('tomeu') === null, 'nothing plays: null'); const d = P.speak('tomeu', txt); B.is(P.track('tomeu') === null, 'still loading: null'); await wait(); const T = P.timing('tomeu', txt), out = [], born = now;
+    for (now = born; now < born + d; now += 1 / 60) { const q = P.track('tomeu'); if (!q) { B.is(false, 'track while it plays'); break; } out.push([now - born, q.t, q.shape]); } B.is(P.track('pepa') === null, 'the others are silent'); const q = P.track('tomeu');
+    B.is(q.words.length === T.length && q.words.every((x, i) => Math.abs(x - T[i]) < .001), 'the same times before and while it plays'); const lag = out.filter(o => o[0] > .2).map(o => o[0] - o[1]); B.is(Math.min(...lag) > .05 && Math.max(...lag) < .135, 'the time is what is heard: the delay of the sound card is taken off', [Math.min(...lag), Math.max(...lag)]);
+    B.is(out.every((o, i) => !i || o[1] >= out[i - 1][1]), 'the time never runs back'); const step = out.slice(20).map((o, i) => o[1] - out[i + 19][1]); B.is(Math.max(...step) < .03, 'the time runs evenly although the clock of the sound jumps', Math.max(...step)); B.is(out.every(o => o[2].length === 3 && /^[.mfaeiouAEIOU]$/.test(o[2][0]) && /^[.mfaeiouAEIOU]$/.test(o[2][1]) && o[2][2] >= 0 && o[2][2] < 1), 'the mouth has a letter, a next one and a way between them'); B.is(new Set(out.map(o => o[2][0])).size > 5, 'the mouth moves');
+    played[played.length - 1].onended(); B.is(P.track('tomeu') === null, 'over: null');
+    // a phone that is too busy: the sound itself stands still for 0.3 s. The time waits for it and goes on with it
+    { now += 1; const b3 = now, t = []; P.speak('tomeu', txt); await wait(); for (now = b3; now < b3 + 4; now += 1 / 60) { if (now - b3 > 2 && now - b3 < 2.3) halt += 1 / 60; t.push([now - b3 - halt, P.track('tomeu').t]); } const late = t.slice(-60).map(q => q[0] - q[1]); B.is(t.every((q, i) => !i || q[1] >= t[i - 1][1]) && Math.min(...late) > .05 && Math.max(...late) < .135, 'the sound stops for a moment: the time waits, never runs back, and is right again', [Math.min(...late), Math.max(...late)]); halt = 0; P.stop(); }
+    // three recordings in a row
+    const race = fill(TXT.en.QS.raceDone, NAMES[0], { s: '47.3', m: fill(TXT.en.QS.raceMedal, NAMES[0], { m: TXT.en.QU.medals[1] }) }) + '<br><br>' + fill(TXT.en.Q.race.end, NAMES[0]); now += 1; const b2 = now; P.speak('tomeu', race); await wait(); const r = P.track('tomeu'), n = count(race); B.is(r && r.words.length === n && r.words.every((x, i) => !i || x >= r.words[i - 1]), 'a text of three recordings: times one after the other', r && r.words); now = b2 + r.words[3] + .12; B.is(/[iI]/.test(P.track('tomeu').shape.slice(0, 2).join('')), 'and the mouth says the medal', P.track('tomeu')); P.stop(); B.is(P.track('tomeu') === null, 'stopped: null'); }
+  // without the file, and with one that is older than the recordings, everything goes on as before
+  { without = true; const P = make(audio); await P.ready; const txt = fill(TXT.en.D.t2r, NAMES[0]); B.is(P.timing('tomeu', txt) === null, 'without timing.json: no times'); const d = P.speak('tomeu', txt); await wait(); const q = P.track('tomeu'); B.is(d > 5 && q && q.words === null && q.shape === null && q.t >= 0, 'without timing.json: it plays, only the time is known', q); P.stop(); without = false; }
+  { const old = globalThis.fetch; globalThis.fetch = async f => /timing/.test(f) ? { ok: true, json: async () => { const x = JSON.parse(JSON.stringify(times)); for (const o in x.en.tomeu) x.en.tomeu[o].m += '..........'; return x; } } : old(f); const P = make(audio); await P.ready; B.is(P.timing('tomeu', fill(TXT.en.D.t2r, NAMES[0])) === null, 'an outdated timing.json is not used'); globalThis.fetch = old; }
+  performance.now = pn;
+  // the shot list hangs on the words and their times: its own test runs here too
+  { const f = path.join(__dirname, 'check_cues.mjs'); if (fs.existsSync(f) && fs.existsSync(GAME + '/cues.js')) { const r = require('child_process').spawnSync(process.execPath, [f], { encoding: 'utf8', env: { ...process.env, GAME_DIR: GAME } }), l = (r.stdout + r.stderr).trim().split('\n'); B.is(r.status === 0, 'the shot list fits the texts and the times (check_cues.mjs)', l.slice(-8)); log(l[l.length - 1]); } }
+  B.end(); process.exit(process.exitCode || 0);
+})().catch(e => { console.log('FAILED', e.stack.slice(0, 1500)); process.exit(1); });

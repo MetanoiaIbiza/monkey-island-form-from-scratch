@@ -3,12 +3,28 @@ import os, numpy as np
 from scipy import signal
 V = os.path.dirname(os.path.abspath(__file__)); SR = 24000
 
-def kokoro(threads=3):
+def kokoro(threads=3, more=b''):
     import onnxruntime as rt
     from kokoro_onnx import Kokoro
-    o = rt.SessionOptions(); o.intra_op_num_threads = threads; o.inter_op_num_threads = 1
-    s = rt.InferenceSession(V + '/dl/kokoro-v1.0.onnx', o, providers=['CPUExecutionProvider'])
+    o = rt.SessionOptions(); o.intra_op_num_threads = threads; o.inter_op_num_threads = 1; f = V + '/dl/kokoro-v1.0.onnx'
+    s = rt.InferenceSession(open(f, 'rb').read() + more if more else f, o, providers=['CPUExecutionProvider']); s._model_path = f
     return Kokoro.from_session(s, V + '/dl/voices-v1.0.bin')
+
+# The same model, and k.sounds() tells afterwards how long every sound of the last text is: [phonetic letter, first sample, last sample].
+# The model works these lengths out itself before it speaks, in steps of 600 samples, but does not hand them over. An .onnx file is a protobuf message, and whatever is put behind such a message
+# is joined to it when it is read: a few bytes at the end give the graph one more output. No other program is needed for that
+def timed(threads=3):
+    num = lambda n: bytes([n]) if n < 128 else bytes([n & 127 | 128]) + num(n >> 7); box = lambda no, b: num(no << 3 | 2) + num(len(b)) + b
+    k = kokoro(threads, box(7, box(12, box(1, b'/encoder/Clip_output_0') + box(2, box(1, b'\x08\x01')))))      # graph > output > name, type > tensor > float
+    names = {i: c for c, i in k.tokenizer.vocab.items()}; run, last = k.sess.run, []
+    class Ear:      # stands between the library and the model
+        def run(self, want, given): out = run(want, given); last.append((given['tokens'][0], out[1].ravel(), len(out[0]))); return out
+    def sounds():
+        out, at = [], 0
+        for ids, frames, n in last:
+            e = at + np.round(np.concatenate([[0], np.cumsum(frames)]) * n / frames.sum()).astype(int); at += n; out += [[names.get(int(c), ''), int(a), int(b)] for c, a, b in zip(ids, e, e[1:])]
+        last.clear(); return out
+    k.sess, k.sounds = Ear(), sounds; return k
 
 # integrated loudness after ITU-R BS.1770 (gated), mono
 def lufs(x, sr=SR):

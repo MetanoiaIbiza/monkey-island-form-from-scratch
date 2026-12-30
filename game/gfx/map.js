@@ -4,9 +4,10 @@ const X0 = -305, X1 = 155, Z0 = -55, Z1 = 100;
 export const toMap = (cv, x, z) => [(x - X0) / (X1 - X0) * cv.width, (z - Z0) / (Z1 - Z0) * cv.height];
 const ink = a => `rgba(58,34,18,${a})`, PAPER = [238, 219, 178], TAU = Math.PI * 2;
 
-export function paintMap(cv) {
+// fine: points of the canvas for one point of the drawing. The large chart is drawn 1200 wide; phones held upright show it larger than that
+export function paintMap(cv, fine = 1) {
   // big: every detail. The small one is 140 points wide on the screen, there only a few strong shapes can be read
-  const w = cv.width, h = cv.height, big = w > 800, g = cv.getContext('2d'), m = w / (X1 - X0), R = seeded(1712), at = (x, z) => toMap(cv, x, z), step = big ? 2 : 1, nx = Math.ceil(w / step) + 2, nz = Math.ceil(h / step) + 2, hs = new Float32Array(nx * nz), grain = new Float32Array(nx * nz);
+  const w = cv.width / fine, h = cv.height / fine, big = w > 800, g = cv.getContext('2d'), m = w / (X1 - X0), R = seeded(1712), at = (x, z) => toMap({ width: w, height: h }, x, z), step = big ? 2 : 1, nx = Math.ceil(w / step) + 2, nz = Math.ceil(h / step) + 2, hs = new Float32Array(nx * nz), grain = new Float32Array(nx * nz);
   for (let j = 0, k = 0; j < nz; j++) for (let i = 0; i < nx; i++, k++) { hs[k] = H(X0 + i * step / m, Z0 + j * step / h * (Z1 - Z0)); grain[k] = fbm(i * step / w * 34, j * step / w * 34, 3); }
   const pick = (a, x, y) => { const i = Math.min(x / step | 0, nx - 2), j = Math.min(y / step | 0, nz - 2), u = x / step - i, v = y / step - j, k = j * nx + i; return (a[k] * (1 - u) + a[k + 1] * u) * (1 - v) + (a[k + nx] * (1 - u) + a[k + nx + 1] * u) * v; };
   // the coast: the first land in every column, seen from the sea
@@ -22,7 +23,8 @@ export function paintMap(cv) {
     } else { const t = big ? .42 : .72, f = 1 + n * .10; r += (142 * f - r) * t; gr += (186 * f - gr) * t; b += (180 * f - b) * t; }
     px[k] = r * old; px[k + 1] = gr * old; px[k + 2] = b * old * (.94 + .06 * old); px[k + 3] = 255;
   }
-  g.putImageData(im, 0, 0); g.save(); g.lineCap = g.lineJoin = 'round';
+  if (fine > 1) { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').putImageData(im, 0, 0); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, cv.width, cv.height); } else g.putImageData(im, 0, 0);
+  g.save(); g.scale(fine, fine); g.lineCap = g.lineJoin = 'round';
 
   // a hand that is never quite steady
   const shaky = (p, a) => p.map(([x, y]) => [x + (R() - .5) * a, y + (R() - .5) * a]), trace = (p, close) => { g.beginPath(); g.moveTo(...p[0]); for (let i = 1; i < p.length - 1; i++) g.quadraticCurveTo(...p[i], (p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2); g.lineTo(...p[p.length - 1]); if (close) g.closePath(); };
@@ -31,11 +33,11 @@ export function paintMap(cv) {
 
   // sea: deeper washes towards the coast, lines of the compass, engraved water lines
   g.save(); sea(); g.globalCompositeOperation = 'multiply'; for (const [d, a] of big ? [[74, .13], [48, .15], [26, .17], [11, .20]] : [[26, .22], [12, .30]]) line(shaky(coast, big ? 5 : 2), d, `rgba(96,160,160,${a})`); g.globalCompositeOperation = 'source-over';
-  const [cx, cy] = at(-46, -31), rr = big ? 39 : 0;
+  const [cx, cy] = at(-46, -28.4), rr = big ? 37 : 0;
   if (big) {
     for (let k = 0; k < 32; k++) { const a = k / 32 * TAU; line([[cx + Math.cos(a) * rr * 1.1, cy + Math.sin(a) * rr * 1.1], [cx + Math.cos(a) * w, cy + Math.sin(a) * w]], .7, k % 4 ? ink(.10) : k % 8 ? 'rgba(150,50,30,.24)' : ink(.26)); }
-    const L = document.createElement('canvas'); L.width = w; L.height = h; const l = L.getContext('2d'); l.lineJoin = 'round'; for (const [d, a] of [[25, .22], [18.5, .30], [13, .40], [8.4, .52], [4.6, .66]]) { const p = shaky(coast, 1.1); for (const [o, mode] of [[1.1, 'source-over'], [-1.1, 'destination-out']]) { l.globalCompositeOperation = mode; l.lineWidth = d * 2 + o; l.strokeStyle = o > 0 ? `rgba(38,74,84,${a})` : '#000'; l.beginPath(); p.forEach(q => l.lineTo(...q)); l.stroke(); } }
-    g.drawImage(L, 0, 0);
+    const L = document.createElement('canvas'); L.width = cv.width; L.height = cv.height; const l = L.getContext('2d'); l.scale(fine, fine); l.lineJoin = 'round'; for (const [d, a] of [[25, .22], [18.5, .30], [13, .40], [8.4, .52], [4.6, .66]]) { const p = shaky(coast, 1.1); for (const [o, mode] of [[1.1, 'source-over'], [-1.1, 'destination-out']]) { l.globalCompositeOperation = mode; l.lineWidth = d * 2 + o; l.strokeStyle = o > 0 ? `rgba(38,74,84,${a})` : '#000'; l.beginPath(); p.forEach(q => l.lineTo(...q)); l.stroke(); } }
+    g.drawImage(L, 0, 0, w, h);
   }
   g.restore();
 
@@ -76,23 +78,22 @@ export function paintMap(cv) {
   SIGNS.sort((a, b) => a[1] - b[1]).forEach(([x, z, , fn, r]) => draw(x, z, fn, r));
 
   if (big) {
-    const text = (s, x, y, size, o = {}) => { g.save(); g.translate(x, y); g.rotate(o.turn || 0); g.font = `italic ${o.bold ? 700 : 500} ${size}px "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Noto Serif", serif`; g.textAlign = 'center'; g.fillStyle = o.c || ink(.88); let a = -(s.length - 1) / 2 * (o.gap || 0); if (o.gap) for (const c of s) { g.fillText(c, a, 0); a += o.gap; } else g.fillText(s, 0, 0); g.restore(); };
+    const text = (s, x, y, size, o = {}) => { g.save(); g.translate(x, y); g.rotate(o.turn || 0); g.font = o.bold ? `400 ${size}px "Pirata One", Georgia, serif` : `italic 400 ${size}px Grenze, Georgia, serif`; g.textAlign = 'center'; g.fillStyle = o.c || ink(.88); let a = -(s.length - 1) / 2 * (o.gap || 0); if (o.gap) for (const c of s) { g.fillText(c, a, 0); a += o.gap; } else g.fillText(s, 0, 0); g.restore(); };
     // Es Vedrà as it is seen from the beach
-    { const [x, y] = at(36, -29), k = 1.12, P = [[-37, 0], [-31, -7], [-26, -9], [-21, -21], [-16, -26], [-12, -38], [-7, -44], [-3, -51], [1, -46], [4, -41], [8, -36], [12, -25], [17, -19], [22, -9], [30, -5], [36, 0]], Q = [[40, 0], [45, -8], [50, -11], [57, -7], [64, 0]];
+    { const [x, y] = at(36, -25.4), k = 1.12, P = [[-37, 0], [-31, -7], [-26, -9], [-21, -21], [-16, -26], [-12, -38], [-7, -44], [-3, -51], [1, -46], [4, -41], [8, -36], [12, -25], [17, -19], [22, -9], [30, -5], [36, 0]], Q = [[40, 0], [45, -8], [50, -11], [57, -7], [64, 0]];
       g.save(); g.translate(x, y); g.scale(k, k); for (const p of [P, Q]) { g.beginPath(); p.forEach(q => g.lineTo(...q)); g.closePath(); g.fillStyle = 'rgb(224,196,146)'; g.fill(); g.save(); g.clip(); for (let i = 0; i < 90; i++) { const a = -34 + R() * 98, b = -R() * 46, dir = a > (p === P ? -3 : 50) ? 1 : -1, l = 4 + R() * 9; line([[a, b], [a + dir * l * .28, b + l * .5], [a + dir * l * .42, b + l]], .8, ink(dir > 0 ? .62 : .26)); } g.restore(); trace(shaky(p, .8)); pen(1.5, ink(.95)); } for (let i = 0; i < 9; i++) { const a = -44 + i * 13 + R() * 4; line([[a, 2 + i % 3 * 2.4], [a + 5, 1.2 + i % 3 * 2.4], [a + 10, 2.2 + i % 3 * 2.4]], 1, 'rgba(38,74,84,.7)'); } g.restore(); text('Es Vedrà', x + 62, y - 34, 17); }
     // compass, north is up
     { g.save(); g.translate(cx, cy); g.beginPath(); g.arc(0, 0, rr, 0, TAU); g.fillStyle = 'rgba(240,222,182,.86)'; g.fill(); pen(1.4, ink(.9)); g.beginPath(); g.arc(0, 0, rr - 4, 0, TAU); pen(.7, ink(.8)); for (let k = 0; k < 32; k++) { const a = k / 32 * TAU, c = Math.cos(a), s = Math.sin(a); g.beginPath(); g.moveTo(c * rr, s * rr); g.lineTo(c * (rr - 4), s * (rr - 4)); pen(1, ink(.8)); }
       for (const [n, o, r1, r2] of [[4, Math.PI / 4, rr * .70, 6], [4, 0, rr * .96, 7.4]]) for (let k = 0; k < n; k++) { const a = k / n * TAU + o; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * r1, Math.sin(a) * r1); g.lineTo(Math.cos(a + s * Math.PI / n) * r2, Math.sin(a + s * Math.PI / n) * r2); g.closePath(); g.fillStyle = s > 0 ? (o ? 'rgb(168,64,38)' : 'rgb(58,34,18)') : 'rgb(246,232,200)'; g.fill(); pen(.7, ink(.9)); } }
       g.fillStyle = 'rgb(168,64,38)'; g.beginPath(); g.moveTo(0, -rr - 13); g.quadraticCurveTo(5, -rr - 6, 0, -rr + 1); g.quadraticCurveTo(-5, -rr - 6, 0, -rr - 13); g.fill(); for (const s of [-1, 1]) { g.beginPath(); g.moveTo(0, -rr - 2); g.quadraticCurveTo(s * 7, -rr - 11, s * 8, -rr - 4); pen(1.6, 'rgb(168,64,38)'); } g.restore(); }
     // a boat with a lateen sail and a fish that looks at it
-    { const [x, y] = at(-196, -40); g.save(); g.translate(x, y); g.scale(1.25, 1.25); shape([[-15, -3], [-12, 3], [11, 3], [17, -5], [10, -2.4], [-9, -1.6]], 'rgb(168,64,38)'); bar([-1, -2], [1, -21]); shape([[-12, -8], [15, -30], [13, -6]], WHITE); for (const o of [0, 1, 2]) line([[-20 + o * 13, 6 + o % 2 * 2], [-15 + o * 13, 5 + o % 2 * 2], [-9 + o * 13, 6.4 + o % 2 * 2]], 1, 'rgba(38,74,84,.75)'); g.restore();
-      const [a, b] = at(-262, -38); g.save(); g.translate(a, b); trace([[-15, 3], [-8, -7], [4, -8], [13, 0], [17, 3]]); pen(1.5, ink(.85)); bar([-2, -7.6], [2, -13], [5, -7.4]); shape([[-15, 3], [-23, -4], [-20, 3], [-24, 7]], WHITE); dark(8, -3.4, 1.8, 1.8); line([[-22, 7], [-10, 5], [2, 7.4], [14, 5.4], [24, 7]], 1, 'rgba(38,74,84,.75)'); g.restore(); }
-    text('Sa Pedrera', ...at(-269, 31), 15); text('Torre des Savinar', ...at(-158, 13), 15); text('Cala d’Hort', ...at(12, 18.5), 16);
+    { const [x, y] = at(-196, -35.6); g.save(); g.translate(x, y); g.scale(1.25, 1.25); shape([[-15, -3], [-12, 3], [11, 3], [17, -5], [10, -2.4], [-9, -1.6]], 'rgb(168,64,38)'); bar([-1, -2], [1, -21]); shape([[-12, -8], [15, -30], [13, -6]], WHITE); for (const o of [0, 1, 2]) line([[-20 + o * 13, 6 + o % 2 * 2], [-15 + o * 13, 5 + o % 2 * 2], [-9 + o * 13, 6.4 + o % 2 * 2]], 1, 'rgba(38,74,84,.75)'); g.restore();
+      const [a, b] = at(-262, -34.6); g.save(); g.translate(a, b); trace([[-15, 3], [-8, -7], [4, -8], [13, 0], [17, 3]]); pen(1.5, ink(.85)); bar([-2, -7.6], [2, -13], [5, -7.4]); shape([[-15, 3], [-23, -4], [-20, 3], [-24, 7]], WHITE); dark(8, -3.4, 1.8, 1.8); line([[-22, 7], [-10, 5], [2, 7.4], [14, 5.4], [24, 7]], 1, 'rgba(38,74,84,.75)'); g.restore(); }
     // title and scale in the corner
     { const [x, y] = at(-262, 80), a = 92, b = 33; g.save(); g.translate(x, y); g.beginPath(); g.moveTo(-a, -b + 6); g.bezierCurveTo(-a * .5, -b - 5, a * .5, -b + 9, a, -b); g.bezierCurveTo(a + 5, -b * .3, a - 5, b * .4, a, b - 3); g.bezierCurveTo(a * .4, b + 6, -a * .5, b - 7, -a, b); g.bezierCurveTo(-a - 5, b * .3, -a + 5, -b * .4, -a, -b + 6); g.fillStyle = 'rgb(243,227,189)'; g.fill(); pen(1.8, ink(.9)); for (const s of [-1, 1]) { g.beginPath(); g.arc(s * a, s * -b * .86, 6, s > 0 ? -1.4 : 1.7, s > 0 ? 3.6 : 6.7); pen(1.5, ink(.9)); }
       g.restore(); text('CALA D’HORT', x, y - 5, 19, { bold: 1 }); text('Eivissa · 1712', x, y + 12, 14, { c: 'rgb(142,44,24)' }); const u = 10 * m; for (let k = 0; k < 5; k++) { g.beginPath(); g.rect(x + (k - 2.5) * u, y + 18, u, 4); g.fillStyle = k % 2 ? 'rgb(246,232,200)' : ink(.9); g.fill(); pen(.8, ink(.9)); } }
     // frame with a scale of 10 metres
-    const round = (d, r) => { g.beginPath(); g.moveTo(d + r, d); g.arcTo(w - d, d, w - d, h - d, r); g.arcTo(w - d, h - d, d, h - d, r); g.arcTo(d, h - d, d, d, r); g.arcTo(d, d, w - d, d, r); g.closePath(); }; g.lineCap = 'butt'; round(8, 16); pen(5.4, ink(.9)); round(8, 16); pen(3.6, 'rgb(240,222,182)'); round(8, 16); pen(3.6, ink(.85), [10 * m, 10 * m]); round(13.5, 11); pen(.9, ink(.8));
+    const round = (d, r) => { g.beginPath(); g.moveTo(d + r, d); g.arcTo(w - d, d, w - d, h - d, r); g.arcTo(w - d, h - d, d, h - d, r); g.arcTo(d, h - d, d, d, r); g.arcTo(d, d, w - d, d, r); g.closePath(); }; g.lineCap = 'butt'; round(15, 14); pen(5.4, ink(.9)); round(15, 14); pen(3.6, 'rgb(240,222,182)'); round(15, 14); pen(3.6, ink(.85), [10 * m, 10 * m]); round(20.5, 9); pen(.9, ink(.8));      // (its edge is torn off by display.tear)
   } else { const t = g.createLinearGradient(0, 0, 0, h); t.addColorStop(0, 'rgba(60,36,18,.22)'); t.addColorStop(.12, 'rgba(60,36,18,0)'); t.addColorStop(.88, 'rgba(60,36,18,0)'); t.addColorStop(1, 'rgba(60,36,18,.28)'); g.fillStyle = t; g.fillRect(0, 0, w, h); }
-  g.restore(); return g.getImageData(0, 0, w, h);
+  g.restore(); return g.getImageData(0, 0, cv.width, cv.height);
 }

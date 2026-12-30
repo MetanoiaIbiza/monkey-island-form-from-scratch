@@ -21,18 +21,24 @@ def phon(k, text, L, lang):
         if not p.strip(): out.append(' ' if p else ''); continue
         q = k.tokenizer.phonemize(p, lang).strip(); out.append((' ' if p[0] == ' ' else '') + q + (' ' if p[-1] == ' ' else ''))
     return re.sub(' +', ' ', ''.join(out)).strip()
+# where the sound begins and ends: 44 dB below the loudest place
+def ends(x):
+    e = np.sqrt(signal.lfilter(np.ones(120) / 120, 1, x.astype(np.float64) ** 2)); i = np.nonzero(e > e.max() * .006)[0]; return max(0, i[0] - 120), min(len(x), i[-1] + 240)
 def trim(x):
-    e = np.sqrt(signal.lfilter(np.ones(120) / 120, 1, x.astype(np.float64) ** 2)); i = np.nonzero(e > e.max() * .006)[0]; s, t = max(0, i[0] - 120), min(len(x), i[-1] + 240)      # 44 dB below the loudest place
-    y = x[s:t].copy(); n = min(240, len(y) // 4); y[:n] *= np.linspace(0, 1, n); y[-n:] *= np.linspace(1, 0, n); return y
+    s, t = ends(x); y = x[s:t].copy(); n = min(240, len(y) // 4); y[:n] *= np.linspace(0, 1, n); y[-n:] *= np.linspace(1, 0, n); return y
 def ratio(st):
     f = Fraction(2 ** (-st / 12)).limit_denominator(200); return f.numerator, f.denominator
-def speak(k, job, parts):
-    mix, st, speed, lang, level = CAST[job]; L = job[:2]; style = sum(k.voices[v] * w for v, w in mix.items()).astype(np.float32); out = []
+HEAD, TAIL = .04, .07      # seconds of silence in front of every recording and behind it
+# marks: a list that gets [sound, start, end] for every sound, in seconds of the finished recording, and None between two parts. Only with a model that tells how long the sounds are, see timed() in lib.py
+def speak(k, job, parts, marks=None):
+    mix, st, speed, lang, level = CAST[job]; L = job[:2]; style = sum(k.voices[v] * w for v, w in mix.items()).astype(np.float32); out = []; at = HEAD
     for p in parts:
-        if not isinstance(p, str): out.append(np.zeros(int(p * SR), np.float32)); continue
-        x, _ = k.create(phon(k, p, L, lang), style, speed, lang, is_phonemes=True, trim=False); out.append(trim(signal.resample_poly(x, *ratio(st)).astype(np.float32)))
+        if not isinstance(p, str): out.append(np.zeros(int(p * SR), np.float32)); at += len(out[-1]) / SR; continue
+        x, _ = k.create(phon(k, p, L, lang), style, speed, lang, is_phonemes=True, trim=False); n = len(x); x = signal.resample_poly(x, *ratio(st)).astype(np.float32); out.append(trim(x))
+        if marks is not None: marks += [[c, at + (a * len(x) / n - ends(x)[0]) / SR, at + (b * len(x) / n - ends(x)[0]) / SR] for c, a, b in k.sounds()] + [None]
+        at += len(out[-1]) / SR
     y = np.concatenate(out); y = y * 10 ** ((level - lufs(y)) / 20); m = np.abs(y).max(); y = y if m < .9 else np.tanh(y / .9 * 1.1) * .82      # a rare loud peak is rounded, never cut
-    return np.concatenate([np.zeros(int(.04 * SR), np.float32), y.astype(np.float32), np.zeros(int(.07 * SR), np.float32)])
+    return np.concatenate([np.zeros(int(HEAD * SR), np.float32), y.astype(np.float32), np.zeros(int(TAIL * SR), np.float32)])
 def name(x, i): return f"{x['L']}_{x['w']}_{x['key']}~{i}"
 # changes with the text, the voice and the pronunciation of the words in it: a recording with another stamp is out of date
 def stamp(job, parts): return hashlib.md5(json.dumps([CAST[job], [[w, p] for w, p in SAY[job[:2]].items() if any(isinstance(q, str) and w in q for q in parts)], parts], ensure_ascii=False).encode()).hexdigest()[:10]

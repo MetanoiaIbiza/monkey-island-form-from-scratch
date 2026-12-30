@@ -1,0 +1,3 @@
+// tidy.mjs <in.json> <out.json>: order of triangles and points that packs best. in = {name: {n, idx}}; out = {name: {idx, order}} (order = old number of every new point)
+import fs from 'fs'; import path from 'path'; import { pathToFileURL } from 'url'; const { MeshoptEncoder: E } = await import(pathToFileURL(path.join(process.env.NPMTOOLS || '/tmp/vedra/npmtools', 'node_modules/meshoptimizer/index.js'))); await E.ready;
+const j = JSON.parse(fs.readFileSync(process.argv[2], 'utf8')), out = {}; for (const [k, q] of Object.entries(j)) { const I = new Uint32Array(q.idx), [map, n] = E.reorderMesh(I, true, true), o = Array(n); map.forEach((v, i) => { if (v < n) o[v] = i; }); out[k] = { idx: [...I], order: o }; } fs.writeFileSync(process.argv[3], JSON.stringify(out));

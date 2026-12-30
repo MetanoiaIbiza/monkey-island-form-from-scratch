@@ -1,0 +1,5 @@
+// simp.mjs in.bin out.bin : mesh reduction with meshoptimizer. in.bin = [nv, na, ni, target] (Uint32) + error (Float32) + attribute weights (na Float32) + positions + attributes (Float32) + lock (Uint8, padded) + indices (Uint32)
+import fs from 'fs'; import { MeshoptSimplifier as M } from '../../../../npmtools/node_modules/meshoptimizer/index.js';
+await M.ready; const b = fs.readFileSync(process.argv[2]); const ab = b.buffer.slice(b.byteOffset, b.byteOffset + b.length); const [nv, na, ni, target] = new Uint32Array(ab, 0, 4); let o = 16; const err = new Float32Array(ab, o, 1)[0]; o += 4; const w = [...new Float32Array(ab, o, na)]; o += 4 * na;
+const P = new Float32Array(ab, o, nv * 3); o += nv * 12; const At = new Float32Array(ab, o, nv * na); o += nv * na * 4; const L = new Uint8Array(ab, o, nv); o += Math.ceil(nv / 4) * 4; const I = new Uint32Array(ab, o, ni);
+const [r, e] = M.simplifyWithAttributes(I, P, 3, At, na, w, L, target, err, process.argv.slice(4)); fs.writeFileSync(process.argv[3], Buffer.from(r.buffer, r.byteOffset, r.byteLength)); console.log(`  reduced ${ni / 3} -> ${r.length / 3} tris, error ${e.toFixed(5)}`);

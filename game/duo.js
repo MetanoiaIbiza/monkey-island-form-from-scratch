@@ -6,7 +6,7 @@
 import * as THREE from './lib/three.js';
 import { mergeGeometries } from './lib/three/utils/BufferGeometryUtils.js';
 import * as SkeletonUtils from './lib/three/utils/SkeletonUtils.js';
-import { asPeople, kindOf } from './gfx/people.js';
+import { KEY, asPeople, keyLight, kindOf, wetLook } from './gfx/people.js';
 
 const $ = s => document.querySelector(s);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), mix = (a, b, k) => a + (b - a) * k, RAD = Math.PI / 180;
@@ -40,7 +40,7 @@ export function fillText(v, vars, html) {
 
 /* ================= look: parts of the models are shown and hidden by material name ================= */
 const RULES = {
-  hero: [[/^hero_(skin_gala|jacket|shirt_black|pendant)/, p => p.outfit === 'gala'], [/^hero_(skin_island|tee|shirt|straps|chain)/, p => p.outfit !== 'gala'],
+  hero: [[/^hero_(skin_gala|jacket|shirt_black|pendant)/, p => p.outfit === 'gala'], [/^hero_(skin_island|tee(?!th)|shirt|straps|chain)/, p => p.outfit !== 'gala'],
     [/^hero_hair_top/, p => p.hat === 'none'], [/^hero_cap/, p => p.hat === 'cap'], [/^hero_hat/, p => p.hat === 'black'], [/^hero_glasses/, p => p.glasses === 'on']],
   dog: [[/^dog_(collar|ring)/, p => p.neck !== 'bow'], [/^dog_bow/, p => p.neck === 'bow']]
 };
@@ -49,7 +49,7 @@ function dress(kind, parts) {
   const has = re => parts.some(m => re.test(matOf(m).name || '')), p = { ...profile };
   // a choice whose parts are missing in the model falls back to the other one: nobody ever stands there without clothes
   if (kind === 'hero') {
-    const gala = has(/^hero_(jacket|shirt_black)/), island = has(/^hero_(tee|shirt(?!_black))/);
+    const gala = has(/^hero_(jacket|shirt_black)/), island = has(/^hero_(tee(?!th)|shirt(?!_black))/);
     if (p.outfit === 'gala' ? !gala && island : !island && gala) p.outfit = gala ? 'gala' : 'island';
     if ((p.hat === 'cap' && !has(/^hero_cap/)) || (p.hat === 'black' && !has(/^hero_hat/))) p.hat = 'none';
   } else if (p.neck === 'bow' && !has(/^dog_bow/)) p.neck = 'collar';
@@ -58,20 +58,11 @@ function dress(kind, parts) {
 
 /* ================= soft warm key light, only on the two of them, only in title, sheet and ending ================= */
 // built into their materials, so the world pays nothing for it and nothing has to be recompiled when it goes on or off
-const KEY = { duoKeyDir: { value: new THREE.Vector3(.5, .55, .8).normalize() }, duoKeyCol: { value: new THREE.Color(0, 0, 0) }, duoRimDir: { value: new THREE.Vector3(-.75, .45, .15).normalize() }, duoRimCol: { value: new THREE.Color(0, 0, 0) } };
-const keyLight = sh => {
-  Object.assign(sh.uniforms, KEY);
-  sh.fragmentShader = 'uniform vec3 duoKeyDir, duoKeyCol, duoRimDir, duoRimCol;\n' + sh.fragmentShader.replace('#include <lights_fragment_begin>', `#include <lights_fragment_begin>
-    #ifdef RE_Direct
-    { IncidentLight kl; kl.visible = true;
-      kl.color = duoKeyCol; kl.direction = normalize((viewMatrix * vec4(duoKeyDir, 0.)).xyz); RE_Direct( kl, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
-      kl.color = duoRimCol; kl.direction = normalize((viewMatrix * vec4(duoRimDir, 0.)).xyz); RE_Direct( kl, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); }
-    #endif`);
-};
-function tune(mt) {
+export const SOAKED = { hero: { value: 0 }, dog: { value: 0 } };      // how wet the two are (0 .. 1), moods.js counts
+function tune(mt, who) {
   if (!mt || mt.userData.duo) return; mt.userData.duo = true;
   mt.envMapIntensity = .9; mt.defines = { ...mt.defines, ENV_NOOCC: '', ENV_SOAK: '.45' }; if (mt.alphaTest > 0) { mt.transparent = false; mt.depthWrite = true; }   // gfx/core.js: no contact shadow on themselves, rain wets them a little
-  if (mt.isMeshStandardMaterial) { const kind = kindOf(mt.name); mt.onBeforeCompile = sh => { keyLight(sh); sh.fragmentShader = asPeople(sh.fragmentShader, kind); }; mt.customProgramCacheKey = () => 'duo-key' + kind; }
+  if (mt.isMeshStandardMaterial) { const kind = kindOf(mt.name); mt.onBeforeCompile = sh => { keyLight(sh); wetLook(sh, SOAKED[who], kind); sh.fragmentShader = asPeople(sh.fragmentShader, kind); }; mt.customProgramCacheKey = () => 'duo-key' + kind; }
 }
 
 /* ================= actor: model + clips ================= */
@@ -79,7 +70,7 @@ function tune(mt) {
 const GAIT = { hero: { walk: 1.49, run: 3.56, runAt: 2.9, slow: .4, fast: 1.85, long: .5, most: 1.6, gain: .95 }, dog: { walk: 1.35, run: 4.5, sniff: .5, runAt: 3.1, slow: .5, fast: 1.8, long: .5, most: 1.5, gain: .9 } };
 // whoever runs fast takes longer steps, not only quicker ones: the swing of legs and arms about its middle grows with the pace [bone, share]. So the standing foot still rests on the ground and nobody patters
 const LONG = { hero: [['thigh_l', 1], ['thigh_r', 1], ['calf_l', .4], ['calf_r', .4], ['foot_l', .3], ['foot_r', .3], ['upperarm_l', .7], ['upperarm_r', .7]], dog: [['thigh.L', 1], ['thigh.R', 1], ['shin.L', .4], ['shin.R', .4], ['scap.L', .8], ['scap.R', .8], ['humer.L', .8], ['humer.R', .8], ['fore.L', .4], ['fore.R', .4], ['spine', .5], ['chest', .5]] };
-const NEXT = { pet: 'crouch', crouch: 'idle', throw: 'idle', sit: 'idle', run: 'walk', walk: 'idle', sniff: 'idle' }, ONCE = /^(throw|jump|land|roll|vault|up|hop)$|_(in|out)$/, FADE = { land: .06, roll: .1, vault: .1, jump: .08, up: .12, hop: .1, dive: .22, fall: .2 };      // parkour.js names the clip in `act`; turnNo changes when the same one begins again
+const NEXT = { listen: 'idle', talk: 'listen', pet: 'crouch', crouch: 'idle', throw: 'idle', sit: 'idle', run: 'walk', walk: 'idle', sniff: 'idle' }, GEST = /^(greet|point|shrug|think|laugh|offer|take|no|rest_\w+)$/, ONCE = /^(throw|jump|land|roll|vault|up|hop|greet|point|shrug|think|laugh|offer|take|no|rest_\w+)$|_(in|out)$/, FADE = { land: .06, roll: .1, vault: .1, jump: .08, up: .12, hop: .1, dive: .22, fall: .2 };      // parkour.js names the clip in `act`; turnNo changes when the same one begins again
 const MOUTH = new THREE.Vector3(0, .52, .53);                         // of the dog in his rest pose, model space
 
 // keeps soles, knees, paws and claws on the ground while two clips blend (from the pose worker, hero/poses/ground.js): joint turns are blended, not foot positions,
@@ -118,7 +109,7 @@ function makeActor(gltf, kind, standIn) {
   }
   const root = new THREE.Group(), model = SkeletonUtils.clone(gltf.scene), parts = []; root.add(model); model.updateMatrixWorld(true);
   model.traverse(m => {
-    if (!m.isMesh) return; parts.push(m); (Array.isArray(m.material) ? m.material : [m.material]).forEach(tune); const n = matOf(m).name || '';
+    if (!m.isMesh) return; parts.push(m); (Array.isArray(m.material) ? m.material : [m.material]).forEach(mt => tune(mt, kind)); const n = matOf(m).name || '';
     m.receiveShadow = true; m.castShadow = !/lashes|brows|lens|beard|chain|eyes|glasses|hair_top_soft|hair_top_2|rings|tee|watch/.test(n); m.frustumCulled = false; if (/lens/.test(n)) m.renderOrder = 2;
   });
   { const bb = new THREE.Box3().setFromObject(model); if (isFinite(bb.min.y) && Math.abs(bb.min.y) > .02 && Math.abs(bb.min.y) < .3) model.position.y -= bb.min.y; }
@@ -148,11 +139,16 @@ function makeActor(gltf, kind, standIn) {
     if (way) wait = start(way, fade) - .08; else { wait = 0; start(n, fade); }
   };
   const A = {
-    root, model, parts, acts, kind, real: true, pose: null, act: null, rate: 1, turnNo: 0, head: { rotation: { x: 0, y: 0 } },
+    root, model, parts, acts, kind, real: true, pose: null, act: null, rate: 1, turnNo: 0,
+    // one gesture during a talk; the feet stay where they are
+    doing: () => A.act,
+    gesture(n) { if (!acts[n] || A.act) return false; A.act = n; A.turnNo++; A.rate = 1; A.left = acts[n].getClip().duration - .3; return true; },
     dress: () => dress(kind, parts), seconds: n => acts[n] ? acts[n].getClip().duration : 0, tilt: a => { model.rotation.x = -a; },
     anim(dt, speed = 0, sit = false) {
+      if (A.act && A.act.startsWith('rest_') && (speed > .25 || A.pose)) { A.act = null; want = null; }      // whoever walks on stops stretching
       const act = A.act && acts[A.act] ? A.act : null; if (act) { if (act !== want || A.turnNo !== no && ONCE.test(act)) { want = act; wait = 0; start(act, FADE[act] || .16); if (A.skip) acts[act].time = A.skip; } no = A.turnNo; acts[act].timeScale = A.rate ?? 1; }
-      firm = clamp(firm + (act ? -dt : dt) / .15, 0, 1); const nose = A.pose === 'sniff', pose = nose && !acts.sniff ? null : A.pose;                                   // sniffing is a slow walk, everything else stands still
+      if (act && GEST.test(act) && (A.left -= dt) < 0) { A.act = null; want = null; }
+      firm = clamp(firm + (act && !GEST.test(act) ? -dt : dt) / .15, 0, 1); const nose = A.pose === 'sniff', pose = nose && !acts.sniff ? null : A.pose;                                   // sniffing is a slow walk, everything else stands still
       if (act) { /* it plays already */ } else if (pose && (nose || speed < .25)) show(pose, .25, nose); else show(speed > G.runAt ? 'run' : speed > .25 ? 'walk' : sit ? 'sit' : 'idle', sit ? .3 : .22, speed > .25);
       if (acts.sniff) acts.sniff.timeScale = clamp(speed / G.sniff, .25, 1.6);
       if (acts.walk) acts.walk.timeScale = clamp(speed / G.walk, G.slow, G.fast); if (acts.run) { far = A.far || clamp(1 + (speed / G.run - 1) * G.long, 1, G.most); acts.run.timeScale = clamp(speed / (G.run * (1 + (far - 1) * G.gain)), .75, G.fast); }
@@ -217,6 +213,11 @@ export function makeBall(canvasTex) {
 const PLACE = { crouch: { x: -.43, z: .55, yaw: -15, clip: 'sit' }, pet: { x: -.63, z: .24, yaw: 8, clip: 'pet' } };
 const beside = (p, yaw, o) => [p.x + o.x * Math.cos(yaw) + o.z * Math.sin(yaw), p.z - o.x * Math.sin(yaw) + o.z * Math.cos(yaw)];
 
+// The last picture: the two beside a small fire on the beach, behind them the island under the first stars. The camera stands low, so that the summit rises over their heads.
+// fire: metres to the right and towards the camera, as seen in the picture. key: glow of the fire on the pair, rim: the last light of the sky. fit: what has to be seen, wide: how far a wide window looks to the right
+export const EVENING = { hour: .92, az: .2, eye: .4, fit: { x: -.1, y: .84, w: 2.15, h: 1.92 }, wide: .62, fire: [.92, .34], key: [1, .58, .27], keyK: .9, rim: [.5, .62, 1], rimK: .6, lamp: .16 };
+const BYDAY = { key: [1, .86, .68], keyK: 2.1, from: [.5, .55, .8], rim: [1, .7, .42], rimK: .55, back: [-.75, .45, .15] };
+
 export function createDuo(host) {
   const { world, cave, H, t, tRaw } = host, V = new THREE.Vector3(), V2 = new THREE.Vector3();
   const F = () => host.F, me = () => host.feet || host.player.root.position, dog = () => host.dog, inCave = () => host.active === cave;
@@ -226,45 +227,50 @@ export function createDuo(host) {
   /* ---------- a short line that closes itself ---------- */
   const wEl = $('#whisper'); let wLeft = 0;
   const hush = () => { wLeft = 0; wEl.textContent = ''; };
-  function whisper(html) { if (!html) return; host.hideSheet(); wEl.innerHTML = `<p class="glass">${html}</p>`; wLeft = 2.4 + html.length * .055; }
+  function whisper(html) { if (!html) return; host.hideSheet(); wEl.innerHTML = `<p class="soft">${html}</p>`; wLeft = 2.4 + html.length * .055; }
 
   /* ================= stage: title, sheet and ending play on the beach of Cala d'Hort, with their own pair ================= */
   // the pair of the running game never moves for it, so the saved position stays what it is
   const stage = (() => {
     const SPOT = { x: 2, z: 9.5 }, PIVOT = { x: -.28, z: .1 }, DIST = 3.9;
-    const FIT = { pair: { x: -.3, y: .9, w: 1.6, h: 2.2 }, wide: { x: -.3, y: 1.02, w: 1.6, h: 2.45 }, face: { x: 0, y: 1.68, w: .62, h: .62 }, body: { x: -.05, y: 1.2, w: 1.2, h: 1.42 }, dog: { x: -.63, y: .52, w: .8, h: .86 }, end: { x: -.24, y: .61, w: 1.8, h: 1.46 } };
+    const FIT = { pair: { x: -.3, y: .9, w: 1.6, h: 2.2 }, wide: { x: -.3, y: 1.02, w: 1.6, h: 2.45 }, face: { x: 0, y: 1.68, w: .62, h: .62 }, body: { x: -.05, y: 1.2, w: 1.2, h: 1.42 }, dog: { x: -.63, y: .52, w: .8, h: .86 }, end: EVENING.fit };
     const group = new THREE.Group(); group.visible = false; world.add(group);
-    const lens = { x: 0, y: 0, w: 1, h: 1, l: 0, t: 0, rw: 1, rh: 1, ok: false }; let you = null, pal = null, mode = null, clock = 0, spin = 0, spinTo = 0, come = 0, look = 'pair', lookT = 0, sun = null, wide = null;
+    const lens = { x: 0, y: 0, w: 1, h: 1, l: 0, t: 0, rw: 1, rh: 1, ok: false }; let you = null, pal = null, mode = null, clock = 0, spin = 0, spinTo = 0, come = 0, film = null, look = 'pair', lookT = 0, sun = null, wide = null;
     const at = new THREE.Vector3(SPOT.x, 0, SPOT.z);
     function build() { if (you) return; you = actor('hero'); pal = actor('dog'); group.add(you.root, pal.root); at.y = H(SPOT.x, SPOT.z); }
     const placePal = o => { pal.root.position.set(o.x - PIVOT.x, 0, o.z - PIVOT.z); pal.root.rotation.y = o.yaw * RAD; };
+    // right and towards the camera of the last picture -> east and south
+    const seen = (r, n) => { const c = Math.cos(EVENING.az), s = Math.sin(EVENING.az); return [r * c + n * s, n * c - r * s]; }, hearth = () => { const [x, z] = seen(...EVENING.fire); return [SPOT.x + x, SPOT.z + z]; };
     function light(on) {
-      KEY.duoKeyCol.value.setRGB(1, .86, .68).multiplyScalar(on ? 2.1 : 0); KEY.duoRimCol.value.setRGB(1, .7, .42).multiplyScalar(on ? .55 : 0);
+      const E = EVENING, [kx, kz] = seen(.9, .55), [bx, bz] = seen(-.7, -.6), L = on === 'end' ? { ...E, from: [kx, .2, kz], back: [bx, .5, bz] } : BYDAY;
+      KEY.duoKeyDir.value.set(...L.from).normalize(); KEY.duoRimDir.value.set(...L.back).normalize(); KEY.duoKeyCol.value.setRGB(...L.key).multiplyScalar(on ? L.keyK : 0); KEY.duoRimCol.value.setRGB(...L.rim).multiplyScalar(on ? L.rimK : 0);
       if (!sun) { sun = host.sun(); wide = { r: sun.shadow.camera.right, bias: sun.shadow.normalBias }; }                 // finer shadows for the close view
       const c = sun.shadow.camera, r = on ? 8 : wide.r; c.left = c.bottom = -r; c.right = c.top = r; c.updateProjectionMatrix(); sun.shadow.normalBias = on ? .02 : wide.bias;
     }
     function set(next) {
-      if (next === mode) return; const was = mode; mode = next; S.on = !!next;
+      if (next === mode) return; const was = mode; mode = next; S.on = !!next; film = null; if (S.burn) S.burn(next === 'end');
       if (!next) { group.visible = false; light(false); host.player.root.visible = dog().root.visible = true; host.camera.clearViewOffset(); host.resize(); host.snapCamera(); return; }
-      build(); group.visible = true; light(true); host.player.root.visible = dog().root.visible = false; clock = 0; look = next === 'end' ? 'end' : 'pair'; lookT = 0; you.pose = pal.pose = null;
+      build(); group.visible = true; light(next); host.player.root.visible = dog().root.visible = false; clock = 0; look = next === 'end' ? 'end' : 'pair'; lookT = 0; you.pose = pal.pose = null;
       if (next !== 'sheet') spin = spinTo = 0; if (!was || next === 'end' || was === 'end') lens.ok = false;
       you.root.position.set(-PIVOT.x, 0, -PIVOT.z); you.root.rotation.y = 0; placePal(next === 'end' ? PLACE.crouch : PLACE.pet); if (next === 'end') you.pose = 'crouch';
     }
     function update(dt, tt) {
       if (!mode) return; clock += dt; const still = CALM.matches;
       if (mode === 'title' && !still) { const k = clock % 19; const on = k > 9 && k < 15.6; you.pose = on ? 'pet' : null; pal.pose = on && k > 9.7 ? 'pet' : null; } else if (mode !== 'end') you.pose = pal.pose = null;
-      spin = still ? spinTo : mix(spin, spinTo, Math.min(1, dt * 5)); group.position.copy(at); group.rotation.y = .1 + spin;
+      spin = still ? spinTo : mix(spin, spinTo, Math.min(1, dt * 5)); group.position.copy(at); group.rotation.y = .1 + spin + (mode === 'end' ? EVENING.az - .02 : 0);
       if (lookT > 0 && (lookT -= dt) <= 0) look = 'pair';
       you.anim(dt, 0); pal.anim(dt, 0, true);
       group.updateMatrixWorld(true); for (const a of [you, pal]) { a.root.getWorldPosition(V); a.root.position.y += H(V.x, V.z) - V.y; }   // the beach is not quite flat
     }
+    // The last picture before the last words has the whole screen. film: 0 the camera looks up to the stars .. 1 it has come down to the two
+    const full = (W, Hh) => { const up = film === null ? 0 : 1 - (x => x * x * (3 - 2 * x))(clamp(film, 0, 1)), t = W < Hh; return { l: t ? -W * .045 : W * .1, t: Hh * ((t ? .47 : .15) + up * (t ? .62 : .95)), rw: t ? W : W * .8, rh: Hh * (t ? .4 : .72) }; };
     // the free part of the screen is a real element ([data-view]); the camera is shifted and scaled so that the pair fits into it
     function frame(camera, tt, dt) {
       const W = Math.max(1, innerWidth), Hh = Math.max(1, innerHeight), el = document.querySelector('.screen:not([hidden]) [data-view]') || document.querySelector('#title [data-view]'), r = el ? el.getBoundingClientRect() : null;
-      const box = r && r.width > 30 && r.height > 30 ? { l: r.left, t: r.top, rw: r.width, rh: r.height } : lens.ok ? lens : { l: 0, t: 0, rw: W, rh: Hh }, f = (look === 'pair' && mode === 'title' && box.rw > box.rh) || (look === 'end' && !(you.acts && you.acts.crouch)) ? FIT.wide : FIT[look], to = { x: f.x, y: f.y, w: f.w, h: f.h, l: box.l, t: box.t, rw: box.rw, rh: box.rh };
-      const k = lens.ok && !CALM.matches ? 1 - Math.exp(-dt * 6) : 1; for (const n in to) lens[n] = mix(lens[n], to[n], k); lens.ok = true;
-      const sway = CALM.matches || mode === 'sheet' ? 0 : Math.sin(tt * .13) * .06, D = DIST, eye = at.y + (mode === 'end' ? .74 : .9), az = .02 + sway;
-      camera.position.set(at.x + Math.sin(az) * D, eye, at.z + Math.cos(az) * D); camera.position.y = Math.max(eye, H(camera.position.x, camera.position.z) + .4);
+      const free = r && r.width > 30 && r.height > 30, box = free ? { l: r.left, t: r.top, rw: r.width, rh: r.height } : mode === 'end' ? full(W, Hh) : lens.ok ? lens : { l: 0, t: 0, rw: W, rh: Hh }, f = (look === 'pair' && mode === 'title' && box.rw > box.rh) || (look === 'end' && !(you.acts && you.acts.crouch)) ? FIT.wide : FIT[look], to = { x: f.x + (look === 'end' ? EVENING.wide * clamp(box.rw / box.rh - 1.2, 0, 1) : 0), y: f.y, w: f.w, h: f.h, l: box.l, t: box.t, rw: box.rw, rh: box.rh };
+      const k = lens.ok && !CALM.matches && (free || mode !== 'end') ? 1 - Math.exp(-dt * (mode === 'end' ? 7 : 6)) : 1; for (const n in to) lens[n] = mix(lens[n], to[n], k); lens.ok = true;
+      const sway = CALM.matches || mode === 'sheet' ? 0 : Math.sin(tt * .13) * .06, D = DIST, eye = at.y + (mode === 'end' ? EVENING.eye : .9), az = (mode === 'end' ? EVENING.az : .02) + sway;
+      camera.position.set(at.x + Math.sin(az) * D, eye, at.z + Math.cos(az) * D); camera.position.y = Math.max(eye, H(camera.position.x, camera.position.z) + (mode === 'end' ? .3 : .4));
       camera.up.set(0, 1, 0); camera.lookAt(at.x, camera.position.y, at.z);
       // centre of the wanted box in units of tan(angle); it turns with the pair
       const a = group.rotation.y, bx = lens.x - PIVOT.x; V.set(at.x + bx * Math.cos(a), at.y + lens.y, at.z - bx * Math.sin(a)); camera.updateMatrixWorld(); V.applyMatrix4(camera.matrixWorldInverse);
@@ -280,7 +286,7 @@ export function createDuo(host) {
       O.set(at.x, at.y + .95, at.z); X.copy(camera.position).sub(O).applyQuaternion(Q0.setFromAxisAngle(UP, .23 * k)).multiplyScalar(1 - .26 * k); camera.position.copy(O).add(X); camera.quaternion.premultiply(Q0);
       const low = Math.min(.28 * k, camera.position.y - H(camera.position.x, camera.position.z) - .3); if (low > 0) { const far = Math.hypot(X.x, X.z); camera.position.y -= low; camera.rotateX(Math.atan(low / far)); } camera.updateMatrixWorld();
     }
-    const S = { on: false, at, set, update, frame, arrive() { if (!CALM.matches) come = 1; }, get mode() { return mode; }, get pair() { return you ? { you, pal, group } : null; }, dress() { if (you) { you.dress(); pal.dress(); } }, turn(a = Math.PI) { spinTo += a; }, lookAt(what) { if (mode === 'sheet') { look = what; lookT = 4.5; } } };
+    const S = { on: false, at, hearth, set, update, frame, arrive() { if (!CALM.matches) come = 1; }, film(k) { film = k; }, get mode() { return mode; }, get pair() { return you ? { you, pal, group } : null; }, dress() { if (you) { you.dress(); pal.dress(); } }, turn(a = Math.PI) { spinTo += a; }, lookAt(what) { if (mode === 'sheet') { look = what; lookT = 4.5; } } };
     return S;
   })();
 
@@ -459,7 +465,8 @@ export function createDuo(host) {
     if (C.t > .8 + 2.4 * 2.5) comeBack(); return sit;
   }
 
-  const DO = { follow, cat: catting, pet: petting, search: searching, none: nothing, fetch: fetching, hide: hiding, chase: chasing };
+  const marking = dt => { const d = dog().root, g = C.goal; C.v = 0; d.position.x = g.x; d.position.z = g.z; turn(d, dt, g.yaw, 5); return true; };      // during a talk he sits at his place in the picture
+  const DO = { follow, mark: marking, cat: catting, pet: petting, search: searching, none: nothing, fetch: fetching, hide: hiding, chase: chasing };
   function update(dt, tt) {
     if (wLeft > 0 && (wLeft -= dt) <= 0) hush();
     chest.k = mix(chest.k, F().free ? 1 : 0, Math.min(1, dt * 3)); chest.open(chest.k);
@@ -489,7 +496,7 @@ export function createDuo(host) {
     const L = items(), i = L.indexOf(document.activeElement), k = e.key; if (k === 'Tab') return openMenu(false); if (k !== 'Enter' && k !== ' ') e.stopPropagation();
     if (k === 'ArrowDown' || k === 'ArrowUp') { e.preventDefault(); L[(i + (k === 'ArrowDown' ? 1 : L.length - 1)) % L.length].focus(); } if (k === 'Escape' || k.toLowerCase() === 'f') { e.preventDefault(); openMenu(false); }
   });
-  addEventListener('pointerdown', e => { if (!menu.hidden && !menu.contains(e.target) && !paw.contains(e.target)) openMenu(false); }, true);
+  let shut = false; addEventListener('pointerdown', e => { shut = !menu.hidden && !menu.contains(e.target) && !paw.contains(e.target); if (shut) openMenu(false); }, true);      // a tap beside the menu closes it and does nothing else
 
   /* ================= sheet "You and your dog" ================= */
   function changed(names) { store(); stage.dress(); host.player.dress(); dog().dress(); if (names) host.renamed(); }
@@ -497,7 +504,9 @@ export function createDuo(host) {
     const el = $(id), read = () => { const v = limit(el.value); if (v !== el.value) { const c = el.selectionStart; el.value = v; el.setSelectionRange(c, c); } profile[key] = cleanName(v); changed(true); };
     el.addEventListener('input', e => { if (!e.isComposing) read(); }); el.addEventListener('compositionend', read);
     el.addEventListener('change', () => { read(); el.value = key === 'dog' ? nameOf(key) : profile[key]; });
-    el.addEventListener('focus', () => { if (key === 'dog') stage.lookAt('dog'); }); el.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); el.blur(); } });
+    let fresh = false; el.addEventListener('focus', () => { fresh = true; if (key === 'dog') stage.lookAt('dog'); });
+    el.addEventListener('click', () => { if (fresh && key === 'dog' && !profile.dog) el.select(); fresh = false; });      // the name that is only suggested goes away with the first letter
+    el.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); el.blur(); } });
   }
   const FOCUS = { outfit: 'body', hat: 'face', glasses: 'face', neck: 'dog' };
   document.querySelectorAll('#duo input[type=radio]').forEach(r => r.addEventListener('change', () => { if (!r.checked) return; profile[r.name] = r.value; changed(false); stage.lookAt(FOCUS[r.name]); }));
@@ -510,6 +519,7 @@ export function createDuo(host) {
     stage, actor, update, whisper, hush, openMenu, buildMemory, pet, stroke, search, throwBall, unpack, hide, chase,
     get speaker() { return profile.you ? esc(profile.you) : t('duo.youLabel'); }, get gala() { return profile.outfit === 'gala'; }, get glasses() { return profile.glasses === 'on'; },
     reset() { if (host.landed) host.landed(); setMode('follow'); C.side = -1; chest.k = F().free ? 1 : 0; hush(); home(); },
+    mark(x, z, yaw) { setMode('mark'); C.goal = { x, z, yaw }; const d = dog().root; d.position.set(x, host.groundY(x, z), z); d.rotation.y = yaw; C.v = 0; }, unmark() { if (C.mode === 'mark') comeBack(); },
     // which screen is open decides whether the pair on the beach is shown
     onScreen(id, title) { openMenu(false); if (id) hush(); if (id === 'duo') fillSheet(); const real = host.player.real && dog().real; if (id === 'end') $('#endView').classList.toggle('still', !real); stage.set(id === 'duo' ? 'sheet' : id === 'end' && real ? 'end' : title ? 'title' : null); },
     // scenes in which the player stands still. A new push of the stick or a tap on the ground ends the petting
@@ -521,6 +531,6 @@ export function createDuo(host) {
       return clamp(Math.max(px(me(), 0), px(dog().root.position, 0)) + 10 - wEl.firstChild.getBoundingClientRect().top, 0, Math.max(0, px(me(), 1.25) - (innerWidth < 700 ? 142 : 16)));
     },
     get close() { return C.mode === 'pet' || C.mode === 'cat'; },      // the two are busy with paws: no names, no arrows
-    get zoom() { return C.zoom; }, get mode() { return C.mode; }, get phase() { return C.phase; }, get menuOpen() { return !menu.hidden; }, get idle() { return C.mode === 'follow' && C.rest > 1.5; }, state: C, ball
+    get zoom() { return C.zoom; }, get mode() { return C.mode; }, get phase() { return C.phase; }, get menuOpen() { return !menu.hidden; }, get shut() { return shut; }, get idle() { return C.mode === 'follow' && C.rest > 1.5; }, state: C, ball
   };
 }

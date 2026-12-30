@@ -25,7 +25,7 @@ float envHaze( vec3 wp ) {
 float envThrough( vec3 wp ) { return exp( -envHaze( wp ) ); }
 vec3 envAir( vec3 col, vec3 wp ) {
   vec3 d = normalize( wp - cameraPosition ), t = exp( -envHaze( wp ) * vec3( .84, 1., 1.24 ) );       // air swallows blue first and gives sky light back
-  vec3 far = envSky( normalize( vec3( d.x, clamp( d.y, .004, .1 ), d.z ) ) );
+  vec3 far = envSky( normalize( vec3( d.x, clamp( d.y, .004, .1 ) + .07 * E_RAIN, d.z ) ) );        // through falling rain nothing is as bright as the strip of light on the horizon
   far *= mix( vec3( .86, .89, .94 ), vec3( 1. ), smoothstep( -.022, .004, d.y ) );                   // over the water the air is a little darker than the sky above it: a soft but clear horizon
   return mix( far, col, t );
 }

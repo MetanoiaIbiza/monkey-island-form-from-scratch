@@ -89,7 +89,8 @@ vec3 spectrum( float x ) { return smoothstep( vec3( .34, .12, -.10 ), vec3( .74,
 vec3 rainbow( vec3 c, float sd, float h ) {
   float r = acos( clamp( -sd, -1., 1. ) ) * 57.29578, k = E_RAINBOW * smoothstep( -.01, .06, h ) * ( .78 + .22 * sin( h * 11. + 1. ) );      // paler in the middle, as if less rain fell there
   vec3 bow = spectrum( ( r - 39.8 ) / 2.8 ) + .2 * spectrum( ( 54.2 - r ) / 4. );
-  return c * ( 1. - .32 * k * min( max( bow.r, max( bow.g, bow.b ) ), 1. ) ) + k * ( bow * vec3( .36, .245, .23 ) + vec3( .05, .055, .06 ) * ( 1. - smoothstep( 35., 41., r ) ) );
+  float day = smoothstep( .15, .6, E_SUNDIR.y ); c *= 1. - .36 * day * k * ( 1. - smoothstep( 44., 66., r ) );      // by day the bright sky would drown it: the rain in which it stands takes the glare off the clouds, and its colours are stronger
+  return c * ( 1. - .32 * k * min( max( bow.r, max( bow.g, bow.b ) ), 1. ) ) + k * ( bow * vec3( .36, .245, .23 ) * ( 1. + 1.5 * day ) + vec3( .05, .055, .06 ) * ( 1. - smoothstep( 35., 41., r ) ) );
 }
 #endif
 
@@ -148,7 +149,9 @@ export function buildSky({ renderer, world }) {
 
   // reflections and soft light from the sky. Costly, so only when the look has really changed, and never twice within 2 seconds
   const pm = new THREE.PMREMGenerator(renderer), envScene = new THREE.Scene(); envScene.add(dome({ SKY_BAKE: '' })); let map = null, stamp = null, left = 0;
-  const bake = () => { const rt = pm.fromScene(envScene, 0, .1, 10); world.environment = rt.texture; if (map) map.dispose(); map = rt; stamp = ENV.a.slice(0, 60); left = 2; };
+  // three.js makes a new material for the background of every such picture and throws it away, and its shader with it, so the browser had to build that shader again each time. The first one stays, the others share its shader
+  const basic = THREE.MeshBasicMaterial.prototype, away = basic.dispose; let first = null; const keep = function () { if (this.name === 'PMREM.Background' && (first = first || this) === this) return; away.call(this); };
+  const bake = () => { basic.dispose = keep; const rt = pm.fromScene(envScene, 0, .1, 10); basic.dispose = away; world.environment = rt.texture; if (map) map.dispose(); map = rt; stamp = ENV.a.slice(0, 60); left = 2; };
   // between two of these pictures their brightness follows the sky, so the next one comes in without a step. Share of each colour in the light on the ground: hor, low, mid, top, the ceiling of clouds, glow of the sun
   const glow = a => { const roof = .6 * sstep(.6, 1, a[39]), sun = a[7] * (.03 + .13 * Math.max(a[5], 0)); let s = 0; for (let i = 0; i < 3; i++) s += (a[12 + i] * .05 + a[16 + i] * .08 + a[20 + i] * .3 + a[24 + i]) * (1 - roof) + a[56 + i] * 1.43 * roof + a[8 + i] * sun; return s; };
   LIGHT.level = () => stamp ? glow(ENV.a) / Math.max(glow(stamp), 1e-3) : 1;

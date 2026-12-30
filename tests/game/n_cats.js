@@ -13,6 +13,7 @@ const { open, log, book, phase } = require('./g_lib.js'); const lang = process.a
   // walks to a cat by a tap on it and waits until the hand lies on the fur
   async function visit(i, how) {
     phase(`walking to cat ${i}`); await p.evaluate(([q]) => __g.put(...q), [START[i]]); await sec(.6);
+    await p.waitForFunction(() => !document.querySelector('.toast'), null, { timeout: 60000 });      // a name in the dark of a message is hidden as long as the message stands
     const at = await p.evaluate(`(() => { const s = ${sp(i)}, p = __g.player.root.position; __g.cam.yaw = Math.atan2(p.x - s.pos.x, p.z - s.pos.z); __g.cam.pitch = .3; __g.cam.dist = 6; __g.snapCamera(); return 1; })()`); await sec(1.5);
     const v = await p.evaluate(`(() => { const s = ${sp(i)}, v = s.obj.getWorldPosition(new __g.THREE.Vector3()); v.y += .2; __g.camera.updateMatrixWorld(); v.project(__g.camera); const x = (v.x * .5 + .5) * innerWidth, y = (-v.y * .5 + .5) * innerHeight, h = __g.pickAt(x, y), e = document.elementFromPoint(x, y); return { x, y, z: v.z, free: !!e && e.id === 'c', hit: !!h && JSON.stringify(Object.keys(h)).slice(0, 80), labels: document.querySelector('#labels').textContent, prompt: __g.prompt }; })()`);
     B.is(v.labels.toLowerCase().includes(TX.names[i].toLowerCase()), `cat ${i}: its name stands above it`, v);

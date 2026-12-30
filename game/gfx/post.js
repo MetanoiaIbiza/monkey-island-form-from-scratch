@@ -180,7 +180,7 @@ void main() {
     vec4 n = ( texture2D( tNow, vUv - g / 6. ) + texture2D( tNow, vUv + g / 6. ) ) * .5, m = n * .5 + ( texture2D( tNow, vUv - g * .5 ) + texture2D( tNow, vUv + g * .5 ) ) * .25; float lm = eye( m );
     c = mix( c, lm < lo || lm > hi ? n : m, uEdge ); k *= 1. - uEdge;
   }
-  c.rgb = max( c.rgb + clamp( k.rgb, -.07, .07 ), 0. );
+  c.rgb = max( c.rgb + clamp( k.rgb, - min( vec3( .07 ), c.rgb * .12 ), vec3( .07 ) ), 0. );      // darker only a little: otherwise every star gets a black ring
   // a little more contrast against the wider surroundings: shapes stand out from what is behind them. Then back to the real brightness, and the glow
   vec4 w = texture2D( tWide, vUv ); float more = 1. + uGrain.w * clamp( eye( c ) - w.a, -.16, .16 ); c.rgb *= more / max( 1. - E_EXPOSURE * max( c.r, max( c.g, c.b ) ), .015 );
   c.rgb += w.rgb * ( uMix.z / E_EXPOSURE );
@@ -291,9 +291,11 @@ export function buildPost({ renderer }) {
   const P = {
     state, speed, take, U, get targets() { return T; },
     size() { renderer.getDrawingBufferSize(s); const a = Math.max(1, s.x), b = Math.max(1, s.y); if (a === w && b === h) return; w = a; h = b; drop(); },
+    cut() { count = 0; },      // the picture has jumped to another place: the ones before are worth nothing
     rest() { before = 0; },      // the picture before this one is not a measure: menus are drawn less often
     render(scene, camera) {
       const now = performance.now(); if (state.auto && before) { speed.feed(now - before); state.ms = speed.ms; } before = now;
+      renderer.info.render.frame++;      // three marks who casts a shadow with the number of the next picture and then leaves out their bones there: without passes in between the skin stood one picture behind its own teeth
       if (GFX.level === 0 || !state.half) { if (multi) { renderer.setRenderTarget(null); renderer.render(scene, camera); return; }
         if (!raw) { raw = new THREE.WebGLRenderTarget(w, h, { samples: 4, colorSpace: THREE.SRGBColorSpace, internalFormat: 'RGBA8' }); raw.isXRRenderTarget = true; U.tPlain.value = raw.texture; }
         renderer.setRenderTarget(raw); renderer.render(scene, camera); renderer.setRenderTarget(null); plain.draw(renderer, null); return; }
