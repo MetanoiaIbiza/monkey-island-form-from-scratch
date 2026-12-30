@@ -38,7 +38,7 @@
   addEventListener('DOMContentLoaded', function () {
     var line = document.querySelector('#settings [data-t="QU.credits"]'), box = document.createElement('details'), style = document.createElement('style'); if (!line) return;
     var add = function (parent, tag, text) { var e = document.createElement(tag); if (text) e.textContent = text; parent.append(e); return e; }, load = function (file) { return fetch(file).then(function (r) { return r.ok ? r.text() : Promise.reject(r.status); }); };
-    style.textContent = '.thanks{margin:8px 0 0}.thanks summary{min-height:44px;padding:11px 0;box-sizing:border-box;cursor:pointer;color:var(--gold);font-weight:700}.thanks p,.thanks pre{margin:0 0 10px;overflow-wrap:anywhere}.thanks pre{white-space:pre-wrap;font:inherit;font-size:13px}.thanks h3{font-size:16px;margin:16px 0 8px}html[lang=es] .thanks [lang=en],html:not([lang=es]) .thanks [lang=es]{display:none}';
+    style.textContent = '.thanks{margin:8px 0 0}.thanks summary{min-height:44px;padding:11px 0;box-sizing:border-box;cursor:pointer;color:var(--ink);font-weight:500;font-size:19px}.thanks p,.thanks pre{margin:0 0 10px;overflow-wrap:anywhere}.thanks pre{white-space:pre-wrap;font:inherit;font-size:15px}.thanks h3{font-size:19px;margin:16px 0 8px}html[lang=es] .thanks [lang=en],html:not([lang=es]) .thanks [lang=es]{display:none}';
     document.head.append(style); box.className = 'small thanks'; box.innerHTML = '<summary><span lang="en">Credits and licences</span><span lang="es">Créditos y licencias</span></summary>'; line.after(box);
     box.addEventListener('toggle', function () {
       if (box.dataset.full) return; box.dataset.full = 1; var list = add(box, 'div');
