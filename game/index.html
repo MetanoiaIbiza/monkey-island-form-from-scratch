@@ -14,7 +14,7 @@
 window.INTRO=(function(){
  var q=new URLSearchParams(location.search),now=Date.now(),net=navigator.connection||{},r=innerWidth/Math.max(1,innerHeight),hot=window.claude&&claude.hot&&claude.hot.data;
  function read(k){try{return JSON.parse(localStorage.getItem(k))||{}}catch(e){return{}}}
- var set=read('esvedra-settings'),save=read('esvedra-3d-v1'),I={way:'film',set:set,seen:!!set.intro,lang:(save.lang||(/^es/i.test(navigator.language||'')?'es':'en'))==='es'?'es':'en',shape:r<.62?'p':r<1.45?'o':'l'};
+ var set=read('esvedra-settings'),save=read('esvedra-3d-v1'),I={way:'film',set:set,seen:!!set.intro,lang:((/[?&]lang=(en|es)(&|$)/.exec(location.search)||[])[1]||save.lang||(/^es/i.test(navigator.language||'')?'es':'en'))==='es'?'es':'en',shape:r<.62?'p':r<1.45?'o':'l'};
  if(q.get('test')==='nointro'||(navigator.webdriver&&!q.has('film'))||location.hash==='#preview'||(hot&&hot.playing))I.way='quick';
  else if((I.back=now-save.back<6e5||now-set.played<6e5)||matchMedia('(prefers-reduced-motion:reduce)').matches||net.saveData||/2g|3g/.test(net.effectiveType||'')||net.downlink<.9)I.way='still';      // (until a browser has measured the line it reports a fixed guess: 1.4 to 2 for cable and mobile. The film measures the line itself and waits or stands still when it is too slow)
  // the kind of file this device decodes in its chip; the first in the list is the smaller one
@@ -515,6 +515,7 @@ body.cine #hud{opacity:0}body.cine #hud *,body.cine #hud{pointer-events:none!imp
 (function () {
   var box = document.getElementById('loader'), msg = document.getElementById('lmsg'), bar = document.getElementById('lbar'), es = /^es/i.test(navigator.language || ''), last = '', since = Date.now(), btn = null, stay = false, lost = false;      // stay: this message waits for an answer. lost: a script did not arrive
   try { var s = JSON.parse(localStorage.getItem('esvedra-3d-v1')); if (s && s.lang) es = s.lang === 'es'; } catch (e) {}
+  var asked = /[?&]lang=(en|es)(&|$)/.exec(location.search); if (asked) es = asked[1] === 'es';      // a page around the game hands over its language
   msg.textContent = es ? 'Cargando la isla…' : 'Loading the island…';      // the same words as in story.js, which arrives later
   var old = !('noModule' in document.createElement('script'));
   function entry(mark, text, go) { var b = document.createElement('button'); b.className = 'try'; b.innerHTML = '<i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="' + mark + '"/></svg></i>'; b.appendChild(document.createTextNode(text)); b.onclick = go; return b; }

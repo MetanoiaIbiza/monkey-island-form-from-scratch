@@ -61,7 +61,8 @@ const tick = () => new Promise(r => setTimeout(r, 0));
 const KEY = 'esvedra-3d-v1';
 let SAVE = null;
 try { SAVE = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
-let LANG = SAVE && ['en', 'es'].includes(SAVE.lang) ? SAVE.lang : ((navigator.language || '').toLowerCase().startsWith('es') ? 'es' : 'en');
+const ASKED = new URLSearchParams(location.search).get('lang');      // a page around the game hands over its language
+let LANG = ['en', 'es'].includes(ASKED) ? ASKED : SAVE && ['en', 'es'].includes(SAVE.lang) ? SAVE.lang : ((navigator.language || '').toLowerCase().startsWith('es') ? 'es' : 'en');
 const textAt = path => { const at = T => path.split('.').reduce((o, k) => (o == null ? o : o[k]), T); return at(TXT[LANG]) ?? at(TXT.en); };
 const t = (path, vars) => { const v = fillText(textAt(path), vars, true); if (typeof v === 'string') { KEYS.delete(v); KEYS.set(v, path); if (KEYS.size > 160) KEYS.delete(KEYS.keys().next().value); } return v; };   // for innerHTML: {you} and {dog} fill themselves in, typed names are escaped
 // where a text that is about to be shown comes from ('D.t1r'): cues.js and the list of asked questions go by it. A text that is put together counts as its beginning

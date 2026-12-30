@@ -48,6 +48,8 @@ The folder `game/` also runs as a plain website, without any build step. `tools/
 
 Such a server may send films only as whole files. The film before the title copes with that. Saved games belong to the address, so they do not move from one website to the other.
 
+The game can also sit in a frame of another page of the same website: `<iframe src="…/index.html?lang=es" allow="fullscreen; autoplay">`. `lang=en` or `lang=es` hands over the language of the page around it and comes before the language of the saved game.
+
 ## Saved games
 
 Everything is kept in the browser of the player (`localStorage`), nothing is sent anywhere. Three entries:
