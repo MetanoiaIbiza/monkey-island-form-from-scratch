@@ -3,6 +3,7 @@
 The game is a page on claude.ai, a so-called artifact. That page has strict security rules, it runs on phones and on computers, and people who have started before want to go on. This is what every change has to respect. How the code is organised is in [code.md](code.md), the picture in [picture.md](picture.md).
 
 - [Which files may be loaded how](#which-files-may-be-loaded-how)
+- [On an ordinary web server](#on-an-ordinary-web-server)
 - [Saved games](#saved-games)
 - [Reduced motion](#reduced-motion)
 - [Sound, input, languages, screens](#sound-input-languages-screens)
@@ -40,6 +41,12 @@ What follows from this:
 - **Questions to the player** are screens of the game, never `confirm()`.
 - **A changed file may need a new name.** Browsers keep pictures, sounds and models for a while. If a new version of a file does not fit the old code, or the other way round, give it a new name and change the name in the code. The spoken lines are the exception: `voice.js` compares their length with the index and loads a file again if it does not fit.
 - **Nothing may stop the start.** If the fonts do not come, the page uses others. If a figure does not come after three tries, the player can choose: load the page again, or play with simple figures.
+
+## On an ordinary web server
+
+The folder `game/` also runs as a plain website, without any build step. `tools/cloudflare.sh <new empty folder>` makes a copy ready for Cloudflare (static assets of a Worker): the game plus a `_headers` file, which makes browsers ask for changed files and keeps the site out of search engines. With `--dry-run` it tries the upload, with `--deploy` it uploads. The sign-in for Cloudflare never belongs in the repository.
+
+Such a server may send films only as whole files. The film before the title copes with that. Saved games belong to the address, so they do not move from one website to the other.
 
 ## Saved games
 
