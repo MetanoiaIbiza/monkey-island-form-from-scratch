@@ -234,7 +234,7 @@ Whoever adds something can compare with these numbers. In the tests `__g.rendere
 - **Large transparent surfaces cost most** on a phone, more than triangles.
 - **Time is wrapped before it goes into `sin`:** `sin( fract( E_WINDT * .21 ) * 6.2831853 + phase )`. Phones calculate with less precision, and the movement would start to jitter after some minutes.
 - **No undefined numbers.** Write numbers with a point, no `pow` of something negative, no division by zero, no `normalize` of a vector without length, no `isnan`. One such point spreads into a black or white patch, because later passes make smaller copies of the picture.
-- **Transparent things have a fixed order** (`renderOrder`): sea 1, foam 2, boat trip 2 – 5, small water and glass 6, curtains of rain, wind and lightning 7 – 9, marks over heads 10, flames, finds, mist and leaves 11 – 14, sparks 20, dust in the air 30, halos of the lamps 32, goal sign 52, splashes and rain 940 – 950. Solid things need no number, only the sky has 900: it is the last of them.
+- **Transparent things have a fixed order** (`renderOrder`): sea 1, foam 2, boat trip 2 – 5, small water and glass 6, curtains of rain, wind and lightning 7 – 9, marks over heads 10, flames, finds, mist and leaves 11 – 14, sparks 20, dust in the air 30, halos of the lamps 32, goal sign 52, splashes and rain 940 – 950. Solid things need no number, only the sky has 900: it is the last of them. The plants of `crowd()` have −2 (near) and −1.9 (far): they come first and the nearest of them first, so what lies behind a crown is not worked out for nothing. In the pine wood that took 10 to 15 % off a picture; the leaves are cut out, not blended, so nothing looks different.
 
 ## Adding something to the picture
 

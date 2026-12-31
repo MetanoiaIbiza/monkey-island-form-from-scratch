@@ -219,10 +219,11 @@ export function createFriend(host) {
   }
   const upTo = w => { K.play = ''; up(w); };
 
-  // the dog drinks (duo.js), and now and then the cat finds that she is thirsty too: beside him, a little nearer to the water. from: where he stands, to: where the water is
-  function drink({ from, to }) {
+  // the dog drinks (duo.js), and now and then the cat finds that she is thirsty too: beside him, a little nearer to the water. from: where he stands, to: where the water is, beside: [place, water], if there is a better one for her
+  function drink({ from, to, beside }) {
     if (K.mode !== 'with' || ground || !root.visible || !S().met || gap(o, { x: from[0], z: from[1] }) > 8) return false; const l = hypot(to[0] - from[0], to[1] - from[1]) || 1, fx = (to[0] - from[0]) / l, fz = (to[1] - from[1]) / l, y = host.groundY(...from), side = (o.x - from[0]) * fz - (o.z - from[1]) * fx > 0 ? 1 : -1;
-    for (const k of [side, -side]) { const x = from[0] + fz * k * .62 + fx * .26, z = from[1] - fx * k * .62 + fz * .26; if (open(x, z, .12) && abs(host.groundY(x, z) - y) < .2) { set('drink'); K.goal = { x, z, yaw: atan2(fx, fz) }; return true; } } return false;
+    const L = [side, -side].map(k => [from[0] + fz * k * .62 + fx * .26, from[1] - fx * k * .62 + fz * .26, atan2(fx, fz)]); if (beside) { const [[x, z], w] = beside; L.unshift([x, z, atan2(w[0] - x, w[1] - z)]); }
+    for (const [x, z, yaw] of L) if (open(x, z, .12) && abs(host.groundY(x, z) - y) < .25) { set('drink'); K.goal = { x, z, yaw }; return true; } return false;
   }
   function drinking(dt) {
     const g = K.goal; if (K.phase !== 'do') { K.act = 'free'; const l = go(dt, g.x, g.z, 2.4, .06); if (l < .12 || l < .3 && K.stuck > .4) { K.phase = 'do'; K.t = 0; } else if (K.t > 9 || K.stuck > 1.2) set('with'); return; }
@@ -393,7 +394,7 @@ export function createFriend(host) {
   const atHim = () => { const d = dog(), dt = 1 / 30; duo.turn(d, dt, atan2(o.x - d.position.x, o.z - d.position.z), 3); };
   const line = k => { if (act && !act.said) { act.said = true; told('two.' + k); } };
   function scene(kind) {
-    if (!duo.idle && !kind || gap(dog().position, me()) > 6 || ground) { K.sceneT = 8; return false; } const s = S(), L = Object.keys(SCENES).filter(k => (!SCENES[k].when || SCENES[k].when()) && K.still > (SCENES[k].still || 0) && k !== K.lastScene && (!inCave() || k !== 'ball')), fresh = L.filter(k => !s.said['two.' + k]), k = kind || one(fresh.length ? fresh : L); if (!k) return false;
+    if (!duo.idle && !kind || gap(dog().position, me()) > 6 || ground) { K.sceneT = 8; return false; } const s = S(), L = Object.keys(SCENES).filter(k => (!SCENES[k].when || SCENES[k].when()) && K.still > (SCENES[k].still || 0) && k !== K.lastScene && (!inCave() || k !== 'ball')), known = L.filter(k => s.said['two.' + k]), fresh = L.filter(k => !known.includes(k)), k = kind || one(fresh.length && duo.mayChat() ? fresh : known); if (!k) { K.sceneT = 5; return false; }      // a scene comes the first time only when its line may be said, or the joke would be lost
     K.sceneT = rnd(38, 70); K.lastScene = k; const still = K.still; set('scene', 'go'); K.still = still; K.yaw = null; act = { k }; duo.guest(dt => act ? SCENES[k].dog(dt) : false); return true;
   }
   function playing(dt) { if (!act || duo.mode !== 'led' || moving() || host.sheetOpen() && K.t > .5) return set('with'); K.still += dt; SCENES[act.k].run(dt, dog()); }
@@ -402,7 +403,7 @@ export function createFriend(host) {
   function voice(kind, vol = 1) { const d = camera.position.distanceTo(o); if (d < 40) { V.copy(o).project(camera); host.AUDIO.meow(kind, vol * clamp(1.15 - d / 34, .12, 1), V.z < 1 ? V.x * .7 : 0); } }
   const say = (key, now) => { if (now || duo.quiet) duo.whisper(duo.pickLine(key)); };
   // lines that are only said once in a game; a scene that comes again plays without words. When a line may come, the clock for small talk in duo.js knows
-  function told(key) { const s = S(); if (s.said[key] || !duo.mayChat() || host.sheetOpen() || host.staged()) return false; const v = t('duo.cat1.' + key); if (!v || typeof v !== 'string') return false; s.said[key] = 1; duo.chat(v); return true; }      // kept with the next save of the game, a few seconds later
+  function told(key) { const s = S(); if (s.said[key] || !duo.mayChat() || act && !act.said || host.sheetOpen() || host.staged()) return false; const v = t('duo.cat1.' + key); if (!v || typeof v !== 'string') return false; s.said[key] = 1; duo.chat(v); return true; }      // kept with the next save of the game, a few seconds later; while a scene with the dog runs, only its own line
   const near = (id, r) => { const s = host.spots.find(q => q.id === id); return !!s && !inCave() && gap(s.pos, me()) < r; }, F = k => !!host.F()[k];
   // where you are, and since when. A place found only a moment ago has its own message and plenty to look at: the line about it keeps for the second visit, unless you stay and it has been quiet for long
   const at_ = k => K.here === k && (!K.fresh || K.hereT > 14 && duo.mayChat(150));
