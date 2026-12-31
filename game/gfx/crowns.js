@@ -46,7 +46,9 @@ void main() {
   if ( position.z >= 0. ) {   // a bough
     int i = base + int( position.z + .5 ) * 4; vec4 A = row( i ), B = row( i + 1 ), C = row( i + 2 ), D = row( i + 3 ); float own = fract( look.w * 13.7 + D.z * .618 ), chance = fract( own * 7.3 + position.z * .37 ), have = step( .07 * ( 1. - uBush ), fract( look.w * 5.9 + D.z * .618 ) ) * step( .001, A.w );      // here and there a branch has lost its needles
     vec3 way = B.xyz; way.y += sin( uWind.z + own * 6.28 ) * E_WIND * .05 * wind.z; way += vec3( sin( uWind.w + chance * 6.28 ), 0., cos( uWind.w + chance * 9. ) ) * ( .012 + .05 * E_WIND * wind.z );      // the branch nods, the twigs tremble
-    vec3 c = stand( turned( A.xyz ) ), tip = stand( turned( A.xyz + way * B.w ) ); if ( uBush > .5 ) { c.y += texture2D( uGround, mapUv( c.xz ) ).x - place.y; tip.y += texture2D( uGround, mapUv( tip.xz ) ).x - place.y; } vec3 mid = D.y > .5 ? c : mix( c, tip, .5 ); float w = A.w * size * uGrow * ( .88 + .26 * chance ) * have, h = B.w * size * uGrow * ( .9 + .24 * chance ) * have, free = clearView( mid, h * .5 ); w *= free; h *= free; f = toLight( mid );
+    vec3 c = stand( turned( A.xyz ) ), tip = stand( turned( A.xyz + way * B.w ) ); if ( uBush > .5 ) { c.y += texture2D( uGround, mapUv( c.xz ) ).x - place.y; tip.y += texture2D( uGround, mapUv( tip.xz ) ).x - place.y; } vec3 mid = D.y > .5 ? c : mix( c, tip, .5 ); float w = A.w * size * uGrow * ( .88 + .26 * chance ) * have, h = B.w * size * uGrow * ( .9 + .24 * chance ) * have, free = clearView( mid, h * .5 );
+    if ( uBush > .5 ) free = smoothstep( .35, .8, free ) * smoothstep( .25, .7, clearView( place.xyz + vec3( 0., size * .4, 0. ), size * .35 ) );      // a bush in the way goes as a whole: its last boughs, half as large, would lie about like loose tufts
+    w *= free; h *= free; f = toLight( mid );
     if ( D.y > .5 ) { up = normalize( vec3( 1e-4, 1., 0. ) - f * f.y ); side = cross( up, f ); vec3 s0 = side; float a = D.w + sin( uWind.w + chance * 6. ) * E_WIND * wind.z * .06; side = s0 * cos( a ) - up * sin( a ); up = up * cos( a ) + s0 * sin( a ); p = c + side * position.x * w + up * position.y * h; }
     else { up = normalize( tip - c ); side = normalize( cross( up, f ) + vec3( 1e-5 ) ); f = cross( side, up ); p = c + side * position.x * w + up * ( position.y * .5 + .5 ) * h; if ( D.w > .5 ) side = -side; }
     vUv = vec2( ( mod( D.x, 4. ) + .5 + position.x * ( D.y < .5 && D.w > .5 ? -.488 : .488 ) ) * .25, 1. - ( floor( D.x * .25 ) + .5 - position.y * .488 ) * .5 );
@@ -67,13 +69,13 @@ void main() {
   }
   gl_Position = projectionMatrix * viewMatrix * vec4( p, 1. ); vFade = vec2( 0., 1. - smoothstep( uSwap.x, uSwap.y, distance( place.xz, uEye.xz ) ) );
 }`;
-// In the distance: one picture, turned to the eye. Four views of every tree, seen from behind they are mirrored: so there is one for every 45 degrees, and between two of them the picture changes point by point
+// In the distance: one picture, turned to the eye. Four views of every tree, seen from behind they are mirrored: so there is one for every 45 degrees, and between two of them the picture changes point by point. Where post.js does not join the pictures (low quality, rain) the points would be seen: there it changes at once
 const BOX = { tree: [.57, -.03], bush: [.85, -.1] }, FAR_V = (LEAF, LEAF_V) => /* glsl */`#include <common>
 ${LEAF} ${LEAF_V} varying vec2 vFade;
 attribute vec4 place, look; uniform vec2 uSwap, uBox; uniform float uBush; uniform vec3 uGreen[ ${TREES.length} ], uBloom[ ${TREES.length} ];      // uBox: half width and foot of the picture
 void main() {
   int kind = int( look.y ); float bend = min( fract( look.y ) * 1.12, .9 ), mirror = fract( look.w * 3.71 ) > .5 ? 1. : -1., near = 1. - smoothstep( uSwap.x, uSwap.y, distance( place.xz, uEye.xz ) );
-  vec2 e = normalize( uEye.xz - place.xz + vec2( 1e-4, 0. ) ); float a = atan( e.y, e.x ) - place.w; if ( mirror < 0. ) a = 3.14159265 - a; a *= 1.27323954; float k = floor( a ), b = smoothstep( .35, .65, a - k ); k = mod( k + position.z, 8. ); float back = k > 3.5 ? -1. : 1., view = mod( k, 4. );
+  vec2 e = normalize( uEye.xz - place.xz + vec2( 1e-4, 0. ) ); float a = atan( e.y, e.x ) - place.w; if ( mirror < 0. ) a = 3.14159265 - a; a *= 1.27323954; float k = floor( a ), melt = E_LEVEL < .5 ? .004 : .15 * ( 1. - min( 1., E_RAIN * 1.5 ) ) + .004, b = smoothstep( .5 - melt, .5 + melt, a - k ); k = mod( k + position.z, 8. ); float back = k > 3.5 ? -1. : 1., view = mod( k, 4. );
   vFade = position.z < .5 ? vec2( near, mix( 1.01, near, b ) ) : vec2( mix( 1.01, near, b ), 1.01 );
   vec3 f = vec3( e.x, 0., e.y ), side = vec3( e.y, 0., -e.x ), wind = windAt( place.xz, look.w ), p = side * position.x * uBox.x + vec3( 0., uBox.y + position.y * uBox.x * 2., 0. ); const vec3 w = vec3( .5, 0., .866 );
   p.xz *= .9 + .22 * fract( look.w * 5.3 ); p += w * ( bend * pow( max( p.y, 0. ), 1.6 ) - min( dot( p, w ), 0. ) * bend * .75 ); p.y *= 1. - .3 * bend; p.xz += wind.xy * p.y * p.y * .07; p = place.xyz + p * look.x; if ( uBush > .5 ) p.y += texture2D( uGround, mapUv( p.xz ) ).x - place.y;
@@ -120,9 +122,9 @@ function treeGeo(cards, rings, shadow) {
 const farGeo = rows => { const P = [], I = []; for (let q = 0; q < 2; q++) for (let j = 0; j <= rows; j++) { const o = P.length / 3; P.push(-1, j / rows, q, 1, j / rows, q); if (j < rows) I.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); } const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); return g; };
 
 // tint of the leaves and of the flowers
-const LOOKS = { pine: [[1.12, 1.18, 1.16], [1, 1, 1]], stone: [[1.02, 1.1, 1], [1, 1, 1]], young: [[1.24, 1.3, 1.1], [1, 1, 1]], savin: [[1.16, .98, 1.1], [1, 1, 1]], olive: [[2.15, 1.62, 3.3], [1, 1, 1]], broad: [[1.35, 1.2, 1], [1, 1, 1]], juniper: [[1.46, 1.16, 1.24], [.3, .3, .3]], mastic: [[1.52, 1.22, 1.2], [.3, .3, .3]], mastic2: [[1.8, 1.36, 1.2], [.3, .3, .3]], rosemary: [[1.05, 1.05, 1], [.5, .46, .8]], thyme: [[1.25, 1.14, .84], [.62, .34, .52]], broom: [[1.1, 1.2, .7], [.95, .7, .07]] };
+const LOOKS = { pine: [[1.12, 1.18, 1.16], [1, 1, 1]], stone: [[1.02, 1.1, 1], [1, 1, 1]], young: [[1.24, 1.3, 1.1], [1, 1, 1]], savin: [[1.1, 1.05, .98], [1, 1, 1]], olive: [[2.15, 1.62, 3.3], [1, 1, 1]], broad: [[1.35, 1.2, 1], [1, 1, 1]], juniper: [[1.46, 1.16, 1.24], [.3, .3, .3]], mastic: [[1.52, 1.22, 1.2], [.3, .3, .3]], mastic2: [[1.8, 1.36, 1.2], [.3, .3, .3]], rosemary: [[1.05, 1.05, 1], [.5, .46, .8]], thyme: [[1.25, 1.14, .84], [.62, .34, .52]], broom: [[1.1, 1.2, .7], [.95, .7, .07]] };
 // three crowds: the trees of the coast, the pines of the wood, the bushes. swap: where they change to the picture (low, medium, high, "Max"), use: boughs at these levels
-const CROWDS = { coast: { cards: 160, rings: [8, 8, 30, 28], dark: 70, swap: [34, 46, 90, 140], use: [84, 104, 160], room: [260, 600, 120] }, wood: { cards: 90, rings: [7, 0, 21, 28], dark: 48, swap: [24, 36, 70, 110], use: [52, 64, 90], room: [220, 260, 120] }, bushes: { bush: 1, cards: 48, rings: [0, 0, 0, 0], dark: 16, swap: [22, 34, 60, 90], use: [24, 34, 48], room: [600, 2200, 220], fade: 5, end: 330, darkTo: 90 } };
+const CROWDS = { coast: { cards: 160, rings: [8, 8, 30, 28], dark: 60, dense: .82, swap: [34, 46, 90, 140], use: [84, 104, 160], room: [260, 600, 120] }, wood: { cards: 90, rings: [7, 0, 21, 28], dark: 32, dense: .58, swap: [24, 36, 70, 110], use: [52, 64, 90], room: [220, 260, 120] }, bushes: { bush: 1, cards: 48, rings: [0, 0, 0, 0], dark: 16, swap: [22, 34, 60, 90], use: [24, 34, 48], room: [600, 2200, 220], fade: 5, end: 330, darkTo: 90 } };
 export function buildCrowns({ LEAF, LEAF_V, leafMaterial, maps, mats, set }) {
   const v3 = k => ({ value: TREES.map(([n]) => new THREE.Vector3(...LOOKS[n]?.[k] || LOOKS.pine[k])) }), tick = { value: 0 }, veil = { value: 0 };
   const tree = { uTree: { value: table() }, uShine: { value: 1 }, uSoft: set.uSoft, uGreen: v3(0), uBloom: v3(1), uTick: tick, uVeil: veil }, none = { value: new THREE.Vector2(9e3, 9.1e3) };
@@ -132,8 +134,8 @@ export function buildCrowns({ LEAF, LEAF_V, leafMaterial, maps, mats, set }) {
   return {
     layers(name) {
       const o = CROWDS[name], swap = { value: new THREE.Vector2() }, grow = { value: 1 }, g = [treeGeo(o.cards, o.rings), farGeo(o.bush ? 1 : 3), treeGeo(o.dark, o.rings, true)], own = { uBush: { value: o.bush || 0 }, uBox: { value: new THREE.Vector2(...BOX[o.bush ? 'bush' : 'tree']) } }, fade_ = o.fade || 8;
-      const L = [[near, { ...needles, ...own, uSwap: swap, uGrow: grow }], [far, { ...far_[o.bush || 0], ...own, uSwap: swap }], [near, { ...needles, ...own, uSwap: none, uGrow: { value: Math.sqrt(o.cards / o.dark) } }, true]].map(([v, u, shadow], i) => ({ geo: g[i], from: 0, to: [0, o.end || 420, o.darkTo || 120][i], room: o.room[i], shadow, mesh: make(v, g[i], u, shadow) }));
-      GFX.on((level, most) => { const k = most || GFX.max ? 3 : level, fade = k ? fade_ : 3, p = at(o.swap, k), n = at(o.use, k), all = n >= o.cards; L[0].to = p; L[1].from = p - fade; swap.value.set(p - fade, p - .5); grow.value = Math.sqrt(o.cards / n); g[0].setDrawRange(0, all ? Infinity : g[0].trunk + n * 6); });
+      const L = [[near, { ...needles, ...own, uSwap: swap, uGrow: grow }], [far, { ...far_[o.bush || 0], ...own, uSwap: swap }], [near, { ...needles, ...own, uSwap: none, uGrow: { value: Math.sqrt(o.cards / o.dark) * (o.dense || 1) } }, true]].map(([v, u, shadow], i) => ({ geo: g[i], from: 0, to: [0, o.end || 420, o.darkTo || 120][i], room: o.room[i], shadow, mesh: make(v, g[i], u, shadow) }));
+      GFX.on((level, most) => { const k = most || GFX.max ? 3 : level, fade = k ? fade_ : 1, p = at(o.swap, k), n = at(o.use, k), all = n >= o.cards; L[0].to = p; L[1].from = p - fade; swap.value.set(p - fade, p - .5); grow.value = Math.sqrt(o.cards / n); g[0].setDrawRange(0, all ? Infinity : g[0].trunk + n * 6); });
       return L;
     }
   };
