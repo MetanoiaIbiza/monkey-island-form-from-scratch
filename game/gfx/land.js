@@ -476,7 +476,14 @@ const WALL_PAINT = `
   place.z = mix( .9, 1.2, place.z ) * mix( .38, 1.1, rl.a ); vec3 S = inverseTransformDirection( directionalLights[ 0 ].direction, viewMatrix ); gSun = max( dot( gN, S ), 0. ) * smoothstep( .25, .8, rl.a ) * mix( smoothstep( -.05, .3, dot( N0, S ) ), 1., .25 );
   // the sea keeps the foot dark and green, above it a pale line of salt
   float tide = y + ( rl.z - .5 ) * 1.2, sea = smoothstep( 2., .2, land.x ), water = 0., film = 0., damp = max( E_WET * .85, sea * smoothstep( 1.15 + 1.5 * E_WAVES, .45 + .6 * E_WAVES, tide ) ); col = mix( col, col * vec3( .72, .80, .52 ), sea * smoothstep( .8, .1, tide ) );
-  col = mix( col, vec3( .66, .63, .57 ), sea * smoothstep( .5, .0, abs( tide - 1.9 - 1.4 * E_WAVES ) ) * .35 ); col *= mix( vec3( 1. ), vec3( .46, .43, .42 ), damp ); diffuseColor.rgb = col;
+  col = mix( col, vec3( .66, .63, .57 ), sea * smoothstep( .5, .0, abs( tide - 1.9 - 1.4 * E_WAVES ) ) * .35 ); col *= mix( vec3( 1. ), vec3( .46, .43, .42 ), damp );
+  // white water runs up the foot, tears into lace and trickles back. It softens the hard line where wall and sea meet
+  damp *= 1. - .4 * sea * ( 1. - E_WET ); float high = .26 + .88 * E_WAVES; if ( sea > .01 && y < high && land.x < 1. ) {      // drawn from the side, straight, so it is never stretched
+    vec2 on = abs( N0.y ) > .75 ? xz : vec2( abs( N0.x ) > abs( N0.z ) ? xz.y : xz.x, y );
+    float lo = max( log2( far_ * .2 ), 0. ), up = .5 + .5 * sin( textureLod( uNoise, xz * .013, 0. ).r * 11. + mod( E_TIME * .62, 6.2831853 ) ), broad = textureLod( uNoise, on * vec2( .21, .17 ), lo - 1. ).g, fine = textureLod( uNoise, on * vec2( .93, .58 ) + broad * .15, lo ).b;
+    float cov = clamp( ( .44 + .36 * up ) * ( 1. - y / high ), 0., 1. ), lace = .5 + ( fine - .5 ) * 1.3 + ( broad - .5 ) * 1.4, white = sea * .78 * smoothstep( 1., .15, land.x ) * smoothstep( 1. - cov - .10, 1. - cov + .22, lace );
+    col = mix( col, vec3( .78, .79, .76 ), white ); gN = normalize( mix( gN, N0, white * .5 ) ); gSun = mix( gSun, max( dot( gN, S ), 0. ), white ); place.z = mix( place.z, .95, white ); damp *= 1. - .6 * white; }
+  diffuseColor.rgb = col;
 `;
 function buildCliffs(world, mat) {
   const step = LITE ? 1.5 : .9, rows = LITE ? 17 : 30, grad = (x, z) => { const e = 1.6, a = H(x + e, z) - H(x - e, z), b = H(x, z + e) - H(x, z - e), l = Math.hypot(a, b) + 1e-6; return [a / l, b / l]; };

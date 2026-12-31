@@ -221,16 +221,18 @@ void main() {
   } else if ( dist < 30. ) sl += stir( E_YOU, .2, p, level ) + stir( E_DOG, .26, p, level );
   if ( off < 3. && dist < 18. ) { vec2 g = hull / vec2( .85, 8.7 ); g = normalize( vec2( g.x * ship.z + g.y * ship.w, g.y * ship.z - g.x * ship.w ) + 1e-4 ); sl += g * cos( off * 7. - mod( E_TIME * 3., 6.2831853 ) ) * exp( -max( off, 0. ) * 1.7 ) * ( .025 + .08 * E_WAVES ) * smoothstep( 18., 8., dist ); }
   // the wave that comes in to the beach. steep: its slope (above 0 on the front, which looks at the beach), behind: 0 at the crest .. 1 at the next one out at sea, front: 0 at the crest .. 1 at the foot
-  float root = sqrt( max( s, 0. ) + .4 ), lean = vB.y + LEAN * sin( vB.y ), crest = .5 + .5 * sin( lean ), steep = 2. * vB.z * crest * cos( lean ) * ( 1. + LEAN * cos( vB.y ) ) * ROOT * .5 / root;
-  float turn = mod( vB.y - CREST, 6.2831853 ), behind = turn * .15915, front = ( 6.2831853 - turn ) * .5128, usual = .055 + .37 * E_WAVES + .19 * E_WAVES * E_WAVES;
-  float strong = smoothstep( .40, .72, vB.z / ( usual * max( smoothstep( .1, 1.3 + 2.7 * E_WAVES, s ), .02 ) ) ), breaks = ( 1.7 + 6.5 * E_WAVES ) * ( .45 + 1.1 * vLobe.x ), broken = strong * smoothstep( breaks, breaks * .45, s );
-  sl += vLobe.yz * steep * 1.25;
+  float root = 1., crest = .5, steep = 0., turn = 0., behind = 1., front = 3.2, strong = 0., breaks = 1., broken = 0.;
+  if ( vB.z > .0005 ) {
+  root = sqrt( max( s, 0. ) + .4 ); float lean = vB.y + LEAN * sin( vB.y ); crest = .5 + .5 * sin( lean ); steep = 2. * vB.z * crest * cos( lean ) * ( 1. + LEAN * cos( vB.y ) ) * ROOT * .5 / root;
+  turn = mod( vB.y - CREST, 6.2831853 ); behind = turn * .15915; front = ( 6.2831853 - turn ) * .5128; float usual = .055 + .37 * E_WAVES + .19 * E_WAVES * E_WAVES;
+  strong = smoothstep( .40, .72, vB.z / ( usual * max( smoothstep( .1, 1.3 + 2.7 * E_WAVES, s ), .02 ) ) ); breaks = ( 1.7 + 6.5 * E_WAVES ) * ( .45 + 1.1 * vLobe.x ); broken = strong * smoothstep( breaks, breaks * .45, s );
+  sl += vLobe.yz * steep * 1.25; }
   // what the eye cannot see any more as single ripples makes the surface rough
   float rough = sqrt( .0004 + a1 * a1 * .12 + a2 * a2 * smoothstep( 15., 90., dist ) + a3 * a3 * smoothstep( 140., 480., dist ) ) + E_RAIN * .03 + .012 * shoal;
   vec3 n = normalize( vec3( -sl.x, 1., -sl.y ) );
 
   /* ---- mirror image and Fresnel ---- */
-  float nv = clamp( dot( n, v ), 0., 1. ), fr = .02 + .98 * pow( 1. - nv, 5. ) / ( 1. + 7. * rough ); fr = mix( fr, .03 + .9 * ( 1. - nv ) * ( 1. - nv ) * ( 1. - nv ), .55 * shoal * ( 1. - .85 * E_STORM ) );
+  float nv = clamp( dot( n, v ), 0., 1. ), flat3 = ( 1. - nv ) * ( 1. - nv ) * ( 1. - nv ), fr = .02 + .98 * flat3 * ( 1. - nv ) * ( 1. - nv ) / ( 1. + 7. * rough ); fr = mix( fr, .03 + .9 * flat3, .55 * shoal * ( 1. - .85 * E_STORM ) );
   vec3 r = reflect( -v, n ); float under = clamp( -r.y * 3.5, 0., 1. ) * ( 1. - smoothstep( 12., 45., dist ) );      // under: the back of a wave mirrors only the next wave
   r.y = max( r.y, mix( .07, .01, smoothstep( 10., 60., dist ) ) ) + rough * 1.7;       // of a rough sea the eye sees the sides that are turned towards it: they mirror higher parts of the sky
   #if SEA_Q > 0
@@ -277,11 +279,12 @@ void main() {
   float rise = smoothstep( -.5, .7, cos( vB.w ) ), line = max( .09 + .20 * E_WAVES + .07 * rise, px * 2.2 );      // rise: 1 while the water runs up
   float cov = max( ( 1. - smoothstep( line * .3, line * 1.3, out_ ) ) * ( .80 + .2 * rise ), ( 1. - smoothstep( 0., 1.9 + 3. * E_WAVES + px, out_ ) ) * ( .34 + .40 * rise ) ), wetIn = max( past, smoothstep( 0., max( .24, px * .5 ), out_ ) );      // wetIn: 1 in the water, 0 on the sand
   // breaking waves: foam falls from the crest down the front, behind the wave it stays and tears into lace
-  float ragged = ( lace - .5 ) * .5; cov = max( cov, broken * ( 1. - smoothstep( broken * 1.25 - .15, broken * 1.25 + .1, front + ragged ) ) * step( front, 1.4 ) );
+  float tip = 0.; if ( strong > 0. ) { float ragged = ( lace - .5 ) * .5; cov = max( cov, broken * ( 1. - smoothstep( broken * 1.25 - .15, broken * 1.25 + .1, front + ragged ) ) * step( front, 1.4 ) );
   cov = max( cov, sqrt( broken ) * pow( 1. - behind, 1.7 ) * ( .74 + .2 * blur ) );
-  float tip = strong * ( 1. - smoothstep( breaks, breaks * 1.6, s ) ) * smoothstep( .30, .48, vLobe.x ) * ( 1. - smoothstep( 0., .10 + .3 * E_WAVES + px * 1.6, min( turn, 6.2831853 - turn ) * root / ( ROOT * .5 ) ) ); cov = max( cov, tip * .95 );      // the lip that is about to fall
+  float heavy = smoothstep( .5, 1., E_WAVES ); if ( heavy > 0. ) cov = max( cov, heavy * strong * ( 1. - smoothstep( 18., 32., s ) ) * max( .80 * pow( 1. - behind, 3. ), .74 * ( 1. - smoothstep( .05, .85, front ) ) ) );      // rough sea: the rows behind carry foam on their backs too
+  tip = strong * ( 1. - smoothstep( breaks, breaks * 1.6, s ) ) * smoothstep( .30, .48, vLobe.x ) * ( 1. - smoothstep( 0., .10 + .3 * E_WAVES + px * 1.6, min( turn, 6.2831853 - turn ) * root / ( ROOT * .5 ) ) ); cov = max( cov, tip * .95 ); }      // the lip that is about to fall
   cov = max( cov, cliff * max( ( 1. - smoothstep( .3, 1.6 + 4. * E_WAVES, dep * .8 ) ) * ( .45 + .35 * sin( vB.w * 2. ) ), ( 1. - smoothstep( .5, 1.8 + 3.6 * E_WAVES, s ) ) * ( .56 + .2 * E_WAVES + .22 * sin( vB.w * 2. ) ) ) );      // the swell never rests at the foot of a cliff
-  cov = max( cov, .5 * E_WAVES * E_WAVES * ( 1. - smoothstep( 6., 21., s ) ) * mix( smoothstep( .05, .5, dep ), .86, E_STORM ) );      // in a storm the whole surf is full of foam
+  cov = max( cov, .54 * E_WAVES * E_WAVES * ( 1. - smoothstep( 8., 28., s ) ) * mix( smoothstep( .05, .5, dep ), .86, E_STORM ) );      // in a storm the whole surf is full of foam
   // white caps: near ones on the crests, far ones as small dashes that come and go
   float wild = smoothstep( .38, .95, E_WAVES + .1 * ( ruf - 1. ) ), dash = 0.;
   if ( wild > 0. ) {
@@ -295,7 +298,7 @@ void main() {
   }
   cov = max( cov, max( ( 1. - smoothstep( .02, .2 + .3 * E_WAVES, off ) ) * ( .5 + .2 * rise ), ( 1. - smoothstep( .0, .30, corps ) ) * .66 ) );
   cov = mix( film * .62, cov, wetIn ); float d = lace - 1. + cov, foam = max( smoothstep( -.28 * blur, .16 + .3 * blur, d ) * mix( .6, 1., smoothstep( .03, .5, d ) ) * smoothstep( .01, .12, cov ), dash * .85 );
-  vec3 white = uFoamCol * ( .68 + .46 * smoothstep( 0., .6, d ) ) * ( .55 + .45 * vA.w );
+  vec3 white = uFoamCol * ( .68 + .46 * smoothstep( 0., .6, d ) ) * ( .55 + .45 * vA.w ) * mix( 1., .66 + .62 * wide_, .35 + .65 * E_STORM );      // heaps and hollows in the white
   #if SEA_Q > 1
     if ( foam > .02 && dist < 16. ) white *= 1. + clamp( ( lace - textureLod( uFoam, ( ride + uLightDir.xz * .045 ) * .4 + uFlow[ 2 ].zw, 0. ).r ) * 1.5, -.3, .3 );      // the lace is a little thick: light on one side
   #endif
