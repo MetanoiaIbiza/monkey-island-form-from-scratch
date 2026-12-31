@@ -64,6 +64,18 @@ The models of the figures keep their points as whole numbers, the node of each m
 
 `gfx/living.js` moves what the clips leave stiff. It takes its turns out again before the clips run, so nothing adds up. With reduced motion only breath and the feet on the ground stay.
 
+### Trees and bushes
+
+Pines, stone pines, savins, bushes and the trees people have planted (olive, fig, carob, almond) are grown, not modelled. `gfx/crownplan.js` is pure maths: a trunk that forks, limbs, side branches, and on each branch the boughs of needles, with how much sky every bough sees (`shade()`). There are 16 kinds in its list `TREES`. `gfx/crowns.js` draws them:
+
+- All shapes lie in one table (a picture of numbers, `uTree`). The vertex shader reads the kind of each tree out of it, so all kinds that stand in one crowd are one draw call.
+- A bough is a card with a picture out of `gx_crowns`: single needles, drawn four times larger and then made smaller. It is fixed to its branch and only turns round it to the eye, so a branch keeps its shape when one walks past.
+- The light comes from the front, through the leaf (strongest when one looks into the sun), from the sky and from the ground. Inside the crown it gets darker because less sky is seen there, nothing is painted black.
+- Further away a tree becomes a picture of itself (`gx_pines`, `gx_bushes`, four views and their mirrored backs). The change takes 5 to 8 m, point by point, so nothing jumps. The table `CROWDS` says where it happens and how many boughs each quality draws.
+- `dress.coast()`, `dress.wood()` and `dress.bushes()` choose the kind for each place. Only the tamarisks (kind 6 in the list of the planted trees) are still drawn by `flora.js`. Trees stand exactly where they stood, because their trunks are walls. Bushes get smaller neighbours where the ground is good, so they grow into thickets; paths, houses and keys stay free.
+
+`sources/scenery/crowns/` draws the pictures. It reads `crownplan.js` as well, so who changes a tree there has to run `bake.py` again, otherwise the tree in the distance is another one than near by.
+
 ## Es Vedrà
 
 The rock is one mesh (`gfx/vedra.js`), carved by scripts from real elevation data. Four things are calculated beforehand and lie in pictures: colour (`gx_vedra_skin`), direction of the surface and openness (`gx_vedra_form`), and the shadows of the sun at four heights (`gx_vedra_light`), between which the game blends. Phones load smaller files that end in `_m`. The crossing (`gfx/crossing.js`) shows the part around the cave with finer stone, but takes colour and light from the same pictures, so there is no seam. The painted pictures are smeared on the flat scree at the right foot. When the camera is closer than about 200 m, only their soft version counts there, and stones and bushes come from the pictures of the cliffs and the noise. Close to the gate `gfx/crossing.js` lays a finer picture over the stone; the real direction of the surface decides from which side it is laid on, otherwise walls and roof show long streaks.
@@ -147,8 +159,8 @@ The player can choose three levels. A phone starts with medium, a computer with 
 | Passes of step 4 | none | yes | yes, with more samples |
 | Drops of rain | 2400 | 4600 | 5800 |
 | Tufts of grass near the player, per square | 40 | 74 | 96 |
-| Bushes and pines become simple shapes from | 30 and 45 m | 45 and 70 m | 70 and 110 m |
-| Pines of the wood and wild plants | 26 and 16 m | 38 and 24 m | 70 and 40 m |
+| Bushes and pines become pictures from | 22 and 34 m | 34 and 46 m | 60 and 90 m |
+| Pines of the wood and wild plants | 24 and 16 m | 36 and 24 m | 70 and 40 m |
 
 Underneath works an automatic control (`speedControl()` in `gfx/post.js`). It measures the real time per frame and moves along this ladder:
 

@@ -12,6 +12,7 @@ Pictures of the game that are calculated by scripts, and the lighter files for p
 | `gx_sky_*.webp` of old | `sky/` | The painted clouds. The game does not use them any more | 1.5 minutes |
 | `gx_cave_*.webp` | `cave/` | Rock, net of light on the water, stone door and paving of the cave, and its light | 1.5 minutes |
 | `gx_flora_wild`, `gx_flora_wild_m`, `gx_flora_wild_r` (`.webp`) | `flora_wild/` | Wild plants, boughs of pine, needles and bark; `_m` is the size for phones, `_r` the direction of the leaves | 2 minutes |
+| `gx_crowns*`, `gx_pines*`, `gx_bushes*` (`.webp`) | `crowns/` | Boughs of pine, savin, mastic and rosemary, needle by needle; pictures of the grown trees and bushes for the distance. `_m` for phones, `_r` direction and thickness of the leaves | 3 minutes |
 | `gx_flora_leaves.webp` | `flora/` | The calculated leaves. The game does not use them any more | 15 seconds |
 | `tower_m`, `vedra_m` (`.gltf.json`), `hero_A_24_m`, `hero_A_35_m`, `dog_2_m` (`.webp`) | `phone/` | Smaller models and textures. `main.js` and `duo.js` load them on phones, except `tower_m` and `vedra_m`, see below | 5 seconds |
 | `gx_spring_leaves.webp` | `spring/` | Fern, maidenhair, ivy, mint, grass and moss of the spring | 20 seconds |
@@ -83,6 +84,16 @@ These scripts have no `build.sh`: first the materials named in `game/CREDITS.txt
 ## Wild plants: `flora_wild/`
 
 `grow.js` lets eleven plants grow from a few rules (how often a stem divides, how leaves sit on it, where flowers open) and draws each of them flat, once in colour and once as the direction of its leaves. `pack.py` puts them into one picture of 1024 points and adds the strip of bark from the scan in `gx_flora_cards`. `flora_wild/build.sh <folder>` does both; it needs the packages of the tests (Playwright, three.js) and Python with Pillow and numpy. Where each plant lies in the picture stands in `CUT` in `game/gfx/wood.js`.
+
+## Trees and bushes: `crowns/`
+
+Three steps, all in Python with numpy and Pillow, the drawing itself in C (gcc). `<work>` is any folder for the files in between (about 400 MB while it runs), `<bark>` a folder with `diff.jpg` and `nor_gl.jpg` of the texture Pine Bark from polyhaven.com (CC0).
+
+    python3 grow.py <work>              # lets the boughs grow, needle by needle
+    python3 pack.py <work> <bark>       # gx_crowns: seven boughs and the bark
+    python3 bake.py <work>              # gx_pines, gx_bushes: pictures of whole trees, grown by game/gfx/crownplan.js (needs Node.js)
+
+Who changes a tree in `crownplan.js` only needs the last step.
 
 ## Leaves: `flora/`
 
