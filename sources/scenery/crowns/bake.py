@@ -20,4 +20,4 @@ def bake(names, out, N, HALF, FOOT, gain):
     c.save(O + out + '.webp', quality=82, alpha_quality=85, method=6, exact=True); Image.merge('RGBA', [x.resize(half, Image.LANCZOS) for x in c.split()]).save(O + out + '_m.webp', quality=82, alpha_quality=85, method=6, exact=True); r.save(O + out + '_r.webp', quality=80, method=6)
     for f in ('', '_m', '_r'): print(out + f, os.path.getsize(O + out + f + '.webp'))
 if __name__ == '__main__':
-    bake(NAMES, 'gx_pines', 256, .57, -.03, 1.1); bake(BUSHES, 'gx_bushes', 128, .85, -.1, 1.15)
+    bake(NAMES, 'gx_pines', 256, .57, -.03, 1.15); bake(BUSHES, 'gx_bushes', 128, .85, -.1, 1.15)

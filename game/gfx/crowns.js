@@ -2,7 +2,7 @@
 // crownplan.js grows them, sources/scenery/crowns draws the needles (gx_crowns) and the pictures for the distance (gx_pines, gx_bushes). All kinds that stand in one crowd are one draw call: the shader reads the shape of its kind out of a table.
 // flora.js brings the tools (light, wind, shadow, crowds), flora.js and wood.js say where the trees stand.
 import * as THREE from '../lib/three.js';
-import { LITE, GFX, GLSL_SEE, every } from './core.js';
+import { LITE, GFX, ENV, GLSL_SEE, every } from './core.js';
 import { TREES, CELLS, V } from './crownplan.js';
 import { fbm, sstep, seeded, distPath, nearKey, nearBuild, onWay, cleared } from './terrain.js';
 import { SOLIDS } from './solid.js';
@@ -95,14 +95,14 @@ void main() {
     if ( a < .4 ) discard; gl_FragColor = packDepthToRGBA( gl_FragCoord.z );
   #else
     // fine needles are thinner than a point: here by chance, and by another chance in every frame, so the average of the last pictures (post.js) shows them as a veil and not as lumps
-    float q = fract( 52.9829189 * fract( dot( floor( gl_FragCoord.xy ) + uTick * 5.588238, vec2( .06711056, .00583715 ) ) ) ); if ( a < mix( mix( .45, .12 + .6 * q, uVeil ), .04, uSoft ) || q < vFade.x || q >= vFade.y || hides( 1. ) || tooNear() ) discard;
-    vec3 m = texture2D( uRelief, vUv, -.5 ).rgb, n = normalize( vec3( m.xy * 2. - 1., .45 ) + vH * 1.1 ); float flower = smoothstep( .8, .95, m.b ), leaf = smoothstep( .1, .22, m.b ) * ( 1. - flower ), t = clamp( m.b * 2. - .5, 0., 1. ), thin = mix( t, .8, uFlat ), open = mix( 1., .3 + .7 * t, uFlat * leaf );
+    float q = fract( 52.9829189 * fract( dot( floor( gl_FragCoord.xy ) + uTick * 5.588238, vec2( .06711056, .00583715 ) ) ) ); if ( a < mix( mix( .45, .08 + .74 * q, uVeil ), .04, uSoft ) || q < vFade.x || q >= vFade.y || hides( 1. ) || tooNear() ) discard;
+    vec3 m = texture2D( uRelief, vUv, -.5 ).rgb, n = normalize( vec3( m.xy * 2. - 1., .45 ) + vH * 1.1 ); float flower = smoothstep( .8, .95, m.b ), leaf = smoothstep( .1, .22, m.b ) * ( 1. - flower ), t = clamp( m.b * 2. - .5, 0., 1. ), thin = mix( t, .8, uFlat ), open = mix( 1., .18 + .88 * t, uFlat * leaf );
     vec3 c = s.rgb * mix( mix( vBloom, vec3( 1.1 ), uBush ), vTint, leaf ); c = mix( c, dot( s.rgb, vec3( 1. ) ) * vBloom, flower ); float face = dot( n, vL ), eye = max( - vL.z, 0. ); eye *= eye;
     vec3 through = c * ( .4 + c * vec3( 2.2, 2.1, .5 ) ) * leaf * ( .3 + .7 * thin ) * ( max( - face, 0. ) * .6 + .2 + 1.15 * eye * eye );
     vec3 col = vSun * open * ( c * max( ( face + .22 * leaf ) / ( 1. + .22 * leaf ), 0. ) * .92 + through ) + c * mix( vLow, vSky, clamp( dot( n, vUp ) * .5 + .5, 0., 1. ) ) * open * 1.75;
     vec3 h = normalize( vL + vec3( 0., 0., 1.02 ) ); float w = max( dot( n, h ), 0. ); w *= w; w *= w; w *= w; w *= w; col += ( vSun * w * .035 + vSky * .015 ) * uShine * leaf * open;
     if ( E_NIGHT > 0. ) col = mix( col, dot( col, vec3( .3, .55, .15 ) ) * vec3( .78, 1., 1.3 ), .65 * E_NIGHT );
-    gl_FragColor = vec4( col + vAir, mix( 1., mix( clamp( ( a - .45 ) / max( fwidth( a ), .001 ) + .5, 0., 1. ), clamp( ( a - .07 ) * 1.35 + ( q - .5 ) * .25, 0., 1. ), uVeil ), uSoft ) );
+    gl_FragColor = vec4( col + vAir, mix( 1., mix( clamp( ( a - .45 ) / max( fwidth( a ), .001 ) + .5, 0., 1. ), clamp( ( a - .04 ) * 1.12 + ( q - .5 ) * .25, 0., 1. ), uVeil ), uSoft ) );
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   #endif
@@ -119,20 +119,20 @@ function treeGeo(cards, rings, shadow) {
 const farGeo = rows => { const P = [], I = []; for (let q = 0; q < 2; q++) for (let j = 0; j <= rows; j++) { const o = P.length / 3; P.push(-1, j / rows, q, 1, j / rows, q); if (j < rows) I.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); } const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); return g; };
 
 // tint of the leaves and of the flowers
-const LOOKS = { pine: [[1.12, 1.18, 1.16], [1, 1, 1]], stone: [[1.02, 1.1, 1], [1, 1, 1]], young: [[1.24, 1.3, 1.1], [1, 1, 1]], savin: [[1, .98, .94], [1, 1, 1]], juniper: [[1.3, 1.2, 1], [.3, .3, .3]], mastic: [[1.3, 1.24, 1.02], [.3, .3, .3]], mastic2: [[1.5, 1.34, 1], [.3, .3, .3]], rosemary: [[1.05, 1.05, 1], [.5, .46, .8]], thyme: [[1.25, 1.14, .84], [.62, .34, .52]], broom: [[1.1, 1.2, .7], [.95, .7, .07]] };
-// three crowds: the trees of the coast, the pines of the wood, the bushes. swap: where they change to the picture (low, medium, high), use: boughs at these levels
-const CROWDS = { coast: { cards: 160, rings: [8, 8, 30, 28], dark: 70, swap: [34, 46, 90], use: [84, 104, 160], room: [90, 500, 70] }, wood: { cards: 90, rings: [7, 0, 21, 28], dark: 48, swap: [24, 36, 70], use: [52, 64, 90], room: [90, 220, 80] }, bushes: { bush: 1, cards: 48, rings: [0, 0, 0, 0], dark: 16, swap: [22, 34, 60], use: [24, 34, 48], room: [260, 1800, 160], fade: 5, end: 330, darkTo: 90 } };
+const LOOKS = { pine: [[1.12, 1.18, 1.16], [1, 1, 1]], stone: [[1.02, 1.1, 1], [1, 1, 1]], young: [[1.24, 1.3, 1.1], [1, 1, 1]], savin: [[1.16, .98, 1.1], [1, 1, 1]], juniper: [[1.46, 1.16, 1.24], [.3, .3, .3]], mastic: [[1.52, 1.22, 1.2], [.3, .3, .3]], mastic2: [[1.8, 1.36, 1.2], [.3, .3, .3]], rosemary: [[1.05, 1.05, 1], [.5, .46, .8]], thyme: [[1.25, 1.14, .84], [.62, .34, .52]], broom: [[1.1, 1.2, .7], [.95, .7, .07]] };
+// three crowds: the trees of the coast, the pines of the wood, the bushes. swap: where they change to the picture (low, medium, high, "Max"), use: boughs at these levels
+const CROWDS = { coast: { cards: 160, rings: [8, 8, 30, 28], dark: 70, swap: [34, 46, 90, 140], use: [84, 104, 160], room: [90, 500, 70] }, wood: { cards: 90, rings: [7, 0, 21, 28], dark: 48, swap: [24, 36, 70, 110], use: [52, 64, 90], room: [90, 220, 80] }, bushes: { bush: 1, cards: 48, rings: [0, 0, 0, 0], dark: 16, swap: [22, 34, 60, 90], use: [24, 34, 48], room: [260, 1800, 160], fade: 5, end: 330, darkTo: 90 } };
 export function buildCrowns({ LEAF, LEAF_V, leafMaterial, maps, mats, set }) {
   const v3 = k => ({ value: TREES.map(([n]) => new THREE.Vector3(...LOOKS[n]?.[k] || LOOKS.pine[k])) }), tick = { value: 0 }, veil = { value: 0 };
   const tree = { uTree: { value: table() }, uShine: { value: 1 }, uSoft: set.uSoft, uGreen: v3(0), uBloom: v3(1), uTick: tick, uVeil: veil }, none = { value: new THREE.Vector2(9e3, 9.1e3) };
   const needles = { ...tree, uLeaf: { value: load(LITE ? 'gx_crowns_m' : 'gx_crowns', true) }, uRelief: { value: load('gx_crowns_r') }, uFlat: { value: 0 } }, small = n => ({ ...tree, uLeaf: { value: load(LITE ? n + '_m' : n, true) }, uRelief: { value: load(n + '_r') }, uFlat: { value: 1 } }), far_ = [small('gx_pines'), small('gx_bushes')];
-  let n = 0, level_ = 1; every(() => { tick.value = level_ ? n++ % 8 : 0; }); GFX.on(level => { level_ = level; veil.value = level ? 1 : 0; });
+  let n = 0, level_ = 1; every(() => { veil.value = level_ ? 1 - Math.min(1, ENV.rain * 1.5) : 0; tick.value = veil.value > .2 ? n++ % 8 : 0; }); GFX.on(level => { level_ = level; });      // as post.js: in rain the pictures are hardly joined, then the chance would be seen
   const near = NEAR_V(LEAF, LEAF_V), far = FAR_V(LEAF, LEAF_V), make = (vertexShader, geo, uniforms, shadow) => { const m = leafMaterial({ vertexShader, fragmentShader: CROWN_F, defines: shadow ? { SHADOW: 1 } : {} }, uniforms, maps); if (!shadow) { mats.push(m); return new THREE.Mesh(geo, m); } const o = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); o.customDepthMaterial = m; return o; };      // the sun sees both sides of a bough
   return {
     layers(name) {
       const o = CROWDS[name], swap = { value: new THREE.Vector2() }, grow = { value: 1 }, g = [treeGeo(o.cards, o.rings), farGeo(o.bush ? 1 : 3), treeGeo(o.dark, o.rings, true)], own = { uBush: { value: o.bush || 0 }, uBox: { value: new THREE.Vector2(...BOX[o.bush ? 'bush' : 'tree']) } }, fade = o.fade || 8;
       const L = [[near, { ...needles, ...own, uSwap: swap, uGrow: grow }], [far, { ...far_[o.bush || 0], ...own, uSwap: swap }], [near, { ...needles, ...own, uSwap: none, uGrow: { value: Math.sqrt(o.cards / o.dark) } }, true]].map(([v, u, shadow], i) => ({ geo: g[i], from: 0, to: [0, o.end || 420, o.darkTo || 120][i], room: o.room[i], shadow, mesh: make(v, g[i], u, shadow) }));
-      GFX.on(level => { const p = at(o.swap, level), n = at(o.use, level), all = n >= o.cards; L[0].to = p; L[1].from = p - fade; swap.value.set(p - fade, p - .5); grow.value = Math.sqrt(o.cards / n); g[0].setDrawRange(0, all ? Infinity : g[0].trunk + n * 6); });
+      GFX.on((level, most) => { const k = most || GFX.max ? 3 : level, p = at(o.swap, k), n = at(o.use, k), all = n >= o.cards; L[0].to = p; L[1].from = p - fade; swap.value.set(p - fade, p - .5); grow.value = Math.sqrt(o.cards / n); g[0].setDrawRange(0, all ? Infinity : g[0].trunk + n * 6); });
       return L;
     }
   };

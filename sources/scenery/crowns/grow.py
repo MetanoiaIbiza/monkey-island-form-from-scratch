@@ -41,9 +41,9 @@ def finish(A, deep, dark):      # shade from depth, then down to the size of the
 
 # ---------------- Aleppo pine ----------------
 GREEN = np.array([.112, .143, .050]); WOOD = [.235, .19, .155]
-def tuft(h, tip, way, size=1., old=.0, count=54):      # the end of a shoot: fine needles, two by two, that stand close round its last ten centimetres
+def tuft(h, tip, way, size=1., old=.0, count=46):      # the end of a shoot: fine needles, two by two, that stand close round its last ten centimetres
     R = h.R; way = unit(way); L = .13 * size; n = int(count * (.8 + .4 * R.random())); t = R.random(n) ** .75; foot = tip - way * (L * (1 - t))[:, None]; ang = np.radians(66 - 46 * t + 15 * (R.random(n) - .5) * 2)
-    d = cone(R, way, ang); d = np.repeat(d, 2, 0) + R.normal(0, .075, (2 * n, 3)); d = unit(d + np.array([0, .10, .06])); foot = np.repeat(foot, 2, 0); t = np.repeat(t, 2); l = size * (.074 + .036 * R.random(2 * n)) * (.8 + .25 * t); u = np.linspace(0, 1, 5)[None, :, None]
+    d = cone(R, way, ang); d = np.repeat(d, 2, 0) + R.normal(0, .075, (2 * n, 3)); d = unit(d + np.array([0, .10, .06])); foot = np.repeat(foot, 2, 0); t = np.repeat(t, 2); l = size * (.078 + .054 * R.random(2 * n)) * (.8 + .25 * t); u = np.linspace(0, 1, 5)[None, :, None]
     P = foot[:, None] + d[:, None] * l[:, None, None] * u + np.array([0, -1., 0]) * (l * (.05 + .16 * R.random(2 * n)))[:, None, None] * u * u; mid = tip - way * L * .35; N = unit(P - mid) * .85 + np.array([0, .1, .1]); W = np.full(P.shape[:2], .00138) * np.array([1., 1., .95, .75, .3]) * (.85 + .3 * R.random((2 * n, 1)))
     c = GREEN * (.78 + .44 * R.random((2 * n, 1))) * (1 + .22 * (R.random((2 * n, 1)) - .5) * np.array([1.6, 0, -1.])); dry = R.random(2 * n) < .012 + old; c[dry] = np.array([.24, .13, .05]) * (.7 + .5 * R.random((dry.sum(), 1))); g = np.array([.72, .86, 1., 1.12, 1.25]); col = c[:, None] * g[None, :, None]
     h.strips(P, W, N, col, np.broadcast_to(np.array([.42, .66, .85, .97, 1.]), P.shape[:2]) * (.7 + .3 * t)[:, None], 1, np.broadcast_to(np.array([.35, .55, .8, .95, 1.]), P.shape[:2]))
