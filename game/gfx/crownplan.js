@@ -6,10 +6,16 @@ const dice = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
 const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = a => { const l = hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const along = (P, t) => { const u = min(max(t, 0), .9999) * (P.length - 1), i = floor(u); return mix(P[i], P[i + 1], u - i); }, wayAt = (P, t) => { const i = min(floor(min(max(t, 0), .9999) * (P.length - 1)), P.length - 2); return unit(add(P[i + 1], P[i], -1)); };
 
+// a trunk as eight pieces along a soft curve, short ones near the ground, where one stands before it
+const round8 = (P, r0, r1) => {
+  const n = P.length - 1, Q = [], r = []; for (let j = 0; j < 9; j++) { const y = P[0][1] + (P[n][1] - P[0][1]) * (j / 8) ** 1.35; let i = 0; while (i < n - 1 && P[i + 1][1] < y) i++; const t = (y - P[i][1]) / (P[i + 1][1] - P[i][1]), a = P[max(i - 1, 0)], b = P[i], c = P[i + 1], d = P[min(i + 2, n)], h = k => .5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t);
+    Q.push([h(0), y, h(2)]); r.push(r0 + (r1 - r0) * ((i + t) / n) ** .8); } return { P: Q, r };
+};
 // a tree while it grows. wood: { P: points, r: half thickness at each, k: corners, fine: only near by }, cards: { c: foot, a: way it grows, w, h, cell, pad, id, n, open, order }
 class Tree {
   constructor(seed) { this.R = dice(seed); this.wood = []; this.cards = []; this.balls = []; this.id = 0; }
   limb(P, r0, r1, k, fine = 0) { if (k > 4) { const Q = P.map(p => [...p]); for (let i = 1; i < P.length - 1; i++) for (const a of [0, 2]) P[i][a] = Q[i][a] * .5 + (Q[i - 1][a] + Q[i + 1][a]) * .25; }      // a thick trunk has no corners
+    if (k === 8) { this.wood.push({ ...round8(P, r0, r1), k, fine, id: this.id }); return P; }
     this.wood.push({ P, r: P.map((_, i) => r0 + (r1 - r0) * (i / (P.length - 1)) ** .8), k, fine, id: this.id }); return P; }
   // a crooked way from p: n steps, bends towards 'up' by lift and wanders by wild
   way(p, d, l, n, lift, wild) { const R = this.R, P = [p]; d = unit(d); for (let i = 0; i < n; i++) { d = unit([d[0] + (R() - .5) * wild, d[1] + lift / n * 2 + (R() - .5) * wild * .7, d[2] + (R() - .5) * wild]); P.push(add(P[i], d, l / n)); } return P; }

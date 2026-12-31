@@ -17,7 +17,7 @@ def main(D, BARK):
         P = np.load(f'{D}/{n}.npy').astype(np.float64); a = P[..., 8].copy(); e = 5; a[:e] = a[-e:] = 0; a[:, :e] = a[:, -e:] = 0; s = (slice(i // 4 * C, (i // 4 + 1) * C), slice(i % 4 * C, (i % 4 + 1) * C)); kind = P[..., 7]
         b = np.where(kind > 1.4, 1., np.where(kind < .5, 0., .25 + .5 * np.clip(P[..., 6], 0, 1))); q = bleed(np.dstack([P[..., :3], P[..., 3:5] * .5 + .5, b]), a); col[s] = q[..., :3]; rel[s] = q[..., 3:]; al[s] = a
     b = lambda f: np.asarray(Image.open(f'{BARK}/{f}.jpg').convert('RGB').resize((C, C), Image.LANCZOS)) / 255.
-    s = (slice(C, 2 * C), slice(3 * C, 4 * C)); d = b('diff') ** 2.2; d = d * 1.25; g = d.mean(2, keepdims=True); col[s] = g + (d - g) * .6; n = b('nor_gl'); rel[s] = np.dstack([n[..., 0], n[..., 1], n[..., 2] * 0]); al[s] = 1
+    s = (slice(C, 2 * C), slice(3 * C, 4 * C)); d = b('diff') ** 2.2; d = d * 1.25; g = d.mean(2, keepdims=True); col[s] = g + (d - g) * .45; n = b('nor_gl'); rel[s] = np.dstack([n[..., 0], n[..., 1], n[..., 2] * 0]); al[s] = 1
     c = Image.fromarray((np.dstack([srgb(col), al]) * 255 + .5).astype(np.uint8), 'RGBA'); r = Image.fromarray((np.clip(rel, 0, 1) * 255 + .5).astype(np.uint8)).resize((1024, 512), Image.LANCZOS)
     half = Image.merge('RGBA', [x.resize((1024, 512), Image.LANCZOS) for x in c.split()])
     c.save(O + 'gx_crowns.webp', quality=84, alpha_quality=85, method=6, exact=True); half.save(O + 'gx_crowns_m.webp', quality=82, alpha_quality=85, method=6, exact=True); r.save(O + 'gx_crowns_r.webp', quality=80, method=6)

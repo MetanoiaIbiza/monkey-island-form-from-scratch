@@ -22,7 +22,7 @@ function table() {
     T.cards.slice(0, CARDS).forEach((c, i) => { const o = base + i * 4; put(o, ...c.c, c.w); put(o + 1, ...c.a, c.h); put(o + 2, ...c.n, c.open); put(o + 3, c.cell, c.pad, c.id, c.turn); });
     for (const w of T.wood) { const g = RINGS.findIndex(r => r[0] === w.k); let v = .1, dir = 1;
       const ring = w.P.map((p, i) => { const d = unit(sub(w.P[Math.min(i + 1, w.P.length - 1)], w.P[Math.max(i - 1, 0)])); return [p, w.r[i] * (w.flare && i === 0 ? 1.35 : 1), unit(cross(d, [.13, .1, .98])), d]; });
-      for (let i = 0; i < ring.length - 1 && used[g] < RINGS[g][1]; i++) { const o = base + CARDS * 4 + (FIRST[g] + used[g]++) * 6, l = Math.min(len(sub(ring[i + 1][0], ring[i][0])) * 5.4, .98); if (v + dir * l > 1 || v + dir * l < 0) dir = -dir; const v1 = Math.min(Math.max(v + dir * l, 0), 1);      // the bark goes up and down in its cell, it never leaves it
+      for (let i = 0; i < ring.length - 1 && used[g] < RINGS[g][1]; i++) { const o = base + CARDS * 4 + (FIRST[g] + used[g]++) * 6, l = Math.min(len(sub(ring[i + 1][0], ring[i][0])) * (w.k === 8 ? .32 / (ring[i][1] + ring[i + 1][1]) : 5.4), .98); if (v + dir * l > 1 || v + dir * l < 0) dir = v > .5 ? -1 : 1; const v1 = Math.min(Math.max(v + dir * l, 0), 1);      // the bark goes up and down in its cell, it never leaves it
         ring.slice(i, i + 2).forEach(([p, r, x, d], e) => { put(o + e * 3, ...p, r); put(o + e * 3 + 1, ...x, e ? v1 : v); put(o + e * 3 + 2, ...d, w.id); }); v = v1; } }
   });
   const t = new THREE.DataTexture(D, WIDE, D.length / 4 / WIDE, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t;
