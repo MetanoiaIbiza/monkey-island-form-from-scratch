@@ -46,6 +46,10 @@ Each scan has its true size in metres in the list `SIZES`. At high quality the p
 
 The leaves (`gx_flora_cards`, with the direction of every leaf in `gx_flora_relief`) and wood, plaster, thatch, cloth and metal (`gx_props_skins`) come from scans as well. Where all of them are from stands in [CREDITS.txt](../game/CREDITS.txt).
 
+The wild plants (`gx_flora_wild`: cane, oleander, asphodel, fennel, lavender, thistle, fern, rockrose, ivy, the boughs of the pines and the needles on the ground) were grown by a script, see `sources/scenery/flora_wild/`. All of them are drawn by one list of cards in `gfx/wood.js`, so the whole kingdom costs four draw calls. Which kind likes which ground stands in `plantWild()`; groups placed by hand stand in `GROUPS`.
+
+The pine wood round the spring is planned in `gfx/woodplan.js`, in plain numbers without three.js. The trunks and their walls, the needles on the ground, the thin meadow under the crowns and the gap towards Es Vedrà all ask the same functions `woods()` and `outlook()`. Savins, wild olives and tamarisks (`WILDTREES`) stand in the same file.
+
 ## Es Vedrà
 
 The rock is one mesh (`gfx/vedra.js`), carved by scripts from real elevation data. Four things are calculated beforehand and lie in pictures: colour (`gx_vedra_skin`), direction of the surface and openness (`gx_vedra_form`), and the shadows of the sun at four heights (`gx_vedra_light`), between which the game blends. Phones load smaller files that end in `_m`. The crossing (`gfx/crossing.js`) shows the part around the cave with finer stone, but takes colour and light from the same pictures, so there is no seam. The painted pictures are smeared on the flat scree at the right foot. When the camera is closer than about 200 m, only their soft version counts there, and stones and bushes come from the pictures of the cliffs and the noise. Close to the gate `gfx/crossing.js` lays a finer picture over the stone; the real direction of the surface decides from which side it is laid on, otherwise walls and roof show long streaks.
@@ -114,6 +118,7 @@ The player can choose three levels. A phone starts with medium, a computer with 
 | Drops of rain | 2400 | 4600 | 5800 |
 | Tufts of grass near the player, per square | 40 | 74 | 96 |
 | Bushes and pines become simple shapes from | 30 and 45 m | 45 and 70 m | 70 and 110 m |
+| Pines of the wood and wild plants | 26 and 16 m | 38 and 24 m | 70 and 40 m |
 
 Underneath works an automatic control (`speedControl()` in `gfx/post.js`). It measures the real time per frame and moves along this ladder:
 

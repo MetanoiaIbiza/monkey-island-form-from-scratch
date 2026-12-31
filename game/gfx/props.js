@@ -1798,6 +1798,7 @@ function makePool(M) {
 }
 // for the village (houses.js, boats.js) and the things of the quests (finds.js). reseed(n), sow(n): from here on the same chance every time
 export const reseed = n => { R = seeded(n); }, sow = reseed, chance = () => R();
+export const apart = (n, fn) => { const was = R; R = seeded(n); try { return fn(); } finally { R = was; } };      // builds something with its own dice, nobody else's change
 export { Batch, geometry, boatShape, shade, piece, skinned, steam, glows, tone, cloud, pick, jit, crook, trunk, rope, lashing, coil, basket, bowl, bottle, cork, fish, crate, barrel, lampion, bush, bunch, plantPot, footed, footing, table, chair, stool, masonry, limb, HULL, U as SKINNED, CORE, FINE, SHADE,
   WOOD, GREY, DARK, BARK, REED, STRAW, ROPE, WICKER, CLAY, GLAZE, TIN, IRON, RUST, CLOTH, LIME, GLOW, CUT, DRY, PAINT, R, V3, touch, SANDS };
 const acosish = x => Math.acos(clamp(x, -1, 1));

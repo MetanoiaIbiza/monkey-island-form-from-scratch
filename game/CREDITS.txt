@@ -48,6 +48,7 @@ Plants          twigs and grasses in the pictures gx_flora_*.webp are drawn from
                 Searsia Lucida (James Ray Cock, Jenelle van Heerden), Shrub 02 and Shrub 03 (Rico Cilliers), Wild Rooibos Bush
                 (James Ray Cock, Jenelle van Heerden), Pine Sapling Small, Grass Medium 01 (Rob Tuytel, Rico Cilliers),
                 Grass Medium 02 (Rico Cilliers), Pine Bark (Dimitrios Savva). The juniper is our own
+                gx_flora_wild_*.webp (cane, oleander, ivy and so on) is our own, grown by a script, with that same bark
 Wood, plaster, cloth
                 gx_props_skins.webp is made from textures of Poly Haven (CC0): Weathered Planks (Dario Barresi, Dimitrios Savva),
                 Worn Planks, Pine Bark (Dimitrios Savva), Medieval Wall 01, Reed Roof 04 (Rob Tuytel), Rough Linen (colormass,

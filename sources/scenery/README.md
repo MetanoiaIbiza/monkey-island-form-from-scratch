@@ -10,6 +10,7 @@ Pictures of the game that are calculated by scripts, and the lighter files for p
 | `gx_flora_cards*`, `gx_flora_relief`, `gx_props_skins` (`.webp`) | `flora_photo/` | Leaves and bark; wood, plaster, thatch, cloth, metal | – |
 | `gx_sky_*.webp` of old | `sky/` | The painted clouds. The game does not use them any more | 1.5 minutes |
 | `gx_cave_*.webp` | `cave/` | Rock, net of light on the water, stone door and paving of the cave, and its light | 1.5 minutes |
+| `gx_flora_wild`, `gx_flora_wild_m`, `gx_flora_wild_r` (`.webp`) | `flora_wild/` | Wild plants, boughs of pine, needles and bark; `_m` is the size for phones, `_r` the direction of the leaves | 2 minutes |
 | `gx_flora_leaves.webp` | `flora/` | The calculated leaves. The game does not use them any more | 15 seconds |
 | `tower_m`, `vedra_m` (`.gltf.json`), `hero_A_24_m`, `hero_A_35_m`, `dog_2_m` (`.webp`) | `phone/` | Smaller models and textures. `main.js` and `duo.js` load them on phones, except `tower_m` and `vedra_m`, see below | 5 seconds |
 | `icon_ball.webp` | `ball/` | The leather ball in the bag | 10 seconds |
@@ -74,6 +75,10 @@ These scripts have no `build.sh`: first the materials named in `game/CREDITS.txt
 - `ground/prep.py`: the first lines say which files it wants. Makes even what is lighter on one side, gives each material its colour and packs height and slope
 - `sky_photo/clouds.py`: takes the clouds out of an HDR photograph of the sky (needs scipy). `sky_photo/ship.py` writes the final files. The transparency has to keep all its steps, otherwise thin clouds get visible borders
 - `flora_photo/`: `run.js` with `cards.js` draws the plant models as flat pictures, `save.py` and `pack.py` join them; `skins.py` packs the surfaces
+
+## Wild plants: `flora_wild/`
+
+`grow.js` lets eleven plants grow from a few rules (how often a stem divides, how leaves sit on it, where flowers open) and draws each of them flat, once in colour and once as the direction of its leaves. `pack.py` puts them into one picture of 1024 points and adds the strip of bark from the scan in `gx_flora_cards`. `flora_wild/build.sh <folder>` does both; it needs the packages of the tests (Playwright, three.js) and Python with Pillow and numpy. Where each plant lies in the picture stands in `CUT` in `game/gfx/wood.js`.
 
 ## Leaves: `flora/`
 

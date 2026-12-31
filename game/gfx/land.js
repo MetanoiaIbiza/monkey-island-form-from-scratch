@@ -5,6 +5,7 @@ import { buildVedra } from './vedra.js';
 import { AREA, COAST, CLIFF, PATH, POOLS, TIDE, QPOS, TRACKS, WAYS, FIELDS, H, tab, fbm, noise2, sstep, lerp, seeded, distPath, onTrack, onWay, onOldLand, cleared, slopeAt, nearKey, nearBuild, scatter, inlet } from './terrain.js';
 import { SCANS, dropScan } from './scans.js';
 import { GROUND, LAND, LIGHT, LITE, ENV, GFX, GLSL_LAND, SCREEN_V, addTile, envUniforms, every, mirrored, noiseTex, screenPass } from './core.js';
+import { GLSL_WOODS } from './woodplan.js';
 
 /* ================= ground textures, put together by the graphics chip when the game starts ================= */
 // Layers: dry sand, trodden sand, dry soil with small stones, stony path, limestone, dry seaweed, a cliff seen from the front, stones and gravel between bare rock, the humps of the ground.
@@ -242,6 +243,7 @@ function bakePlaces(renderer) {
 const GROUND_PARS = `
 uniform sampler2DArray uRelief, uPaint; uniform sampler2D uPlaces, uSunMap; uniform float uSkyLight; varying vec3 vWN;
 ${GLSL_LAND}
+${GLSL_WOODS}
 vec3 gN = vec3( 0., 1., 0. ); float gSun = 0., gSeen = 0.;      // normal in the world | light of the sun on this point with all small shadows | 1 sun .. 0 shadow
 vec2 cellRnd( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * vec3( .1031, .1030, .0973 ) ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.xx + q.yz ) * q.zy ); }
 // one layer at the place q (metres), rx and ry: how far q moves from one point of the picture to the next
@@ -342,6 +344,10 @@ const GROUND_PAINT = `
   if ( trod > .0 ) { col = mix( col, mix( vec3( .34, .275, .205 ), vec3( .56, .485, .385 ), clamp( rl.z * .8 + hp.x * .30 + .15, 0., 1. ) ), trod * mix( .62, .34, sand ) ) * ( 1. - .30 * rutd ) * ( 1. - .10 * trod * sand ); }
   if ( acre > 0. ) { col = mix( col, mix( vec3( .215, .125, .075 ), vec3( .40, .260, .165 ), clamp( rl.z * .75 + hp.y * .22 + .16 * plough + .10, 0., 1. ) ), .82 * acre ); col = mix( col, vec3( .50, .42, .27 ), acre * .42 * smoothstep( .35, .95, plough ) * smoothstep( .0, .4, hp.z + hp.x * .5 + .1 ) ); }      // red earth, a little stubble on the ridges
   { float g = land.y * ( 1. - r3 ) * ( 1. - rk ) * ( 1. - trod ) * ( 1. - .85 * acre ), veg = g * smoothstep( 14., 46., far_ ); col = mix( col, col * vec3( .88, .92, .72 ), g * .5 ); col = mix( col, mix( vec3( .125, .135, .062 ), vec3( .34, .295, .155 ), clamp( .5 + hp.x * .7 + hp.z * .5, 0., 1. ) ) * ( .55 + .9 * rl.z ), veg * .7 ); }   // far away the plants are no longer drawn: the ground takes on their colour
+  { float n = texture2D( uNoise, xz * .083 ).r * .5 + texture2D( uNoise, xz * .027 + .37 ).r * .35 + texture2D( uNoise, xz * .29 + .7 ).r * .15, scrub = smoothstep( .47, .57, n ) * land.y * ( 1. - r3 ) * ( 1. - .7 * rk ) * ( 1. - trod ) * ( 1. - acre ) * ( 1. - sand ) * smoothstep( 30., 90., far_ ); col = mix( col, mix( vec3( .082, .094, .048 ), vec3( .185, .19, .098 ), clamp( .5 + hp.z * 1.4 + hp.x * .5, 0., 1. ) ), .72 * scrub ); }      // low scrub on the hills: it ties the bushes together, so they do not stand there like dots
+  { float w = woods( xz, hp.y * 4. + hp.z * 3. ) * ( 1. - .85 * rk ) * ( 1. - .55 * trod ) * ( 1. - r3 ) * ( 1. - sand );      // under the pines (woodplan.js): the needles of many years, rusty, in fine threads that lie across each other, with dark earth between them
+    if ( w > .01 ) { vec2 q = mat2( .8, .6, -.6, .8 ) * xz; float a = texture2D( uNoise, q * vec2( 3.1, .62 ) ).b, b = texture2D( uNoise, q.yx * vec2( 2.7, .54 ) + .4 ).b, k = clamp( .5 + ( max( a, b ) - .58 ) * 2.4 + hp.z * .5 + ( rl.z - .5 ) * .5, 0., 1. );
+      col = mix( col, mix( vec3( .145, .092, .058 ), vec3( .36, .235, .145 ), k ), .88 * w * smoothstep( .1, .5, w + hp.x * .4 + .1 ) ); place.z *= 1. - .3 * w; } }
   float water = 0., film = 0., damp = E_WET, up = ( rl.z - .4 ) * .05, deep_ = 0.;
   if ( land.z > .05 && y < 1.2 ) { vec2 w = shoreWet( xz, y, hp.x * .05 + up * .8 ); film = w.x * smoothstep( .3, .7, land.z ); damp = max( damp, w.y * smoothstep( .2, .6, land.z ) ); }
   if ( E_PUDDLE > .01 && y > .3 && far_ < 34. ) { float level_ = land.w * 1.15 + ( .45 - hr.z ) * .9 - 1.42 + .72 * E_PUDDLE - rs * .12 + rutd * .55, dep = level_ * .16 - up * ( 1. - .75 * rs ) - 9. * max( .975 - N0.y, 0. ); water = smoothstep( -.003, .015, dep ) * smoothstep( 34., 17., far_ ); deep_ = smoothstep( .0, .05, dep ) * smoothstep( 34., 17., far_ ); float rim = smoothstep( -.030, .0, dep ) * smoothstep( .012, .0, dep ); damp = max( damp, smoothstep( -.045, .0, dep ) * E_PUDDLE ); col *= 1. - ( .38 - .2 * rs ) * rim; }
