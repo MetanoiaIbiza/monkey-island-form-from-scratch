@@ -130,6 +130,8 @@ It follows the story (`storyTime()` in `main.js`): .05 at the start, .34 once To
 
 1. **Shadows.** One shadow map. It covers a field 60 m wide in front of the camera and moves in whole shadow pixels, otherwise the edges would swim.
 2. **Mirror of the sea.** The world is drawn once more, seen from below, but only the things that are marked for it. Left out at low quality, and when no sea is in the picture. More than 45 m inland every second picture is enough.
+1. **Shadows.** One shadow map. It covers a field 60 m wide in front of the camera (at "Max" 88 m, on phones 68 m) and moves in whole shadow pixels, otherwise the edges would swim. What lies further away still stands in the shade of its trees and houses: `gfx/farshade.js` draws once, from above, how high every crown and roof is, and `gfx/land.js` works out from it where the sun is covered, together with the shade of the hills, whenever the sun has moved. That costs nothing per picture.
+2. **Mirror of the sea.** The world is drawn once more, seen from below, but only the things that are marked for it. Left out at low quality, and when no sea is in the picture.
 3. **The world**, with its real brightness (half float) and its depth. Solid things come first, then the sky, only where nothing covers it.
 4. **Up to five small passes** (`gfx/post.js`):
 
@@ -149,7 +151,7 @@ Behind a menu only every third picture is drawn.
 
 ## Quality and speed
 
-The player can choose three levels. A phone starts with medium, a computer with high. `GFX.level` is 0, 1 or 2.
+The player can choose four levels. A phone starts with medium, a computer with high. `GFX.level` is 0, 1 or 2. "Max" is for strong devices, and nobody gets it without choosing it: it is level 2 with `GFX.max`, so whatever knows only three levels treats it like high. Shaders ask `E_LEVEL > 2.5`.
 
 | | Low | Medium | High |
 |---|---|---|---|
@@ -161,6 +163,16 @@ The player can choose three levels. A phone starts with medium, a computer with 
 | Tufts of grass near the player, per square | 40 | 74 | 96 |
 | Bushes and pines become pictures from | 22 and 34 m | 34 and 46 m | 60 and 90 m |
 | Pines of the wood and wild plants | 24 and 16 m | 36 and 24 m | 70 and 40 m |
+| | Low | Medium | High | Max |
+|---|---|---|---|---|
+| Points per CSS pixel, at most | 1 | 1.6 | 2 | 1.5 to 2.5, up to 8.3 million in all |
+| Shadow map | 1024 | 1024 | 2048, on phones 1024 | 4096, on phones 2048, drawn for every picture; sharp near the thing, soft far from it |
+| Sea mirrors | only the sky | also the land | also the land, sharper | sharper still, new in every picture on phones too |
+| Passes of step 4 | none | yes | yes, with more samples | as high, corner shadows, shafts and blur in full size |
+| Drops of rain | 2400 | 4600 | 5800 | 5800 |
+| Tufts of grass near the player, per square | 40 | 74 | 96 | 130, and all rings reach a third further |
+| Bushes and pines become simple shapes from | 30 and 45 m | 45 and 70 m | 70 and 110 m | 95 and 150 m |
+| Pines of the wood and wild plants | 26 and 16 m | 38 and 24 m | 70 and 40 m | 100 and 58 m |
 
 Underneath works an automatic control (`speedControl()` in `gfx/post.js`). It measures the real time per frame and moves along this ladder:
 
@@ -171,6 +183,10 @@ Underneath works an automatic control (`speedControl()` in `gfx/post.js`). It me
 | Distance up to which plants and rocks are drawn | 1 | 1 | .9 | .8 | .7 | .6 |
 
 More than 23 ms per frame is too slow: one step down, or two if it is much too slow. Less than 18.4 ms for about ten seconds: one step up. If a step up turns out too heavy it is taken back, and the next try waits longer. If going down does not help at all, the display itself is slow, for example because the phone saves power, and the full picture comes back.
+
+If "Max" has to stay on the lower half of the ladder for 45 seconds, the game says once, in a friendly line, that high may run more smoothly. It never changes the setting by itself.
+
+With one exception: a phone that runs out of memory closes the page, and would do it again at every start. So a mark is set while a phone runs at "Max" (`maxMark` in `gfx/core.js`) and taken away when the page is left in good order. If the mark is still there at the next start, or if the phone takes the graphics chip away from the page, the game goes back to high and says so once.
 
 ## Phones
 
@@ -183,6 +199,8 @@ A device counts as a phone if a finger is its main pointer or if the window is n
 - skin and cloth use a simpler material
 - the land and the rocks are built from fewer triangles
 - islanders are drawn up to 75 m away instead of 160 m
+
+A phone that tells the page it has 6 GB of memory or more, and whose player has chosen "Max", gets the full pictures from the next start on (`RICH` in `gfx/core.js`). The lighter shapes stay.
 
 What a whole picture costs, with shadow, mirror and all passes, on a phone at medium and on a computer at high quality:
 
@@ -241,8 +259,8 @@ Whoever adds something can compare with these numbers. In the tests `__g.rendere
 | `inTiles(list, size)` | Divides points into squares, so that each square can be one draw call |
 | `seeded(n)` (`gfx/terrain.js`) | Makes a source of random numbers that are the same on every start: `const rnd = seeded(7)`, then `rnd()`. Use it for everything that is placed, not `Math.random` |
 | `every((dt, time) => …)` | Runs once per frame |
-| `pickQ(low, medium, high)` | One of three values, by quality |
-| `GFX.on(level => …)` | Runs now and whenever the quality changes |
+| `pickQ(low, medium, high, max)` | One of the values, by quality. Without a fourth, "Max" gets the third |
+| `GFX.on((level, max) => …)` | Runs now and whenever the quality changes. `max` is true at "Max" |
 
 `sortLayers(world)` runs once: layer 0 is what the sea mirrors, layer 1 is the rest. A thing that is added later has to set its layer itself, `o.layers.set(1)`.
 
@@ -304,7 +322,7 @@ void main() {
 
 Useful functions in own shaders: `envSky( direction )` is the colour of the sky there, `envCloud( vWpos )` the shadow of the clouds, `uNoise` a tile with soft clouds (r), billows (g), fine grain (b) and white noise (a).
 
-**In front of the player.** Plants, roofs and cloth between the camera and the player dissolve. A material takes part if its shader asks `hides( 1. )` and discards the point, see `GLSL_SEE` in `gfx/core.js` and its use in `gfx/flora.js`.
+**In front of the player.** Plants, roofs and cloth between the camera and the player dissolve. A material takes part if its shader asks `hides( 1. )` and discards the point, see `GLSL_SEE` in `gfx/core.js` and its use in `gfx/flora.js`. The points are taken away in a pattern that is another one in each picture (`E_TURN`), and joining the pictures turns it into smooth glass. Every new point pattern should add `E_TURN` to its noise: it is 0 wherever pictures are not joined (low quality, heavy rain).
 
 **The light of the cave** is calculated once and lies in a picture. It fits exactly one shape. After a change of `caveShape()` or `LIGHTS` in `gfx/cave.js` it has to be calculated again, see [sources/scenery](../sources/scenery/README.md).
 

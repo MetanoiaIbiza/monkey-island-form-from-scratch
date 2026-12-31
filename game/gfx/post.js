@@ -1,6 +1,6 @@
 // The last step of every picture. The world is drawn with its real brightness (half float) and with its depth. A few small passes then add what gives a picture depth:
-//   soft   half size: ambient shadow in corners and under things (red), light shafts (green), nearness (blue), fine shadows of the sun where things touch (alpha; at medium quality with half the steps)
-//   lens   half size, only while something is out of focus: the picture as a lens would blur it
+//   soft   half size ("Max": full size): ambient shadow in corners and under things (red), light shafts (green), nearness (blue), fine shadows of the sun where things touch (alpha; at medium quality with half the steps)
+//   lens   half size ("Max": full size), only while something is out of focus: the picture as a lens would blur it
 //   join   puts these on the picture and joins it with the pictures before. Every frame is drawn shifted by a part of a point, so after some frames each point is the average of many
 //          places inside it: grass, leaves and edges become smooth and do not sparkle in motion
 //   glow   quarter size: the bright places. The graphics chip makes smaller and smaller copies of them
@@ -47,9 +47,9 @@ void main() {
   vCover = 1. - open / 32.; vUv = uv; gl_Position = vec4( position.xy, 0., 1. );
 }`;
 const SOFT_F = HEAD + `
-uniform mat3 uTurn; uniform vec4 uSun; uniform vec3 uSunV; uniform float uPhase; uniform int uCorners, uRays, uTouch; varying float vCover;
+uniform mat3 uTurn; uniform vec4 uSun; uniform vec3 uSunV; uniform float uPhase, uFine; uniform int uCorners, uRays, uTouch; varying float vCover;
 void main() {
-  vec2 uv = ( floor( gl_FragCoord.xy ) * 2. + .5 ) * uPx; float d = metres( uv ); vec3 p = place( uv, d );
+  vec2 uv = ( floor( gl_FragCoord.xy ) / uFine + .5 ) * uPx; float d = metres( uv ); vec3 p = place( uv, d );
   // 16 different patterns in a square of 4 x 4 points, and other ones in every frame. The next pass takes the average, so the pattern itself is not seen
   ivec2 q = ivec2( gl_FragCoord.xy ) & 3; float turn = fract( float( ( ( q.x + q.y ) & 3 ) * 4 + q.x ) * .0625 + uPhase ), jit = ( float( ( q.y - q.x ) & 3 ) + .5 ) * .25;
   float shade = 1., near = 1. - smoothstep( 35., 90., d ), touch = 1.;
@@ -117,17 +117,18 @@ void main() {
 }`;
 // what a lens does: every point becomes a small disc. A sharp thing in front does not smear into the soft background, and the background not over the sharp thing
 const LENS_F = HEAD + `
+uniform int uBlades;
 void main() {
   float d = metres( vUv ), own = unsharp( d ), R = .0082, all = 1.; vec2 k = R * vec2( uPx.x / uPx.y, 1. ), dir = vec2( 0., 1. ); vec3 sum = sane( texture2D( tScene, vUv ).rgb );
-  for ( int i = 0; i < LENS_N; i ++ ) {
-    float r = sqrt( ( float( i ) + .6 ) / float( LENS_N ) ); vec2 s = vUv + dir * k * r; float e = metres( s ), u = unsharp( e ); if ( e > d ) u = min( u, own * 1.6 );
+  for ( int i = 0; i < uBlades; i ++ ) {
+    float r = sqrt( ( float( i ) + .6 ) / float( uBlades ) ); vec2 s = vUv + dir * k * r; float e = metres( s ), u = unsharp( e ); if ( e > d ) u = min( u, own * 1.6 );
     vec3 c = sane( texture2D( tScene, s ).rgb ); sum += mix( sum / all, c, smoothstep( r - .12, r + .12, u ) ); all += 1.;
     dir = mat2( -.73737, .67549, -.67549, -.73737 ) * dir;
   }
   gl_FragColor = vec4( sum / all, 1. );
 }`;
 const JOIN_F = HEAD + `
-uniform sampler2D tSoft, tLens, tPast; uniform mat4 uBack; uniform mat3 uTurn; uniform vec2 uHalf; uniform vec3 uRay, uStepYou, uStepDog; uniform vec4 uMix; uniform float uKeep; uniform int uCorners, uAround;
+uniform sampler2D tSoft, tLens, tPast; uniform mat4 uBack; uniform mat3 uTurn; uniform vec2 uHalf; uniform vec3 uRay, uStepYou, uStepDog; uniform vec4 uMix; uniform float uKeep, uFine; uniform int uCorners, uAround;
 // the picture before, read at any place without getting softer each time (cubic, with five reads)
 vec3 past( vec2 uv ) {
   if ( uAround < 9 ) return texture2D( tPast, uv ).rgb;
@@ -142,7 +143,7 @@ void main() {
   float own = texelFetch( tScene, at, 0 ).a; if ( ! ( own < 1e5 ) ) own = 1.;
   if ( uCorners > 0 ) {
     // ambient shadow and shafts from the half-size picture. Reads that belong to a thing at another distance hardly count, so nothing leaks over edges
-    vec2 h = floor( gl_FragCoord.xy * .5 + .25 ) * uHalf; vec4 s0 = texture2D( tSoft, h - uHalf ), s1 = texture2D( tSoft, h + uHalf * vec2( 1., -1. ) ), s2 = texture2D( tSoft, h + uHalf * vec2( -1., 1. ) ), s3 = texture2D( tSoft, h + uHalf );
+    vec2 h = floor( gl_FragCoord.xy * uFine + .25 ) * uHalf; vec4 s0 = texture2D( tSoft, h - uHalf ), s1 = texture2D( tSoft, h + uHalf * vec2( 1., -1. ) ), s2 = texture2D( tSoft, h + uHalf * vec2( -1., 1. ) ), s3 = texture2D( tSoft, h + uHalf );
     vec4 k = vec4( s0.b, s1.b, s2.b, s3.b ) * d - 1.; k = 1. / ( .0015 + k * k ); vec3 s = ( s0.rga * k.x + s1.rga * k.y + s2.rga * k.z + s3.rga * k.w ) / dot( k, vec4( 1. ) ); s.y *= uMix.y;
     mul = ( 1. - ( 1. - .85 * min( own, 1. ) ) * ( 1. - s.x ) * uMix.x * vec3( 1., .985, .95 ) ) * ( 1. - .6 * clamp( 4. - 4. * own, 0., 1. ) * own * ( 1. - s.z ) ) * ( 1. + min( s.y, 0. ) ); add = uRay * max( s.y, 0. );
   }
@@ -233,16 +234,16 @@ export function speedControl(last, change) {
 
 export function buildPost({ renderer }) {
   const v2 = () => ({ value: new THREE.Vector2() }), v3 = () => ({ value: new THREE.Vector3() }), v4 = () => ({ value: new THREE.Vector4() }), tex = () => ({ value: null });
-  const U = { tPlain: tex(), tScene: tex(), tDepth: tex(), tSoft: tex(), tGlow: tex(), tWide: tex(), tLens: tex(), tNow: tex(), tPast: tex(), uPx: v2(), uHalf: v2(), uZ: v2(), uLens: v4(), uEye: v3(), uTurn: { value: new THREE.Matrix3() }, uSun: v4(), uSunV: v3(), uRay: v3(), uGrain: { value: new THREE.Vector4(0, 0, .02, 1) }, uMix: { value: new THREE.Vector4(1, .6, .55, .3) }, uCorners: { value: 8 }, uRays: { value: 10 }, uTouch: { value: 0 }, uAround: { value: 9 }, uWide: { value: 0 }, uPhase: { value: 0 }, uKeep: { value: 0 }, uEdge: { value: 1 }, uBack: { value: new THREE.Matrix4() }, uStepYou: v3(), uStepDog: v3() };
+  const U = { tPlain: tex(), tScene: tex(), tDepth: tex(), tSoft: tex(), tGlow: tex(), tWide: tex(), tLens: tex(), tNow: tex(), tPast: tex(), uPx: v2(), uHalf: v2(), uZ: v2(), uLens: v4(), uEye: v3(), uTurn: { value: new THREE.Matrix3() }, uSun: v4(), uSunV: v3(), uRay: v3(), uGrain: { value: new THREE.Vector4(0, 0, .02, 1) }, uMix: { value: new THREE.Vector4(1, .6, .55, .3) }, uCorners: { value: 8 }, uRays: { value: 10 }, uTouch: { value: 0 }, uAround: { value: 9 }, uWide: { value: 0 }, uPhase: { value: 0 }, uKeep: { value: 0 }, uEdge: { value: 1 }, uFine: { value: .5 }, uBlades: { value: 18 }, uBack: { value: new THREE.Matrix4() }, uStepYou: v3(), uStepDog: v3() };
   const pass = (fragmentShader, defines = {}, vertexShader = SCREEN_V) => screenPass(new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, defines, uniforms: envUniforms(U), vertexShader, fragmentShader }));
-  const soft = pass(SOFT_F, {}, SOFT_V), glow = pass(GLOW_F), wide = pass(WIDE_F), lens = pass(LENS_F, { LENS_N: 18 }), join = pass(JOIN_F), last = pass(LAST_F);
+  const soft = pass(SOFT_F, {}, SOFT_V), glow = pass(GLOW_F), wide = pass(WIDE_F), lens = pass(LENS_F), join = pass(JOIN_F), last = pass(LAST_F);
   let T = null, w = 1, h = 1, count = 0, calm = 1, shown = null; const s = new THREE.Vector2(), sun = new THREE.Vector3();
   const multi = renderer.getContext().getContextAttributes().antialias, plain = pass('uniform sampler2D tPlain; varying vec2 vUv; void main() { gl_FragColor = texture2D( tPlain, vUv ); }'); let raw = null;
   const drop = () => { if (raw) { raw.dispose(); raw = null; } if (T) { for (const t of Object.values(T)) t.dispose(); if (T.main.depthTexture) T.main.depthTexture.dispose(); } T = null; };
   function make() {
     const half = (k, o) => new THREE.WebGLRenderTarget(Math.ceil(w / k), Math.ceil(h / k), { type: THREE.HalfFloatType, depthBuffer: false, ...o });
     T = { main: new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: GFX.level === 2 ? 4 : 0, depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType) }),
-      soft: half(2), glow: half(4, { generateMipmaps: true, minFilter: THREE.LinearMipmapNearestFilter }), wide: half(4), lens: half(2), now: half(1), past: half(1) };
+      soft: half(GFX.max ? 1 : 2), glow: half(4, { generateMipmaps: true, minFilter: THREE.LinearMipmapNearestFilter }), wide: half(4), lens: half(GFX.max ? 1 : 2), now: half(1), past: half(1) };
     U.tScene.value = T.main.texture; U.tDepth.value = T.main.depthTexture; U.tSoft.value = T.soft.texture; U.tGlow.value = T.glow.texture; U.tWide.value = T.wide.texture; U.tLens.value = T.lens.texture; count = 0;
     U.uPx.value.set(1 / w, 1 / h); U.uHalf.value.set(1 / T.soft.width, 1 / T.soft.height); U.uWide.value = THREE.MathUtils.clamp(Math.log2(Math.sqrt(w * h) / 574), -1, 3);
   }
@@ -257,7 +258,7 @@ export function buildPost({ renderer }) {
     camera.getWorldDirection(ahead); const far = eye.distanceTo(U.uEye.value), turned = ahead.dot(front); if (scene !== shown || far > 2 || turned < .8) count = 0;
     // falling rain is in another place in each picture and would be lost in the average. So the more it rains, the less the pictures are joined, and the edges are smoothed in the last pass
     calm = 1 - Math.min(1, ENV.rain * 1.5); U.uKeep.value = Math.min(far > .002 || turned < .999999 ? .9 : .94, count / (count + 1)) * (.2 + .8 * calm);
-    U.uEdge.value = Math.max(1 - calm, Math.min(1, 1 - (count - 1) / 5)); U.uPhase.value = calm < .8 ? 0 : count * .618034 % 1;
+    U.uEdge.value = Math.max(1 - calm, Math.min(1, 1 - (count - 1) / 5)); U.uPhase.value = ENV.turn = calm < .8 ? 0 : count * .618034 % 1;
     U.uBack.value.multiplyMatrices(view, camera.matrixWorld);
     for (const [k, f, i] of STEPS) { const x = f[0] - feet[i], y = f[1] - feet[i + 1], z = f[2] - feet[i + 2]; if (x * x + y * y + z * z < 1) k.value.set(x, y, z); else k.value.set(0, 0, 0); feet[i] = f[0]; feet[i + 1] = f[1]; feet[i + 2] = f[2]; }
     view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); eye.copy(U.uEye.value); front.copy(ahead); shown = scene;
@@ -280,10 +281,11 @@ export function buildPost({ renderer }) {
     renderer.state.bindTexture(gl.TEXTURE_2D, renderer.properties.get(t.texture).__webglTexture); gl.generateMipmap(gl.TEXTURE_2D); const ok = whole && !gl.getError(); renderer.state.unbindTexture();
     t.dispose(); t.depthTexture.dispose(); return ok;
   };
-  const state = { half: able(), step: 0, scale: 1, detail: 2, ms: 0, auto: TEST.get('adapt') !== '0' };
-  const samples = () => { const k = [0, 1, 2][state.detail], hi = GFX.level === 2; U.uCorners.value = k ? (hi ? 18 : 8) >> (2 - k) : 0; U.uTouch.value = k > 1 ? hi ? 10 : 5 : 0; U.uRays.value = k ? (hi ? 18 : 10) >> (2 - k) : 0; U.uAround.value = k > 1 ? 9 : 5; };
+  // low: for how many seconds the control has had to stay at half of the effects or less
+  const state = { half: able(), step: 0, scale: 1, detail: 2, ms: 0, low: 0, auto: TEST.get('adapt') !== '0' };
+  const samples = () => { const k = [0, 1, 2][state.detail], hi = GFX.level === 2; U.uCorners.value = k ? (hi ? 18 : 8) >> (2 - k) : 0; U.uTouch.value = k > 1 ? hi ? 10 : 5 : 0; U.uRays.value = k ? (hi ? 18 : 10) >> (2 - k) : 0; U.uFine.value = GFX.max ? 1 : .5; U.uBlades.value = GFX.max ? 40 : 18; U.uAround.value = k > 1 ? 9 : 5; };
   const take = step => {
-    const s = LADDER[step]; Object.assign(state, { step, scale: s.scale, detail: s.detail }); tileScale.k = s.tiles * (GFX.level ? 1 : .75); samples();
+    const s = LADDER[step]; Object.assign(state, { step, scale: s.scale, detail: s.detail }); tileScale.k = s.tiles * (GFX.max ? 1.4 : GFX.level ? 1 : .75); samples();
     if (GFX.scale !== s.scale) { GFX.scale = s.scale; renderer.setPixelRatio(GFX.dpr * s.scale); P.size(); }
   };
   const speed = speedControl(LADDER.length - 1, take);
@@ -294,7 +296,7 @@ export function buildPost({ renderer }) {
     cut() { count = 0; },      // the picture has jumped to another place: the ones before are worth nothing
     rest() { before = 0; },      // the picture before this one is not a measure: menus are drawn less often
     render(scene, camera) {
-      const now = performance.now(); if (state.auto && before) { speed.feed(now - before); state.ms = speed.ms; } before = now;
+      const now = performance.now(); if (state.auto && before) { speed.feed(now - before); state.ms = speed.ms; state.low = state.step > 2 ? state.low + Math.min(250, now - before) / 1000 : 0; } before = now;
       renderer.info.render.frame++;      // three marks who casts a shadow with the number of the next picture and then leaves out their bones there: without passes in between the skin stood one picture behind its own teeth
       if (GFX.level === 0 || !state.half) { if (multi) { renderer.setRenderTarget(null); renderer.render(scene, camera); return; }
         if (!raw) { raw = new THREE.WebGLRenderTarget(w, h, { samples: 4, colorSpace: THREE.SRGBColorSpace, internalFormat: 'RGBA8' }); raw.isXRRenderTarget = true; U.tPlain.value = raw.texture; }
@@ -312,7 +314,7 @@ export function buildPost({ renderer }) {
     }
   };
   // another quality: start again at the top of the ladder. main.js sets the new resolution right after this
-  GFX.on(() => { speed.reset(); Object.assign(state, { step: 0, scale: 1, detail: 2 }); GFX.scale = 1; tileScale.k = GFX.level ? 1 : .75; samples(); drop(); });
+  GFX.on(() => { ENV.turn = 0; speed.reset(); Object.assign(state, { step: 0, scale: 1, detail: 2, low: 0 }); GFX.scale = 1; tileScale.k = GFX.max ? 1.4 : GFX.level ? 1 : .75; samples(); drop(); });
   // the graphics context was lost (phone calls, too many tabs) and is back. three.js builds its own things anew, the targets here have to follow. The old ones are gone already
   renderer.domElement.addEventListener('webglcontextrestored', () => { T = null; });
   return P;

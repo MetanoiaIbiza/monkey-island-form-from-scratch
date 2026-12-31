@@ -52,12 +52,13 @@ The game can also sit in a frame of another page of the same website: `<iframe s
 
 ## Saved games
 
-Everything is kept in the browser of the player (`localStorage`), nothing is sent anywhere. Three entries:
+Everything is kept in the browser of the player (`localStorage`), nothing is sent anywhere. Four entries:
 
 | Entry | What is in it |
 |---|---|
 | `esvedra-3d-v1` | The game, `S` in the code |
 | `esvedra-settings` | The settings, `SET` in the code |
+| `esvedra-max` | There only while a phone plays at the quality "Max", see picture.md |
 | `esvedra-duo` | Names and clothes of the player and the dog |
 
 The fields of the game:

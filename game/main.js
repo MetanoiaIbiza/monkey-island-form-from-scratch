@@ -25,12 +25,13 @@ import { createParkour } from './parkour.js';
 import { findTops } from './gfx/tops.js';
 import { buildCrag } from './gfx/crag.js';
 import { strawHeap, HEAPS } from './gfx/straw.js';
-import { MOBILE, LITE, ENV, GFX, TEST, LIGHT, GROUND, SEA, setOwner, every, tickAll, mirrored, sortLayers, cullTiles, seeThrough } from './gfx/core.js';
+import { MOBILE, LITE, RICH, maxMark, ENV, GFX, TEST, LIGHT, GROUND, SEA, setOwner, every, tickAll, mirrored, sortLayers, cullTiles, seeThrough } from './gfx/core.js';
 import * as SkyFile from './gfx/sky.js';
 import * as WeatherFile from './gfx/weather.js';
 import * as LandFile from './gfx/land.js';
 import * as SeaFile from './gfx/sea.js';
 import * as FloraFile from './gfx/flora.js';
+import { buildFarShade } from './gfx/farshade.js';
 import * as FxFile from './gfx/fx.js';
 import * as CaveFile from './gfx/cave.js';
 import * as PostFile from './gfx/post.js';
@@ -173,7 +174,7 @@ const PARTS = {
   weather: m => { wx = m.buildWeather({ world, cave, camera, renderer, TX }); },
   land: m => { land = m.buildLand({ renderer, world }); vedraMesh = land.vedra; buildCrag(renderer, world, land.tex.relief).then(f => { crag = f; }, () => 0); },
   sea: m => { water = m.buildSea({ renderer, world, camera, TX }).water; },
-  flora: m => { m.buildFlora({ renderer, world, camera }); },
+  flora: m => { m.buildFlora({ renderer, world, camera }); buildFarShade(renderer, world, m.MAP); },
   fx: m => { fx = m.buildFx({ renderer, world, cave, camera, TX, host }); },
   cave: m => { Object.assign(CAVE, m.buildCaveScene({ renderer, cave, TX, std, mesh })); },
   post: m => { post = m.buildPost({ renderer, camera, world, cave }); },
@@ -190,7 +191,7 @@ const GLB = {};
 const gltfLoader = new GLTFLoader(); gltfLoader.setMeshoptDecoder(MeshoptDecoder);
 // graphics memory: phones get the pictures on the figures at half size, in the light quality at a quarter. The player's face stays sharper than the rest
 async function slim(g) {
-  const cap = SET.q === 'low' ? 512 : LITE ? 1024 : 4096, jobs = new Map();
+  const cap = SET.q === 'low' ? 512 : LITE ? RICH ? 2048 : 1024 : 4096, jobs = new Map();
   g.scene.traverse(o => { const mt = o.material; if (mt) for (const k in mt) { const x = mt[k], im = x && x.isTexture && x.source.data; if (!im || jobs.has(x.source)) continue;
     const s = cap * (/^hero_skin/.test(mt.name) ? 2 : /^hero_(boots|trousers)/.test(mt.name) && LITE ? .5 : 1) / Math.max(im.width, im.height); if (s < 1) jobs.set(x.source, [x, im, Math.round(im.width * s), Math.round(im.height * s)]); } });
   await Promise.all([...jobs.values()].map(async ([x, im, w, h]) => { try { const b = await createImageBitmap(im, { resizeWidth: w, resizeHeight: h, resizeQuality: 'high', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); if (b.width === w && b.height === h) { x.source.data = b; x.needsUpdate = true; im.close && im.close(); } } catch (e) { /* this browser cannot do it: the picture stays as it is */ } }));
@@ -211,7 +212,8 @@ async function openModel(url, again) {
 async function loadAssets(onp) {
   const names = ['hero', 'dog', 'tomeu', 'pepa', 'bruno', 'goat', 'keeper'], lost = []; let done = 0;
   const file = n => LITE && ['tomeu', 'pepa', 'bruno', 'hero'].includes(n) ? n + '_m' : n;   // phones get lighter models
-  if (LITE) gltfLoader.manager.setURLModifier(u => u.replace(/(hero_A_24|hero_A_35|dog_[23])\.webp$/, '$1_m.webp'));      // and smaller pictures: slim() would shrink these after loading anyway
+  if (RICH && LITE) gltfLoader.manager.setURLModifier(u => u.replace(/_m\.webp$/, '.webp'));      // "Max" on a strong phone: the light shapes, but all pictures in full size. The loaders of the graphics files share this manager
+  else if (LITE) gltfLoader.manager.setURLModifier(u => u.replace(/(hero_A_24|hero_A_35|dog_[23])\.webp$/, '$1_m.webp'));      // and smaller pictures: slim() would shrink these after loading anyway
   await Promise.all(names.map(async n => {
     for (let k = 0; k < 3 && !GLB[n]; k++) try { if (k) await new Promise(r => setTimeout(r, 500 * k * k)); const g = await openModel(`assets/${file(n)}.gltf.json`, k > 0); await slim(g); GLB[n] = g; } catch (e) { console.warn('asset', n, String(e && e.message || e).slice(0, 200)); }
     if (!GLB[n]) lost.push(n); onp(++done / names.length);
@@ -532,8 +534,9 @@ const SET = Object.assign({ q: MOBILE ? 'med' : 'high', sens: 1, inv: false, wp:
 if (SET.wx === 'night') { SET.wx = 'auto'; SET.mood = 'night'; }      // moonlight belongs to the light now, not to the weather
 if (!['auto', 'day', 'gold', 'dusk', 'night'].includes(SET.mood)) SET.mood = 'auto';
 for (const [k, d] of [['music', .55], ['sfx', .85], ['amb', .4], ['sens', 1]]) { const [a, b] = k === 'sens' ? [.4, 2] : [0, 1]; SET[k] = Number.isFinite(SET[k]) ? Math.min(b, Math.max(a, SET[k])) : d; }
-if (!['low', 'med', 'high'].includes(SET.q)) SET.q = MOBILE ? 'med' : 'high'; if (!['auto', 'clear', 'windy', 'mist', 'rain', 'storm', 'after'].includes(SET.wx)) SET.wx = 'auto';
+if (!['low', 'med', 'high', 'max'].includes(SET.q)) SET.q = MOBILE ? 'med' : 'high'; if (!['auto', 'clear', 'windy', 'mist', 'rain', 'storm', 'after'].includes(SET.wx)) SET.wx = 'auto';
 for (const n of ['pagehide', 'visibilitychange']) addEventListener(n, () => { if (STATE !== 'title' && (n === 'pagehide' || document.hidden)) { SET.played = Date.now(); saveSet(); } }, true);
+if (LITE) for (const n of ['pagehide', 'visibilitychange']) addEventListener(n, () => maxMark(SET.q === 'max' && n !== 'pagehide' && !document.hidden), true);
 const saveSet = () => { try { localStorage.setItem(SKEY, JSON.stringify(SET)); } catch (e) {} };
 let STATE = 'title';
 const AUDIO = createAudio({ settings: { sound: SET.sound, music: SET.music, sfx: SET.sfx, amb: SET.amb } }), VOICE = createVoices({ audio: AUDIO, lang: () => LANG, settings: SET }), buzz = p => { try { if (SET.haptics && navigator.vibrate) navigator.vibrate(p); } catch (e) {} };
@@ -1127,7 +1130,7 @@ function renderSettings() {
   mark('#sQ', 'q', SET.q); mark('#sWx', 'w', SET.wx); mark('#sMood', 'm', SET.mood); mark('#sVoi', 'v', SET.voices ? 1 : 0); mark('#sInv', 'v', SET.inv ? 1 : 0); mark('#sWp', 'v', SET.wp ? 1 : 0); $('#sSens').value = SET.sens;
   mark('#sSnd', 'v', SET.sound ? 1 : 0); mark('#sHap', 'v', SET.haptics ? 1 : 0); $('#sMus').value = SET.music; $('#sFx').value = SET.sfx; $('#sAmb').value = SET.amb; $('#rowHap').hidden = !navigator.vibrate; for (const i of document.querySelectorAll('.sea input')) spoken(i); leaves.again();
 }
-document.querySelectorAll('#sQ button').forEach(b => b.onclick = () => { SET.q = b.dataset.q; saveSet(); applyQuality(); renderSettings(); });
+document.querySelectorAll('#sQ button').forEach(b => b.onclick = () => { SET.q = b.dataset.q; delete SET.heavy; delete SET.fell; saveSet(); maxMark(LITE && SET.q === 'max'); applyQuality(); renderSettings(); if (SET.q === 'max' && LITE && !RICH && navigator.deviceMemory >= 6) toast(t('U.maxNextT'), t('U.maxNext')); });
 document.querySelectorAll('#sWx button').forEach(b => b.onclick = () => { SET.wx = b.dataset.w; saveSet(); wx.choose(SET.wx, 5); renderSettings(); });   // quick change, so that the choice can be seen behind the panel
 document.querySelectorAll('#sMood button').forEach(b => b.onclick = () => { SET.mood = b.dataset.m; saveSet(); daylight(4); renderSettings(); });
 document.querySelectorAll('#sVoi button').forEach(b => b.onclick = () => { SET.voices = b.dataset.v === '1'; saveSet(); if (!SET.voices) VOICE.stop(); renderSettings(); });
@@ -1140,10 +1143,13 @@ document.querySelectorAll('#sHap button').forEach(b => b.onclick = () => { SET.h
 // the film once more: the island rests behind it and its sounds step back
 $('#rowFilm').hidden = !FILM.replay; $('#sFilm').onclick = async () => { AUDIO.hush(true); FILM.hold = true; try { await FILM.replay(LANG); } finally { FILM.hold = false; AUDIO.hush(false); $('#sFilm').focus({ preventScroll: true }); } };
 $('#sMus').oninput = e => { SET.music = +e.target.value; heard(); }; $('#sAmb').oninput = e => { SET.amb = +e.target.value; heard(); }; $('#sFx').oninput = e => { SET.sfx = +e.target.value; heard(); }; $('#sFx').onchange = () => AUDIO.play('ding');
+// points per CSS pixel. Max: all points of the display, on coarse displays one and a half times as many, and never more than a 4K picture has
+function points() {
+  const q = SET.q; GFX.dpr = q === 'max' ? Math.min(2.5, Math.max(1.5, devicePixelRatio), Math.sqrt(8.3e6 / Math.max(1, innerWidth * innerHeight))) : Math.min(devicePixelRatio, q === 'low' ? 1 : q === 'med' ? 1.6 : 2); renderer.setPixelRatio(GFX.dpr * (GFX.scale || 1));
+}
 function applyQuality() {
-  const q = SET.q; GFX.set(q === 'low' ? 0 : q === 'med' ? 1 : 2);
-  const dpr = Math.min(devicePixelRatio, q === 'low' ? 1 : q === 'med' ? 1.6 : 2); GFX.dpr = dpr; renderer.setPixelRatio(dpr * (GFX.scale || 1));
-  if (LIGHT.sun) { const s = q === 'high' && !LITE ? 2048 : 1024, sh = LIGHT.sun.shadow; if (sh.mapSize.x !== s) { sh.mapSize.set(s, s); if (sh.map) { sh.map.dispose(); sh.map = null; } } }
+  const q = SET.q; GFX.set(['low', 'med', 'high', 'max'].indexOf(q)); points();
+  if (LIGHT.sun) { const s = q === 'max' ? LITE ? 2048 : 4096 : q === 'high' && !LITE ? 2048 : 1024, sh = LIGHT.sun.shadow; if (sh.mapSize.x !== s) { sh.mapSize.set(s, s); if (sh.map) { sh.map.dispose(); sh.map = null; } } }
   resize();
 }
 
@@ -1172,7 +1178,7 @@ function newGame() {
 /* ================= post-processing & loop ================= */
 function resize() {
   const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
-  renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 68 : 55; camera.updateProjectionMatrix(); if (post) post.size(w, h); liftFor(); if (plates && plates.on) { const r = talk.view.plateRect; if (r) plates.move(r); else plates.hide(); }
+  if (GFX.max) points(); renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 68 : 55; camera.updateProjectionMatrix(); if (post) post.size(w, h); liftFor(); if (plates && plates.on) { const r = talk.view.plateRect; if (r) plates.move(r); else plates.hide(); }
 }
 addEventListener('resize', resize); addEventListener('resize', () => { if (!bigBase || $('#mapscreen').hidden) return; const a = document.activeElement, k = a && a.dataset && a.dataset.place; renderBigMap(); markBigMap(); if (k) { const b = document.querySelector(`${leaves.upright() ? '#plist' : '#pins'} [data-place="${k}"]`); if (b) b.focus({ preventScroll: true }); } leaves.again(); });      // turned: now the other one, list or chart, can be reached with the keys
 let frames = 0, lastSave = 0, walkSpeed = 0;
@@ -1219,11 +1225,11 @@ function loop() {
   if (trail.on) { if (talk.scene || active !== world || STATE === 'cine') trail.hide(true); else trail.update(real, player.root.position); }
   if (!onStage && (STATE === 'play' || STATE === 'cine')) quests.update(real, tt); if (frames % 15 === 0) hear(onStage);
   if (frames % 20 === 0) { daylight(9); if (village && village.night) village.night(lamps()); } tickAll(dt, tt); wx.apply(scene === cave ? 'cave' : 'world');
-  if (!LITE || frames % 2 === 0) renderer.shadowMap.needsUpdate = true;
+  if (!LITE || GFX.max || frames % 2 === 0) renderer.shadowMap.needsUpdate = true;
   if (!TEST.blind && !plates.full && (STATE !== 'paused' || onStage || frames % 3 === 0)) { if (STATE === 'paused') post.rest(); renderer.info.reset(); post.render(scene, camera, dt); }      // behind a menu a third of the pictures is enough: less heat, longer battery
   if (++frames % 3 === 0 && player) { updateLabels(); if (STATE === 'play') { refreshWhere(); updateHUD(tt); } }
   if (frames % 10 === 0 && mapBase && STATE === 'play') { const p = player.root.position, k = p.x.toFixed(1) + p.z.toFixed(1) + player.root.rotation.y.toFixed(1); if (k !== mapKey || frames % 120 === 0) { mapKey = k; drawMarks(mapC, mg, mapBase, 1); } }      // who stands still needs no new chart
-  if (STATE === 'play' && tt - lastSave > 4) { lastSave = tt; save(); }
+  if (STATE === 'play' && tt - lastSave > 4) { lastSave = tt; save(); if (SET.fell) { delete SET.fell; saveSet(); toast(t('U.maxFellT'), t('U.maxFell')); } if (GFX.max && post && post.state && post.state.low > 45 && !SET.heavy) { SET.heavy = 1; saveSet(); toast(t('U.maxHeavyT'), t('U.maxHeavy')); } }      // the automatic control had to take back a lot for long: said once, until Max is chosen again
 }
 
 /* ================= boot ================= */
@@ -1283,7 +1289,7 @@ function warmUp(scene, wait, guests = []) {      // guests: things that will sta
   })());
   return warm.get(scene);
 }
-canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); if (trip && trip.active) { trip.stop(); STATE = 'play'; } if (STATE !== 'title') { S.back = Date.now(); save(); } });
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); if (GFX.max && LITE) { SET.q = 'high'; SET.fell = 1; saveSet(); maxMark(false); } if (trip && trip.active) { trip.stop(); STATE = 'play'; } if (STATE !== 'title') { S.back = Date.now(); save(); } });
 canvas.addEventListener('webglcontextrestored', () => setTimeout(() => location.reload(), 50));
 // textures go to the graphics chip one after the other while the film runs; all at once, with the first picture, they would stop it for a moment
 async function upload() {

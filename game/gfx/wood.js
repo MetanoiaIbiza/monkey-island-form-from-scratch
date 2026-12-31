@@ -155,7 +155,8 @@ export function buildWood(world, kit) {
     for (const t of trees) { t.y = MAP.height(t.x, t.z); t.b = t.bend + 2 * t.young; } fillT(dress.wood(trees));
     const heaps = []; for (const t of trees) for (let i = 0; i < (t.young ? 1 : 3); i++) { const a = t.turn + i * 2.3 + t.chance * 3, q = i * (.7 + .5 * t.tint), x = t.x + cos(a) * q, z = t.z + sin(a) * q; heaps.push({ x, z, y: MAP.height(x, z), size: .5 + .4 * ((t.chance * 7 + i * .37) % 1), r: 1.4, turn: a * 3, b: 0, tint: (t.tint * 5 + i * .4) % 1, chance: 0 }); } fillL(heaps);
   }, () => { fillW(MAP.plants.wild = plantWild(MAP, dice, trees, spots)); fill.bushes(MAP.plants.bushes); });
-  GFX.on(level => { const w = [16, 24, 40][level]; W[0].to = W[1].from = w; W[1].to = endW.value = [150, 200, 280][level]; swapW.value.set(w * .6, w - 1.5); litterEnd.value = [16, 20, 28][level]; });
+  GFX.on(level => { const w = [16, 24, 40][level]; W[0].to = W[1].from = w; W[1].to = endW.value = [150, 200, 280][level]; swapW.value.set(w * .6, w - 1.5); litterEnd.value = [16, 20, 28][level]; 
+    if (GFX.max) { W[0].to = W[1].from = 58; W[1].to = endW.value = 340; swapW.value.set(38, 56); litterEnd.value = 40; } });
 }
 
 // Where the wild plants stand. Each kind has its own soil: asphodel and thistles in drifts on the meadows, rockrose and lavender on the stony slopes, fennel at the waysides, ferns in the shade of the wood, cane where the ground is damp.

@@ -5,7 +5,8 @@ import { buildVedra } from './vedra.js';
 import { buildFaraway } from './faraway.js';
 import { AREA, COAST, CLIFF, PATH, POOLS, TIDE, QPOS, TRACKS, WAYS, FIELDS, H, tab, fbm, noise2, sstep, lerp, seeded, distPath, onTrack, onWay, onOldLand, cleared, slopeAt, nearKey, nearBuild, scatter, inlet } from './terrain.js';
 import { SCANS, dropScan } from './scans.js';
-import { GROUND, LAND, LIGHT, LITE, ENV, GFX, GLSL_LAND, SCREEN_V, addTile, envUniforms, every, mirrored, noiseTex, screenPass } from './core.js';
+import { CROWNS } from './farshade.js';
+import { GROUND, LAND, LIGHT, LITE, RICH, ENV, GFX, GLSL_LAND, SCREEN_V, addTile, envUniforms, every, mirrored, noiseTex, screenPass } from './core.js';
 import { GLSL_WOODS } from './woodplan.js';
 
 /* ================= ground textures, put together by the graphics chip when the game starts ================= */
@@ -163,7 +164,7 @@ void main() {
   gl_FragColor = vec4( .5 + sl * ( wall ? .25 : .4 ), ( h - uRange.x ) / ( uRange.y - uRange.x ), wall ? open_ : lit * .4 );      // light: 1 (stored as .4) is what flat ground gets
 }`;
 function paintGround(renderer) {
-  const N = LITE ? 512 : 1024, set = () => { const t = new THREE.WebGLArrayRenderTarget(N, N, LAYERS, { depthBuffer: false }); Object.assign(t.texture, { minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: LITE ? 4 : 8, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping }); return t; };      // the target makes its own texture and forgets filters given as options
+  const N = RICH ? 1024 : 512, set = () => { const t = new THREE.WebGLArrayRenderTarget(N, N, LAYERS, { depthBuffer: false }); Object.assign(t.texture, { minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: LITE ? 4 : 8, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping }); return t; };      // the target makes its own texture and forgets filters given as options
   const relief = set(), paint = set(), raw = new THREE.WebGLRenderTarget(N, N, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, depthBuffer: false });
   const mat = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { uLayer: { value: 0 }, uStep: { value: 0 }, uScan: { value: 0 }, uScanC: { value: null }, uScanR: { value: null }, uScanH: { value: new THREE.Vector2() }, uRange: { value: new THREE.Vector2() }, uHeight: { value: raw.texture }, uLight: { value: new THREE.Vector3() }, uTile: { value: TILE }, uPx: { value: 1 / N } }, vertexShader: SCREEN_V, fragmentShader: PAINT_F }), U = mat.uniforms;
   // one layer: first the heights, then relief with light and shadow, then the colours
@@ -213,13 +214,14 @@ function bakeHeights(renderer, geo) {
   LAND.value = picture(renderer, ...PICK, THREE.HalfFloatType, rt => { renderer.setRenderTarget(rt); renderer.render(s, new THREE.Camera()); renderer.setRenderTarget(old); }).texture;
 }
 // places: distance to the path (0 .. .8 = 0 .. 8 m, 1 = ploughed field), bare rock, open sky above, distance to the side tracks and footways (1 = 4 m)
-// sunMap: how much of the sun (or moon) gets past the hills. Its own small picture, because it changes during the day: worked out in strips, one per frame, then melted in
-const LINES = list => list.flatMap(P => P.slice(1).map((p, i) => new THREE.Vector4(...P[i], ...p))), TROD = [...LINES(TRACKS), ...LINES(WAYS)], RUTS = LINES(TRACKS).length, sunMap = { value: null }, STRIPS = LITE ? 8 : 6;
+// sunMap: how much of the sun (or moon) gets past the hills (r), and past far trees and houses (g). Its own small picture, because it changes during the day: worked out in strips, one per frame, then melted in
+const LINES = list => list.flatMap(P => P.slice(1).map((p, i) => new THREE.Vector4(...P[i], ...p))), TROD = [...LINES(TRACKS), ...LINES(WAYS)], RUTS = LINES(TRACKS).length, STRIPS = LITE ? 8 : 6;
 const uTrod = { value: TROD };
+export const sunMap = { value: null };
 function bakePlaces(renderer) {
   const target = () => new THREE.WebGLRenderTarget(...PICK, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false }), rt = target(), sun = target(), fresh = target(); places.value = rt.texture; sunMap.value = sun.texture; fresh.scissorTest = true;
   const make = (uniforms, main) => screenPass(new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { uLand: LAND, ...uniforms }, vertexShader: SCREEN_V, fragmentShader: `
-    uniform sampler2D uLand, uNoise; uniform vec3 uLight; uniform vec2 uPath[ ${PATH.length} ]; uniform vec4 uTrod[ ${TROD.length} ], uAcre[ ${FIELDS.length} ]; varying vec2 vUv;
+    uniform sampler2D uLand, uNoise, uCrowns; uniform vec3 uLight; uniform vec2 uPath[ ${PATH.length} ]; uniform vec4 uTrod[ ${TROD.length} ], uAcre[ ${FIELDS.length} ]; varying vec2 vUv;
     float high( vec2 p ) { return texture2D( uLand, ${at('p')} ).x; }
     float along( vec2 q, vec2 v ) { return length( q - v * clamp( dot( q, v ) / dot( v, v ), 0., 1. ) ); }
     void main() { vec2 p = vec2( ${num(AREA.x0)}, ${num(AREA.z0)} ) + vUv * vec2( ${num(AW)}, ${num(AD)} ); vec4 land = texture2D( uLand, vUv ); float h = land.x; ${main} }` }));
@@ -230,10 +232,12 @@ function bakePlaces(renderer) {
       for ( int k = 0; k < 10; k ++ ) { float a = float( k ) * .62832 + .2; vec2 d = vec2( cos( a ), sin( a ) ); float s = max( max( ( high( p + d * 2. ) - h ) * .5, ( high( p + d * 5. ) - h ) * .2 ), max( ( high( p + d * 11. ) - h ) / 11., ( high( p + d * 26. ) - h ) / 26. ) ); s = max( s, 0. ); open_ += 1. / ( 1. + s * s * 1.6 ); }
       float acre = -9.; for ( int i = 0; i < ${FIELDS.length}; i ++ ) { vec2 d = abs( p - uAcre[ i ].xy ) - uAcre[ i ].zw; acre = max( acre, -max( d.x, d.y ) ); } acre = smoothstep( .3, 1.1, acre + ( n2 - .5 ) * 1.4 );
       gl_FragColor = vec4( mix( min( way * .1, .8 ), 1., acre ), max( smoothstep( .5, 1.15, steep + ( n2 - .5 ) * .5 ), crag ), open_ * .1, trod * .25 );`);
-  const past = make({ uLight: { value: new THREE.Vector3(0, 1, 0) } }, `
+  const past = make({ uLight: { value: new THREE.Vector3(0, 1, 0) }, uCrowns: CROWNS }, `
       float side_ = max( length( uLight.xz ), .04 ), up = uLight.y / side_, d = 2., sun = 1.; vec2 dir = uLight.xz / side_;
       for ( int k = 0; k < 46; k ++ ) { sun = min( sun, smoothstep( -.03, .05, ( h + .15 + d * up - high( p + dir * d ) ) / d ) ); d *= 1.1; }
-      gl_FragColor = vec4( sun );`), melt = meltPass(fresh.texture, true);
+      // crowns and roofs (farshade.js): is the way to the light between their underside and their top?
+      float leaf = 0., far = 14. / max( up, .1 ); for ( int k = 0; k < 46; k ++ ) { d = far * ( float( k ) + .5 ) / 46.; float y = h + .1 + d * up; vec2 q = p + dir * d; vec4 c = texture2D( uCrowns, ${at('q')} ); leaf = max( leaf, step( .01, c.x ) * smoothstep( -.3, .5, c.x - y ) * smoothstep( -.3, .5, y + c.y ) ); }
+      gl_FragColor = vec4( sun, 1. - .9 * leaf, 0., 1. );`), melt = meltPass(fresh.texture, true);
   still.draw(renderer, rt); still.material.dispose();
   const strip = (light, k, n) => { const y = Math.floor(PICK[1] * k / n); past.material.uniforms.uLight.value.copy(light); fresh.scissor.set(0, y, PICK[0], Math.ceil(PICK[1] * (k + 1) / n) - y); past.draw(renderer, fresh); };
   return { strip, melt(k) { melt(renderer, sun, 0, k); }, all(light) { strip(light, 0, 1); melt(renderer, sun, 0, 1); } };
@@ -334,7 +338,7 @@ const GROUND_PAINT = `
     float share = wb / max( wa + wb, 1e-3 ); if ( share > .1 ) {      // below that the second layer never comes through, so it is not read
     bool bs = lb == 6.; vec4 rb, pb; if ( bs ) { rb = textureGrad( uRelief, vec3( us, 6. ), sx, sy ); pb = textureGrad( uPaint, vec3( us, 6. ), sx, sy ); } else takeLayer( lb, uv, ux, uy, rb, pb ); float mild = mix( .15, .6, max( smoothstep( 15., 70., far_ ), .9 * sand * smoothstep( 2., 11., far_ ) ) ), over = smoothstep( -mild, mild, ( rb.z - rl.z ) * 1.5 + ( share - .5 ) * 3. ); rl = mix( rl, rb, over ); pt = mix( pt, pb, over ); crag = mix( crag, bs ? 1. : 0., over ); }
   #endif
-  vec3 col = pt.rgb * pt.rgb; vec2 sl = ( rl.xy - .5 ) * mix( 2.5, 4., crag ), hs = ( hr.xy - .5 ) * 2.5; float soft_ = mix( .25, 1., max( calm_, 1. - rs ) ), hump = ( .30 + .7 * max( r2, max( rk, smoothstep( 20., 75., far_ ) * .7 ) ) ) * soft_ * ( 1. - crag ); sl *= soft_; bool wall_ = crag + hp.z * .3 > .5; float dry_ = sand * ( 1. - crag ); sl *= 1. - .34 * dry_;
+  vec3 col = pt.rgb * pt.rgb; vec2 sl = ( rl.xy - .5 ) * mix( 2.5, 4., crag ), hs = ( hr.xy - .5 ) * 2.5; float soft_ = mix( .25, 1., max( calm_, 1. - rs ) ), hump = ( .30 + .7 * max( r2, max( rk, smoothstep( 20., 75., far_ ) * .7 ) ) ) * soft_ * ( 1. - crag ); sl *= soft_; bool wall_ = crag + hp.z * .3 > .5; float dry_ = sand * ( 1. - crag ); sl *= 1. - .10 * dry_; hump += .30 * dry_ * calm_ * ( 1. - hump );
   vec3 fine_ = vec3( 0. ); if ( wall_ && far_ < NEARBY ) { float k = smoothstep( NEARBY, 7., far_ ); vec3 tint; vec4 r = rockNear( vWpos, normalize( Ns + hp.xzy * .14 ), px, py, tint ); fine_ = r.xyz * k; col *= mix( vec3( 1. ), tint, k ); rl.a = mix( rl.a, clamp( rl.a + ( r.w - .5 ) * .7, 0., 1. ), k ); }      // from near by: the stone itself, as on the second skin of the cliffs
   #if LAND_Q > 0
     // bare rock stands a hand higher than the soil around it
@@ -342,7 +346,11 @@ const GROUND_PAINT = `
   #endif
   gN = wall_ ? normalize( N0 - ( east ? vec3( 0., sl.y, sl.x ) : vec3( sl, 0. ) ) * 1.15 - fine_ ) : normalize( N0 - vec3( sl.x + hs.x * hump + rut_.x, 0., sl.y + hs.y * hump + rut_.y ) * N0.y );
   // light of the low sun: painted for flat ground, bent for slopes
-  { vec3 S = inverseTransformDirection( directionalLights[ 0 ].direction, viewMatrix ); float f = max( S.y, .05 ), c = max( dot( N0, S ), 0. ), q = mix( 1., rl.a * 2.5, soft_ * ( 1. - .38 * dry_ ) ) * mix( 1., hr.a * 2.5, hump ) * ( 1. - clamp( dot( rut_, S.xz ) / max( f, .14 ), -.8, .72 ) ), past_ = texture2D( uSunMap, lu ).r;
+  { vec3 S = inverseTransformDirection( directionalLights[ 0 ].direction, viewMatrix ); float f = max( S.y, .05 ), c = max( dot( N0, S ), 0. ), q = mix( 1., rl.a * 2.5, soft_ * ( 1. - .20 * dry_ ) ) * mix( 1., hr.a * 2.5, hump ) * ( 1. - clamp( dot( rut_, S.xz ) / max( f, .14 ), -.8, .72 ) ), past_; vec2 pm_ = texture2D( uSunMap, lu ).rg;
+    #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+      vec2 e_ = min( vDirectionalShadowCoord[ 0 ].xy, 1. - vDirectionalShadowCoord[ 0 ].xy ); pm_.y = mix( pm_.y, 1., smoothstep( 0., .08, min( e_.x, e_.y ) ) );      // where the shadow picture of the sun reaches, it knows the trees better
+    #endif
+    past_ = pm_.x * ( wall_ ? 1. : pm_.y );
     gSun = ( c < f ? c * q : f * q + ( c - f ) * clamp( 1. - dot( sl + hs * hump, S.xz ) / ( c + .3 ), .25, 1.7 ) ) * past_; if ( wall_ ) { gSun = max( dot( gN, S ), 0. ) * min( rl.a * 1.35, 1. ) * mix( .4, 1., past_ ) * smoothstep( .04, .28, min( dot( N0, S ), dot( F, S ) ) ); } }      // a wall the sun only brushes stays in shade: there the shadow map would draw stripes
   place.z = mix( crag * .38, 1., place.z );                                  // light from the ground opposite reaches into narrow places
   // large variation of colour. Cliffs: broad beds, some pale, some rusty
@@ -399,7 +407,7 @@ function landMaterial(world, tex, paint, more = '', copy = '', move = '', pars =
     sh.fragmentShader = sh.fragmentShader.replace('#include <lights_lambert_pars_fragment>', '#include <lights_lambert_pars_fragment>\n' + vary + pars + GROUND_PARS + GROUND_SUN).replace('#include <map_fragment>', paint)
       .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize( ( viewMatrix * vec4( gN, 0. ) ).xyz ), nonPerturbedNormal = normal;').replace('#include <aomap_fragment>', GROUND_LIGHT);
   };
-  m.customProgramCacheKey = () => pars + GROUND_PARS + paint + GROUND_LIGHT + copy + move; if (!more) GFX.on(l => { const q = LITE ? Math.min(l, 1) : l; if (m.defines.LAND_Q !== q) { m.defines.LAND_Q = q; m.needsUpdate = true; } });
+  m.customProgramCacheKey = () => pars + GROUND_PARS + paint + GROUND_LIGHT + copy + move; if (!more) GFX.on(l => { const q = LITE && !GFX.max ? Math.min(l, 1) : l; if (m.defines.LAND_Q !== q) { m.defines.LAND_Q = q; m.needsUpdate = true; } });
   return m;
 }
 // lines of the grid: [place, size of the cells there]. Small where people walk, large far inland and out at sea
@@ -606,7 +614,7 @@ export function buildLand({ renderer, world }) {
   const whole = buildGround(world, landMaterial(world, tex, GROUND_PAINT, '', '', '', `uniform vec4 uTrod[ ${TROD.length} ];`, { uTrod })); bakeHeights(renderer, whole); whole.dispose(); const hills = bakePlaces(renderer); light(done); tex.all(done.toArray()); hills.all(done);
   STONEWORK.make = (paint, more, copy, pars, own) => landMaterial(world, tex, paint, more, copy, '', pars, own);
   const SOFT = LITE ? 4 : 6, LIT = [0, 1, 2, 3, 4, 5, STONY, HUMPS], jobs = [...Array.from({ length: STRIPS }, (_, k) => () => hills.strip(done, k, STRIPS)), ...Array.from({ length: SOFT }, (_, k) => () => hills.melt(1 / (SOFT - k))), ...LIT.flatMap(l => [() => tex.relight(l, done.toArray()), ...Array.from({ length: SOFT }, (_, k) => () => tex.melt(l, 1 / (SOFT - k)))])]; let next = jobs.length;
-  every(() => { if (next < jobs.length) jobs[next++](); else if (light(now).dot(done) < .9992) { done.copy(now); next = 0; } });
+  every(() => { if (next < jobs.length) jobs[next++](); else if (light(now).dot(done) < .9992 || CROWNS.news) { CROWNS.news = false; done.copy(now); next = 0; } });
   const vedra = buildVedra(renderer, world, tex); buildStones(world, landMaterial(world, tex, STONE_PAINT, 'attribute vec2 tone; varying vec2 vTone;', ' vTone = tone;'));
   buildCliffs(world, landMaterial(world, tex, WALL_PAINT, 'attribute vec3 wall, along; varying vec3 vWall, vAlong;', ' vWall = wall; vAlong = along;', `
     transformed += vec3( along.z, .12, -along.x ) * mix( -.8, 1.15 + ( textureLod( uRelief, vec3( wall.xy / ${num(CRAG)}, ${CLIFFS}. ), 3. ).z * 2.6 - 1.3 ), wall.z );`));
