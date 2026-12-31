@@ -23,7 +23,7 @@ import { createParkour } from './parkour.js';
 import { findTops } from './gfx/tops.js';
 import { buildCrag } from './gfx/crag.js';
 import { strawHeap, HEAPS } from './gfx/straw.js';
-import { MOBILE, LITE, RICH, ENV, GFX, TEST, LIGHT, GROUND, SEA, setOwner, every, tickAll, mirrored, sortLayers, cullTiles, seeThrough } from './gfx/core.js';
+import { MOBILE, LITE, RICH, maxMark, ENV, GFX, TEST, LIGHT, GROUND, SEA, setOwner, every, tickAll, mirrored, sortLayers, cullTiles, seeThrough } from './gfx/core.js';
 import * as SkyFile from './gfx/sky.js';
 import * as WeatherFile from './gfx/weather.js';
 import * as LandFile from './gfx/land.js';
@@ -531,6 +531,7 @@ if (!['auto', 'day', 'gold', 'dusk', 'night'].includes(SET.mood)) SET.mood = 'au
 for (const [k, d] of [['music', .55], ['sfx', .85], ['amb', .4], ['sens', 1]]) { const [a, b] = k === 'sens' ? [.4, 2] : [0, 1]; SET[k] = Number.isFinite(SET[k]) ? Math.min(b, Math.max(a, SET[k])) : d; }
 if (!['low', 'med', 'high', 'max'].includes(SET.q)) SET.q = MOBILE ? 'med' : 'high'; if (!['auto', 'clear', 'windy', 'mist', 'rain', 'storm', 'after'].includes(SET.wx)) SET.wx = 'auto';
 for (const n of ['pagehide', 'visibilitychange']) addEventListener(n, () => { if (STATE !== 'title' && (n === 'pagehide' || document.hidden)) { SET.played = Date.now(); saveSet(); } }, true);
+if (LITE) for (const n of ['pagehide', 'visibilitychange']) addEventListener(n, () => maxMark(SET.q === 'max' && n !== 'pagehide' && !document.hidden), true);
 const saveSet = () => { try { localStorage.setItem(SKEY, JSON.stringify(SET)); } catch (e) {} };
 let STATE = 'title';
 const AUDIO = createAudio({ settings: { sound: SET.sound, music: SET.music, sfx: SET.sfx, amb: SET.amb } }), VOICE = createVoices({ audio: AUDIO, lang: () => LANG, settings: SET }), buzz = p => { try { if (SET.haptics && navigator.vibrate) navigator.vibrate(p); } catch (e) {} };
@@ -1121,7 +1122,7 @@ function renderSettings() {
   mark('#sQ', 'q', SET.q); mark('#sWx', 'w', SET.wx); mark('#sMood', 'm', SET.mood); mark('#sVoi', 'v', SET.voices ? 1 : 0); mark('#sInv', 'v', SET.inv ? 1 : 0); mark('#sWp', 'v', SET.wp ? 1 : 0); $('#sSens').value = SET.sens;
   mark('#sSnd', 'v', SET.sound ? 1 : 0); mark('#sHap', 'v', SET.haptics ? 1 : 0); $('#sMus').value = SET.music; $('#sFx').value = SET.sfx; $('#sAmb').value = SET.amb; $('#rowHap').hidden = !navigator.vibrate; for (const i of document.querySelectorAll('.sea input')) spoken(i); leaves.again();
 }
-document.querySelectorAll('#sQ button').forEach(b => b.onclick = () => { SET.q = b.dataset.q; delete SET.heavy; saveSet(); applyQuality(); renderSettings(); if (SET.q === 'max' && LITE && !RICH && navigator.deviceMemory >= 6) toast(t('U.maxNextT'), t('U.maxNext')); });
+document.querySelectorAll('#sQ button').forEach(b => b.onclick = () => { SET.q = b.dataset.q; delete SET.heavy; delete SET.fell; saveSet(); maxMark(LITE && SET.q === 'max'); applyQuality(); renderSettings(); if (SET.q === 'max' && LITE && !RICH && navigator.deviceMemory >= 6) toast(t('U.maxNextT'), t('U.maxNext')); });
 document.querySelectorAll('#sWx button').forEach(b => b.onclick = () => { SET.wx = b.dataset.w; saveSet(); wx.choose(SET.wx, 5); renderSettings(); });   // quick change, so that the choice can be seen behind the panel
 document.querySelectorAll('#sMood button').forEach(b => b.onclick = () => { SET.mood = b.dataset.m; saveSet(); daylight(4); renderSettings(); });
 document.querySelectorAll('#sVoi button').forEach(b => b.onclick = () => { SET.voices = b.dataset.v === '1'; saveSet(); if (!SET.voices) VOICE.stop(); renderSettings(); });
@@ -1220,7 +1221,7 @@ function loop() {
   if (!TEST.blind && !plates.full && (STATE !== 'paused' || onStage || frames % 3 === 0)) { if (STATE === 'paused') post.rest(); renderer.info.reset(); post.render(scene, camera, dt); }      // behind a menu a third of the pictures is enough: less heat, longer battery
   if (++frames % 3 === 0 && player) { updateLabels(); if (STATE === 'play') { refreshWhere(); updateHUD(tt); } }
   if (frames % 10 === 0 && mapBase && STATE === 'play') { const p = player.root.position, k = p.x.toFixed(1) + p.z.toFixed(1) + player.root.rotation.y.toFixed(1); if (k !== mapKey || frames % 120 === 0) { mapKey = k; drawMarks(mapC, mg, mapBase, 1); } }      // who stands still needs no new chart
-  if (STATE === 'play' && tt - lastSave > 4) { lastSave = tt; save(); if (GFX.max && post && post.state && post.state.low > 45 && !SET.heavy) { SET.heavy = 1; saveSet(); toast(t('U.maxHeavyT'), t('U.maxHeavy')); } }      // the automatic control had to take back a lot for long: said once, until Max is chosen again
+  if (STATE === 'play' && tt - lastSave > 4) { lastSave = tt; save(); if (SET.fell) { delete SET.fell; saveSet(); toast(t('U.maxFellT'), t('U.maxFell')); } if (GFX.max && post && post.state && post.state.low > 45 && !SET.heavy) { SET.heavy = 1; saveSet(); toast(t('U.maxHeavyT'), t('U.maxHeavy')); } }      // the automatic control had to take back a lot for long: said once, until Max is chosen again
 }
 
 /* ================= boot ================= */
@@ -1280,7 +1281,7 @@ function warmUp(scene, wait, guests = []) {      // guests: things that will sta
   })());
   return warm.get(scene);
 }
-canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); if (trip && trip.active) { trip.stop(); STATE = 'play'; } if (STATE !== 'title') { S.back = Date.now(); save(); } });
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); if (GFX.max && LITE) { SET.q = 'high'; SET.fell = 1; saveSet(); maxMark(false); } if (trip && trip.active) { trip.stop(); STATE = 'play'; } if (STATE !== 'title') { S.back = Date.now(); save(); } });
 canvas.addEventListener('webglcontextrestored', () => setTimeout(() => location.reload(), 50));
 // textures go to the graphics chip one after the other while the film runs; all at once, with the first picture, they would stop it for a moment
 async function upload() {

@@ -9,6 +9,13 @@ import { GLSL_FILM } from './grade.js';
 const query = new URLSearchParams(location.search);
 export const MOBILE = matchMedia('(pointer:coarse)').matches || innerWidth < 700;
 export const LITE = MOBILE && query.get('full') !== '1';      // phones: light models, fewer plants, cheaper shadow filter
+// A phone that runs out of memory at "Max" closes the page, and would do so again at every start. So a mark is set while a phone runs at Max and taken away when the page is left in good order.
+// Found at the start, it means that the last time ended badly: the game is back at High and says so once (SET.fell in main.js)
+export const maxMark = on => { try { if (on) localStorage.setItem('esvedra-max', '1'); else localStorage.removeItem('esvedra-max'); } catch (e) { } };
+if (LITE) try {
+  const k = 'esvedra-settings', s = JSON.parse(localStorage.getItem(k)), bad = localStorage.getItem('esvedra-max'); maxMark(false);
+  if (s && s.q === 'max') { if (bad) localStorage.setItem(k, JSON.stringify({ ...s, q: 'high', fell: 1 })); else maxMark(true); }
+} catch (e) { }
 // a phone whose player has chosen "Max" and that has the memory for it (browsers that do not tell how much they have count as too small): full-size pictures and the good shadow filter. Read once, at the start
 export const RICH = !LITE || (query.get('q') || (() => { try { return (JSON.parse(localStorage.getItem('esvedra-settings')) || {}).q; } catch (e) { return ''; } })()) === 'max' && (navigator.deviceMemory || 0) >= 6;
 export const TEST = { get: k => query.get(k), has: k => query.has(k) };   // switches for test pictures only, e.g. ?wx=rain&q=high

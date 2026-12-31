@@ -138,6 +138,8 @@ More than 23 ms per frame is too slow: one step down, or two if it is much too s
 
 If "Max" has to stay on the lower half of the ladder for 45 seconds, the game says once, in a friendly line, that high may run more smoothly. It never changes the setting by itself.
 
+With one exception: a phone that runs out of memory closes the page, and would do it again at every start. So a mark is set while a phone runs at "Max" (`maxMark` in `gfx/core.js`) and taken away when the page is left in good order. If the mark is still there at the next start, or if the phone takes the graphics chip away from the page, the game goes back to high and says so once.
+
 ## Phones
 
 A device counts as a phone if a finger is its main pointer or if the window is narrower than 700 points (`MOBILE`, `LITE` in `gfx/core.js`). `?full=1` in the address gives it the models, textures and shapes of a computer; the quality stays as it is in the settings. On a phone:
