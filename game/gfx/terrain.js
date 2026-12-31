@@ -75,11 +75,22 @@ export function H(x, z) {
   let h = hRaw(x, z);
   for (const f of FLAT) { if (old ? f.n : f.old) continue; const dd = Math.hypot(x - f.x, z - f.z); if (dd < f.r) h = lerp(h, f.h, sstep(f.r, f.r * .55, dd)); }
   if (!old && x < -240 && x > -290 && z < 14) for (const [x0, x1, z0, z1] of POOLS) { const o = Math.max(x0 - .85 - x, x - x1 - .85, z0 - .85 - z, z - z1 - .85); if (o < .5) h = lerp(h, -2.1, sstep(.5, -.4, o)); }
+  if (!old && x > -58 && x < -27 && z > 68 && z < 108) h = springLand(x, z, h);
   if (!old && x > 98) { const q = inlet(x, z); if (q < 2.3) {      // the sand of the inlet: it runs into the sea without a step, towards the walls it rises a little
     const d = z - tab(COAST, x) - .4, sand = d < 0 ? Math.max(-28, -.25 + d * .30) + .27 * Math.exp(d / 1.6) : .22 + d * .058 - .20 * Math.exp(-d / 2.1) + .10 * fbm(x * .4, z * .4, 2) * sstep(1, 4, d); h = lerp(sand, h, sstep(-.2, 2.3, q)); } }
   return h;
 }
 export const addFlat = (x, z, r, dh = 0) => FLAT.push({ x, z, r, h: hRaw(x, z) + dh });
+// The spring in the wood (gfx/spring.js): x, z and turn of its house, and the way of the brook. Behind the house the land rises to a low bank of rock, the brook lies in a shallow hollow. Gives back the new height
+export const SPRING = [-40.6, 91.6, 2.78], BROOK = [[-40.3, 89.2], [-41.1, 87.3], [-41.6, 85.1], [-42.2, 82.8], [-43.1, 80.4], [-44.1, 78.1], [-45, 75.9], [-45.5, 74], [-45.3, 72.2]];
+export const brookAt = (x, z) => { let m = 1e9, k = 0; for (let i = 1; i < BROOK.length; i++) { const [ax, az] = BROOK[i - 1], vx = BROOK[i][0] - ax, vz = BROOK[i][1] - az, t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz))), d = Math.hypot(x - ax - vx * t, z - az - vz * t); if (d < m) { m = d; k = (i - 1 + t) / (BROOK.length - 1); } } return [m, k]; };      // distance to its middle, how far down
+GROVES.push([-43.9, 87.4, 1, 4.6], [-41.2, 96.9, 2, 5.6], [-34.4, 95.6, 2, 4.8]);      // a fig over the brook, two carobs behind the house
+let level = null; const COS = Math.cos(SPRING[2]), SIN = Math.sin(SPRING[2]);
+function springLand(x, z, h) {
+  if (level === null) { const [X, Z, , , , dy] = INLAND.spring; level = hRaw(X, Z) + dy; } const dx = x - SPRING[0], dz = z - SPRING[1], a = dx * COS - dz * SIN, b = dx * SIN + dz * COS, up = level + 2.15 + .25 * fbm(x * .3, z * .3, 2) - h;
+  if (up > 0) h += up * sstep(-1.2, -3.3, b) * sstep(-13.5, -7, b) * sstep(-8.5, -3.6, a) * sstep(12, 8, a);
+  const [d, k] = brookAt(x, z); return h - .46 * sstep(2.5, .5, d) * sstep(0, .42, k) * sstep(1.05, .7, k);
+}
 const along = (P, x, z) => {
   let m = 1e9;
   for (let i = 1; i < P.length; i++) {
@@ -95,6 +106,7 @@ export const onWay = (x, z) => { let m = 1e9; for (const P of WAYS) m = Math.min
 // no tree, bush or tall grass may stand here: houses, huts, jetty, quarry, bar and side tracks
 export function cleared(x, z) {
   if (x > -300 && x < -237 && z > -13 && z < 27.5 || inlet(x, z) < 2.9 || inland(x, z, 3)) return true;
+  if (x > -50 && x < -36 && z > 69 && z < 96 && (brookAt(x, z)[0] < 2.1 || Math.hypot(x + 40.6, z - 91.4) < 4.9)) return true;      // the spring and its brook
   const c = (k, r) => Math.hypot(x - SPOTS[k][0], z - SPOTS[k][1]) < r; if (c('church', 14) || c('finca', 12) || c('small', 9) || c('mill', 5.5) || Math.hypot(x + 86, z - 32) < 3.1 || Math.hypot(x + 162, z + 16) < 1.5) return true;      // the last two: lime kiln, beacon
   for (const [hx, hz] of HUTS) if (Math.abs(x - hx) < 3.2 && z > hz - 12 && z < hz + 7) return true;
   return Math.abs(x - JETTY) < 2 && z < 6 || x > 70 && x < 95 && z > -2 && z < 25 || onTrack(x, z) < 1.7;

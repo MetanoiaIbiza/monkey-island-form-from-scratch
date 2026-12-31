@@ -379,3 +379,4 @@ export function shades(world, mats) {
   const couch = (x, z, ry) => { b.at(x, P.land(x, z), z, ry).use(WOOD, { tint: '#b08e62' }); for (const s of [-1, 1]) { b.board([s * .3, .3, -.9], [s * .3, .3, .95], .06, .07); for (const q of [-.75, .8]) b.stick([s * .3, -.12, q], [s * .3, .3, q], .032); b.board([s * .3, .3, -.38], [s * .3, .74, -1.0], .05, .05); } b.use(CLOTH, { tint: '#e3cfa6' }).sheet(2, 5, (u, v) => { const z = lerp(.92, -.4, v); return [(u - .5) * .58, .345 - .02 * sin(v * PI), z]; }, { back: .02 }); b.sheet(2, 3, (u, v) => [(u - .5) * .58, .35 + v * .4, -.4 - v * .56], { back: .02 }); b.back(); P.wall(x, z, .34, .95, P.land(x, z) + .4, ry); };
   parasol(0, 0, 1.55); couch(-1.1, .5, .12); couch(1.1, .5, -.1); parasol(5.4, -1.2, 1.55); couch(6.6, -.6, -.2); return finish(P, mats, b, null, { cell: .2, far: 60 });
 }
+export const LIMEWORK = { place, finish, wall, loft, around, chalk, CHALK };      // the tools for whitewashed walls, for other places
