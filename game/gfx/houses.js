@@ -20,7 +20,8 @@ function place(world, x, z, turn, y = H(x, z)) {
     post(a, b, r, h) { const [X, Z] = out(a, b); solid({ x: X, z: Z, r, y: y + h }); },
     floor(a, b, hw, hd, h, sound = 'stone', t = 0) { const [X, Z] = out(a, b); deck({ x: X, z: Z, hw, hd, turn: turn + t, y: y + h, sound }); },
     // a wall solid from one point to the next
-    fence(a, b, t, h) { this.wall((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, hypot(b[0] - a[0], b[1] - a[1]) / 2, t / 2, h + (this.land(...a) + this.land(...b)) / 2, atan2(-(b[1] - a[1]), b[0] - a[0])); } };
+    // a wall solid from one point to the next. On a slope it climbs with the land, piece by piece, or one could walk through its upper end
+    fence(a, b, t, h) { const L = hypot(b[0] - a[0], b[1] - a[1]), n = max(1, ceil(L / 2)), at = k => [lerp(a[0], b[0], k / n), lerp(a[1], b[1], k / n)]; for (let k = 0; k < n; k++) { const p = at(k), q = at(k + 1); this.wall((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, L / n / 2, t / 2, h + max(this.land(...p), this.land(...q)), atan2(-(b[1] - a[1]), b[0] - a[0])); } } };
 }
 // an oil lamp: tin, a flame, its light on what is near (baked by shade) and a halo that village.js switches on in the dark
 function lamp(b, P, x, y, z, s = 1, power = 1) { lampion(b, null, x, y, z, s); P.lamps.push([x, y + .15 * s, z, power]); P.halos.push([x, y + .15 * s, z, 1.1 * s]); }
@@ -258,7 +259,7 @@ export function finca(world, mats) {
   // table under the porch, pots and jars, peppers drying at the door, a bench
   table(b, 1.6, 4.1, .6, .74, .02); P.post(1.6, 4.1, .6, .74); chair(b, 2.5, 4.15, -1.7, '#4b7fa6', .02); chair(b, .74, 4.35, 1.3, '#4b7fa6', .02); chair(b, 1.7, 5.0, PI, '#b99a72', .02); for (const [x, z] of [[2.5, 4.15], [.74, 4.35], [1.7, 5]]) P.post(x, z, .24, .9);
   jar(b, 1.5, .76, 4.02, .34); b.use(GLAZE).at(1.8, .76, 4.2).lathe([[.1, 0], [.17, .05], [.2, .09], [.17, .1], [.1, .05], [0, .03]], 9).back(); for (const [x, z, h] of [[-3.15, 2.95, .72], [-2.72, 3.2, .52], [3.05, 3.0, .66]]) { jar(b, x, .02, z, h); P.post(x, z, h * .32, h); }
-  for (const [x, z, r] of [[-1.3, 2.95, .2], [.88, 2.95, .2], [-3.35, 5.75, .27], [3.3, 5.75, .27]]) { plantPot(b, t, x, .01, z, r, { leaf: LEAF, n: 16, big: 1.8, bloom: r > .22 ? ['#f2e2ec', '#f4b9cf'] : ['#d8332a', '#e44a3a'], blooms: 9 }); P.post(x, z, r + .05, .6); }
+  for (const [x, z, r] of [[-1.3, 2.95, .2], [.88, 2.95, .2], [-3.35, 5.75, .27], [3.3, 5.75, .27]]) { plantPot(b, t, x, z > 5.4 ? min(.01, P.land(x, z)) : .01, z, r, { leaf: LEAF, n: 16, big: 1.8, bloom: r > .22 ? ['#f2e2ec', '#f4b9cf'] : ['#d8332a', '#e44a3a'], blooms: 9 }); P.post(x, z, r + .05, .6); }
   b.use({ skin: 'plain', tint: '#b22f22', rough: .5, su: 3, sv: 3, vary: .2 }); for (const x of [-1.22, .72, .95]) { for (let i = 0; i < 9; i++) for (const s of [-1, 1]) { const y = 2.02 - i * .085; b.tube([[x + s * .015, y, 2.74], [x + s * .05, y - .03, 2.77], [x + s * .06, y - .1, 2.76]], q => .017 * (1 - q * .7), { k: 4 }); } b.also({}); }
   b.use(CHALK).box(-2.35, 0, 2.86, 1.5, .42, .42, { e: .05, n: 2 }); P.wall(-2.35, 2.9, .75, .22, .42);
   creeper(b, t, [[-3.5, 0, 5.5], [-3.36, 1.4, 5.38], [-3.1, 2.5, 5.2], [-1.6, 2.86, 5.0], [.6, 2.92, 4.9]], k => .12 + .3 * sstep(.3, .7, k), 200, LEAF, { flat: .6 });
