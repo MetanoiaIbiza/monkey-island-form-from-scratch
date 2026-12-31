@@ -17,3 +17,6 @@ Made in December 2026, in this order. All of them are pictures of the game or of
 | `18_intro_film_finished.mp4` | The finished intro film with music |
 | `19_conversations_on_the_phone.jpg`, `20_conversation_on_the_computer.jpg` | The new conversations: Tomeu, Pepa and Bruno as new figures with moving faces, and an engraving for an old story |
 | `21_menus.jpg` | The menus as leaves of the grandfather's log |
+| `22_new_places.jpg` | The new places inland: the ruins of Ses Païsses by day and in the evening, the pine wood by the spring, the hidden orchard |
+| `23_bagheera.jpg` | Bagheera, the black cat: a portrait, with the dog and a goat, on the bow, creeping up on a hen |
+| `24_before_now_big_improvement.jpg` | The same views before and after the big improvement of trees, plants, sea and stone |
