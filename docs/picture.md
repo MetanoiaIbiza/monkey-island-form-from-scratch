@@ -257,7 +257,7 @@ void main() {
 
 Useful functions in own shaders: `envSky( direction )` is the colour of the sky there, `envCloud( vWpos )` the shadow of the clouds, `uNoise` a tile with soft clouds (r), billows (g), fine grain (b) and white noise (a).
 
-**In front of the player.** Plants, roofs and cloth between the camera and the player dissolve. A material takes part if its shader asks `hides( 1. )` and discards the point, see `GLSL_SEE` in `gfx/core.js` and its use in `gfx/flora.js`.
+**In front of the player.** Plants, roofs and cloth between the camera and the player dissolve. A material takes part if its shader asks `hides( 1. )` and discards the point, see `GLSL_SEE` in `gfx/core.js` and its use in `gfx/flora.js`. The points are taken away in a pattern that is another one in each picture (`E_TURN`), and joining the pictures turns it into smooth glass. Every new point pattern should add `E_TURN` to its noise: it is 0 wherever pictures are not joined (low quality, heavy rain).
 
 **The light of the cave** is calculated once and lies in a picture. It fits exactly one shape. After a change of `caveShape()` or `LIGHTS` in `gfx/cave.js` it has to be calculated again, see [sources/scenery](../sources/scenery/README.md).
 

@@ -78,7 +78,7 @@ const WANE = { cloudS: { dusk: .6, blue: .4, night: .5 }, rainbow: { day: .8, du
 
 // single corrections, 'hour weather': fields as above
 const FIX = {
-  'day storm': { exposure: .89 }, 'day rain': { exposure: .8 }, 'dusk storm': { exposure: 1.45 }, 'dusk rain': { exposure: 1.25 }, 
+  'day storm': { exposure: .89, sat: .84, hiTint: [.998, 1, 1.006] }, 'day rain': { exposure: .82, sat: .85, shTint: [.915, .99, 1.085], hiTint: [.998, 1, 1.006] }, 'dusk storm': { exposure: 1.45 }, 'dusk rain': { exposure: 1.25 }, 
   // at night the weather may not swallow the rock: the ceiling keeps a little grey light, Es Vedra stands before it as a dark shape
   'night storm': { exposure: 1.85, hor: '#5c697d', low: '#4b586b', mid: '#3a4658', top: '#2f3a4b', cloudLit: '#76849b', cloudDark: '#303b4c' },
   'night rain': { exposure: 1.5, hor: '#5c697d', low: '#4b586b', mid: '#3a4658', top: '#2f3a4b', cloudLit: '#76849b', cloudDark: '#303b4c' }

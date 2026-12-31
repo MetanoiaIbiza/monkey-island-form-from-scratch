@@ -258,7 +258,7 @@ export function buildPost({ renderer }) {
     camera.getWorldDirection(ahead); const far = eye.distanceTo(U.uEye.value), turned = ahead.dot(front); if (scene !== shown || far > 2 || turned < .8) count = 0;
     // falling rain is in another place in each picture and would be lost in the average. So the more it rains, the less the pictures are joined, and the edges are smoothed in the last pass
     calm = 1 - Math.min(1, ENV.rain * 1.5); U.uKeep.value = Math.min(far > .002 || turned < .999999 ? .9 : .94, count / (count + 1)) * (.2 + .8 * calm);
-    U.uEdge.value = Math.max(1 - calm, Math.min(1, 1 - (count - 1) / 5)); U.uPhase.value = calm < .8 ? 0 : count * .618034 % 1;
+    U.uEdge.value = Math.max(1 - calm, Math.min(1, 1 - (count - 1) / 5)); U.uPhase.value = ENV.turn = calm < .8 ? 0 : count * .618034 % 1;
     U.uBack.value.multiplyMatrices(view, camera.matrixWorld);
     for (const [k, f, i] of STEPS) { const x = f[0] - feet[i], y = f[1] - feet[i + 1], z = f[2] - feet[i + 2]; if (x * x + y * y + z * z < 1) k.value.set(x, y, z); else k.value.set(0, 0, 0); feet[i] = f[0]; feet[i + 1] = f[1]; feet[i + 2] = f[2]; }
     view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); eye.copy(U.uEye.value); front.copy(ahead); shown = scene;
@@ -314,7 +314,7 @@ export function buildPost({ renderer }) {
     }
   };
   // another quality: start again at the top of the ladder. main.js sets the new resolution right after this
-  GFX.on(() => { speed.reset(); Object.assign(state, { step: 0, scale: 1, detail: 2, low: 0 }); GFX.scale = 1; tileScale.k = GFX.max ? 1.4 : GFX.level ? 1 : .75; samples(); drop(); });
+  GFX.on(() => { ENV.turn = 0; speed.reset(); Object.assign(state, { step: 0, scale: 1, detail: 2, low: 0 }); GFX.scale = 1; tileScale.k = GFX.max ? 1.4 : GFX.level ? 1 : .75; samples(); drop(); });
   // the graphics context was lost (phone calls, too many tabs) and is back. three.js builds its own things anew, the targets here have to follow. The old ones are gone already
   renderer.domElement.addEventListener('webglcontextrestored', () => { T = null; });
   return P;

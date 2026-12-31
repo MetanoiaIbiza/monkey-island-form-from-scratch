@@ -44,9 +44,10 @@ const TABLE = {
   bolt: [72, 3], focus: [75, 1],                                            // where the lightning struck | distance of sharpness in metres
   blur: [76, 1], bow: [77, 3],                                              // how strongly everything else gets soft 0..1 (0 = all sharp) | the light the rainbow stands opposite of
   gild: [80, 1], still: [81, 1],                                            // how golden the air turns towards the sun: sunVis while the sun is low, 0 when it is high | 1: this person wants little motion, what hangs stays still
-  seeLow: [82, 1], seeWide: [83, 1], see: [84, 4]                           // the clear view, see seeThrough() below: what lies lower than this stays | height to width | place in the picture (points), 1 / height, distance (0: off)
+  seeLow: [82, 1], seeWide: [83, 1], see: [84, 4],                          // the clear view, see seeThrough() below: what lies lower than this stays | height to width | place in the picture (points), 1 / height, distance (0: off)
+  turn: [88, 1]                                                             // 0..1, another one in each picture as long as post.js joins the pictures, else 0: point patterns move by it and melt into real glass
 };
-const N = 22;
+const N = 23;
 export const ENV = { a: new Float32Array(N * 4), occ: new Float32Array(48) };
 for (const [n, [o, s]] of Object.entries(TABLE)) Object.defineProperty(ENV, n, s === 1
   ? { enumerable: true, get: () => ENV.a[o], set: v => { ENV.a[o] = v; } }
@@ -118,7 +119,7 @@ vec3 CustomToneMapping( vec3 color ) { if ( ! ( color.r + color.g + color.b < 1e
     if (before === C.shadowmap_pars_fragment) console.warn('gfx: shadow filter not replaced'); }
   // Max: a shadow is sharp where a thing touches the ground and soft where it is thrown from far above, like in real sunlight. shadowRadius: how much of the map one metre is (sky.js)
   swap('shadowmap_pars_fragment', 'float getShadow( sampler2D shadowMap,', `float sunDisc( sampler2D shadowMap, float metre, vec3 c, vec2 g ) {
-    float turn = 6.2831853 * fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) + fract( E_TIME * 7.3 ) ), deep = 0., n = 0.; vec2 d = vec2( cos( turn ), sin( turn ) ), o;
+    float turn = 6.2831853 * fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) + E_TURN ), deep = 0., n = 0.; vec2 d = vec2( cos( turn ), sin( turn ) ), o;
     for ( int i = 0; i < 7; i ++ ) { o = d * metre * .3 * sqrt( ( float( i ) + .4 ) / 7. ); float z = unpackRGBAToDepth( texture2D( shadowMap, c.xy + o ) ), r = c.z + dot( o, g ); if ( z < r ) { deep += r - z; n += 1.; } d = mat2( -.73737, .67549, -.67549, -.73737 ) * d; }
     if ( n < .5 ) return 1.; float wide = metre * clamp( deep / n * 319. * .0085, .014, .3 ), sum = 0.;      // nothing in the way: most points end here
     for ( int i = 0; i < 14; i ++ ) { o = d * wide * sqrt( ( float( i ) + .5 ) / 14. ); sum += texture2DCompare( shadowMap, c.xy + o, c.z + dot( o, g ) ); d = mat2( -.73737, .67549, -.67549, -.73737 ) * d; }
@@ -132,16 +133,16 @@ vec3 CustomToneMapping( vec3 color ) { if ( ! ( color.r + color.g + color.b < 1e
 
 /* ================= clear view ================= */
 // Plants, roofs of straw, posts, nets and cloth that stand between the eye and the person (or the one who speaks) must not hide them: in a soft oval around the line of sight
-// they are taken away point by point. Always the same points of the picture, in a pattern so fine that post.js melts it into glass. Only for things clearly nearer than the person, the near ones a little wider.
+// they are taken away point by point. The pattern moves with each picture (E_TURN), so that post.js melts it into glass. Only for things clearly nearer than the person, the near ones a little wider.
 // Their fragment shaders ask with hides( low ), low: 0 what has to stay .. 1. Not in the shadow, and closed in the mirror of the sea
 export const GLSL_SEE = `
 bool hides( float low ) {
   float far_ = 1. / gl_FragCoord.w; if ( far_ > E_SEE.w * .95 ) return false;
   float r_ = length( ( gl_FragCoord.xy - E_SEE.xy ) * vec2( E_SEEWIDE, 1. ) ) * E_SEE.z * min( 1., far_ * .45 + .1 ), k_ = ( 1. - smoothstep( .6, 1., r_ ) ) * ( 1. - smoothstep( .85, .95, far_ / E_SEE.w ) ) * low;
-  return k_ * 1.02 > fract( 52.9829189 * fract( dot( floor( gl_FragCoord.xy ), vec2( .06711056, .00583715 ) ) ) );
+  return k_ * 1.02 > fract( 52.9829189 * fract( dot( floor( gl_FragCoord.xy ), vec2( .06711056, .00583715 ) ) ) + E_TURN );
 }
 // a twig right in front of the camera is only a blot: it is gone before one gets there
-bool tooNear() { float n_ = 1. / gl_FragCoord.w; return n_ < 1.5 && smoothstep( .55, 1.5, n_ ) < fract( 52.9829189 * fract( dot( floor( gl_FragCoord.xy ), vec2( .06711056, .00583715 ) ) ) ); }`;
+bool tooNear() { float n_ = 1. / gl_FragCoord.w; return n_ < 1.5 && smoothstep( .55, 1.5, n_ ) < fract( 52.9829189 * fract( dot( floor( gl_FragCoord.xy ), vec2( .06711056, .00583715 ) ) ) + E_TURN ); }`;
 export const SEE = { eye: new THREE.Vector3(), at: new THREE.Vector3() };      // both ends of the line of sight, valid while ENV.see[3] > 0
 const eyeAt = new THREE.Vector3(), inPicture = new THREE.Vector2();
 // at: middle of what must be seen (null: nothing), wide and high: half its size in metres, low: height in the world below which floors and steps stay. Once per frame, when the camera stands
