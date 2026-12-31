@@ -79,9 +79,9 @@ deep(TXT.en, {
       chart: 'The chart is finished. {cat} has slept on it once. That counts as a seal.',
       two: {
         noses: '{dog} and {cat} touch noses. Both of them will deny it.',
-        place: '{cat} lies down exactly where {dog} was lying. The place is warm. {dog} suspects nothing.',
+        place: '{cat} lies down exactly where {dog} was a moment ago. The place is warm. {dog} suspects nothing.',
         ball: '{dog} brings his ball to {cat}. {cat} looks at it the way one looks at a bill.',
-        sleep: 'Back to back, purely for the warmth. {dog} snores, {cat} purrs, and together they almost keep time.',
+        sleep: '{cat} lies down against {dog}, purely for the warmth. He does not dare to move a single paw now.',
         tail: 'The tail of {dog} moved. {cat} had warned it twice.'
       }
     }
@@ -162,9 +162,9 @@ deep(TXT.es, {
       chart: 'La carta está terminada. {cat} ya ha dormido encima. Eso vale como sello.',
       two: {
         noses: '{dog} y {cat} se tocan la nariz. Los dos piensan negarlo.',
-        place: '{cat} se tumba justo donde estaba {dog}. El sitio está calentito. {dog} no sospecha nada.',
+        place: '{cat} se tumba justo donde estaba {dog} hace un momento. El sitio está calentito. {dog} no sospecha nada.',
         ball: '{dog} le lleva su pelota a {cat}. {cat} la mira como quien mira una factura.',
-        sleep: 'Espalda con espalda, solo por el calor. {dog} ronca, {cat} ronronea, y entre los dos casi llevan el compás.',
+        sleep: '{cat} se tumba contra {dog}, solo por el calor. Él ya no se atreve a mover ni una pata.',
         tail: 'La cola de {dog} se ha movido. {cat} ya la había avisado dos veces.'
       }
     }
