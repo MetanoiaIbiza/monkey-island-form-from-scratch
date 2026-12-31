@@ -190,8 +190,6 @@ A device counts as a phone if a finger is its main pointer or if the window is n
 
 A phone that tells the page it has 6 GB of memory or more, and whose player has chosen "Max", gets the full pictures from the next start on (`RICH` in `gfx/core.js`). The lighter shapes stay. In the app the full pictures are not there, so `android/build.py` turns `FULL` in the same file off and nobody asks for them.
 
-The memory of a phone is small, and the browser closes a page that takes too much of it. Medium takes about 290 MB on the graphics chip. So at "Max" a phone gets the full pictures of figures, trees, sky and rock, but keeps the smaller pictures of the ground and the half-size passes, and it has two samples per point instead of four. The passes alone are measured by `tests/game/n_safe.js memory`.
-
 What a whole picture costs, with shadow, mirror and all passes, on a phone at medium and on a computer at high quality:
 
 | Place | Phone: draw calls | Phone: triangles | Computer: draw calls | Computer: triangles |
@@ -204,6 +202,8 @@ What a whole picture costs, with shadow, mirror and all passes, on a phone at me
 | Watchtower | 87 | 316,000 | 120 | 613,000 |
 | Quarry | 80 | 252,000 | 102 | 448,000 |
 | Cove | 95 | 299,000 | 119 | 455,000 |
+
+The memory of a phone is small, and the browser closes a page that takes too much of it. Medium takes about 290 MB on the graphics chip. So at "Max" a phone gets the full pictures of figures, trees, sky and rock, but keeps the smaller pictures of the ground and the half-size passes, and it has two samples per point instead of four. The passes alone are measured by `tests/game/n_safe.js memory`.
 
 The places inland, measured one after the other in the same way, as an average over several pictures because the shadow and the mirror take turns. The two known places are there to compare with:
 
