@@ -7,6 +7,7 @@ import { LITE, GFX } from './core.js';
 import { Batch, FINE, CORE, limb, piece, apart, tone } from './props.js';
 import { M, tile } from './finds.js';
 import { plantWood, woods, outlook, LOG, STUMPS, GLSL_WOODS } from './woodplan.js';
+import { dress } from './crowns.js';
 
 const { sin, cos, abs, min, max, hypot, PI, sqrt } = Math;
 /* ================= the picture ================= */
@@ -130,21 +131,21 @@ function things(world) { const found = new Map(), v = new THREE.Vector3(); world
 /* ================= all together ================= */
 // kit: tools of flora.js. Returns nothing; the trunks are walls from the first moment on, everything green comes a few frames later with the numbers of the map
 export function buildWood(world, kit) {
-  const { MAP, later, make, stand, foot, fill, set, LEAF, LEAF_V, PINE_V, dice } = kit, leaves = wildLeaves(set), spots = things(world), trees = plantWood().filter(t => !spots.some(s => hypot(s.x - t.x, s.z - t.z) < 2.2)), swapT = { value: new THREE.Vector2() }, swapW = { value: new THREE.Vector2() }, endW = { value: 200 }, none = { value: new THREE.Vector2(9e3, 9.1e3) };
+  const { MAP, later, make, stand, foot, fill, set, LEAF, LEAF_V, dice } = kit, leaves = wildLeaves(set), spots = things(world), trees = plantWood().filter(t => !spots.some(s => hypot(s.x - t.x, s.z - t.z) < 2.2)), swapW = { value: new THREE.Vector2() }, endW = { value: 200 }, none = { value: new THREE.Vector2(9e3, 9.1e3) };
   MAP.wood = trees;
   for (const t of trees) solid({ x: t.x, z: t.z, r: t.young ? .16 : .2 + t.size * .008, y: t.y + t.size * .4 });
   solid({ x: LOG.x, z: LOG.z, hw: LOG.half, hd: LOG.r + .02, turn: LOG.turn, y: H(LOG.x, LOG.z) + LOG.r * 1.7 }); for (const [x, z, r, h] of STUMPS) solid({ x, z, r: r * 1.15, y: H(x, z) + h }); apart(313, () => deadWood(world, trees));
-  const P = [[woodGeo(2), 0, 70, 90], [woodGeo(0), 70, 420, 220], [woodGeo(0), 0, 120, 80, true]].map(([geo, from, to, room, shadow]) => ({ geo, from, to, room, shadow, mesh: make('#define WOOD\n' + PINE_V, geo, { ...leaves, uSwap: shadow ? none : swapT }, shadow, true) }));
+  const P = kit.crowns.layers('wood');
   const kinds = { uCut: { value: Object.keys(WILD).map(cell) }, uWay: { value: Object.values(WILD).map(o => new THREE.Vector4(o.n, o.wide, o.open, o.soft)) }, uGlow: { value: Object.values(WILD).map(o => o.glow) }, uLight: { value: Object.values(WILD).map(o => new THREE.Vector3(...o.tint)) } }, wildV = WILD_V(LEAF, LEAF_V);
   const W = [[wildGeo(N), 0, 40, 170], [wildGeo(3), 40, 240, 1100], [wildGeo(N), 0, 70, 24, true]].map(([geo, from, to, room, shadow]) => ({ geo, from, to, room, shadow, only: shadow ? p => p.size > 1.3 : null, mesh: make(wildV, geo, { ...leaves, ...kinds, uSwap: shadow ? none : swapW, uEnd: shadow ? { value: 9e3 } : endW }, shadow, true) }));
   const litterEnd = { value: 26 }, L = litterGeo(), lm = make(LITTER_V(LEAF, LEAF_V), L, { ...leaves, uCut: { value: cell('litter') }, uEnd: litterEnd }, false, true); lm.renderOrder = .1; lm.material.depthWrite = false;
   const A = litterGeo(), am = make(IVY_V(LEAF, LEAF_V), A, { ...leaves, uCut: { value: cell('ivy') }, uEnd: { value: 90 } }, false, true); am.material.side = THREE.DoubleSide; stand([{ geo: A, from: 0, to: 90, room: 140, mesh: am }])(IVY.filter(([x, y, z]) => !spots.some(s => hypot(s.on.x - x, s.on.y - y, s.on.z - z) < 1.35)).map(([x, y, z, turn, size], i) => ({ x, y, z, turn, size, r: 1, b: i % 2, tint: (i * .618) % 1, chance: (i * .381 + .1) % 1 })));
   const fillT = stand([...P, foot(.09, 40, 60)]), fillW = stand([...W, foot(.5, 34, 110)]), fillL = stand([{ geo: L, from: 0, to: 30, room: 90, mesh: lm }]);
   later.push(() => {
-    for (const t of trees) { t.y = MAP.height(t.x, t.z); t.b = t.bend + 2 * t.young; } fillT(trees);
+    for (const t of trees) { t.y = MAP.height(t.x, t.z); t.b = t.bend + 2 * t.young; } fillT(dress.wood(trees));
     const heaps = []; for (const t of trees) for (let i = 0; i < (t.young ? 1 : 3); i++) { const a = t.turn + i * 2.3 + t.chance * 3, q = i * (.7 + .5 * t.tint), x = t.x + cos(a) * q, z = t.z + sin(a) * q; heaps.push({ x, z, y: MAP.height(x, z), size: .5 + .4 * ((t.chance * 7 + i * .37) % 1), r: 1.4, turn: a * 3, b: 0, tint: (t.tint * 5 + i * .4) % 1, chance: 0 }); } fillL(heaps);
   }, () => { fillW(MAP.plants.wild = plantWild(MAP, dice, trees, spots)); fill.bushes(MAP.plants.bushes); });
-  GFX.on(level => { const p = [26, 38, 70][level], w = [16, 24, 40][level]; P[0].to = P[1].from = p; swapT.value.set(p * .65, p - 2); W[0].to = W[1].from = w; W[1].to = endW.value = [150, 200, 280][level]; swapW.value.set(w * .6, w - 1.5); litterEnd.value = [16, 20, 28][level]; });
+  GFX.on(level => { const w = [16, 24, 40][level]; W[0].to = W[1].from = w; W[1].to = endW.value = [150, 200, 280][level]; swapW.value.set(w * .6, w - 1.5); litterEnd.value = [16, 20, 28][level]; });
 }
 
 // Where the wild plants stand. Each kind has its own soil: asphodel and thistles in drifts on the meadows, rockrose and lavender on the stony slopes, fennel at the waysides, ferns in the shade of the wood, cane where the ground is damp.

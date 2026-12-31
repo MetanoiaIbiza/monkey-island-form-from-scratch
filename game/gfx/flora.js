@@ -7,6 +7,7 @@ import { SOLIDS, DECKS, solid } from './solid.js';
 import { places } from './land.js';
 import { buildWood, wildLeaves, wildFragment } from './wood.js';
 import { GLSL_WOODS, WILDTREES } from './woodplan.js';
+import { buildCrowns, dress, isSavin } from './crowns.js';
 import { LITE, ENV, GFX, LIGHT, LAND, GLSL_LAND, GLSL_SEE, SCREEN_V, envUniforms, screenPass, floatGeo, every } from './core.js';
 
 const num = v => { const s = String(+v.toFixed(5)); return /[.e]/.test(s) ? s : s + '.'; };      // number -> GLSL float
@@ -638,21 +639,20 @@ function plantFarms() {
   for (const [x, z, w, d] of FIELDS) { const R = dice(x, z); for (let i = 0; i < 9; i++) { const side = i % 4, t = R() * 2 - 1, o = 1 + R() * .7, a = side < 2 ? x + t * w : x + (side === 2 ? w + o : -w - o), b = side < 2 ? z + (side ? d + o : -d - o) : z + t * d, s = R(); if (open(a, b)) put(bushes, a, b, .45 + .45 * s, 2 + i % 3 % 2 + (s > .8 ? 1 : 0), .9); } }
 }
 function buildPlants(world, camera, maps, view, later) {
-  const { mats, set } = twigs(), soft = set.uSoft, pines = wildLeaves(set), LEAF_W = wildFragment(LEAF_F);
+  const { mats, set } = twigs(), soft = set.uSoft, LEAF_W = wildFragment(LEAF_F), crowns = buildCrowns({ LEAF, LEAF_V, leafMaterial, maps, mats, set });
   const make = (vertexShader, geo, uniforms, shadow, wild) => { const m = leafMaterial({ vertexShader, fragmentShader: wild ? LEAF_W : vertexShader === BUSH_V ? BUSH_F : LEAF_F, defines: shadow ? { SHADOW: 1 } : {} }, { ...set, ...uniforms }, maps); if (!shadow) { mats.push(m); return new THREE.Mesh(geo, m); } const o = new THREE.Mesh(geo, new THREE.MeshBasicMaterial()); o.customDepthMaterial = m; return o; };
-  const swapB = { value: new THREE.Vector2() }, swapP = { value: new THREE.Vector2() }, swapT = { value: new THREE.Vector2(40, 58) }, none = { value: new THREE.Vector2(9e3, 9.1e3) }, colour = k => ({ value: KINDS.map(o => new THREE.Vector3(...o[k])) }), kinds = { uCard: { value: KINDS.flatMap(k => k.cards) }, uLight: colour('light'), uBloom: colour('bloom'), uCell: { value: KINDS.map(k => new THREE.Vector2(...k.cell)) } };
-  const B = [[bushGeo(CARDS), 0, 45, 200], [bushGeo(3), 45, 330, 900], [bushGeo(CARDS), 0, 90, 160, true]].map(([geo, from, to, room, shadow]) => ({ geo, from, to, room, shadow, mesh: make(BUSH_V, geo, { ...kinds, uSwap: shadow ? none : swapB }, shadow) }));
-  const P = [[pineGeo(2), 0, 70, 90], [pineGeo(0), 70, 420, 500], [pineGeo(1), 0, 120, 70, true]].map(([geo, from, to, room, shadow]) => ({ geo, from, to, room, shadow, mesh: make(PINE_V, geo, { ...pines, uSwap: shadow ? none : swapP }, shadow, true) }));
+  const swapB = { value: new THREE.Vector2() }, swapT = { value: new THREE.Vector2(40, 58) }, none = { value: new THREE.Vector2(9e3, 9.1e3) }, colour = k => ({ value: KINDS.map(o => new THREE.Vector3(...o[k])) }), kinds = { uCard: { value: KINDS.flatMap(k => k.cards) }, uLight: colour('light'), uBloom: colour('bloom'), uCell: { value: KINDS.map(k => new THREE.Vector2(...k.cell)) } };
+  const B = crowns.layers('bushes');
+  const P = crowns.layers('coast');
   const v3 = list => ({ value: list.map(c => new THREE.Vector3(...c)) }), farm = { uLeafLight: v3([[1.05, 1.08, 1.02], [.95, 1.12, .7], [.62, .72, .55], [1.1, 1.2, .7], [.66, .68, .72], [.86, .95, .88], [1.05, 1.12, 1.1]]), uCell: { value: [[.75, .5], [.5, .5], [.5, .5], [.75, .5], [.25, .5], [.75, .5], [0, 0]].map(c => new THREE.Vector2(...c)) }, uShape: { value: [[1.0, .95, 1], [1.22, .74, 1.12], [1.18, .86, 1.2], [.86, 1.12, .92], [1.42, .7, 1.05], [1.12, .8, .9], [1.3, .84, 1.3]].map(v => new THREE.Vector3(...v)) } };
   const T = [[pineGeo(2, true), 0, 60, 40], [pineGeo(0, true), 60, 330, 70], [pineGeo(1, true), 0, 110, 40, true]].map(([geo, from, to, room, shadow]) => ({ geo, from, to, room, shadow, mesh: make('#define GROVE\n' + PINE_V, geo, { ...farm, uSwap: shadow ? none : swapT }, shadow) }));
   const solidPlant = geo => [[geo, 0, 130, 60], [geo.clone(), 0, 60, 24, true]].map(([g, from, to, room, shadow]) => { const m = leafMaterial({ vertexShader: SOLID_V, fragmentShader: SOLID_F, defines: shadow ? { SHADOW: 1 } : {} }, {}, maps), mesh = new THREE.Mesh(g, shadow ? new THREE.MeshBasicMaterial() : m); if (shadow) mesh.customDepthMaterial = m; return { geo: g, from, to, room, shadow, mesh }; });
   const foot = (wide, to, room) => { const geo = footGeo(), mesh = new THREE.Mesh(geo, leafMaterial({ vertexShader: FOOT_V, fragmentShader: FOOT_F, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }, { uWide: { value: new THREE.Vector2(wide, to) } }, maps)); mesh.renderOrder = .1; return { geo, from: 0, to, room, mesh }; };
-  const stand = layers => crowd(world, layers, camera, view), fill = { bushes: stand([...B, foot(.85, 38, 120)]), pines: stand([...P, foot(.16, 45, 60)]), agaves: stand([...solidPlant(agaveGeo()), foot(.8, 38, 30)]), pears: stand([...solidPlant(pearGeo()), foot(.8, 38, 20)]), grove: stand([...T, foot(.34, 45, 30)]) };
+  const stand = layers => crowd(world, layers, camera, view), fillB = stand([...B, foot(.85, 38, 160)]), fill = { bushes: list => fillB(dress.bushes(list, MAP.height)), pines: stand([...P, foot(.16, 45, 60)]), agaves: stand([...solidPlant(agaveGeo()), foot(.8, 38, 30)]), pears: stand([...solidPlant(pearGeo()), foot(.8, 38, 20)]), grove: stand([...T, foot(.34, 45, 30)]) };
   for (const [x, z, , size] of [...GROVES, ...WILDTREES]) solid({ x, z, r: .26, y: H(x, z) + size * .4 });
-  let bushes; later.push(() => { bushes = onOldLand(placePlants); }, () => { onOldLand(bushes); for (const k in MAP.plants) MAP.plants[k] = MAP.plants[k].filter(p => !cleared(p.x, p.z) && onWay(p.x, p.z) > .9); plantFarms(); }, () => { for (const k in fill) fill[k](MAP.plants[k]); });
-  buildWood(world, { MAP, later, make, stand, foot, fill, set, LEAF, LEAF_V, PINE_V, dice });
+  let bushes; later.push(() => { bushes = onOldLand(placePlants); }, () => { onOldLand(bushes); for (const k in MAP.plants) MAP.plants[k] = MAP.plants[k].filter(p => !cleared(p.x, p.z) && onWay(p.x, p.z) > .9); plantFarms(); }, () => { for (const k in fill) fill[k](k === 'pines' ? dress.coast(MAP.plants.pines, MAP.plants.grove) : k === 'grove' ? MAP.plants.grove.filter(p => !isSavin(p)) : MAP.plants[k]); });
+  buildWood(world, { MAP, later, make, stand, foot, fill, set, LEAF, LEAF_V, crowns, dice });
   GFX.on(level => {
-    const b = [30, 45, 70][level], p = [45, 70, 110][level]; B[0].to = B[1].from = b; P[0].to = P[1].from = p; swapB.value.set(b * .65, b - 2); swapP.value.set(p * .65, p - 3);
     soft.value = level === 1 ? 0 : 1; for (const m of mats) { m.alphaToCoverage = level !== 1; m.needsUpdate = true; }   // where the picture is multisampled, the edges of the leaves get smooth for free
   });
 }
