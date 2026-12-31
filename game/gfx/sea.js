@@ -361,7 +361,7 @@ function makeMirror(renderer, world, camera, uniforms) {
   const plane = new THREE.Plane(), cut = new THREE.Vector4(), q = new THREE.Vector4(), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(0, -.04, 0), bias = new THREE.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1);
   let rt = null, w = 0, h = 0;
   function size() {   // same shape as the screen, but lower: reflections are stretched upwards anyway
-    const P = camera.projectionMatrix.elements, area = pickQ(0, LITE ? 320 * 320 : 400 * 400, 640 * 640), shape = P[5] / P[0] * 1.35, nw = Math.round(Math.sqrt(area * shape) / 8) * 8;
+    const P = camera.projectionMatrix.elements, area = pickQ(0, LITE ? 320 * 320 : 400 * 400, 640 * 640, 880 * 880), shape = P[5] / P[0] * 1.35, nw = Math.round(Math.sqrt(area * shape) / 8) * 8;
     if (rt && Math.abs(nw - w) < w * .12) return; w = nw; h = Math.max(8, Math.round(area / w / 8) * 8); if (rt) rt.dispose();
     rt = new THREE.WebGLRenderTarget(w, h, { type: half ? THREE.HalfFloatType : THREE.UnsignedByteType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); uniforms.uMirror.value = rt.texture;
   }
@@ -419,7 +419,7 @@ export function buildSea({ renderer, world, camera }) {
     if (!ready) { ready = true; surf.geometry = surfGeometry(world, strip); }
     // phones: every second picture, and never together with the shadows, so that the work is even
     if (dry && U.uMirror.value) { seen = 9; return; }
-    if (GFX.level > 0 && (!U.uMirror.value || !LITE || ++seen > 1 && (!renderer.shadowMap.needsUpdate || seen > 2))) { seen = 0; mirror.draw(); }
+    if (GFX.level > 0 && (!U.uMirror.value || !LITE || GFX.max || ++seen > 1 && (!renderer.shadowMap.needsUpdate || seen > 2))) { seen = 0; mirror.draw(); }
   };
   if (!world.userData.seaHook) { world.userData.seaHook = true; const prev = world.onBeforeRender; world.onBeforeRender = (r, sc, cam, t) => { prev.call(world, r, sc, cam, t); SEA.before(cam); }; }
   renderer.domElement.addEventListener('webglcontextrestored', () => setTimeout(pics.draw, 0));

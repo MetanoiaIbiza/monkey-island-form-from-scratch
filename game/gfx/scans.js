@@ -3,7 +3,7 @@
 //   gx_ground_<name>_r  relief in grey: slope to the right | slope down, below them the height at half the size
 // land.js puts them into its own layers when the game starts, together with light and small shadows; after that they are thrown away. If one does not arrive, land.js paints this layer itself.
 import * as THREE from '../lib/three.js';
-import { LITE } from './core.js';
+import { LITE, RICH } from './core.js';
 
 // name: number of the layer in land.js, lowest and highest point of the height picture in metres
 const LIST = { sand: [0, -.0088, .0064], trod: [1, -.014, .0091], soil: [2, -.01, .0145], path: [3, -.011, .0146], lime: [4, -.0214, .021], crag: [6, -.2344, .1571], stony: [7, -.0417, .0615] };
@@ -23,7 +23,7 @@ const picture = async url => {
 };
 const texture = image => { const t = new THREE.Texture(image); t.flipY = false; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; return t; };
 export const loadScans = () => Promise.all(Object.entries(LIST).map(async ([name, [layer, low, high]]) => {
-  try { const [c, r] = await Promise.all(['c', 'r'].map(p => picture(`assets/gx_ground_${name}_${p}${LITE ? '_m' : ''}.webp`))); if (name === 'lime') smallStone(c, r); SCANS.set(layer, { colour: texture(c), relief: texture(r), low, high }); }
+  try { const [c, r] = await Promise.all(['c', 'r'].map(p => picture(`assets/gx_ground_${name}_${p}${RICH ? '' : '_m'}.webp`))); if (name === 'lime') smallStone(c, r); SCANS.set(layer, { colour: texture(c), relief: texture(r), low, high }); }
   catch (e) { console.warn('ground', name, String(e && e.message || e).slice(0, 120)); }
 }));
 // a painted layer needs its scan no longer: one at a time, so that phones never hold them all

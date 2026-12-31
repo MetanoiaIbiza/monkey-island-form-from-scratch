@@ -9,6 +9,8 @@ import { GLSL_FILM } from './grade.js';
 const query = new URLSearchParams(location.search);
 export const MOBILE = matchMedia('(pointer:coarse)').matches || innerWidth < 700;
 export const LITE = MOBILE && query.get('full') !== '1';      // phones: light models, fewer plants, cheaper shadow filter
+// a phone whose player has chosen "Max" and that has the memory for it (browsers that do not tell how much they have count as too small): full-size pictures and the good shadow filter. Read once, at the start
+export const RICH = !LITE || (query.get('q') || (() => { try { return (JSON.parse(localStorage.getItem('esvedra-settings')) || {}).q; } catch (e) { return ''; } })()) === 'max' && (navigator.deviceMemory || 0) >= 6;
 export const TEST = { get: k => query.get(k), has: k => query.has(k) };   // switches for test pictures only, e.g. ?wx=rain&q=high
 
 /* ================= things the files share ================= */
@@ -24,7 +26,7 @@ export function dropPart(n) { mine(jobs, n); mine(GFX.list, n); mine(TILES, n); 
 /* ================= the shared values ================= */
 // name: [place in the array, how many numbers]
 const TABLE = {
-  time: [0, 1], windT: [1, 1], level: [2, 1], waves: [3, 1],                 // seconds | wind phase (grows faster in strong wind) | quality 0 low 1 med 2 high | sea state 0..1
+  time: [0, 1], windT: [1, 1], level: [2, 1], waves: [3, 1],                 // seconds | wind phase (grows faster in strong wind) | quality 0 low 1 med 2 high 3 max | sea state 0..1
   sunDir: [4, 3], sunVis: [7, 1],                                           // direction TO the sun | 0..1 how much of the sun gets through the clouds
   sunCol: [8, 3], flash: [11, 1],                                           // glow of the sun in air and sky (linear) | lightning 0..1
   hor: [12, 3], fogD: [15, 1],                                              // sky at the horizon | haze per metre, everywhere
@@ -114,6 +116,18 @@ vec3 CustomToneMapping( vec3 color ) { if ( ! ( color.r + color.g + color.b < 1e
     shadow = mix( mix( texture2DCompare( shadowMap, b_, shadowCoord.z ), texture2DCompare( shadowMap, b_ + vec2( texelSize.x, 0. ), shadowCoord.z ), f_.x ),
       mix( texture2DCompare( shadowMap, b_ + vec2( 0., texelSize.y ), shadowCoord.z ), texture2DCompare( shadowMap, b_ + texelSize, shadowCoord.z ), f_.x ), f_.y );`);
     if (before === C.shadowmap_pars_fragment) console.warn('gfx: shadow filter not replaced'); }
+  // Max: a shadow is sharp where a thing touches the ground and soft where it is thrown from far above, like in real sunlight. shadowRadius: how much of the map one metre is (sky.js)
+  swap('shadowmap_pars_fragment', 'float getShadow( sampler2D shadowMap,', `float sunDisc( sampler2D shadowMap, float metre, vec3 c, vec2 g ) {
+    float turn = 6.2831853 * fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) + fract( E_TIME * 7.3 ) ), deep = 0., n = 0.; vec2 d = vec2( cos( turn ), sin( turn ) ), o;
+    for ( int i = 0; i < 7; i ++ ) { o = d * metre * .3 * sqrt( ( float( i ) + .4 ) / 7. ); float z = unpackRGBAToDepth( texture2D( shadowMap, c.xy + o ) ), r = c.z + dot( o, g ); if ( z < r ) { deep += r - z; n += 1.; } d = mat2( -.73737, .67549, -.67549, -.73737 ) * d; }
+    if ( n < .5 ) return 1.; float wide = metre * clamp( deep / n * 319. * .0085, .014, .3 ), sum = 0.;      // nothing in the way: most points end here
+    for ( int i = 0; i < 14; i ++ ) { o = d * wide * sqrt( ( float( i ) + .5 ) / 14. ); sum += texture2DCompare( shadowMap, c.xy + o, c.z + dot( o, g ) ); d = mat2( -.73737, .67549, -.67549, -.73737 ) * d; }
+    return sum / 14.;
+  }
+  float getShadow( sampler2D shadowMap,`);
+  swap('shadowmap_pars_fragment', 'if ( frustumTest ) {', `vec3 sx_ = dFdx( shadowCoord.xyz ), sy_ = dFdy( shadowCoord.xyz ); float sd_ = sx_.x * sy_.y - sx_.y * sy_.x;
+    if ( frustumTest && E_LEVEL > 2.5 ) shadow = sunDisc( shadowMap, shadowRadius, shadowCoord.xyz, abs( sd_ ) < 1e-12 ? vec2( 0. ) : clamp( vec2( sy_.y * sx_.z - sx_.y * sy_.z, sx_.x * sy_.z - sy_.x * sx_.z ) / sd_, -3., 3. ) );
+    else if ( frustumTest ) {`);
 }
 
 /* ================= clear view ================= */
@@ -154,9 +168,10 @@ export const envUniforms = extra => ({ ...THREE.UniformsUtils.clone(THREE.Unifor
 for (const k of ['standard', 'physical', 'lambert', 'phong', 'basic', 'matcap', 'points', 'sprite', 'dashed', 'shadow']) if (THREE.ShaderLib[k]) Object.assign(THREE.ShaderLib[k].uniforms, { uEnv: { value: ENV.a }, uOcc: { value: ENV.occ }, uNoise: { value: noiseTex } });
 
 /* ================= quality ================= */
-// one place decides, every file asks. GFX.level: 0 low, 1 med (phones), 2 high (computers)
-export const GFX = { level: LITE ? 1 : 2, dpr: 1, list: [], on(f) { this.list.push({ f, own: owner }); f(this.level); }, set(l) { this.level = l; ENV.level = l; for (const j of this.list) j.f(l); } };
-export const pickQ = (low, med, high) => [low, med, high][GFX.level];
+// one place decides, every file asks. GFX.level: 0 low, 1 med (phones), 2 high (computers). "Max" is high and more: level stays 2, so lists of three values fit everywhere, and GFX.max is true.
+// Who has something better to give then asks for GFX.max, or gives pickQ a fourth value. Shaders: E_LEVEL is 3
+export const GFX = { level: LITE ? 1 : 2, max: false, dpr: 1, list: [], on(f) { this.list.push({ f, own: owner }); f(this.level, this.max); }, set(l) { this.max = l > 2; this.level = Math.min(l, 2); ENV.level = l; for (const j of this.list) j.f(this.level, this.max); } };
+export const pickQ = (low, med, high, max = high) => GFX.max ? max : [low, med, high][GFX.level];
 
 /* ================= per frame ================= */
 const jobs = [];

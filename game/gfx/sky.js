@@ -1,6 +1,6 @@
 // Sky, sun, moon, clouds and the three lights of the world.
 import * as THREE from '../lib/three.js';
-import { ENV, LIGHT, LITE, envUniforms, every } from './core.js';
+import { ENV, GFX, LIGHT, LITE, envUniforms, every } from './core.js';
 import { sstep } from './terrain.js';
 
 // The shadow box ends somewhere on the ground: let the shadows fade out there instead of stopping at a line.
@@ -160,17 +160,18 @@ export function buildSky({ renderer, world }) {
     const cut = d - before > .6; before = d; if (!stamp || cut || (left <= 0 && d > .12)) { bake(); before = 0; }      // cut: the light has changed from one frame to the next, a new scene
   });
 
-  const SIDE = 30;                                                                             // half size of the shadow box in the game, across the light. A high sun looks down on the ground and needs a higher box
+  let SIDE = 30;                                                                             // half size of the shadow box in the game, across the light. A high sun looks down on the ground and needs a higher box
   const sun = new THREE.DirectionalLight(0xffffff, 1), sh = sun.shadow; sun.castShadow = true; sh.mapSize.set(LITE ? 1024 : 2048, LITE ? 1024 : 2048);
   sh.camera.left = sh.camera.bottom = -SIDE; sh.camera.right = sh.camera.top = SIDE; sh.camera.near = 1; sh.camera.far = 320; sh.bias = -.0003; sh.normalBias = .05;
   const hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, 1), fill = new THREE.DirectionalLight(0xffffff, 1); fill.position.set(80, 60, 120);
   world.add(sun, sun.target, hemi, fill); Object.assign(LIGHT, { sun, hemi, fill });
+  GFX.on(() => { SIDE = GFX.max ? 44 : 30; sh.bias = GFX.max ? -.00012 : -.0003; });      // Max: shadows reach further, and with four times the points they are still finer
   let UP = 15; const L = new THREE.Vector3(), R = new THREE.Vector3(), V = new THREE.Vector3(), F = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
   return {
     sky, bake,
     // places the light and its shadow box. In the game the box lies in front of the camera, on the title stage duo.js decides about its size
     aim(p, camera, onStage) {
-      const d = ENV.night > .5 ? ENV.moonDir : ENV.sunDir; L.set(d[0], Math.max(d[1], 0) + .2 * (1 - sstep(.13, .5, d[1])), d[2]).normalize(); UP = 15 + 11 * sstep(.13, .6, d[1]);            // the light comes from a bit higher than the visible low sun, otherwise the ground would get none
+      const d = ENV.night > .5 ? ENV.moonDir : ENV.sunDir; L.set(d[0], Math.max(d[1], 0) + .2 * (1 - sstep(.13, .5, d[1])), d[2]).normalize(); UP = 15 + 11 * sstep(.13, .6, d[1]); if (GFX.max) UP = SIDE;            // the light comes from a bit higher than the visible low sun, otherwise the ground would get none
       const c = sun.target.position.copy(p), cam = sh.camera;
       if (!onStage && camera) {
         if (cam.top !== UP || cam.right !== SIDE) { cam.left = -SIDE; cam.right = SIDE; cam.bottom = -UP; cam.top = UP; cam.updateProjectionMatrix(); }
@@ -178,7 +179,7 @@ export function buildSky({ renderer, world }) {
         const sx = 2 * SIDE / sh.mapSize.x, sy = 2 * UP / sh.mapSize.y, x = c.dot(R), y = c.dot(V);
         c.addScaledVector(R, Math.round(x / sx) * sx - x).addScaledVector(V, Math.round(y / sy) * sy - y);      // whole shadow pixels, so shadows do not swim
       }
-      sun.position.copy(c).addScaledVector(L, 150);
+      sun.position.copy(c).addScaledVector(L, 150); sh.radius = .5 / cam.right;
     }
   };
 }

@@ -4,7 +4,7 @@ import * as THREE from '../lib/three.js';
 import { mergeGeometries } from '../lib/three/utils/BufferGeometryUtils.js';
 import { AREA, COAST, CLIFF, PATH, KEYSPOTS, FLAT, FIELDS, GROVES, H, seeded, tab, fbm, sstep, distPath, nearBuild, nearKey, onOldLand, onWay, cleared, SPOTS, HUTS } from './terrain.js';
 import { SOLIDS, DECKS, solid } from './solid.js';
-import { places } from './land.js';
+import { places, sunMap } from './land.js';
 import { buildWood, wildLeaves, wildFragment } from './wood.js';
 import { GLSL_WOODS, WILDTREES } from './woodplan.js';
 import { LITE, ENV, GFX, LIGHT, LAND, GLSL_LAND, GLSL_SEE, SCREEN_V, envUniforms, screenPass, floatGeo, every } from './core.js';
@@ -80,16 +80,16 @@ MAP.height = (x, z) => { const u = x - .5, w = z - .5, a = MAP.h, i = cell(u, w)
 
 /* ================= light and wind, the same for all plants ================= */
 const shared = {
-  uEye: { value: new THREE.Vector3() }, uPx: { value: .001 }, uWind: { value: new THREE.Vector4() }, uShadow: { value: null }, uShadowM: { value: new THREE.Matrix4() },
+  uEye: { value: new THREE.Vector3() }, uPx: { value: .001 }, uWind: { value: new THREE.Vector4() }, uShadow: { value: null }, uShadowM: { value: new THREE.Matrix4() }, uPast: sunMap,
   uSunC: { value: new THREE.Color() }, uSunD: { value: new THREE.Vector3(0, 1, 0) }, uFillC: { value: new THREE.Color() }, uFillD: { value: new THREE.Vector3(0, 1, 0) }, uSkyC: { value: new THREE.Color() }, uEarthC: { value: new THREE.Color() }
 };
 const LEAF = /* glsl */`
 #include <packing>
-uniform sampler2D uGround, uMeadow, uShadow; uniform mat4 uShadowM; uniform vec3 uEye, uSunC, uSunD, uFillC, uFillD, uSkyC, uEarthC; uniform vec4 uWind; uniform float uPx;
+uniform sampler2D uGround, uMeadow, uShadow, uPast; uniform mat4 uShadowM; uniform vec3 uEye, uSunC, uSunD, uFillC, uFillD, uSkyC, uEarthC; uniform vec4 uWind; uniform float uPx;
 vec2 mapUv( vec2 p ) { return clamp( ( p - vec2( ${num(AREA.x0)}, ${num(AREA.z0)} ) ) / vec2( ${num(AW)}, ${num(AD)} ), .001, .999 ); }
 float shadowDepth( vec2 uv ) { return unpackRGBAToDepth( texture2D( uShadow, uv ) ); }
 float sunAt( vec3 p ) {   // 1 in the sun .. 0 in the shadow
-  vec3 s = ( uShadowM * vec4( p, 1. ) ).xyz; if ( abs( s.x - .5 ) > .498 || abs( s.y - .5 ) > .498 || s.z > 1. ) return envCloud( p );
+  vec3 s = ( uShadowM * vec4( p, 1. ) ).xyz; if ( abs( s.x - .5 ) > .498 || abs( s.y - .5 ) > .498 || s.z > 1. ) { vec2 m = mapUv( p.xz ); return envCloud( p ) * mix( texture2D( uPast, m ).r, 1., .5 * smoothstep( 3., 8., p.y - texture2D( uGround, m ).x ) ); }      // far away: the shade of the hills, tops of trees stand out of it
   vec2 size = vec2( textureSize( uShadow, 0 ) ), t = s.xy * size - .5, f = fract( t ), b = ( floor( t ) + .5 ) / size, o = 1. / size;
   vec4 l = step( vec4( s.z - .0005 ), vec4( shadowDepth( b ), shadowDepth( b + vec2( o.x, 0. ) ), shadowDepth( b + vec2( 0., o.y ) ), shadowDepth( b + o ) ) );
   return mix( mix( l.x, l.y, f.x ), mix( l.z, l.w, f.x ), f.y ) * envCloud( p );
@@ -251,13 +251,14 @@ function buildMeadow(world, camera, maps, view, later) {
   const colours = { uTip: colour(['#cdb98a', '#8f9456', '#b9b18a']), uRoot: colour(['#77643f', '#565836', '#6f684a']), uFlower: colour(['#e6e0d2', '#d8a62e', '#8b80b4', '#b93420']), uHeart: colour(['#e0a020', '#b86a10', '#e8d9a0', '#1c0f10']) };
   // tile: size, per: tufts in a tile (low, med, high), max: tiles in the list
   const ring = (o, geo, vertexShader = GRASS_V, leaves = null) => {
-    const list = new THREE.InstancedBufferAttribute(new Float32Array(o.max * 4), 4); geo.instanceCount = 0;
+    o.max = Math.ceil(o.max * 1.8); const list = new THREE.InstancedBufferAttribute(new Float32Array(o.max * 4), 4);      // room for the longer rings of "Max"
+    geo.instanceCount = 0;
     const mat = leafMaterial({ vertexShader, fragmentShader: leaves ? LEAF_F : GRASS_F }, { ...colours, ...leaves, ...(leaves ? { uFull: { value: .05 } } : {}), uTile: { value: o.tile }, uFar: { value: o.far ? 1 : 0 }, uRing: { value: new THREE.Vector4() }, uThin: { value: new THREE.Vector4() } }, maps);
     const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.onBeforeRender = bindShadow; mesh.renderOrder = leaves ? 0 : -1; if (leaves) twigs().mats.push(mat); world.add(mesh); const r = { ...o, geo, mesh, list, ring: mat.uniforms.uRing.value, thin: mat.uniforms.uThin.value, count: 0, many: 0, range: { start: 0, count: 0 } }; rings.push(r); return r;
   };
   const A = ring({ tile: TILE, per: [32, 54, 66], max: 30 }, tuftGeo(17, 7, 2, true, .24, true)), B = ring({ tile: TILE, per: [20, 32, 40], max: 120 }, tuftGeo(7, 7, 2, false, .24, true)), C = ring({ tile: 10, per: [44, 84, 140], max: 44, far: true }, tuftGeo(7, 7, 2, false, .8, false)), F = ring({ tile: TILE, per: [12, 18, 24], max: 70 }, flowerGeo(), FLOWER_V),
     T = ring({ tile: TILE, per: [9, 17, 24], max: 150 }, instanced({ position: 3 }, { position: [-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0] }, [0, 1, 2, 0, 2, 3]), TUFT_V(), twigs().set);
-  GFX.on(level => { for (const r of rings) { const n = r.many = r.per[level], seed = new Uint16Array(r.max * n * 4), one = []; for (let k = 0; k < n; k++) one.push((k * .7548776662 + .5) % 1, (k * .569840291 + .5) % 1, k / n, R());
+  GFX.on((level, max) => { for (const r of rings) { const n = r.many = Math.round(r.per[level] * (max ? 1.35 : 1)), seed = new Uint16Array(r.max * n * 4), one = []; for (let k = 0; k < n; k++) one.push((k * .7548776662 + .5) % 1, (k * .569840291 + .5) % 1, k / n, R());
     for (let i = 0; i < seed.length; i++) seed[i] = one[i % one.length] * 65535; r.geo.dispose(); r.geo.setAttribute('seed', new THREE.InstancedBufferAttribute(seed, 4, true)); r.list = new THREE.InstancedBufferAttribute(r.list.array, 4, false, n); r.list.setUsage(THREE.DynamicDrawUsage); r.geo.setAttribute('tile', r.list); delete r.geo._maxInstanceCount; } });
   // which tiles have anything growing on them
   const flags = (size, test) => {
@@ -268,13 +269,13 @@ function buildMeadow(world, camera, maps, view, later) {
   const grass = (m, d) => m > 12 || d > 40; let near, wide, blossom; later.push(() => { near = flags(TILE, grass); wide = flags(10, grass); blossom = flags(TILE, (m, d, f) => m > 40 && f > 12); });
   // offsets of the tiles around the camera, nearest first
   const around = (size, far) => { const l = [], n = Math.ceil(far / size); for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const d = Math.hypot(i, j) * size; if (d < far + size) l.push([i, j, d]); } return l.sort((a, b) => a[2] - b[2]); };
-  const nearTiles = around(TILE, 38), farTiles = around(10, 100);
+  const nearTiles = around(TILE, 40), farTiles = around(10, 122);
   const put = (r, i, j) => { if (r.count >= r.max) return false; const a = r.list.array, o = r.count++ * 4; a[o] = AREA.x0 + i * r.tile; a[o + 1] = AREA.z0 + j * r.tile; a[o + 2] = ((i * 127.1 + j * 311.7) * .013) % 1; a[o + 3] = ((i * 269.5 + j * 183.3) * .017) % 1; return true; };
   const seen = (i, j, size, r) => { const x = AREA.x0 + (i + .5) * size, z = AREA.z0 + (j + .5) * size; v.set(x, MAP.height(x, z), z); for (let k = 0; k < 4; k++) if (view.planes[k].distanceToPoint(v) < -r) return false; return true; };
   every(() => {
     if (!near) return;
     // the wider the view, the shorter the rings, so the number of tufts stays about the same
-    const half = Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect), k = Math.min(1.15, Math.max(.62, Math.sqrt(.34 / half))), r0 = 9 * k, r1 = 26 * k, r2 = 80 * k, r3 = 21 * k;
+    const half = Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect), k = Math.min(1.15, Math.max(.62, Math.sqrt(.34 / half))) * (GFX.max ? 1.3 : 1), r0 = 9 * k, r1 = 26 * k, r2 = 80 * k, r3 = 21 * k;
     A.ring.set(-2, -1, 900, 1000); A.thin.set(r0 * .35, r0 - 1.9, B.many / A.many, 0); B.ring.set(-2, -1, r1 - 9, r1 - 1.5); B.thin.copy(A.thin).setZ(1); T.ring.set(-2, -1, r1 - 7, r1); T.thin.set(r0, r1 - 4, .6, 0); C.ring.set(r1 - 13, r1 - 6, r2 - 24, r2 - 5); C.thin.set(r1, r2, .5, 0); F.ring.set(-2, -1, r3 - 6, r3 - 1);
     const cx = camera.position.x - AREA.x0, cz = camera.position.z - AREA.z0, nx = Math.floor(cx / TILE), nz = Math.floor(cz / TILE), fx = Math.floor(cx / 10), fz = Math.floor(cz / 10);
     for (const r of rings) r.count = 0;
@@ -572,12 +573,13 @@ const footGeo = () => { const p = [], I = [], n = 4; for (let j = 0; j <= n; j++
 // A crowd of standing plants. Every frame those in view go into the list of the right mesh: near, far, or shadow. layers: { mesh, geo, from, to, room, shadow }. Returns the function that takes the plants
 function crowd(world, layers, camera, view) {
   const SIZE = 24, v = new THREE.Vector3(), sh = shared.uShadowM.value.elements; let all = [];
+  for (const l of layers) { const few = l.room, many = l.room = few * 2; GFX.on((level, max) => { l.room = max ? many : few; }); l.n = 0; l.most = many; }      // "Max" looks further, so more of them are near enough
   const fill = plants => {
     const cells = new Map(); for (const p of plants) { const k = Math.floor(p.x / SIZE) + ',' + Math.floor(p.z / SIZE); if (!cells.has(k)) cells.set(k, { list: [], x: (Math.floor(p.x / SIZE) + .5) * SIZE, z: (Math.floor(p.z / SIZE) + .5) * SIZE, y: 0, r: SIZE * .75 }); const c = cells.get(k); c.list.push(p); c.y += p.y; }
     all = [...cells.values()]; for (const c of all) { c.y /= c.list.length; for (const p of c.list) c.r = Math.max(c.r, Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z) + p.r); }
   };
   for (const l of layers) {
-    for (const k of ['place', 'look']) { l[k] = new THREE.InstancedBufferAttribute(new Float32Array(l.room * 4), 4); l[k].setUsage(THREE.DynamicDrawUsage); l[k].range = { start: 0, count: 0 }; l.geo.setAttribute(k, l[k]); }
+    for (const k of ['place', 'look']) { l[k] = new THREE.InstancedBufferAttribute(new Float32Array(l.most * 4), 4); l[k].setUsage(THREE.DynamicDrawUsage); l[k].range = { start: 0, count: 0 }; l.geo.setAttribute(k, l[k]); }
     l.mesh.frustumCulled = false; l.mesh.renderOrder ||= .2; l.n = 0; l.geo.instanceCount = 0; world.add(l.mesh);
     if (l.shadow) { l.mesh.castShadow = true; l.mesh.onBeforeShadow = () => { l.geo.instanceCount = l.n; }; l.mesh.onAfterShadow = () => { l.geo.instanceCount = 0; }; }   // drawn in the shadow pass only
     else l.mesh.onBeforeRender = bindShadow;
@@ -654,6 +656,7 @@ function buildPlants(world, camera, maps, view, later) {
   GFX.on(level => {
     const b = [30, 45, 70][level], p = [45, 70, 110][level]; B[0].to = B[1].from = b; P[0].to = P[1].from = p; swapB.value.set(b * .65, b - 2); swapP.value.set(p * .65, p - 3);
     soft.value = level === 1 ? 0 : 1; for (const m of mats) { m.alphaToCoverage = level !== 1; m.needsUpdate = true; }   // where the picture is multisampled, the edges of the leaves get smooth for free
+    if (GFX.max) { B[0].to = B[1].from = 95; P[0].to = P[1].from = 150; swapB.value.set(65, 93); swapP.value.set(105, 147); }
   });
 }
 
