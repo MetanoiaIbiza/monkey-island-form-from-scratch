@@ -65,8 +65,9 @@ export function createFriend(host) {
     if (s.perch !== undefined) return; s.perch = null; const g = host.groundY(s.x, s.z), up = s.y - g, thick = s.r || min(s.hw, s.hd); if (s.top || s.from !== undefined || up < LOW || up > HOP + .3 || thick < .09) return;
     const L = max(0, (s.r || max(s.hw, s.hd)) - .1), n = clamp(Math.ceil(L * 2 / STEP), 2, 30), [ax, az] = axis(s), pts = []; for (let i = 0; i <= n; i++) { const u = -L + 2 * L * i / n; pts.push([s.x + ax * u, s.z + az * u, u]); } jobs.push({ s, pts, ys: [], g, st: 2 * L / n });
   }
+  function collect() { if (!solidOnes) { solidOnes = []; world.traverse(m => { if (!m.isMesh || m.isSkinnedMesh || m.isInstancedMesh && m.count > 300 || GROUND.includes(m) || !m.geometry || !m.geometry.attributes.position) return; const a = [].concat(m.material)[0]; if (!a || a.transparent || a.alphaTest > 0 || a.depthWrite === false) return; if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); const b = m.geometry.boundingSphere; if (!b || !(b.radius > 0)) return; solidOnes.push(m); }); } }
   function measure() {
-    const j = jobs[0]; if (!j) return; if (!solidOnes) { solidOnes = []; world.traverse(m => { if (!m.isMesh || m.isSkinnedMesh || m.isInstancedMesh && m.count > 300 || GROUND.includes(m) || !m.geometry || !m.geometry.attributes.position) return; const a = [].concat(m.material)[0]; if (!a || a.transparent || a.alphaTest > 0 || a.depthWrite === false) return; if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); const b = m.geometry.boundingSphere; if (!b || !(b.radius > 0)) return; solidOnes.push(m); }); }
+    const j = jobs[0]; if (!j) return; collect();
     if (!j.near) { const r = hypot(j.s.hw || j.s.r, j.s.hd || 0) + .3; j.near = solidOnes.filter(m => { if (m.isInstancedMesh) return true; const b = m.geometry.boundingSphere; W.copy(b.center).applyMatrix4(m.matrixWorld); return hypot(W.x - j.s.x, W.z - j.s.z) < b.radius * m.matrixWorld.getMaxScaleOnAxis() + r; }); return; }
     const [x, z] = j.pts[j.ys.length], y0 = max(j.s.y, j.g + .3) + .7; ray.set(V.set(x, y0, z), DOWN); ray.far = y0 - j.g + .5; let best = null;
     try { best = ray.intersectObjects(j.near, false).find(h => h.face); } catch (e) { /* a thing without corners */ }
@@ -83,6 +84,18 @@ export function createFriend(host) {
   }
   // the place on the ground from which the cat jumps up, on the side where it is
   function foot(p, u) { const [x, z] = at(p, u), s = p.s; if (s.r) { const a = atan2(o.x - s.x, o.z - s.z); for (const d of [0, .7, -.7, 1.5, -1.5, 3]) { const fx = s.x + sin(a + d) * (s.r + .42), fz = s.z + cos(a + d) * (s.r + .42); if (open(fx, fz)) return { fx, fz }; } return null; } const nx = -p.axis[1], nz = p.axis[0], w = min(s.hw, s.hd) + .42, side = (o.x - x) * nx + (o.z - z) * nz > 0 ? 1 : -1; for (const k of [side, -side]) if (open(x + nx * w * k, z + nz * w * k)) return { fx: x + nx * w * k, fz: z + nz * w * k }; return null; }
+
+  // a high wall to climb: only where the wall one sees goes up in one piece, for a roof that stands on posts has none. Measured once for each house
+  function side(s) {
+    if (s.side !== undefined) return s.side; s.side = null; collect(); const r = hypot(s.hw || s.r, s.hd || s.r) + .8, a0 = atan2(o.x - s.x, o.z - s.z), to = new THREE.Vector3(), B = new THREE.Vector3();
+    const near = solidOnes.filter(m => { if (m.isInstancedMesh) return true; const b = m.geometry.boundingSphere; B.copy(b.center).applyMatrix4(m.matrixWorld); return hypot(B.x - s.x, B.z - s.z) < b.radius * m.matrixWorld.getMaxScaleOnAxis() + r; });
+    for (const a of [0, .5, -.5, 1, -1, 1.6, -1.6, 2.2, -2.2, 2.8, -2.8]) {
+      const [x, z, nx, nz] = sideOf(s, s.x + sin(a0 + a) * r, s.z + cos(a0 + a) * r), fx = x + nx * .6, fz = z + nz * .6; if (!open(fx, fz)) continue; let lo = 9, hi = 0; to.set(-nx, 0, -nz); ray.far = 1.2;
+      const far = y => min(...[-.08, .08].map(q => { ray.set(B.set(fx + nz * q, y, fz - nx * q), to); try { const h = ray.intersectObjects(near, false)[0]; return h ? h.distance : 9; } catch (e) { return 9; } }));      // 9: nothing there, or a thing without corners
+      for (let y = host.groundY(fx, fz) + .2; y < s.y - .5 && hi - lo < .1; y += .45) { const l = far(y); lo = min(lo, l); hi = max(hi, l); } if (hi > 1.15 || hi - lo > .1) continue;
+      s.side = { x: fx - nx * lo, z: fz - nz * lo, nx, nz, over: clamp(lo - min(far(s.y - .45), far(s.y - .3), far(s.y - .15), far(s.y - .02)), 0, .5) }; break;      // over: how far the edge of the roof sticks out
+    } return s.side;
+  }
 
   /* ================= jumping ================= */
   function leap(x, y, z, on, then) { const d = hypot(x - o.x, z - o.z), h = y - o.y, back = K.mode === 'jump' ? K.leap.back : K.mode; K.leap = { from: o.clone(), to: new THREE.Vector3(x, y, z), on, T: .26 + d * .09 + max(0, h) * .10, lift: .10 + d * .07 + max(0, h) * .16, wait: h > .1 ? .26 : .14, yaw: d > .05 ? atan2(x - o.x, z - o.z) : root.rotation.y, then, back, phase: K.phase, seat: K.seat }; K.mode = 'jump'; K.t = 0; K.v = 0; }
@@ -116,7 +129,14 @@ export function createFriend(host) {
   }
   function up(w) { const [x, z] = at(w.p, w.u); K.hopT = rnd(12, 24); leap(x, topY(w.p, x, z), z, w.p, () => { K.play = 'look'; K.playT = rnd(1.5, 3); K.yaw = null; }); }
   // on a wall: along with you as far as it goes, then down again
+  // on a flat top, where it went exploring: it stays as long as you are near, then it comes down. From a high roof it is beside you again without anybody having seen how
+  function onTop(dt) {
+    const p = feet(), s = ground.s; K.lone = moving() || gap(p, o) > 5 ? (K.lone || 0) + dt : 0;
+    if (K.lone > .7) { if (o.y - host.groundY(...sideOf(s, p.x, p.z)) < 2.2) { K.lone = 0; down(p); return; } if (away() || K.lone > 6) { K.lone = 0; set('gone'); return; } }
+    stop(dt); K.still += dt; pastime(dt, null, true);
+  }
   function onWall(dt) {
+    if (!ground.axis) return onTop(dt);
     const p = feet(), g = ground, u = along(g, o.x, o.z), ahead = moving() ? 1.3 : 0, yaw = host.player.root.rotation.y, want = along(g, p.x + sin(yaw) * ahead, p.z + cos(yaw) * ahead), [x, z] = at(g, u), d = gap(p, o), end = abs(want - (want > u ? g.b : g.a)) < .08 && abs(want - u) < .25;
     o.x = mix(o.x, x, min(1, dt * 8)); o.z = mix(o.z, z, min(1, dt * 8));
     if (moving() ? d > 4.2 || end && d > 2.6 : d > 6) { if (!K.leaving) K.leaving = rnd(.1, .5); if ((K.leaving -= dt) < 0) { K.leaving = 0; K.hopT = rnd(6, 16); down(p); } } else K.leaving = 0;
@@ -144,6 +164,8 @@ export function createFriend(host) {
     if (K.still > 5 && (K.hopT -= dt) < 0 && !inCave() && !K.seat.roof && ENV.rain < .25) { K.hopT = rnd(7, 13); const w = chance(.75) && perch(p, 4.6); if (w) { K.seat = { x: w.fx, z: w.fz }; K.play = 'come'; K.playT = 5; K.wall = w; } }
   }
   const TIME = { sit: [4, 9], groom: [5, 10], look: [2.5, 5], lie: [14, 30], stretch: [2.4, 2.8] };
+  // the nearest bird, as long as it is near enough to be worth a look
+  function gull() { if (inCave() || ENV.night > .6 || !ENV.birds) return null; const l = b => hypot(b.px - o.x, b.py - o.y, b.pz - o.z); if (!K.gull || l(K.gull) > 45) { K.gull = null; let n = 38; for (const b of ENV.birds) if (l(b) < n) { n = l(b); K.gull = b; } } return K.gull; }
   function pastime(dt, d, up = false) {
     if (K.wall && K.play === '' && !up) { const w = K.wall; K.wall = null; if (gap(o, { x: w.fx, z: w.fz }) < .5) return void upTo(w); }
     if ((K.playT -= dt) < 0) {
@@ -153,7 +175,7 @@ export function createFriend(host) {
     }
     if (K.yaw !== null && K.play !== 'lie') { turnTo(K.yaw, dt, 1.8); } K.act = K.play || 'sit';
     // eyes and ears are never on holiday
-    const g = K.gaze || [0, 1], n = K.playT; if (K.play === 'groom' || K.play === 'lie' && K.who !== 'dog') K.see = null; else if (K.who === 'you') atYou(); else if (K.who === 'dog' && gap(dog().position, o) < 7) atDog(); else if (K.who === 'sky' && !inCave()) look(o.x + g[0] * 9 + sin(n * .8) * 4, o.y + 7 + sin(n * .5), o.z + g[1] * 9 + cos(n * .8) * 4); else if (K.who === 'low') look(o.x + g[0] * 1.4 + sin(n * 5) * .25, o.y + .03, o.z + g[1] * 1.4); else look(o.x + g[0] * 12, o.y + .6, o.z + g[1] * 12);
+    const g = K.gaze || [0, 1], n = K.playT; if (K.play === 'groom' || K.play === 'lie' && K.who !== 'dog') K.see = null; else if (K.who === 'you') atYou(); else if (K.who === 'dog' && gap(dog().position, o) < 7) atDog(); else if (K.who === 'sky' && gull()) look(K.gull.px, K.gull.py, K.gull.pz); else if (K.who === 'sky' && !inCave()) look(o.x + g[0] * 9 + sin(n * .8) * 4, o.y + 7 + sin(n * .5), o.z + g[1] * 9 + cos(n * .8) * 4); else if (K.who === 'low') look(o.x + g[0] * 1.4 + sin(n * 5) * .25, o.y + .03, o.z + g[1] * 1.4); else look(o.x + g[0] * 12, o.y + .6, o.z + g[1] * 12);
     if (host.folk) for (const q of host.folk()) if (hypot(q.x - o.x, q.z - o.z) < 5.5 && K.play === 'look') look(q.x, q.y + .35, q.z);
   }
   const upTo = w => { K.play = ''; up(w); };
@@ -168,10 +190,12 @@ export function createFriend(host) {
     if (K.mode === 'jump' || K.mode === 'climb' || K.mode === 'pet') return K.mode !== 'pet'; const h = s.y - o.y, q = topSpot(s, p); if (!q || gap(o, p) > 30) return false;
     if (away() || !root.visible) { if (hidden(q.x, s.y, q.z) || climbT > 1.2) { put(q.x, q.z, atan2(p.x - q.x, p.z - q.z), flatTop(s)); show(true); set('roof', 'first'); } return true; }
     const [x, z, nx, nz, d] = sideOf(s, o.x, o.z); if (h <= HOP + .3 || ground && abs(h) < 1.5 && d < 2.6) { if (d < .8 || ground) { const e = d < .1 ? q : { x: x - nx * .35, z: z - nz * .35 }; set('roof'); leap(within(s, e.x, e.z, -.1) ? e.x : q.x, s.y, within(s, e.x, e.z, -.1) ? e.z : q.z, flatTop(s)); return true; } go(dt, x + nx * .5, z + nz * .5, 6, .1); K.act = 'free'; return true; }
-    if (d < .34 && !ground) { set('climb'); K.goal = { s, x: x + nx * .10, z: z + nz * .10, nx, nz, to: s.y, in: { x: x - nx * .3, z: z - nz * .3 } }; return true; }
-    if (ground) return down(p); if (K.stuck > .8 || climbT > 9) { set('gone'); return true; } go(dt, x + nx * .22, z + nz * .22, 6.5, .1); K.act = 'free'; return true;
+    if (ground) return down(p); const f = side(s); if (!f || K.stuck > .8 || climbT > 9) { if (away() || climbT > 3) show(false); else { stop(dt); face(p, dt, 4); K.act = 'look'; } return true; }      // no way up for a cat: when nobody looks, it is there
+    if (gap(o, f) < .36) { set('climb'); K.goal = { s, x: f.x + f.nx * .10, z: f.z + f.nz * .10, nx: f.nx, nz: f.nz, over: f.over, to: s.y, in: { x: f.x - f.nx * .35, z: f.z - f.nz * .35 } }; return true; }
+    go(dt, f.x + f.nx * .24, f.z + f.nz * .24, 6.5, .1); K.act = 'free'; return true;
   }
-  function climb(dt) { const g = K.goal; ground = null; K.act = 'climb'; K.v = 1.9; turnTo(atan2(-g.nx, -g.nz), dt, 14); o.x = mix(o.x, g.x, min(1, dt * 10)); o.z = mix(o.z, g.z, min(1, dt * 10)); o.y += 1.9 * dt; if (o.y > g.to - .28) { set('roof'); leap(g.in.x, g.to, g.in.z, flatTop(g.s)); } }
+  function upWall(g, dt) { const e = g.over && o.y > g.to - .95 ? g.over + .03 : 0, k = min(1, dt * (e ? 14 : 10)), x = g.x + g.nx * e, z = g.z + g.nz * e; o.x = mix(o.x, x, k); o.z = mix(o.z, z, k); if (hypot(o.x - x, o.z - z) < .09) o.y += 1.9 * dt; }
+  function climb(dt) { const g = K.goal; ground = null; K.act = 'climb'; K.v = 1.9; turnTo(atan2(-g.nx, -g.nz), dt, 14); upWall(g, dt); if (o.y > g.to - .28) { set('roof'); leap(g.in.x, g.to, g.in.z, flatTop(g.s)); } }
   function onRoof(dt) {
     const s = ground && ground.s, p = me(), on = above(), d = gap(p, o); if (!s) return set('with');
     if (on !== s) { K.lone = (K.lone || 0) + dt; if (on) { K.lone = 0; return; } if (K.lone > .6 && (moving() || K.lone > 2.5)) { K.lone = 0; if (o.y - host.groundY(...sideOf(s, p.x, p.z)) < 2.1) { set('with'); down(p); } else if (away() || K.t > 5) set('gone'); } } else K.lone = 0;
@@ -231,7 +255,7 @@ export function createFriend(host) {
   function explore() {
     if (host.state !== 'play' || host.busy || K.mode === 'boat') return; host.stop(); host.hideSheet(); const g = target(); if (!g) { if (K.mode === 'gone') beside(); say('duo.catNone', true); return; }
     if (K.mode === 'gone' || !root.visible || gap(o, me()) > 14) beside(); set('explore', 'go'); K.goal = g; let from = { x: o.x, z: o.z }; if (ground) down(g.pos, () => { K.mode = 'explore'; K.phase = 'go'; });
-    if (g.wall) { const w = g.wall, l = gap(from, w) || 1, r = (w.r || max(w.hw, w.hd)) + 1.4; g.stand = { x: w.x + (from.x - w.x) / l * r, z: w.z + (from.z - w.z) / l * r }; } else { let b = null, bw = 1e9; for (let i = 0; i < 16; i++) { const a = i * PI / 8, x = g.pos.x + sin(a) * 1.05, z = g.pos.z + cos(a) * 1.05, w = gap({ x, z }, from); if (open(x, z) && w < bw) { bw = w; b = { x, z }; } } g.stand = b || { x: g.pos.x, z: g.pos.z }; }
+    if (g.wall) { const w = g.wall, l = gap(from, w) || 1, r = (w.r || max(w.hw, w.hd)) + 1.4; g.stand = { x: w.x + (from.x - w.x) / l * r, z: w.z + (from.z - w.z) / l * r }; const f = w.y - host.groundY(g.stand.x, g.stand.z) > 1.9 && side(w); if (f) g.stand = { x: f.x + f.nx * .3, z: f.z + f.nz * .3 }; } else { let b = null, bw = 1e9; for (let i = 0; i < 16; i++) { const a = i * PI / 8, x = g.pos.x + sin(a) * 1.05, z = g.pos.z + cos(a) * 1.05, w = gap({ x, z }, from); if (open(x, z) && w < bw) { bw = w; b = { x, z }; } } g.stand = b || { x: g.pos.x, z: g.pos.z }; }
     K.path = inCave() ? [g.stand] : duo.route(from.x, from.z, g.stand.x, g.stand.z); K.wait = false; voice('chirp', .8); say(g.wall ? 'duo.catUp' : 'duo.catGo', true);
   }
   function exploring(dt) {
@@ -242,16 +266,18 @@ export function createFriend(host) {
     }
     if (K.phase === 'wait') { stop(dt); face(p, dt, 4); atYou(); K.act = K.t > 2.5 ? 'sit' : 'look'; if (!K.wait && K.t > 1.2) { K.wait = true; voice('call', .8); say('duo.catWait', true); } if (d < 7.5) { K.phase = 'go'; K.t = 0; } return; }
     if (K.phase === 'skip') { stop(dt); K.act = 'look'; if (away() || K.t > 3) { show(false); if (hidden(g.stand.x, under(g.stand.x, g.stand.z), g.stand.z) || gap(p, g.stand) > 14 || K.t > 6) { put(g.stand.x, g.stand.z); show(true); arrive(g); } } return; }
+    if (K.phase === 'vanish') { stop(dt); K.act = 'look'; look(K.up.in.x, g.wall.y, K.up.in.z); if (away() || K.t > 4) { show(false); const u = K.up; if (hidden(u.in.x, g.wall.y, u.in.z) || K.t > 5) { K.up = null; put(u.in.x, u.in.z, atan2(p.x - u.in.x, p.z - u.in.z), u.on); show(true); u.then(); } } return; }      // a roof without a wall: when nobody looks, it is up there
     // there: it sits and calls until you come
     stop(dt); if (K.t < 1.2 && !g.wall) { turnTo(atan2(g.pos.x - o.x, g.pos.z - o.z), dt, 5); look(g.pos.x, under(g.pos.x, g.pos.z), g.pos.z); K.act = 'look'; } else { face(p, dt, 3); atYou(); K.act = 'sit'; } if (d > 7 && K.t > (K.call || 1.5)) { K.call = K.t + 6; voice('call', 1); }
-    if (!K.told && d < (g.wall ? 7.5 : 6)) { K.told = true; if (g.wall) { const s = S(), first = !s.high[g.key]; s.high[g.key] = 1; duo.whisper(t('duo.catHigh.' + g.key)); if (first) host.xp(10); host.save(); } else say('duo.catFound', true); K.t = 2; } if (K.told && K.t > 22 || !K.told && K.t > 90) { const w = ground; set('with'); if (w && gap(p, o) > 4) down(p); }
+    if (!K.told && d < (g.wall ? 7.5 : 6)) { K.told = true; if (g.wall) { const s = S(), first = !s.high[g.key]; s.high[g.key] = 1; duo.whisper(t('duo.catHigh.' + g.key)); if (first) host.xp(10); host.save(); } else say('duo.catFound', true); K.t = 2; } if (K.told && K.t > 22 || !K.told && K.t > 90) set('with');
   }
   function arrive(g) {
     K.phase = 'there'; K.t = 0; K.call = 1.2; K.told = false; if (!g.wall) return; const w = g.wall, h = w.y - o.y, [x, z, nx, nz] = sideOf(w, o.x, o.z); let on = flatTop(w), e = { x: x - nx * .3, z: z - nz * .3 }; if (w.r && w.r < .8) e = { x: w.x, z: w.z };
     const then = () => { K.phase = 'there'; K.t = 0; }; if (w.perch) { const p = w.perch[0], u = along(p, o.x, o.z), [a, b] = at(p, u); on = p; e = { x: a, z: b }; } const y = on.ys ? topY(on, e.x, e.z) : w.y;
-    if (h < 2.1) return leap(e.x, y, e.z, on, then); const f = x + nx * .1, k = z + nz * .1; o.x = f; o.z = k; K.mode = 'climb'; K.goal = g; K.up = { x: f, z: k, nx, nz, to: y, in: e, on, then };
+    if (h < 2.1) return leap(e.x, y, e.z, on, then); const f = side(w); if (!f || gap(o, f) > .8) { K.phase = 'vanish'; K.up = { in: e, on, then }; return; }
+    K.mode = 'climb'; K.goal = g; K.up = { x: f.x + f.nx * .1, z: f.z + f.nz * .1, nx: f.nx, nz: f.nz, over: f.over, to: y, in: { x: f.x - f.nx * .35, z: f.z - f.nz * .35 }, on, then };
   }
-  function climbUp(dt) { const g = K.up; ground = null; K.act = 'climb'; K.v = 1.9; turnTo(atan2(-g.nx, -g.nz), dt, 14); o.y += 1.9 * dt; if (o.y > g.to - .28) { K.up = null; K.mode = 'explore'; leap(g.in.x, g.to, g.in.z, g.on, g.then); } }
+  function climbUp(dt) { const g = K.up; ground = null; K.act = 'climb'; K.v = 1.9; turnTo(atan2(-g.nx, -g.nz), dt, 14); upWall(g, dt); if (o.y > g.to - .28) { K.up = null; K.mode = 'explore'; leap(g.in.x, g.to, g.in.z, g.on, g.then); } }
 
   /* ================= small gifts ================= */
   const GIFTS = { feather, shell, cork, lizard }; let thing = null;
@@ -381,7 +407,7 @@ export function createFriend(host) {
     return { cat: c, set(m) { mode = m; k = 0; if (!m) return; const [x, z, yaw] = m === 'end' ? [.14, .88, .25] : [.44, .30, -.30]; r.position.set(x - pivot.x, 0, z - pivot.z); r.rotation.y = yaw; r.visible = true; },
       update(dt, tt, { petting, seen }) {
         k += dt; const a = k % 31; c.act = mode === 'end' ? a < 12 ? 'sit' : 'lie' : petting || a > 21 && a < 27 ? 'groom' : 'sit'; r.getWorldPosition(V); r.position.y += seenY(V.x, V.z) - V.y; group.updateMatrixWorld(true);
-        c.lookAt = c.act !== 'sit' ? null : seen || a > 13 && a < 19 ? see.copy(camera.position) : see.set(V.x + (mode === 'end' ? 3 : 5), V.y + (mode === 'end' ? .9 : 1.6), V.z + (mode === 'end' ? 5 : 4)); c.v = 0; c.turnRate = 0; c.air = 0; c.wet = 0; steps(c, dt, tt); } };
+        c.lookAt = c.act !== 'sit' ? null : seen || a < 8 || a > 15 && a < 20 ? see.copy(camera.position) : see.set(V.x + (mode === 'end' ? 3 : 5), V.y + (mode === 'end' ? .9 : 1.6), V.z + (mode === 'end' ? 5 : 4)); c.v = 0; c.turnRate = 0; c.air = 0; c.wet = 0; steps(c, dt, tt); } };
   }
   return { cat, root, box, state: K, update, reset, sitter, pet, explore, gift, scene, at: o, stage(on) { root.visible = !on && !['gone', 'staged'].includes(K.mode); }, get touchable() { return root.visible && !['gone', 'staged', 'boat', 'pet'].includes(K.mode); }, get low() { return root.visible && !ground && root.parent === host.active; }, get mode() { return K.mode; }, get ground() { return ground; }, hold() { if (K.mode === 'with' && !ground) { K.seat = { x: o.x, z: o.z }; K.play = 'sit'; K.playT = max(K.playT, 1); } }, perch, askTop, HIGH, LINES: LINES.map(l => l[0]), SCENES: Object.keys(SCENES), GIFTS: Object.keys(GIFTS) };
 }

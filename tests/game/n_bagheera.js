@@ -1,7 +1,7 @@
 // node n_bagheera.js [sheet ...]   Bagheera alone on a floor in the light of the game: contact sheets of every gait and action into tests/out/bagheera, and with no name the checks:
 // paws that stand do not slide, none sinks into the ground, triangles and draw calls, no model file no cat.
 // Needs a running server of the folder game (PORT, default 8080). Sheets: walk trot run turn slope sit lie groom stretch pounce pet jump climb look drink stand light face
-const { launch, outDir } = require('../common.js'), fs = require('fs'), path = require('path'), PORT = process.env.PORT || 8080, names = process.argv.slice(2);
+const { launch, outDir } = require('../common.js'), fs = require('fs'), path = require('path'), PORT = process.env.PORT || (process.env.GAME || '').split(':')[2] || 8080, names = process.argv.slice(2);
 const page = () => `<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#222}canvas{display:block}</style><canvas id="c"></canvas><script type="module">
 import * as THREE from './lib/three.js'; import { GFX, ENV, LIGHT, tickAll } from './gfx/core.js'; import { buildSky } from './gfx/sky.js'; import { buildWeather } from './gfx/weather.js'; import * as BAG from './gfx/bagheera.js';
 const cv = document.querySelector('#c'), R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true }); R.toneMapping = THREE.CustomToneMapping; R.outputColorSpace = THREE.SRGBColorSpace; R.shadowMap.enabled = true; R.shadowMap.autoUpdate = false; R.shadowMap.type = THREE.PCFSoftShadowMap; R.autoClear = false; R.info.autoReset = false;
@@ -62,7 +62,7 @@ const SHEETS = {
     }
     for (const level of [0, 1, 2]) for (const dist of [2, 12, 30, 70]) { const q = await p.evaluate(([level, dist]) => { T.reset(); T.GFX.set(level); T.size(320, 240, 1, 1); T.run(.1); T.shot(0, [40, .5, dist]); const all = { ...T.R.info.render }; T.cat.root.parent.remove(T.cat.root); T.shot(0, [40, .5, dist]); const none = { ...T.R.info.render }; T.world.add(T.cat.root); return { tris: all.triangles - none.triangles, calls: all.calls - none.calls }; }, [level, dist]); is(q.calls <= 3 && (level === 2 || q.tris <= 9000 * (dist < 8 ? 1 : .6)) && (dist < 60 || q.calls === 0), `level ${level}, ${dist} m`, q); }
     is(await p.evaluate(async () => { const m = await import('./gfx/bagheera.js?again'); const w = console.warn; console.warn = () => {}; await m.loadBagheera('assets/no_such_file.json'); console.warn = w; return m.makeBagheera({ camera: T.cam }) === null; }), 'no model file: no cat, and no error');
-    const e2 = errs.filter(x => !/no_such_file|404|favicon|ReadPixels/.test(x)); is(!e2.length, 'no messages of the browser', e2.slice(0, 4)); console.log(bad ? bad + ' FAILED' : 'all good'); process.exitCode = bad ? 1 : 0;
+    const e2 = errs.filter(x => !/no_such_file|404|favicon|ReadPixels/.test(x)); is(!e2.length, 'no messages of the browser', e2.slice(0, 4)); console.log(bad ? bad + ' FAILED' : 'PASSED, all good'); process.exitCode = bad ? 1 : 0;
   } else if (errs.length) console.log(errs.slice(0, 6));
   await b.close();
 })();

@@ -75,7 +75,7 @@ The black cat that walks with the player is a model of its own, slimmer than the
 
 1. `cat_shape.py`: the body as a distance field, with the tools of `creatures/kit.py`. All joints stand at the top of the file, the bones of the game begin at the same places. The head is built in a space of its own (origin in the skull, z along the muzzle)
 2. `cat_make.py`: turns the field into a fine model and works out for each point the direction and length of the hair, the shade, bare skin, inside of the ears, and the weights of the bones
-3. `lod.mjs`: reduces it to 4300 triangles near and 1400 far, both over the same points. The error is measured in the standing pose and in three bent ones, so that knees and elbows keep enough points
+3. `lod.mjs`: reduces it to 5400 triangles near and 1400 far, both over the same points. The error is measured in the standing pose, in three bent ones and with the tail rolled up, so that knees, elbows and tail keep enough points
 4. `creatures/tmp/low.jpg`, `wire.jpg` and `bent.jpg` show the result, its triangles and the three bent poses
 
 49 bones: hips, three for the back, chest, two for the neck, head, jaw, ears, shoulder blade, upper arm, forearm, wrist and paw, thigh, shin, hind foot and paw, seven for the tail, and twelve half bones. A half bone sits in a joint that bends far and turns half as much as the bone below it, that keeps elbow, knee and heel round.

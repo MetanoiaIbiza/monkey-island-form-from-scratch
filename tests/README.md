@@ -47,7 +47,7 @@ With `APK=/path/to/es-vedra.apk` the lanes (except the two of the film) play the
 - `game/g_lib.js`, `game/g_robot.js`: open the game and play it like a person, by touch or with the keyboard
 - `game/g_play.js` (story), `g_quests.js` (side quests), `g_tests.js` (parts), `n_*.js` and `cove_*.js` (one subject each)
 - `game/n_bagheera.js`: the black cat alone. With names of gaits or actions it draws contact sheets, without it checks that no paw slides or sinks
-- `game/n_friend.js [en|es] [walk|random|paws|places|words]`: Bagheera as a companion: comes along over 300 m and to 200 random places without standing in the way, roofs, cave, map, crossing, water, rain, petting, exploring, gifts, names, all texts
+- `game/n_friend.js [en|es] [walk|random|paws|places|words]`: Bagheera as a companion: comes along over 300 m and to 200 random places without standing in the way, roofs, cave, map, crossing, water, rain, petting, exploring and climbing down again, gifts, names, all texts
 - `game/audit.js`: measures a screen the way a picky player looks at it, used by `n_screens.js`, `n_display.js` and `n_break.js`
 - `game/g_shot.js`, `game/n_look.js`: take pictures of a scene or of given places, see below
 - `game/saves/`: saved games from an earlier version, they must keep loading

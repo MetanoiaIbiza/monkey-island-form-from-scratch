@@ -39,7 +39,7 @@ Start it in the main folder with `node tools/serve.js` and open http://localhost
 | `gfx/trail.js` | The golden line on the ground that a hint draws to the next goal |
 | `gfx/props.js`, `houses.js`, `village.js`, `boats.js`, `finds.js`, `cove.js` | Things and buildings |
 | `gfx/people.js`, `creatures.js`, `cats.js` | Skin and cloth, the goat and the Keeper, the cats |
-| `gfx/bagheera.js` | Bagheera: the black cat, body, coat and all movements |
+| `gfx/bagheera.js` | Bagheera: the black cat, body, coat and all movements. Every paw is set on the ground as it is drawn: `seenY` in `land.js` gives the height of the picture, `groundY` the one for walking, and on slopes they differ by some centimetres |
 | `gfx/crossing.js`, `gfx/map.js` | The boat trip, the map |
 | `gfx/scenes.js` | The directed moments: the first look into the cave, the wall that sinks, the way home and the fire at the end |
 

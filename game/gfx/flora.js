@@ -668,6 +668,7 @@ function buildBirds(world, maps) {
   // flocks: over the boat, along the cliffs, at the quarry, one that keeps the person company, and swifts high above
   const flocks = [[10, -16, 4, 7, 9, 0], [-150, -46, 4, 22, 16, 0], [-262, -26, 2, 8, 9, 0], [0, -20, 4, 9, 11, 1], [0, 26, 5, 17, 13, 2]];
   flocks.forEach(([x, z, n, high, wide, kind]) => { for (let i = 0; i < n; i++) birds.push({ x, z, kind, high: high * (.8 + .7 * R()), r: wide * (.7 + .9 * R()), turn: (i % 3 ? 1 : -1) * (.7 + .5 * R()), a: R() * 6.283, w: R() * 6.283, off: R() * 99, beat: R() * 6, flap: 0, bank: 0, cx: x, cz: z, px: 0, py: 0, pz: 0, yaw: 0, size: kind === 2 ? .3 + .06 * R() : .62 + .12 * R() }); });
+  ENV.birds = birds;      // px, py, pz: where each one is. The cat watches them
   every((dt, t) => {
     if (!MAP.h) return; const d = Math.min(dt, .1), wind = ENV.wind;
     birds.forEach((b, i) => {

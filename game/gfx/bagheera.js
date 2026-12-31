@@ -62,6 +62,7 @@ const FACE = VARY + `
 uniform vec4 uEye;       // where the pupils look (x, y) | how far the lids are closed | how wide the pupils are
 uniform vec3 uIris;      // amber
 uniform float uGlow;     // light that comes back from the eyes at night
+uniform float uNight;    // 0 day .. 1 night: the coat takes a little more of the sky then, as the eye does
 float gHair, gFine = .5;      // 1 fur .. 0 bare | fine streaks of the hair
 vec3 gDir;
 vec4 catGrain( vec3 p, vec3 n, vec3 d ) {
@@ -105,7 +106,8 @@ const LIGHT_END = `#include <lights_fragment_end>
       sky_ += iblIrradiance * RECIPROCAL_PI;
     #endif
     reflectedLight.indirectSpecular *= mix( ( 1. - .95 * edge_ ) * open_, .35 * open_, gHair ); reflectedLight.directSpecular *= mix( 1. - .9 * edge_, 1., gHair ); reflectedLight.indirectDiffuse *= .35 + .65 * open_;
-    reflectedLight.indirectSpecular += sky_ * open_ * gHair * ( .022 + .170 * edge_ * edge_ * edge_ + .05 * uFur.z * edge_ ); }`;
+    float up_ = saturate( .4 + .6 * inverseTransformDirection( normal, viewMatrix ).y );                             // back and shoulders catch more sky than the belly: that shows the form in the shade
+    reflectedLight.indirectSpecular += sky_ * open_ * gHair * ( 1. + .9 * uNight ) * ( .014 + .044 * up_ * up_ * ( .5 + gFine ) + .200 * edge_ * edge_ * edge_ + .05 * uFur.z * edge_ ); }`;
 function coat(u, soft) {
   const m = new THREE.MeshStandardMaterial({ roughness: .62, metalness: 0, envMapIntensity: .8, transparent: soft, depthWrite: !soft, side: soft ? THREE.FrontSide : THREE.DoubleSide, shadowSide: THREE.BackSide });      // two-sided: through the fine gap between eye and lid one looks at the dark inside of the head, not at the sky behind it. Only the far side casts shadow, or the coat gets spots of its own shadow
   m.defines = { ...m.defines, ENV_SOAK: '0.', ENV_NOOCC: '', ...(soft ? { BAG_SOFT: '' } : {}) };
@@ -176,7 +178,7 @@ const POSES = {
   walk: { ...STAND, hipY: .228, chestY: .224, arch: 3, neck: 9, head: 2, te: -8, tc: -19, tq: 3.7, fx: .55, hx: .5, hz: 0 },
   trot: { ...STAND, hipY: .224, chestY: .222, arch: 3, neck: 6, head: 2, te: -8, tc: -6, tq: 1.3, fx: .6, hx: .55, hz: 0, ear: .1 },
   run: { ...STAND, hipY: .206, chestY: .200, arch: 4, neck: 17, head: 2, te: 4, tc: -3, tq: .4, fx: .7, hx: .85, hz: 0, ear: .45 },
-  sit: { ...STAND, hipY: .076, hipZ: .030, chestY: .206, arch: 54, chest: 2, neck: -22, head: 6, te: -14, tc: 2, tq: 0, ta: 62, tb: 24, fz: -.040, hz: .112, fx: .72, hx: 1.25, heel: 1 },
+  sit: { ...STAND, hipY: .076, hipZ: .030, chestY: .206, arch: 54, chest: 2, neck: -9, head: -4, te: -14, tc: 2, tq: 0, ta: 62, tb: 24, fz: -.040, hz: .112, fx: .72, hx: 1.25, heel: 1 },
   lie: { ...STAND, hipY: .090, hipZ: .020, chestY: .092, arch: 14, neck: -20, head: 8, te: -62, tc: 12, tq: 0, ta: 40, tb: 27, fz: .132, hz: .078, fx: .80, hx: 1.55, heel: 1, lay: 1, shut: .25, out: .1 },
   lounge: { ...STAND, hipY: .066, hipZ: .010, chestY: .088, arch: 10, neck: -12, head: 10, roll: 58, te: -50, tc: 12, tq: 0, ta: 14, tb: -13, fz: .138, hz: .050, fx: .95, hx: 1, heel: .7, lay: 1, shut: .5, out: .1 },
   low: { ...STAND, hipY: .156, chestY: .138, arch: 8, neck: 22, head: -10, te: -16, tc: 3, tq: 0, fz: .014, hz: .030, fx: 1, hx: 1.05, ear: .12 },
@@ -221,7 +223,7 @@ export const loadBagheera = (url = 'assets/gx_bagheera.json') => fetch(url).then
 export function makeBagheera({ camera, lamp = () => 0, ground = null }) {
   if (!kit) return null;
   const B = kit.bones, { at, rest, off } = B, V4 = (...a) => ({ value: new THREE.Vector4(...a) }), root = Object.assign(new THREE.Group(), { name: 'bagheera' }), fig = new THREE.Group(); fig.scale.setScalar(SIZE); root.add(fig);
-  const u = { uFur: V4(1, 3, 0, 9), uPaw: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, .03)) }, uLow: V4(0, -.11, 0, .1), uSoil: V4(), uTongue: { value: 0 }, uBreath: { value: 0 }, uEye: V4(0, 0, 0, .2), uIris: { value: new THREE.Color('#c8841c') }, uGlow: { value: 0 } };
+  const u = { uFur: V4(1, 3, 0, 9), uPaw: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, .03)) }, uLow: V4(0, -.11, 0, .1), uSoil: V4(), uTongue: { value: 0 }, uBreath: { value: 0 }, uEye: V4(0, 0, 0, .2), uIris: { value: new THREE.Color('#c8841c') }, uGlow: { value: 0 }, uNight: { value: 0 } };
   const bones = B.rest.map((_, i) => Object.assign(new THREE.Bone(), { name: 'bag_' + kit.j.bones[i][0] })), sk = new THREE.Skeleton(bones, B.inverse); bones.forEach((b, i) => { b.position.copy(off[i]); (B.up[i] < 0 ? fig : bones[B.up[i]]).add(b); });
   const mesh = (g, m) => { const o = new THREE.SkinnedMesh(g, m); o.bind(sk, new THREE.Matrix4()); o.boundingSphere = new THREE.Sphere(V3(0, .2, 0), .75); o.receiveShadow = true; fig.add(o); return o; }, skin = mesh(kit.body, coat(u, false)), soft = mesh(kit.fur, coat(u, true)); soft.raycast = () => {}; soft.renderOrder = 2;
   const range = (g, r) => g.setDrawRange(r[0], r[1]); let far = 9; skin.onBeforeRender = () => range(kit.body, far < 9 ? kit.NEAR : kit.FAR); skin.onBeforeShadow = () => range(kit.body, kit.CAST);
@@ -456,7 +458,7 @@ export function makeBagheera({ camera, lamp = () => 0, ground = null }) {
     u.uEye.value.set(clamp(st.gx, -.3, .3) * .55, clamp(st.gy, -.25, .25) * .5, max(clamp(now.shut + (o.shut || 0), 0, 1), blink), st.wide); o.shut = 0; u.uFur.value.set(1 - .55 * st.wet, pickQ(1, 1, 6), .85 * st.wet, far); u.uTongue.value = clamp(o.tongue || 0, 0, 1); u.uBreath.value = sin(T % 60 * (W.pet > .3 ? 2.7 : st.v > 3 ? 7 : 1.9)) * (1 + .8 * clamp(st.v / 6, 0, 1));
     for (const f of feet) { v1.copy(f.now); toLocal(v1); const h = v1.y - (f.k < 1 ? mix(f.from.y, f.to.y, f.k) - root.position.y : f.free > .5 ? 0 : v1.y); u.uPaw.value[f.i].set(v1.x, v1.z + .004, sst(.10, 0, h), .024 + .10 * max(0, h)); }
     const hy = P[at.hips], cy = P[at.chest], drop = max(st.dropF, 0); u.uLow.value.set(hy.x, hy.z - .02, cy.x, cy.z + .05); u.uSoil.value.set((st.hg + st.fg) / 2, 0, clamp((st.fg - st.hg) / .23, -.8, .8), clamp(.62 * sst(.30, .07, min(hy.y, cy.y) - (st.hg + st.fg) / 2) + .16, 0, .75) * (1 - max(W.climb, W.jump * .8)) * (1 - drop * 0));
-    v1.set(0, 0, 1).applyQuaternion(Q[at.head]); const a = root.rotation.y, x = v1.x * cos(a) + v1.z * sin(a), z = v1.z * cos(a) - v1.x * sin(a), moon = ENV.moon * max(0, x * ENV.moonDir[0] + z * ENV.moonDir[2] + .5); u.uGlow.value = ENV.night * min(1, lamp() * .8 + moon * .7) * .9;
+    v1.set(0, 0, 1).applyQuaternion(Q[at.head]); const a = root.rotation.y, x = v1.x * cos(a) + v1.z * sin(a), z = v1.z * cos(a) - v1.x * sin(a), moon = ENV.moon * max(0, x * ENV.moonDir[0] + z * ENV.moonDir[2] + .5); u.uNight.value = ENV.night; u.uGlow.value = ENV.night * min(1, lamp() * .8 + moon * .7) * .9;
   }
   // where a hand strokes: forehead, crown, nape, withers, back, root of the tail (places on the skin of the model, each on its bone)
   const RIDGE = [['head', 0, .3290, .2215], ['head', 0, .3370, .1950], ['neck2', 0, .3050, .1500], ['chest', 0, .2770, .0950], ['spine3', 0, .2650, .0300], ['spine1', 0, .2640, -.0600], ['hips', 0, .2620, -.1450]].map(([n, x, y, z]) => [at[n], V3(x, y, z).sub(rest[at[n]])]);
