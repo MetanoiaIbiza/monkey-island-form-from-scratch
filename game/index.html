@@ -401,6 +401,7 @@ body.cine #hud{opacity:0}body.cine #hud *,body.cine #hud{pointer-events:none!imp
 @media (max-width:760px){.fld input{font-size:20.4px}.names{gap:12px}}
 /* three names: yours on top, the two friends side by side below it; on a phone held sideways all in one row */
 .names.three{gap:7px 14px}.names.three .fld:first-child{grid-column:1/-1}
+@media (orientation:portrait) and (max-height:600px){#whisper p{font-size:17px;line-height:1.22;margin:0 2px}}
 @media (orientation:landscape) and (max-height:480px){.names.three{gap:3px 12px}.names.three .fld input{font-size:19.5px}}
 @media (max-width:430px){.picks{margin-left:-7px}.picks span{padding:0 10px}}
 @media (max-width:379px){.names{grid-template-columns:minmax(0,1fr);gap:5px}.log .ch button,.log .ch label{padding:0 9px;font-size:19.5px}.log .ch label{padding:0}.end .mb.primary{font-size:24px;gap:11px}}
