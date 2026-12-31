@@ -35,7 +35,7 @@ export function createZoo(files, map, kinds) {
   const pos = new Float32Array(nv * 3), nor = new Int8Array(nv * 4), uv = new Uint16Array(nv * 2), bon = new Uint16Array(nv * 2), mix = new Uint8Array(nv * 4), index = new (nv > 65535 ? Uint32Array : Uint16Array)(ni);
   // the bones of a row start at a multiple of three points: 21 to a row, see bone_ in the shader
   let v = 0, b0 = 0; for (const k of Object.values(K)) for (let c = 0; c < k.n; c++) {
-    const s = { k, v, b: b0, e: new Float32Array(k.bones * 3), t: new Float32Array(k.bones * 3), pos: new Float32Array(3), R: Float32Array.of(1, 0, 0), U: Float32Array.of(0, 1, 0), F: Float32Array.of(0, 0, 1), size: 1, lift: 0, fall: 0, on: false, near: false, was: '', used: false, coat: c };
+    const s = { k, v, b: b0, e: new Float32Array(k.bones * 3), t: new Float32Array(k.bones * 3), pos: new Float32Array(3), R: Float32Array.of(1, 0, 0), U: Float32Array.of(0, 1, 0), F: Float32Array.of(0, 0, 1), size: 1, on: false, near: false, was: '', used: false, coat: c };
     if (k.blob) { const [w, l, dark, fwd = 0, up = 0] = k.blob; for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { pos.set([x * w * 1.6, .0015, z * l * 1.6 + fwd], v * 3); nor.set([0, 127, 0, 0], v * 4); uv.set([(x + 1) * 32767, (z + 1) * 32767], v * 2); bon.set([b0 + k.bones, b0 + k.bones], v * 2); mix.set([255, dark * 255, up * 255, 255], v * 4); v++; } }
     const n = k.P.length / 3; pos.set(k.P, v * 3); uv.set(k.U, v * 2); const coat = k.coats ? k.coats[c % k.coats.length] : 0;
     for (let i = 0; i < n; i++) { nor.set(k.N.subarray(i * 3, i * 3 + 3), (v + i) * 4); bon[(v + i) * 2] = b0 + k.J[i * 4]; bon[(v + i) * 2 + 1] = b0 + k.J[i * 4 + 1]; const low = k.blob ? (1 - sst(0, .62, k.P[i * 3 + 1] / k.top)) * clamp(.60 - .55 * k.N[i * 3 + 1] / 127, 0, 1) : 0; mix.set([k.J[i * 4 + 2], k.J[i * 4 + 3], coat * 51 + (k.blob ? (k.blob[4] || 0) * 40 : 0), low * 120], (v + i) * 4); }      // low: how much light the ground and the own body take away down there
@@ -67,7 +67,7 @@ export function createZoo(files, map, kinds) {
     const { k, e, t, size: z, pos: p, R, U, F } = s, at = k.at; let o = s.b;
     for (let i = 0; i <= k.bones; i++, o++) {
       const d = ((o % (WIDE / 3)) * 3 + ((o / (WIDE / 3)) | 0) * WIDE) * 4, q = i * 3, par = i < k.bones ? k.up[i] : -1;
-      if (i === k.bones) { for (let a = 0; a < 3; a++) { const f = a === 1 ? s.fall : 0; data[d + a * 4] = (R[a] + f * R[2]) * z; data[d + a * 4 + 1] = (U[a] + f * U[2]) * z; data[d + a * 4 + 2] = (F[a] + f * F[2]) * z; data[d + a * 4 + 3] = p[a] - U[a] * s.lift; } continue; }
+      if (i === k.bones) { for (let a = 0; a < 3; a++) { data[d + a * 4] = R[a] * z; data[d + a * 4 + 1] = U[a] * z; data[d + a * 4 + 2] = F[a] * z; data[d + a * 4 + 3] = p[a]; } continue; }
       const x = e[q], y = e[q + 1], w = e[q + 2], sx = sin(x), cx = cos(x), sy = sin(y), cy = cos(y), sz = sin(w), cz = cos(w), ax = at[q], ay = at[q + 1], az = at[q + 2];
       r[0] = cy * cz + sy * sx * sz; r[1] = -cy * sz + sy * sx * cz; r[2] = sy * cx; r[3] = cx * sz; r[4] = cx * cz; r[5] = -sx; r[6] = -sy * cz + cy * sx * sz; r[7] = sy * sz + cy * sx * cz; r[8] = cy * cx;
       const lx = ax + t[q] - r[0] * ax - r[1] * ay - r[2] * az, ly = ay + t[q + 1] - r[3] * ax - r[4] * ay - r[5] * az, lz = az + t[q + 2] - r[6] * ax - r[7] * ay - r[8] * az, f = par < 0 ? -1 : s.b + par, m = f < 0 ? 0 : ((f % (WIDE / 3)) * 3 + ((f / (WIDE / 3)) | 0) * WIDE) * 4;
