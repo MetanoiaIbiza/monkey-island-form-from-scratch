@@ -69,16 +69,18 @@ export function createFriend(host) {
   const axis = s => s.r ? [1, 0] : s.hw >= s.hd ? [s.c, -s.s] : [s.s, s.c], STEP = .2;
   function askTop(s) {
     if (s.perch !== undefined) return; s.perch = null; const g = host.groundY(s.x, s.z), up = s.y - g, thick = s.r || min(s.hw, s.hd); if (s.top || s.from !== undefined || up < LOW || up > HOP + .3 || thick < .09) return;
-    const L = max(0, (s.r || max(s.hw, s.hd)) - .1), n = clamp(Math.ceil(L * 2 / STEP), 2, 60), [ax, az] = axis(s), pts = []; for (let i = 0; i <= n; i++) { const u = -L + 2 * L * i / n; pts.push([s.x + ax * u, s.z + az * u, u]); } jobs.push({ s, pts, ys: [], g, st: 2 * L / n });
+    const L = max(0, (s.r || max(s.hw, s.hd)) - .1), n = clamp(Math.ceil(L * 2 / STEP), 2, 60), [ax, az] = axis(s), pts = []; for (let i = 0; i <= n; i++) { const u = -L + 2 * L * i / n; pts.push([s.x + ax * u, s.z + az * u, u]); } jobs.push({ s, pts, ys: [], real: [], g, st: 2 * L / n });
   }
   function collect() { if (!solidOnes) { solidOnes = []; world.traverse(m => { if (!m.isMesh || m.isSkinnedMesh || m.isInstancedMesh && m.count > 300 || GROUND.includes(m) || !m.geometry || !m.geometry.attributes.position) return; const a = [].concat(m.material)[0]; if (!a || a.transparent || a.alphaTest > 0 || a.depthWrite === false) return; if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); const b = m.geometry.boundingSphere; if (!b || !(b.radius > 0)) return; solidOnes.push(m); }); } }
   function measure() {
     const j = jobs[0]; if (!j) return; collect();
     if (!j.near) { const r = hypot(j.s.hw || j.s.r, j.s.hd || 0) + .3; j.near = solidOnes.filter(m => { if (m.isInstancedMesh) return true; const b = m.geometry.boundingSphere; W.copy(b.center).applyMatrix4(m.matrixWorld); return hypot(W.x - j.s.x, W.z - j.s.z) < b.radius * m.matrixWorld.getMaxScaleOnAxis() + r; }); return; }
-    const [x, z] = j.pts[j.ys.length], y0 = max(j.s.y, j.g + .3) + .7; ray.set(V.set(x, y0, z), DOWN); ray.far = y0 - j.g + .5; let best = null;
-    try { best = ray.intersectObjects(j.near, false).find(h => h.face); } catch (e) { /* a thing without corners */ }
-    const flat = best && W.copy(best.face.normal).transformDirection(best.object.matrixWorld).y > .8; j.ys.push(flat ? best.point.y : NaN); if (j.ys.length < j.pts.length) return;
-    jobs.shift(); const s = j.s, out = []; let from = 0; const fits = (a, b) => abs(j.ys[a] - j.ys[b]) < .085, high = i => { const h = j.ys[i] - host.groundY(j.pts[i][0], j.pts[i][1]); return h > LOW && h < HOP; };
+    // measured twice: with the simple shape that throws the shadow (props.js), for it closes the joints between the stones of a wall, and without it, for over a counter it is a hand too high
+    const real = j.ys.length === j.pts.length, L = real ? j.real : j.ys, [x, z] = j.pts[L.length], y0 = max(j.s.y, j.g + .3) + .7; ray.set(V.set(x, y0, z), DOWN); ray.far = y0 - j.g + .5; let best = null;
+    const two = j.near.map(m => m.geometry).filter(g => g.userData.shade).map(g => [g, g.drawRange.start, g.drawRange.count]); for (const [g] of two) g.setDrawRange(0, real ? g.userData.core + g.userData.fine : Infinity);
+    try { best = ray.intersectObjects(j.near, false).find(h => h.face); } catch (e) { /* a thing without corners */ } for (const [g, from, n] of two) g.setDrawRange(from, n);
+    const flat = best && W.copy(best.face.normal).transformDirection(best.object.matrixWorld).y > .8; L.push(flat ? best.point.y : NaN); if (L.length < j.pts.length || !real && two.length) return;
+    const over = j.ys.map((y, i) => y - j.real[i]).filter(d => d === d).sort((a, b) => a - b); if (over[over.length >> 1] > .06) j.ys = j.real; jobs.shift(); const s = j.s, out = []; let from = 0; const fits = (a, b) => abs(j.ys[a] - j.ys[b]) < .085, high = i => { const h = j.ys[i] - host.groundY(j.pts[i][0], j.pts[i][1]); return h > LOW && h < HOP; };
     for (let i = 0; i <= j.ys.length; i++) if (i === j.ys.length || !high(i) || i > from && !fits(i, i - 1)) { if (i - from >= 3 || i - from === 2 && j.st > .15) out.push({ a: j.pts[from][2], b: j.pts[i - 1][2], ys: j.ys.slice(from, i), st: j.st }); from = i < j.ys.length && high(i) ? i : i + 1; } if (out.length) s.perch = out.map(p => ({ ...p, s, axis: axis(s) }));
   }
   const at = (p, u) => [p.s.x + p.axis[0] * u, p.s.z + p.axis[1] * u], along = (p, x, z) => clamp((x - p.s.x) * p.axis[0] + (z - p.s.z) * p.axis[1], p.a, p.b);
