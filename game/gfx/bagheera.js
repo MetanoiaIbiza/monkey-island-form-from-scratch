@@ -330,8 +330,8 @@ export function makeBagheera({ camera, lamp = () => 0, ground = null }) {
       // a spring that does not swing over: soft start, soft end
       const s = act === 'jump' || act === 'pounce' && st.air > 0 ? 22 : k === 'hipY' || k === 'chestY' || k === 'arch' ? 13 : 15, d = now[k] - x, m = (speed[k] + s * d) * dt, e = exp(-s * dt); speed[k] = (speed[k] - s * m) * e; now[k] = x + (d + m) * e;
     }
-    // how the tail is carried: a cat among friends often walks with the tail straight up
-    if (T > st.moodAt) { st.moodAt = T + 5 + 9 * hash(floor(T), 3); st.mood = hash(floor(T), 9) < .62 ? 1 : 0; } const up = (cat.tailUp === undefined ? st.mood : cat.tailUp) * g * (st.walk + .5 * st.trot) / sum;
+    // how the tail is carried: a cat among friends often walks with the tail straight up, but never when she creeps
+    if (T > st.moodAt) { st.moodAt = T + 5 + 9 * hash(floor(T), 3); st.mood = hash(floor(T), 9) < .62 ? 1 : 0; } const up = (cat.tailUp === undefined ? st.mood : cat.tailUp) * g * (st.walk + .5 * st.trot) / sum * (1 - st.low);
     let te = mix(now.te, 60, up), tc = mix(now.tc, 17, up), tq = mix(now.tq, -3.5, up);
     /* gait on top */
     if (W.pet > .01) { const q = W.pet * sst(.30, .78, cat.palm || 0); te -= 46 * q; tc += 9 * q; o.tipA += 0; st.aside = -(cat.palmSide || 1) * 46 * q; } else st.aside = 0;      // the tail makes way for the hand and bends to the other side
