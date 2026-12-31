@@ -52,13 +52,13 @@ The pine wood round the spring is planned in `gfx/woodplan.js`, in plain numbers
 
 ### Trees and bushes
 
-Pines, stone pines, savins and bushes are grown, not modelled. `gfx/crownplan.js` is pure maths: a trunk that forks, limbs, side branches, and on each branch the boughs of needles, with how much sky every bough sees (`shade()`). There are 14 kinds in its list `TREES`. `gfx/crowns.js` draws them:
+Pines, stone pines, savins, bushes and the trees people have planted (olive, fig, carob, almond) are grown, not modelled. `gfx/crownplan.js` is pure maths: a trunk that forks, limbs, side branches, and on each branch the boughs of needles, with how much sky every bough sees (`shade()`). There are 16 kinds in its list `TREES`. `gfx/crowns.js` draws them:
 
 - All shapes lie in one table (a picture of numbers, `uTree`). The vertex shader reads the kind of each tree out of it, so all kinds that stand in one crowd are one draw call.
 - A bough is a card with a picture out of `gx_crowns`: single needles, drawn four times larger and then made smaller. It is fixed to its branch and only turns round it to the eye, so a branch keeps its shape when one walks past.
 - The light comes from the front, through the leaf (strongest when one looks into the sun), from the sky and from the ground. Inside the crown it gets darker because less sky is seen there, nothing is painted black.
 - Further away a tree becomes a picture of itself (`gx_pines`, `gx_bushes`, four views and their mirrored backs). The change takes 5 to 8 m, point by point, so nothing jumps. The table `CROWDS` says where it happens and how many boughs each quality draws.
-- `dress.coast()`, `dress.wood()` and `dress.bushes()` choose the kind for each place. Trees stand exactly where they stood, because their trunks are walls. Bushes get smaller neighbours where the ground is good, so they grow into thickets; paths, houses and keys stay free.
+- `dress.coast()`, `dress.wood()` and `dress.bushes()` choose the kind for each place. Only the tamarisks (kind 6 in the list of the planted trees) are still drawn by `flora.js`. Trees stand exactly where they stood, because their trunks are walls. Bushes get smaller neighbours where the ground is good, so they grow into thickets; paths, houses and keys stay free.
 
 `sources/scenery/crowns/` draws the pictures. It reads `crownplan.js` as well, so who changes a tree there has to run `bake.py` again, otherwise the tree in the distance is another one than near by.
 
