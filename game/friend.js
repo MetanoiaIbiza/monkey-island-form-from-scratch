@@ -21,7 +21,7 @@ export const loadFriend = () => import('./gfx/bagheera.js').then(async m => { aw
 const ROOFS = [[80.5, 12.2], [84.5, 11.6], [-26.6, 44.9], [-31, 44.6], [100.9, 5.7]];
 // high places the nose of the dog does not reach: the cat goes up and waits there. [name, x, z]: a wall, a cairn or a roof of gfx/solid.js stands at this place
 const HIGH = [['kiln', -86, 32], ['cairn1', 36, 66], ['cairn2', -178, 88], ['cairn3', 143, 24], ['cairn4', -172, -13], ['church', 125.12, 25.59], ['farm', -28, 47], ['hut', 95.9, 8.2], ['quarry', -270.1, 13.7]];
-const LOW = .2, HOP = 1.45, SEAT = { at: [.03, .80, 2.66], turn: .5, tilt: -.24 };      // what is worth a jump, how high the cat jumps from the ground, its place in the bow of the boat
+const LOW = .2, HOP = 1.45, SEAT = { at: [0, 1.782, 3.17], turn: .35, tilt: 0 };      // what is worth a jump, how high the cat jumps from the ground, its place in the boat: on top of the stem, like a figurehead
 
 export function createFriend(host) {
   const { world, cave, camera, duo, t } = host, V = new THREE.Vector3(), W = new THREE.Vector3();
@@ -195,7 +195,7 @@ export function createFriend(host) {
   function sea(dt, tt) {
     const trip = host.trip(); if (!trip || !trip.active || host.stageOn()) { return; } const boat = trip.boat;
     if (root.parent !== boat) { set('boat'); ground = null; K.masks = []; root.traverse(c => { K.masks.push([c, c.layers.mask]); if (!c.isLight) c.layers.set(1); }); boat.add(root); o.fromArray(SEAT.at); root.rotation.set(SEAT.tilt, SEAT.turn, 0); show(true); }
-    K.t += dt; const k = K.t % 34; K.act = k < 14 ? 'sit' : k < 20 ? 'look' : k < 29 ? 'lie' : 'sit'; boat.localToWorld(V.set(k < 20 ? 3 : -2, k > 14 ? 1.6 : .4, 12)); look(V.x, V.y, V.z); if (K.act === 'lie') K.see = null; feed(dt, tt, 0);
+    K.t += dt; const k = K.t % 34; K.act = k > 22 && k < 29 ? 'groom' : 'sit'; boat.localToWorld(V.set(k < 20 ? 3 : -2, k > 14 ? 1.6 : .4, 12)); look(V.x, V.y, V.z); if (K.act === 'groom') K.see = null; feed(dt, tt, 0);
   }
   function ashore() { if (K.masks) { for (const [c, m] of K.masks) c.layers.mask = m; K.masks = null; } root.rotation.set(0, 0, 0); }
 
@@ -297,10 +297,10 @@ export function createFriend(host) {
       const y = d.rotation.y, at = l => ({ x: d.position.x + sin(y) * l, z: d.position.z + cos(y) * l });
       if (K.phase === 'go') {      // not between your feet: a place in front of him with room around it. He turns to whoever comes
         if (K.yaw === null) { const a = atan2(o.x - d.position.x, o.z - d.position.z), room = e => { const x = d.position.x + sin(a + e) * 1.05, z = d.position.z + cos(a + e) * 1.05; return open(x, z, .25) && gap({ x, z }, me()) > .75; }; const e = [0, .6, -.6, 1.2, -1.2, 1.8, -1.8, 2.6].find(room); if (e === undefined) return set('with'); K.yaw = a + e; }
-        K.act = 'free'; atDog(); const x = d.position.x + sin(K.yaw) * 1.15, z = d.position.z + cos(K.yaw) * 1.15, l = go(dt, x, z, 1.5, .06); if (l < .12 || K.t > 6) { K.phase = 'do'; K.t = 0; } return;
+        K.act = 'free'; atDog(); const x = d.position.x + sin(K.yaw) * 1.25, z = d.position.z + cos(K.yaw) * 1.25, l = go(dt, x, z, 1.5, .06); if (l < .12 || K.t > 6) { K.phase = 'do'; K.t = 0; } return;
       }
       stop(dt); face(d.position, dt, 6); const near = K.t < 2.6; host.dog.pose = near ? 'sniff' : null; K.act = near ? 'free' : 'groom'; if (!near) { K.see = null; if (K.t > 6) set('with'); return; }
-      const n = host.dog.mouth(nose); look(n.x, n.y, n.z); const q = at(clamp(hypot(n.x - d.position.x, n.z - d.position.z) + .46, .6, 1.4)), l = gap(q, o); if (l > .02) { const k = min(1, dt * .4 / l); o.x = mix(o.x, q.x, k); o.z = mix(o.z, q.z, k); K.v = .3; } if (K.t > .9) line('noses');
+      const n = host.dog.mouth(nose); look(n.x, n.y, n.z); const q = at(clamp(hypot(n.x - d.position.x, n.z - d.position.z) + .56, .6, 1.5)), l = gap(q, o); if (l > .02) { const k = min(1, dt * .4 / l); o.x = mix(o.x, q.x, k); o.z = mix(o.z, q.z, k); K.v = .3; } if (K.t > .9) line('noses');
     } },
     // his warm place in the sand is taken before he has quite left it
     place: { dog(dt) { const g = act.move; if (K.phase === 'go') { atHim(); return true; } if (!g) return true; const l = duo.walk(dt, g.x, g.z, 1.6, .1); if (l < .2) { atHim(); return true; } return false; }, run(dt, d) { const s = act.spot = act.spot || { x: d.position.x, z: d.position.z }; if (K.phase === 'go') { K.act = 'free'; atDog(); const l = go(dt, s.x, s.z, 1.7, .62); if (l < .75 || K.t > 6) { const a = atan2(s.x - o.x, s.z - o.z); for (const e of [1.2, -1.2, .4, -.4, 2]) { const x = s.x + sin(a + e) * .95, z = s.z + cos(a + e) * .95; if (open(x, z, .28)) { act.move = { x, z }; break; } } K.phase = 'take'; K.t = 0; } return; } if (K.phase === 'take') { K.act = K.t < .7 ? 'look' : 'free'; if (K.t < .7) { stop(dt); return; } const l = go(dt, s.x, s.z, 1, .05); if (l < .1 || K.t > 5) { K.phase = 'do'; K.t = 0; K.yaw = root.rotation.y + 1; line('place'); } return; } stop(dt); turnTo(K.yaw, dt, 3); K.see = null; K.act = K.t < 1.4 ? 'sit' : 'lie'; if (K.t > 9) set('with'); } },
