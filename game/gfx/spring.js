@@ -5,7 +5,7 @@ import * as THREE from '../lib/three.js';
 import { ENV, GROUND, LITE, envUniforms } from './core.js';
 import { H, SPRING, BROOK, lerp, noise2, onWay, sstep } from './terrain.js';
 import { solid, deck } from './solid.js';
-import { M, PLAIN, boulder, cloud, mix, tile } from './finds.js';
+import { M, PLAIN, boulder, cloud, crude, mix, tile } from './finds.js';
 import { LIMEWORK } from './houses.js';
 import { BARK, Batch, CLAY, CORE, CUT, FINE, LIME, R, SHADE, SKINNED, V3, WOOD, geometry, jit, limb, masonry, pick, piece, shade, skinned, sow, tone } from './props.js';
 
@@ -221,24 +221,27 @@ function bank(b, t, P) {
   P.wall(0, -DEPTH / 2, W2 + .07, DEPTH / 2 + .02, 3.3); for (const [a0, a1] of [[-6.4, -4.8], [-4.8, -3], [-3, -1.3], [1.3, 3], [3, 4.8], [4.8, 7]]) { const f = max(foot(a0 + .2), foot((a0 + a1) / 2), foot(a1 - .2)) + .1; P.wall((a0 + a1) / 2, (f - 3.5) / 2, (a1 - a0) / 2, (f + 3.5) / 2, max(top(a0), top(a1)) + 1); }
 }
 // what grows and lies between basin, bench and path
-function floorOf(b, t, P, C, beside) {
+function floorOf(b, t, t2, P, C, beside) {
   const free = (x, z) => { if (hypot(x, z - CZ) < OUT + .1 || (abs(x) < 1.5 && z < .1)) return false; for (let s = 0; s < C.L; s += .5) { const p = C.at(s); if (hypot(p[0] - x, p[1] - z) < .55) return false; } return true; };
   for (let i = 0; i < 26; i++) { const a = R() * TAU, r = 1.3 + 3 * sqrt(R()), x = sin(a) * r, z = CZ + cos(a) * r; if (!free(x, z) || z < -.2) continue; const q = .07 + .1 * R(); if (R() < .5) stone(b, x, P.seen(x, z), z, q, { moss: 1, flat: .5 }); cushion(t, x + jit(.1), 0, z + jit(.1), q * 1.7, q * 1.3, .05, DIM, { land: P.seen, sink: .03, rim: .45 }); }
   // short green grass and clover as far as the damp reaches
   for (let i = 0; i < (LITE ? 190 : 330); i++) { let x, z; if (i % 5 < 2) { const a = R() * TAU, r = 1.15 + 3.9 * R(); x = sin(a) * r; z = CZ + cos(a) * r; } else { const s = R() * C.L, p = C.at(s), d = (.5 + 1.8 * R() ** 1.4) * (R() < .5 ? 1 : -1); x = p[0] - p[3] * d; z = p[1] + p[2] * d; } if (i % 5 < 2 && !free(x, z) || hypot(x, z - CZ) < OUT + .1 || z < 0 || hypot(x - BENCH[0], z - BENCH[1]) < .5) continue; const y = beside(x, z) - .02;
     if (i % 3) tuft(t, x, y, z, .3 + .2 * R(), .16 + .2 * R(), [RUSH], ['#6c8a42', '#7f9a4c', '#5f7c3a', '#92a058'], { sway: .16 }); else tuft(t, x, y, z, .34 + .2 * R(), .1 + .07 * R(), [SHOOTS], ['#6f8d43', '#83994e'], { sway: .03, n: 3 }); }
   for (let i = 0; i < 22; i++) { const a = R() * TAU, r = 1.3 + 4.4 * R(), x = sin(a) * r, z = CZ + cos(a) * r * .8; if (!free(x, z) || z < 0) continue; ivy(t, [x, P.seen(x, z) + .015, z], [0, 1, 0], .4 + .3 * R()); }
-  for (let i = 0; i < 120; i++) { const s = R() * C.L, [x0, z0, dx, dz] = C.at(s), sd = R() < .5 ? 1 : -1, d = .75 + 1.1 * R() ** 1.5, x = x0 - dz * d * sd, z = z0 + dx * d * sd; if (hypot(x, z - CZ) < OUT + .3) continue; const y = beside(x, z); if (R() < .45) tuft(t, x, y - .02, z, .3, .14 + .12 * R(), MINT, [LEAF, FRESH, PALE]); else if (R() < .5) cushion(t, x, y, z, .24, .17, .04, DIM, { land: P.seen, sink: .03, rim: .45 }); else fern(t, x, y - .02, z, .3 + .26 * R(), { n: 6 }); }
+  for (let i = 0; i < 120; i++) { const s = R() * C.L, [x0, z0, dx, dz] = C.at(s), sd = R() < .5 ? 1 : -1, d = .75 + 1.1 * R() ** 1.5, x = x0 - dz * d * sd, z = z0 + dx * d * sd, thick = cloud(s * .55 + sd * 7, 3); if (hypot(x, z - CZ) < OUT + .3 || s > 3 && thick < .5 && R() < .8) continue; const y = beside(x, z); if (R() < .45) tuft(t2, x, y - .02, z, .3, .14 + .12 * R(), MINT, [LEAF, FRESH, PALE]); else if (R() < .5) cushion(t2, x, y, z, .24, .17, .04, DIM, { land: P.seen, sink: .03, rim: .45 }); else fern(t2, x, y - .02, z, (.3 + .26 * R()) * (s > 3 ? .7 + .45 * thick : 1), { n: 6 }); }
   // the floor of the wood: islands of fern, ivy and low grass, thinner with every step into the dry. The path stays free
   for (let i = 0; i < (LITE ? 300 : 520); i++) { const x = lerp(-5.4, 6.4, R()), z = lerp(1.6, 14.5, R()), isle = cloud(x * .55 + 3, z * .55 + 8), c = R(), q = R(), [wx, wz] = P.out(x, z); let m = 9; for (let s = 0; s < C.L; s += .5) { const o = C.at(s); m = min(m, hypot(o[0] - x, o[1] - z)); }
     if (isle < .4 || m < .6 || q < (m - 1.2) * .15 || onWay(wx, wz) < 1.1 || hypot(x, z - CZ) < OUT + .3 || hypot(x - BENCH[0], z - BENCH[1]) < .95) continue; const y = beside(x, z) - .02, k = clamp((isle - .4) * 3.5, .35, 1);
     if (c < .5) tuft(t, x, y, z, .3 + .22 * R(), .12 + .18 * R() * k, [RUSH], ['#5f7439', '#6f7f42', '#7f8a4a', '#8d8c50'], { sway: .14, n: 3 }); else if (c < .7) fern(t, x, y, z, .22 + .34 * R() * k, { n: 5 }); else if (c < .88) ivy(t, [x, y + .035, z], [jit(.12), 1, jit(.12)], .3 + .3 * R() * k); else if (c < .95) broad(t, x, y, z, .2 + .14 * R(), ARUM, 4); else cushion(t, x, y, z, .2, .15, .035, DIM, { land: P.seen, sink: .03, rim: .45 }); }
   // where the bank stands high its foot is hidden by fern and grass
-  for (const [x, z, y, h] of C.foot) { const c = R(), q = clamp(h * 4); if (c < .45) fern(t, x, y - .03, z, .3 + .3 * R() * q, { n: 5 }); else if (c < .85) tuft(t, x, y - .03, z, .34 + .2 * R(), .16 + .16 * R(), [RUSH], ['#5f7439', '#6c8a42', '#7f8a4a'], { sway: .15 }); else broad(t, x, y - .02, z, .2 + .12 * R(), ARUM, 4); }
+  for (const [x, z, y, h] of C.foot) { const c = R(), q = clamp(h * 4); if (c < .45) fern(t2, x, y - .03, z, .3 + .3 * R() * q, { n: 5 }); else if (c < .85) tuft(t2, x, y - .03, z, .34 + .2 * R(), .16 + .16 * R(), [RUSH], ['#5f7439', '#6c8a42', '#7f8a4a'], { sway: .15 }); else broad(t2, x, y - .02, z, .2 + .12 * R(), ARUM, 4); }
+  // The ground is moist for some steps to both sides: moss first, then arum, rush and young ferns, and further out grass that is already dry again. In groups, and thinner the further from the water
+  { const DRYG = ['#a59a5c', '#8f9356', '#b8aa6c', '#7f8a4c'], count = LITE ? 32 : 62; for (let i = 0; i < count; i++) { const q = lerp(3.4, C.L + .8, (i + R()) / count), sd = i % 2 ? 1 : -1, [x0, z0, dx, dz] = C.at(q), far = .95 + 3.3 * R() ** 1.25, X = x0 - dz * far * sd, Z = z0 + dx * far * sd; for (let j = 0; j < 4; j++) { const r = .7 * sqrt(R()), a = R() * TAU, x = X + cos(a) * r, z = Z + sin(a) * r, d = far + jit(.3); if (onWay(...P.out(x, z)) < 1.1) continue; const y = P.seen(x, z) - .03, c = R(), k = 1 - .13 * far;
+        if (j === 0 && d < 1.7) cushion(t2, x, y, z, .2 + .2 * R(), .14 + .14 * R(), .04 + .02 * R(), DIM, { land: P.seen, sink: .03, rim: .3 }); else if (d > 2.1) tuft(t2, x, y, z, .42 + .2 * R(), .26 + .2 * R(), [RUSH], DRYG, { sway: .16 }); else if (c < .34) fern(t2, x, y, z, (.26 + .24 * R()) * k, { n: 5 }); else if (c < .62) tuft(t2, x, y, z, .34 + .2 * R(), .24 + .2 * R(), [RUSH], ['#5f7439', '#6c8a42', '#8a9150'], { sway: .15 }); else if (c < .8) broad(t2, x, y, z, .2 + .12 * R(), ARUM, 4); else tuft(t2, x, y, z, .26, .18 + .1 * R(), MINT, [LEAF, FRESH, '#6d8a45']); } } }
   // giant reed, as it grows on the island wherever a drop of water stays
-  for (const [s, d, n] of [[7.4, 1.5, 13], [9.6, 1.35, 9], [12.6, -1.5, 8]]) { const [x0, z0, dx, dz] = C.at(s); for (let i = 0; i < n; i++) { const a = i * 2.4, r = .1 + .5 * sqrt(i / n), x = x0 - dz * d + sin(a) * r, z = z0 + dx * d + cos(a) * r; reed(t, x, P.seen(x, z) - .05, z, 1.5 + 1.1 * R()); } }
+  for (const [s, d, n] of [[7.4, 1.5, 13], [9.6, 1.35, 9], [12.6, -1.5, 8]]) { const [x0, z0, dx, dz] = C.at(s); for (let i = 0; i < n; i++) { const a = i * 2.4, r = .1 + .5 * sqrt(i / n), x = x0 - dz * d + sin(a) * r, z = z0 + dx * d + cos(a) * r; reed(t2, x, P.seen(x, z) - .05, z, 1.5 + 1.1 * R()); } }
   // the bench: one long slab on two blocks
-  const [bx, bz, ba] = BENCH; b.at(bx, P.seen(bx, bz), bz, ba); const from = b.n; for (const s of [-1, 1]) b.use(CUT, { tint: '#b5a88e' }).box(s * .5, -.12, 0, .24, .48, .34, { e: .03 }); b.use(LIME, { tint: '#b7ab93', su: .8, sv: .8 }).board([-.82, .4, 0], [.82, .41, 0], .42, .11, { up: [0, 1, 0], e: .03, n: 6, j: .012 }); b.back(); weather(b, from, { moss: .45 }); P.wall(bx, bz, .84, .24, P.seen(bx, bz) + .47, ba);
+  const [bx, bz, ba] = BENCH; b.at(bx, P.seen(bx, bz), bz, ba); const from = b.n; for (const s of [-1, 1]) b.use(CUT, { tint: '#b5a88e' }).box(s * .5, -.12, 0, .24, .48, .34, { e: .03 }); b.use(LIME, { tint: '#b7ab93', su: .8, sv: .8 }).board([-.82, .4, 0], [.82, .41, 0], .42, .11, { up: [0, 1, 0], e: .03, n: 6, j: .012 }); b.back(); weather(b, from, { moss: .45 }); P.wall(bx, bz, .82, .22, P.seen(bx, bz) + .46, ba).top = true;
   fern(t, -3.35, 0, 1.2, .7); fern(t, -3.25, 0, 2.3, .55); tuft(t, -2.2, 0, .95, .3, .26, MINT, [LEAF, FRESH]);
 }
 
@@ -262,7 +265,8 @@ void main() { vDamp = aDamp; vec4 mvPosition = modelViewMatrix * vec4( position,
 varying float vDamp;
 void main() {
   vec2 q = vWpos.xz; vec4 a = texture2D( uNoise, q * .23 ), b = texture2D( uNoise, q * .91 + .3 ), c = texture2D( uNoise, q * 3.7 ); float k = smoothstep( .18, .62, vDamp + ( a.r - .5 ) * .7 + ( b.g - .5 ) * .45 ) * smoothstep( 0., .12, vDamp ), moss = smoothstep( .40, .60, b.r * .55 + a.g * .3 + c.b * .2 + vDamp * .12 );
-  vec3 m = mix( vec3( .60, .56, .49 ), vec3( .47, .67, .30 ) * ( .78 + .5 * c.b ), moss ); k *= smoothstep( 90., 30., distance( cameraPosition, vWpos ) ); gl_FragColor = vec4( mix( vec3( 1. ), m, k ), 1. );
+  vec3 m = mix( vec3( .60, .56, .49 ), vec3( .47, .67, .30 ) * ( .78 + .5 * c.b ), moss ); m = mix( m, dot( m, vec3( .3, .55, .15 ) ) * vec3( .96, 1., 1.02 ), .8 * E_NIGHT );      // by moonlight moss is grey
+  k *= smoothstep( 90., 30., distance( cameraPosition, vWpos ) ); gl_FragColor = vec4( mix( vec3( 1. ), m, k ), 1. );
 }` })); m.renderOrder = 1; m.raycast = () => {}; parent.add(m); return m;
 }
 
@@ -354,6 +358,15 @@ function flyShape() {
   return geometry(b);
 }
 
+// what throws the shadow: boxes in place of thirty thousand triangles. The little stones of the brook lie flat, nobody misses theirs
+function casts(b, P) {
+  for (const s of [-1, 1]) { crude(b, s * .98, -.2, -DEPTH / 2 - .1, .76, EAVE + .2, DEPTH - .5); crude(b, s * .93, 1.72, -DEPTH / 2, .62, .28, DEPTH - .2); } crude(b, 0, -.2, -DEPTH / 2 - .15, 1.24, .78, DEPTH - .6); crude(b, 0, .4, -2.05, 1.3, 1.6, 1.1); crude(b, 0, 2.14, -DEPTH / 2, 1.36, .18, DEPTH - .2);
+  for (let i = 0; i < 10; i++) { const a = i / 10 * TAU, [x, z] = ring((IN + OUT) / 2, a); crude(b, x, -.1, z, .56, RIM + .08, .2, a); }
+  for (const [x0, x1] of [[-6.4, -W2], [W2, 7]]) for (let i = 0, n = 6; i < n; i++) { const a = lerp(x0, x1, (i + .5) / n), T = P.land(a, -3.5) + .1, f = max(0, abs(a) - 1.35), front = -.95 - .1 * f - .32 * noise2(a * .8 + 4, 2) - .5 * sstep(4.5, 7, abs(a)), y = P.land(a, front) - .3; if (T - y > .5) crude(b, a, y, (front - 3.7) / 2, (x1 - x0) / n, T - y - .12, 3.7 + front); }
+  for (const [a, z, s, q] of [[-2.15, -.15, .42, .5], [-4.1, .1, .5, .42], [2.2, -.2, .5, .62], [4.3, -.2, .55, .5]]) crude(b, a, P.land(a, z) - .1, z, s * 1.3, q, s, .4);
+  const [bx, bz, ba] = BENCH; crude(b, bx, P.seen(bx, bz) + .3, bz, 1.58, .14, .36, ba); for (const s of [-.5, .5]) crude(b, bx + s * cos(ba), P.seen(bx, bz) - .1, bz - s * sin(ba), .2, .45, .3, ba);
+}
+
 /* ================= all together ================= */
 // the outline of the jug: [radius, height, light]. sources/scenery/jug draws its picture for the bag from it
 export const JUG = [[.06, 0], [.075, .008], [.118, .1], [.128, .165], [.112, .235], [.066, .29], [.05, .318], [.052, .35], [.066, .372], [.06, .378], [.044, .35], [.04, .32, .5], [0, .3, .3]];
@@ -364,12 +377,12 @@ export function makeSpring(world) {
   const seen = (a, b) => { const p = a / .3, q = b / .3, i = floor(p), j = floor(q), u = p - i, v = q - j; return lerp(lerp(look(i, j), look(i + 1, j), u), lerp(look(i, j + 1), look(i + 1, j + 1), u), v); };      // the ground as it is drawn
   const P = { y, turn, out, local, land, seen, decks: [], wall(a, b, hw, hd, h, q = 0) { const [x, z] = out(a, b); return solid({ x, z, hw, hd, turn: turn + q, y: y + h }); }, post(a, b, r, h) { const [x, z] = out(a, b); return solid({ x, z, r, y: y + h }); } };
   const T1 = tile(root, out(1.5, 7), 10, 150), T2 = tile(root, out(1.5, 7), 10, 46), T3 = tile(root, out(0, 1), 3, 40);
-  const candle = new THREE.Vector3(), own = { ...SKINNED, uLamp: { value: candle } }, solidM = skinned('', {}, own), leafM = leafy({ ...own, uLeaf: { value: leafSkin() } }), b = new Batch(30000), t = new Batch(26000), W = new Water();
-  house(b, t); basin(b, t); bank(b, t, P); const { C, pools, rows, bank: beside } = brook(b, t, P, W); floorOf(b, t, P, C, beside); P.post(0, CZ, OUT + .02, RIM);
-  shade([b, t], { cell: .15, ground: seen, soft: [t], lift: .42, low: .2 });
+  const candle = new THREE.Vector3(), own = { ...SKINNED, uLamp: { value: candle } }, solidM = skinned('', {}, own), leafM = leafy({ ...own, uLeaf: { value: leafSkin() } }), b = new Batch(30000), t = new Batch(26000), b2 = new Batch(20000), t2 = new Batch(20000), W = new Water();      // b, t: stone and leaves of the house, b2, t2: those of the brook. Who looks down to the sea has the house behind them
+  house(b, t); basin(b, t); bank(b, t, P); const { C, pools, rows, bank: beside } = brook(b2, t2, P, W); floorOf(b, t, t2, P, C, beside); casts(b, P); P.post(0, CZ, OUT + .02, RIM);
+  shade([b, t, b2, t2], { cell: .15, ground: seen, soft: [t, t2], lift: .42, low: .2 });
   // the candle lights its niche and a breath of the wall around it. Worked out here, the grid of shade() is too coarse for something so small
   for (const B of [b, t]) for (let i = 0; i < B.n; i++) { const a = i * 3, x = B.p[a] - 1.085, y_ = B.p[a + 1] - 1.19, z = B.p[a + 2] + .08, d = hypot(x, y_, z); if (d > .7 || z < -.2 || abs(B.p[a] - 1) > .46) continue; const f = max(0, -(x * B.nor[a] + y_ * B.nor[a + 1] + z * B.nor[a + 2]) / d); B.c[i * 12 + 7] = 255 * sqrt(min(1, (z < .075 ? .3 + .7 * f : .2) * .03 / (d * d + .03))); }
-  piece(b, solidM, T1, { near: 40, far: 90 }); damp(P, C, T1, rows); const green = piece(t, leafM, T2, { shadow: false });
+  piece(b, solidM, T1, { near: 34, far: 1e3 }); damp(P, C, T1, rows); piece(b2, solidM, T1, { near: 34, far: 1e3, shadow: false }); const green = [t, t2].map(q => piece(q, leafM, T2, { shadow: false }));
   spill(W); const u = { uRun: { value: 0 }, uFill: { value: 0 }, uTurn: { value: new THREE.Vector2(c, s) }, uRing: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 0, 9, 0)) } }, water = W.mesh(T1, u); water.visible = false;
 
   /* ---------- the jug on the rim ---------- */

@@ -22,11 +22,11 @@ export function createTrail({ scene, height, calm }) {
   function hide(now) { if (now) { U.uOn.value = 0; stay = 0; line.visible = ring.visible = false; } else stay = Math.min(stay, t); }
   return {
     get on() { return line.visible; }, hide,
-    // way: corners from the feet to the goal
-    show(way, { seconds = 14, far = 90 } = {}) {
+    // way: corners from the feet to the goal. open: it does not get there, so no ring at its end
+    show(way, { seconds = 14, far = 90, open = false } = {}) {
       let c = way; for (let k = 0; k < 2 && c.length > 2; k++) { const d = [c[0]]; for (let i = 0; i < c.length - 1; i++) { const a = c[i], b = c[i + 1]; if (i) d.push({ x: a.x * .78 + b.x * .22, z: a.z * .78 + b.z * .22 }); if (i < c.length - 2) d.push({ x: a.x * .22 + b.x * .78, z: a.z * .22 + b.z * .78 }); } d.push(c[c.length - 1]); c = d; }      // no sharp corners
       pts = []; let s = 0, left = 0; for (let i = 0; i < c.length - 1 && pts.length < MAX; i++) { const a = c[i], b = c[i + 1], l = Math.hypot(b.x - a.x, b.z - a.z); if (l < .01) continue; const dx = (b.x - a.x) / l, dz = (b.z - a.z) / l; let u = left; for (; u <= l && pts.length < MAX && s <= far; u += STEP) { const w = (Math.sin(s * .37) + Math.sin(s * .16 + 2)) * .035; pts.push({ x: a.x + dx * u - dz * w, z: a.z + dz * u + dx * w, dx, dz, s }); s += STEP; } left = u - l; if (s > far) break; }
-      if (pts.length < 3) return hide(true); const e = c[c.length - 1], q = pts[pts.length - 1]; whole = Math.hypot(e.x - q.x, e.z - q.z) < 1.2; const M = pts.length;
+      if (pts.length < 3) return hide(true); const e = c[c.length - 1], q = pts[pts.length - 1]; whole = !open && Math.hypot(e.x - q.x, e.z - q.z) < 1.2; const M = pts.length;
       pts.forEach((p, i) => { const y = Math.max(height(p.x, p.z), 0) + .06, k = i * 2; for (const j of [0, 1]) { P.set([p.x, y, p.z], (k + j) * 3); N.set([-p.dz, p.dx], (k + j) * 2); W.set([p.s, j ? 1 : -1], (k + j) * 2); } });
       for (const a of ['position', 'side', 'way']) g.attributes[a].needsUpdate = true; g.setDrawRange(0, (M - 1) * 6); L = q.s; t = 0; stay = seconds; at = 0; U.uEnd.value = whole ? L + 40 : L; U.uHead.value = calm() ? L : 0; U.uFoot.value = 0; U.uRing.value = 0; U.uOn.value = 1; line.visible = true; ring.visible = whole;
       if (whole) { const h = (x, z) => Math.max(height(x, z), 0), r = .6; ring.position.set(e.x, h(e.x, e.z) + .07, e.z); n.set(h(e.x - r, e.z) - h(e.x + r, e.z), 2 * r, h(e.x, e.z - r) - h(e.x, e.z + r)).normalize(); ring.quaternion.setFromUnitVectors(up, n); U.uEnd.value = L + 40; }

@@ -40,6 +40,8 @@ export const GROVES = [[-6.5, 51.8, 3, 3.3], [-7.7, 57.6, 3, 3.7], [-14.3, 58.9,
 export const WAYS = [[[-50, 6], [-38, 9.6], [-24, 12], [2, 12.6], [28, 12], [50, 9.5], [66, 9.6], [74, 6.4], [88, 5.8], [95, 11], [108.3, 10.2]], [[95, 11], [94.2, 18], [93, 24]],
   [[-27, 40], [-40, 44], [-46, 55], [-45, 67], [-41, 76], [-36, 84]], [[-36, 90], [-24, 93], [-6, 91], [8, 86]]];      // to the spring, and from there to the ruins
 WAYS.push([[-263, 68.5], [-264.4, 72.4], [-268.3, 75.2]], [[-264.6, 73.5], [-264.8, 80.5], [-266.3, 84.6], [-267.8, 86.9], [-271.6, 89.2]], [[-269, 75.1], [-273, 74.4], [-276.7, 77]]);      // in the hidden orchard: to the wheel, to the table, to the shed
+// the three footpaths inland, each from the coast to its place: ruins, spring, orchard. way.js goes by them when nothing leads there straight on
+export const UPHILL = [[...TRACKS[2].slice(0, 3), ...TRACKS[4].slice(1)], [...TRACKS[1], ...WAYS[2].slice(1)], [...TRACKS[5], WAYS[4][1]]];
 export const SPOTS = { church: [128, 33, -2.214], finca: [-28, 47, Math.PI - .12], small: [52, 50, Math.PI + .25], mill: [86, 84, -2.6] };
 // the three places inland, one file each in places/ and gfx/: middle x, z, how far the level ground reaches, radius without wild plants, radius in which one is "there"
 export const INLAND = { ruins: [24, 80, 17, 16, 21], spring: [-34, 88, 12, 7, 18, -1.6], orchard: [-268, 84, 19, 19, 24] };
@@ -91,7 +93,7 @@ let level = null; const COS = Math.cos(SPRING[2]), SIN = Math.sin(SPRING[2]);
 function springLand(x, z, h) {
   if (level === null) { const [X, Z, , , , dy] = INLAND.spring; level = hRaw(X, Z) + dy; } const dx = x - SPRING[0], dz = z - SPRING[1], a = dx * COS - dz * SIN, b = dx * SIN + dz * COS, up = level + 2.15 + .25 * fbm(x * .3, z * .3, 2) - h;
   if (up > 0) h += up * sstep(-1.2, -3.3, b) * sstep(-13.5, -7, b) * sstep(-8.5, -3.6, a) * sstep(12, 8, a);
-  const [d, k] = brookAt(x, z); return h - .46 * sstep(2.5, .5, d) * sstep(0, .42, k) * sstep(1.05, .7, k);
+  const [d, k] = brookAt(x, z); return h - (.46 + .26 * sstep(.42, .62, k)) * sstep(2.7, .5, d) * sstep(0, .42, k) * sstep(1.05, .82, k);
 }
 const along = (P, x, z) => {
   let m = 1e9;

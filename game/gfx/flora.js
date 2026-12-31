@@ -6,7 +6,7 @@ import { AREA, COAST, CLIFF, PATH, KEYSPOTS, FLAT, FIELDS, GROVES, H, seeded, ta
 import { SOLIDS, DECKS, solid } from './solid.js';
 import { places } from './land.js';
 import { buildWood, wildLeaves, wildFragment } from './wood.js';
-import { GLSL_WOODS, WILDTREES } from './woodplan.js';
+import { GLSL_WOODS, GLSL_BLOOMS, BLOOMS, blooms, WILDTREES } from './woodplan.js';
 import { LITE, ENV, GFX, LIGHT, LAND, GLSL_LAND, GLSL_SEE, SCREEN_V, envUniforms, screenPass, floatGeo, every } from './core.js';
 
 const num = v => { const s = String(+v.toFixed(5)); return /[.e]/.test(s) ? s : s + '.'; };      // number -> GLSL float
@@ -43,7 +43,7 @@ function fetchLater(renderer, target) {
 function bakeMaps(renderer) {
   const uniforms = envUniforms({ uLand: LAND, uPlaces: places, uBuilt: { value: BUILT.map(b => new THREE.Vector4(b[0], b[1], b[2], b[3])) }, uTurn: { value: BUILT.map(b => new THREE.Vector2(b[4], b[5])) }, uKey: { value: KEYSPOTS.map(k => new THREE.Vector2(k[0], k[1])) }, uPath: { value: PATH.map(p => new THREE.Vector2(p[0], p[1])) }, uPack: { value: 0 } });
   const pass = main => screenPass(new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms, vertexShader: SCREEN_V, fragmentShader: `#include <common>
-    ${GLSL_LAND} ${FREE} ${GLSL_WOODS} varying vec2 vUv; uniform float uPack; uniform sampler2D uPlaces;
+    ${GLSL_LAND} ${FREE} ${GLSL_WOODS} ${GLSL_BLOOMS} varying vec2 vUv; uniform float uPack; uniform sampler2D uPlaces;
     void main() { vec2 p = vec2( ${num(AREA.x0)}, ${num(AREA.z0)} ) + ( uPack > .5 ? vec2( vUv.x, fract( vUv.y * 2. ) ) : vUv ) * vec2( ${num(AW)}, ${num(AD)} ); vec4 l = landAt( p ); ${main} }` }));
   const target = (w, h, type) => new THREE.WebGLRenderTarget(w, h, { type, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
   const ground = target(AW, AD, THREE.HalfFloatType), meadow = target(AW * 2, AD * 2, THREE.UnsignedByteType), small = target(AW, AD * 2, THREE.UnsignedByteType);
@@ -58,6 +58,7 @@ function bakeMaps(renderer) {
     float dune = mix( .8, 1., smoothstep( 1., .8, l.z ) ) * smoothstep( .1, .3, l.z ) * smoothstep( .92, 1.35, l.x + ( mid - .5 ) * .5 ) * smoothstep( .22, .5, texture2D( uNoise, p * .031 + .7 ).r );
     float flower = smoothstep( .53, .71, texture2D( uNoise, p * .013 + .77 ).r * .7 + small * .3 );
     { float w = woods( p, ( small - .5 ) * 9. + ( mid - .5 ) * 7. ); meadow *= 1. - w * ( .97 - .5 * smoothstep( .6, .72, small ) ); flower *= 1. - w; green = mix( green, .75, w ); }      // under the pines lie needles, only here and there a tuft finds light
+    { float b = blooms( p, ( small - .5 ) * .7 + ( mid - .5 ) * .5 ) * smoothstep( .0, .1, l.y ); meadow = mix( meadow, .68 + .3 * small, b ); flower = max( flower, b ); green = mix( green, .95, b ); }
     float h = clamp( ( l.x + 30. ) / 120., 0., .999 ) * 255.;
     gl_FragColor = uPack * vUv.y > .5 ? vec4( floor( h ) / 255., fract( h ), l.y, l.z ) : vec4( meadow * free, green, dune * free, flower );`);
   // houses, walls, boats, floors: whatever somebody has built (solid.js knows it all) is cut out of the meadow
@@ -154,7 +155,8 @@ float roomFor( vec2 p, float eye ) {
 }
 vec2 pressed( vec2 p ) { vec2 a = p - E_YOU.xz, b = p - E_DOG.xz; float d = length( a ), e = length( b ); return a / max( d, .05 ) * smoothstep( E_YOUR + .5, .1, d ) + b / max( e, .05 ) * smoothstep( E_DOGR + .4, .1, e ); }`;
 // flowers stand in drifts: poppies here, daisies there, a few strangers in between
-const DRIFT = /* glsl */`int drift( vec2 p, float q ) { float n = texture2D( uNoise, p * .017 + .3 ).g; return q > .8 ? int( mod( q * 19.9, 3.99 ) ) : n < .47 ? 3 : n < .55 ? 0 : n < .6 ? 1 : 2; }`;
+const DRIFT = /* glsl */`${GLSL_BLOOMS}
+int drift( vec2 p, float q ) { if ( blooms( p, 0. ) > .1 ) { float n = texture2D( uNoise, p * .052 + .3 ).g + ( q - .5 ) * .22; return q > .96 ? 2 : n < .49 ? 3 : n < .61 ? 0 : 1; } float n = texture2D( uNoise, p * .017 + .3 ).g; return q > .8 ? int( mod( q * 19.9, 3.99 ) ) : n < .47 ? 3 : n < .55 ? 0 : n < .6 ? 1 : 2; }`;
 const GRASS_V = /* glsl */`${PLACE_V}
 attribute vec4 blade;   // where it leans to (x, z), how far, height
 attribute vec4 root;    // where it stands in the tuft (x, z), width, shade
@@ -176,7 +178,7 @@ void main() {
   float tall = ( dune > .5 ? mix( .6, 1., r.x ) : mix( .28, .54, amount * amount * .75 + r.z * .25 ) * ( .62 + .72 * q.z * q.z + .16 * r.x ) * mix( .42, 1., smoothstep( .05, .5, amount ) ) ) * mix( 1., 1.25, uFar ), wide = root.z * ( dune > .5 ? .0062 : .0052 ) * mix( 1., 2.1, thin ) * mix( 1., 3.4, uFar );
   float green = clamp( m.g + ( q.x - .5 ) * .7 + ( root.w - .5 ) * .45, 0., 1. ), ear = 0., reach = blade.z, high = blade.w;
   vec3 tip = mix( uTip[ 0 ], uTip[ 1 ], green ), low = mix( uRoot[ 0 ], uRoot[ 1 ], green ); if ( dune > .5 ) { tip = uTip[ 2 ]; low = uRoot[ 2 ]; }
-  if ( uFar > .5 ) tip = mix( tip, uFlower[ drift( p, q.z ) ], .5 * smoothstep( .15, .6, m.a ) * step( .5, r.y ) );      // a far drift is a shimmer of its colour
+  if ( uFar > .5 ) tip = mix( tip, uFlower[ drift( p, q.z ) ], .5 * smoothstep( .15, .6, m.a ) * step( .5, r.y ) + .4 * blooms( p, 0. ) * step( .3, r.y ) );      // a far drift is a shimmer of its colour
   float mat = part > 2.5 ? smoothstep( 9., 18., far ) : 0., lie = part > 2.5 ? smoothstep( 5., 9., far ) : 0.;   // ground leaves: slim near the eye, further away broad mats that cover the soil
   if ( part > 2.5 ) { reach = 1.; high *= mix( .5, 1., mat ); wide = mix( wide * 2.2, .075 * root.z, mat ); low = mix( low, tip, .25 ); tip = mix( low, tip, .5 - .25 * mat ); }
   else if ( part > .5 ) { size *= step( mix( .5, .93, green ) - .4 * smoothstep( .5, .62, texture2D( uNoise, p * .023 + .6 ).r ), r.z ) * ( 1. - dune ); high = 1.5; low = tip; wide *= .7; if ( part > 1.5 ) { ear = 1.; t = 1.; wide = .0085; tip = low = mix( uTip[ 0 ] * 1.15, tip, smoothstep( 9., 26., far ) ); } }   // some dry tufts carry an ear
@@ -222,9 +224,10 @@ varying vec3 vCol; void main() { gl_FragColor = vec4( vCol, 1. );
   #include <colorspace_fragment>
 }`;
 // Flowers in small groups: daisies, crown daisies, wild lavender blue and poppies. position = point of the blossom (0, 0 in the middle), part: 0 stem, 1 leaf, 2 blossom
-function flowerGeo() {
-  const P = [-1, 0, 0, 1, 0, 0, 0, 1, 0, -1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 0, 2], I = [0, 1, 2, 3, 4, 5];
-  for (let i = 0; i < 10; i++) { P.push(Math.sin(i * .6283), Math.cos(i * .6283), i % 2 ? 2 : 2.25); I.push(6, 7 + i, 7 + (i + 1) % 10); }
+// petals: 10 near by. The crowd of a spring meadow makes do with 8 and without the leaf at the foot
+function flowerGeo(petals = 10) {
+  const P = [-1, 0, 0, 1, 0, 0, 0, 1, 0, -1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 0, 2], I = petals > 8 ? [0, 1, 2, 3, 4, 5] : [0, 1, 2], a = 6.283 / petals;
+  for (let i = 0; i < petals; i++) { P.push(Math.sin(i * a), Math.cos(i * a), i % 2 ? 2 : 2.25); I.push(6, 7 + i, 7 + (i + 1) % petals); }
   return instanced({ position: 3 }, { position: P }, I);
 }
 const FLOWER_V = /* glsl */`${PLACE_V}
@@ -233,8 +236,8 @@ ${DRIFT}
 void main() {
   vec2 p = tile.xy + uTile * fract( seed.xy + tile.zw ); vec3 r = hash( floor( p * 41. ) ), h = hash( floor( p / 1.3 ) + 7. ); p = mix( p, ( floor( p / 1.3 ) + .25 + .5 * h.xy ) * 1.3, .45 );
   vec4 m = texture2D( uMeadow, mapUv( p ) ), g = texture2D( uGround, mapUv( p ) ); vec3 foot = vec3( p.x, g.x - .02, p.y ); float far = distance( p, uEye.xz ), eye = distance( foot, uEye ), part = floor( position.z ), t = part > .5 ? 1. : position.y;
-  float size = smoothstep( .0, .2, m.a * smoothstep( .15, .5, m.r ) * ( 1. - step( m.r, m.b ) ) - seed.w * .85 ) * smoothstep( uRing.w, uRing.z, far ); int kind = drift( p, h.z * .8 + r.z * .2 );
-  float poppy = float( kind == 3 ), full = min( mix( .22, .42, r.x ) * size, roomFor( p, eye ) * 1.1 ), wide = mix( .02, .029, r.y ) * ( 1. + .45 * poppy ) * smoothstep( 0., .3, size ) * ( 1. + .5 * smoothstep( 8., 18., far ) ); vec3 wind = windAt( p, seed.w );
+  float rich = blooms( p, 0. ), size = smoothstep( .0, .2, m.a * mix( smoothstep( .15, .5, m.r ), smoothstep( .01, .12, m.r ), rich ) * ( 1. - step( m.r, m.b ) ) - seed.w * .85 ) * smoothstep( uRing.w, uRing.z, far ); int kind = drift( p, h.z * .8 + r.z * .2 );
+  float poppy = float( kind == 3 ), full = min( mix( .22, .42, r.x ) * ( 1. + .4 * rich ) * size, roomFor( p, eye ) * 1.1 ), wide = mix( .02, .029, r.y ) * ( 1. + .45 * poppy ) * ( 1. + .2 * rich ) * smoothstep( 0., .3, size ) * ( 1. + .5 * smoothstep( 8., 18., far ) + .7 * smoothstep( 18., 38., far ) ); vec3 wind = windAt( p, seed.w );
   vec2 lean = ( ( r.yz - .5 ) * .5 + wind.xy * 1.1 + pressed( p ) ) * full; float up = full * sqrt( max( 1. - dot( lean, lean ) / max( full * full, 1e-5 ) * .8, .1 ) );
   vec3 top = foot + vec3( lean.x, up, lean.y ), at = mix( foot, top, t ), way = normalize( top - foot + vec3( 0., 1e-4, 0. ) ), toEye = normalize( uEye - at ), side = normalize( cross( way, toEye ) ), n = vec3( 0., 1., 0. ), c;
   if ( part < .5 ) { at += side * position.x * max( .004, far * uPx * .5 ); c = mix( uRoot[ 1 ], uTip[ 1 ], t * .7 ); }
@@ -255,7 +258,7 @@ function buildMeadow(world, camera, maps, view, later) {
     const mat = leafMaterial({ vertexShader, fragmentShader: leaves ? LEAF_F : GRASS_F }, { ...colours, ...leaves, ...(leaves ? { uFull: { value: .05 } } : {}), uTile: { value: o.tile }, uFar: { value: o.far ? 1 : 0 }, uRing: { value: new THREE.Vector4() }, uThin: { value: new THREE.Vector4() } }, maps);
     const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.onBeforeRender = bindShadow; mesh.renderOrder = leaves ? 0 : -1; if (leaves) twigs().mats.push(mat); world.add(mesh); const r = { ...o, geo, mesh, list, ring: mat.uniforms.uRing.value, thin: mat.uniforms.uThin.value, count: 0, many: 0, range: { start: 0, count: 0 } }; rings.push(r); return r;
   };
-  const A = ring({ tile: TILE, per: [32, 54, 66], max: 30 }, tuftGeo(17, 7, 2, true, .24, true)), B = ring({ tile: TILE, per: [20, 32, 40], max: 120 }, tuftGeo(7, 7, 2, false, .24, true)), C = ring({ tile: 10, per: [44, 84, 140], max: 44, far: true }, tuftGeo(7, 7, 2, false, .8, false)), F = ring({ tile: TILE, per: [12, 18, 24], max: 70 }, flowerGeo(), FLOWER_V),
+  const A = ring({ tile: TILE, per: [32, 54, 66], max: 30 }, tuftGeo(17, 7, 2, true, .24, true)), B = ring({ tile: TILE, per: [20, 32, 40], max: 120 }, tuftGeo(7, 7, 2, false, .24, true)), C = ring({ tile: 10, per: [44, 84, 140], max: 44, far: true }, tuftGeo(7, 7, 2, false, .8, false)), F = ring({ tile: TILE, per: [12, 18, 24], max: 70 }, flowerGeo(), FLOWER_V), G = ring({ tile: TILE, per: [56, 96, 140], max: 60 }, flowerGeo(8), FLOWER_V),
     T = ring({ tile: TILE, per: [9, 17, 24], max: 150 }, instanced({ position: 3 }, { position: [-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0] }, [0, 1, 2, 0, 2, 3]), TUFT_V(), twigs().set);
   GFX.on(level => { for (const r of rings) { const n = r.many = r.per[level], seed = new Uint16Array(r.max * n * 4), one = []; for (let k = 0; k < n; k++) one.push((k * .7548776662 + .5) % 1, (k * .569840291 + .5) % 1, k / n, R());
     for (let i = 0; i < seed.length; i++) seed[i] = one[i % one.length] * 65535; r.geo.dispose(); r.geo.setAttribute('seed', new THREE.InstancedBufferAttribute(seed, 4, true)); r.list = new THREE.InstancedBufferAttribute(r.list.array, 4, false, n); r.list.setUsage(THREE.DynamicDrawUsage); r.geo.setAttribute('tile', r.list); delete r.geo._maxInstanceCount; } });
@@ -266,21 +269,22 @@ function buildMeadow(world, camera, maps, view, later) {
     return { f, nx, nz };
   };
   const grass = (m, d) => m > 12 || d > 40; let near, wide, blossom; later.push(() => { near = flags(TILE, grass); wide = flags(10, grass); blossom = flags(TILE, (m, d, f) => m > 40 && f > 12); });
+  const rich = new Set(); for (const [x, z, w, d] of BLOOMS) for (let i = Math.floor((x - w * 1.3 - AREA.x0) / TILE); i <= (x + w * 1.3 - AREA.x0) / TILE; i++) for (let j = Math.floor((z - d * 1.3 - AREA.z0) / TILE); j <= (z + d * 1.3 - AREA.z0) / TILE; j++) rich.add(j * Math.ceil(AW / TILE) + i);      // tiles of the spring meadows
   // offsets of the tiles around the camera, nearest first
   const around = (size, far) => { const l = [], n = Math.ceil(far / size); for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const d = Math.hypot(i, j) * size; if (d < far + size) l.push([i, j, d]); } return l.sort((a, b) => a[2] - b[2]); };
-  const nearTiles = around(TILE, 38), farTiles = around(10, 100);
+  const nearTiles = around(TILE, 46), farTiles = around(10, 100);
   const put = (r, i, j) => { if (r.count >= r.max) return false; const a = r.list.array, o = r.count++ * 4; a[o] = AREA.x0 + i * r.tile; a[o + 1] = AREA.z0 + j * r.tile; a[o + 2] = ((i * 127.1 + j * 311.7) * .013) % 1; a[o + 3] = ((i * 269.5 + j * 183.3) * .017) % 1; return true; };
   const seen = (i, j, size, r) => { const x = AREA.x0 + (i + .5) * size, z = AREA.z0 + (j + .5) * size; v.set(x, MAP.height(x, z), z); for (let k = 0; k < 4; k++) if (view.planes[k].distanceToPoint(v) < -r) return false; return true; };
   every(() => {
     if (!near) return;
     // the wider the view, the shorter the rings, so the number of tufts stays about the same
     const half = Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect), k = Math.min(1.15, Math.max(.62, Math.sqrt(.34 / half))), r0 = 9 * k, r1 = 26 * k, r2 = 80 * k, r3 = 21 * k;
-    A.ring.set(-2, -1, 900, 1000); A.thin.set(r0 * .35, r0 - 1.9, B.many / A.many, 0); B.ring.set(-2, -1, r1 - 9, r1 - 1.5); B.thin.copy(A.thin).setZ(1); T.ring.set(-2, -1, r1 - 7, r1); T.thin.set(r0, r1 - 4, .6, 0); C.ring.set(r1 - 13, r1 - 6, r2 - 24, r2 - 5); C.thin.set(r1, r2, .5, 0); F.ring.set(-2, -1, r3 - 6, r3 - 1);
+    A.ring.set(-2, -1, 900, 1000); A.thin.set(r0 * .35, r0 - 1.9, B.many / A.many, 0); B.ring.set(-2, -1, r1 - 9, r1 - 1.5); B.thin.copy(A.thin).setZ(1); T.ring.set(-2, -1, r1 - 7, r1); T.thin.set(r0, r1 - 4, .6, 0); C.ring.set(r1 - 13, r1 - 6, r2 - 24, r2 - 5); C.thin.set(r1, r2, .5, 0); F.ring.set(-2, -1, r3 - 6, r3 - 1); G.ring.set(-2, -1, 33 * k, 39 * k);
     const cx = camera.position.x - AREA.x0, cz = camera.position.z - AREA.z0, nx = Math.floor(cx / TILE), nz = Math.floor(cz / TILE), fx = Math.floor(cx / 10), fz = Math.floor(cz / 10);
     for (const r of rings) r.count = 0;
     for (const [i, j] of nearTiles) {
       const a = nx + i, b = nz + j, o = b * near.nx + a; if (a < 0 || b < 0 || a >= near.nx || b >= near.nz || !near.f[o]) continue;
-      const d = Math.hypot((a + .5) * TILE - cx, (b + .5) * TILE - cz); if (d > r1 + 1 || !seen(a, b, TILE, 2.1)) continue; put(d < r0 ? A : B, a, b); put(T, a, b); if (d < r3 + 1 && blossom.f[o]) put(F, a, b);
+      const d = Math.hypot((a + .5) * TILE - cx, (b + .5) * TILE - cz); if (d > 40 * k || d > r1 + 1 && !rich.has(o) || !seen(a, b, TILE, 2.1)) continue; if (rich.has(o)) put(G, a, b); if (d > r1 + 1) continue; put(d < r0 ? A : B, a, b); put(T, a, b); if (d < r3 + 1 && blossom.f[o]) put(F, a, b);
     }
     for (const [i, j, d] of farTiles) { if (d < r1 - 28 || d > r2 + 6) continue; const a = fx + i, b = fz + j; if (a < 0 || b < 0 || a >= wide.nx || b >= wide.nz || !wide.f[b * wide.nx + a] || !seen(a, b, 10, 10)) continue; if (!put(C, a, b)) break; }
     for (const r of rings) { r.geo.instanceCount = r.count * r.many; r.mesh.visible = r.count > 0; r.range.count = Math.max(4, r.count * 4); r.list.updateRanges.length = 0; r.list.updateRanges.push(r.range); r.list.needsUpdate = true; }
@@ -436,6 +440,8 @@ void main() {
   vec3 p = spot.xyz, w = vec3( .5, 0., .866 ), n = vec3( hull.x * co - hull.z * si, hull.y, hull.x * si + hull.z * co ); p.xz = vec2( p.x * co - p.z * si, p.x * si + p.z * co );
   #ifdef GROVE
     p *= mix( vec3( 1. ), uShape[ kind ].xyx, smoothstep( .1, .45, spot.y ) );
+    float plume = step( 5.5, look.y );      // a tamarisk is no ball of leaves: long loose plumes of uneven length that hang over at their ends
+    if ( spot.w > .5 ) { p.xz *= mix( 1., .55 + 1.05 * fract( chance * 5.7 ), plume ); p.y += plume * ( .4 * fract( chance * 9.1 ) - .8 * dot( p.xz, p.xz ) - .1 ); }
   #endif
   #ifdef WOOD
     if ( spot.y > .4 && spot.w > .5 ) { float y = .1 + ( spot.y - .45 ) / .55 * .92; p = mix( p, vec3( p.x * 1.75 * ( 1.15 - y ), y, p.z * 1.75 * ( 1.15 - y ) ), young ); }      // a young tree is green down to the ground and pointed
@@ -450,7 +456,7 @@ void main() {
   if ( wood < .5 ) {
     vec2 r = puff.xy * size * ( .82 + .4 * chance ) * ( puff.w > .5 ? 1. - k : 1. + .28 * k ) * have;
     #ifdef GROVE
-      r *= uShape[ kind ].z;
+      r *= uShape[ kind ].z * mix( 1., .72 + .6 * fract( chance * 3.3 ), plume );
     #else
       r.y = r.x * .74;
     #endif
@@ -459,7 +465,12 @@ void main() {
     #endif
     r *= clearView( c, r.x ); f = normalize( toLight( c ) + n * .25 ); r.y = mix( r.y, r.x, abs( f.y ) );   // flat from the side, round from below
     // the bough grows out of the pad and up to the light
-    float flip = 1. - 2. * step( 5., puff.z ), a = ( puff.z - 5. + 5. * flip ) * .8 + wind.z * E_WIND * .15 * sin( uWind.w + chance * 30. + puff.z ); up = n - f * dot( n, f ); up += cross( f, aside( f ) ) * .55; up = normalize( up - f * dot( up, f ) + vec3( 0., 1e-4, 0. ) ); side = cross( up, f ); vec3 s0 = side; side = ( s0 * cos( a ) + up * sin( a ) ) * flip; up = up * cos( a ) - s0 * sin( a );
+    #ifdef GROVE
+      float lift_ = mix( .55, .12, plume );
+    #else
+      float lift_ = .55;
+    #endif
+    float flip = 1. - 2. * step( 5., puff.z ), a = ( puff.z - 5. + 5. * flip ) * .8 + wind.z * E_WIND * .15 * sin( uWind.w + chance * 30. + puff.z ); up = n - f * dot( n, f ); up += cross( f, aside( f ) ) * lift_; up = normalize( up - f * dot( up, f ) + vec3( 0., 1e-4, 0. ) ); side = cross( up, f ); vec3 s0 = side; side = ( s0 * cos( a ) + up * sin( a ) ) * flip; up = up * cos( a ) - s0 * sin( a );
     vec3 o = side * position.x + up * position.y; 
     #ifdef GROVE
       at += side * position.x * r.x * 1.12 + up * ( position.y + .16 ) * mix( r.y, r.x, .45 ) * 1.18;
@@ -489,7 +500,7 @@ void main() {
       if ( wood > .5 ) shade( at, up, -side, f, n, sun, hull.w, vec3( 1. ), vec3( 1.15 ) * mix( vec3( 1. ), vec3( 1.26, 1.3, 1.34 ), smoothstep( .08, .55, spot.y ) ) * mix( .86, 1.14, look.z ) );      // old bark is rusty, the upper trunk silver grey
     #endif
     #ifdef GROVE
-      else shade( at, side, up, f, n, sun, hull.w * dim, uLeafLight[ kind ] * tint, vec3( .1 ) );
+      else shade( at, side, up, f, n, sun, hull.w * dim, uLeafLight[ kind ] * tint * mix( vec3( 1. ), vec3( 1.12, 1., 1.05 ), plume * max( position.y, 0. ) ), vec3( .1 ) );
     #else
       else shade( at, side, up, f, n, sun, hull.w * dim, vec3( .70, .77, .72 ) * mix( tint, vec3( dot( tint, vec3( .33 ) ) ), .45 ), vec3( .34 ) );
     #endif
@@ -643,13 +654,13 @@ function buildPlants(world, camera, maps, view, later) {
   const swapB = { value: new THREE.Vector2() }, swapP = { value: new THREE.Vector2() }, swapT = { value: new THREE.Vector2(40, 58) }, none = { value: new THREE.Vector2(9e3, 9.1e3) }, colour = k => ({ value: KINDS.map(o => new THREE.Vector3(...o[k])) }), kinds = { uCard: { value: KINDS.flatMap(k => k.cards) }, uLight: colour('light'), uBloom: colour('bloom'), uCell: { value: KINDS.map(k => new THREE.Vector2(...k.cell)) } };
   const B = [[bushGeo(CARDS), 0, 45, 200], [bushGeo(3), 45, 330, 900], [bushGeo(CARDS), 0, 90, 160, true]].map(([geo, from, to, room, shadow]) => ({ geo, from, to, room, shadow, mesh: make(BUSH_V, geo, { ...kinds, uSwap: shadow ? none : swapB }, shadow) }));
   const P = [[pineGeo(2), 0, 70, 90], [pineGeo(0), 70, 420, 500], [pineGeo(1), 0, 120, 70, true]].map(([geo, from, to, room, shadow]) => ({ geo, from, to, room, shadow, mesh: make(PINE_V, geo, { ...pines, uSwap: shadow ? none : swapP }, shadow, true) }));
-  const v3 = list => ({ value: list.map(c => new THREE.Vector3(...c)) }), farm = { uLeafLight: v3([[1.05, 1.08, 1.02], [.95, 1.12, .7], [.62, .72, .55], [1.1, 1.2, .7], [.66, .68, .72], [.86, .95, .88], [1.05, 1.12, 1.1]]), uCell: { value: [[.75, .5], [.5, .5], [.5, .5], [.75, .5], [.25, .5], [.75, .5], [0, 0]].map(c => new THREE.Vector2(...c)) }, uShape: { value: [[1.0, .95, 1], [1.22, .74, 1.12], [1.18, .86, 1.2], [.86, 1.12, .92], [1.42, .7, 1.05], [1.12, .8, .9], [1.3, .84, 1.3]].map(v => new THREE.Vector3(...v)) } };
+  const v3 = list => ({ value: list.map(c => new THREE.Vector3(...c)) }), farm = { uLeafLight: v3([[1.05, 1.08, 1.02], [.95, 1.12, .7], [.62, .72, .55], [1.1, 1.2, .7], [.66, .68, .72], [.86, .95, .88], [.80, 1.06, 2.1]]), uCell: { value: [[.75, .5], [.5, .5], [.5, .5], [.75, .5], [.25, .5], [.75, .5], [0, .5]].map(c => new THREE.Vector2(...c)) }, uShape: { value: [[1.0, .95, 1], [1.22, .74, 1.12], [1.18, .86, 1.2], [.86, 1.12, .92], [1.42, .7, 1.05], [1.12, .8, .9], [1.12, 1.08, 1.02]].map(v => new THREE.Vector3(...v)) } };
   const T = [[pineGeo(2, true), 0, 60, 40], [pineGeo(0, true), 60, 330, 70], [pineGeo(1, true), 0, 110, 40, true]].map(([geo, from, to, room, shadow]) => ({ geo, from, to, room, shadow, mesh: make('#define GROVE\n' + PINE_V, geo, { ...farm, uSwap: shadow ? none : swapT }, shadow) }));
   const solidPlant = geo => [[geo, 0, 130, 60], [geo.clone(), 0, 60, 24, true]].map(([g, from, to, room, shadow]) => { const m = leafMaterial({ vertexShader: SOLID_V, fragmentShader: SOLID_F, defines: shadow ? { SHADOW: 1 } : {} }, {}, maps), mesh = new THREE.Mesh(g, shadow ? new THREE.MeshBasicMaterial() : m); if (shadow) mesh.customDepthMaterial = m; return { geo: g, from, to, room, shadow, mesh }; });
   const foot = (wide, to, room) => { const geo = footGeo(), mesh = new THREE.Mesh(geo, leafMaterial({ vertexShader: FOOT_V, fragmentShader: FOOT_F, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }, { uWide: { value: new THREE.Vector2(wide, to) } }, maps)); mesh.renderOrder = .1; return { geo, from: 0, to, room, mesh }; };
   const stand = layers => crowd(world, layers, camera, view), fill = { bushes: stand([...B, foot(.85, 38, 120)]), pines: stand([...P, foot(.16, 45, 60)]), agaves: stand([...solidPlant(agaveGeo()), foot(.8, 38, 30)]), pears: stand([...solidPlant(pearGeo()), foot(.8, 38, 20)]), grove: stand([...T, foot(.34, 45, 30)]) };
   for (const [x, z, , size] of [...GROVES, ...WILDTREES]) solid({ x, z, r: .26, y: H(x, z) + size * .4 });
-  let bushes; later.push(() => { bushes = onOldLand(placePlants); }, () => { onOldLand(bushes); for (const k in MAP.plants) MAP.plants[k] = MAP.plants[k].filter(p => !cleared(p.x, p.z) && onWay(p.x, p.z) > .9); plantFarms(); }, () => { for (const k in fill) fill[k](MAP.plants[k]); });
+  let bushes; later.push(() => { bushes = onOldLand(placePlants); }, () => { onOldLand(bushes); for (const k in MAP.plants) MAP.plants[k] = MAP.plants[k].filter(p => !cleared(p.x, p.z) && onWay(p.x, p.z) > .9 && (k === 'pines' || blooms(p.x, p.z) < .3)); plantFarms(); }, () => { for (const k in fill) fill[k](MAP.plants[k]); });
   buildWood(world, { MAP, later, make, stand, foot, fill, set, LEAF, LEAF_V, PINE_V, dice });
   GFX.on(level => {
     const b = [30, 45, 70][level], p = [45, 70, 110][level]; B[0].to = B[1].from = b; P[0].to = P[1].from = p; swapB.value.set(b * .65, b - 2); swapP.value.set(p * .65, p - 3);

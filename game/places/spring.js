@@ -28,7 +28,7 @@ export const spring = {
     // what blocks the vault, each with the place at the basin from where one reaches it. The order does not matter; whoever comes before Pepa has asked may tidy up as well
     CLOGS.forEach((k, i) => {
       spot({ id: 'q_' + k, label: 'spring' + k, obj: sp.clogs[i], pos: [at(-1.4, .5, .85), at(-.62, .5, 2.4), at(.34, .5, 2.45)][i], r: 1.8, show: () => !got(k), find: () => active('spring'), look: () => t(`QS.${k}Look`), take: () => {
-        const last = count(CLOGS) === 2; if (last) F().springRuns = 1; pick(k); G.sparkle(clogAt[i]); buzz(20); sfx('pickup', .6, .7); if (last) { G.save(); comes(api); return; } return t(`QS.${k}Take`); } }); });
+        pick(k); G.sparkle(clogAt[i]); buzz(20); sfx('pickup', .6, .7); if (count(CLOGS) < 3) return t(`QS.${k}Take`); G.save(); say(null, `QS.${k}Take`, () => G.hideSheet()); } }); });      // after the last one the water comes as soon as the card is laid aside (see update)
     spot({ id: 'q_springjug', label: 'springjug', obj: sp.jug, pos: jugAt, r: 1.8, show: () => !G.has('jug'), find: () => active('spring') && !dry(), look: () => t(dry() ? 'QS.springJugDry' : 'QS.springJugLook'),
       take: () => { if (dry()) return t('QS.springJugDry'); if (api.done('spring')) return t('QS.springJugDone'); pick('jug', 'jug'); WATER.plop(.5); return t('QS.springJugTake'); } });
     spot({ id: 'q_springniche', label: 'springniche', obj: sp.touch.niche, pos: at(1.2, 1.15, .6), r: 1.5, look: () => t('QS.springNiche'), take: () => t('QS.springNicheTake') });
@@ -45,9 +45,11 @@ export const spring = {
     if (!sp) return; CLOGS.forEach((k, i) => { sp.clogs[i].visible = !got(k) && !F().springRuns; }); sp.jug.visible = !G.has('jug'); if (!filming) sp.run(!!F().springRuns);
   },
 
-  update(dt, time, { G, me }) {
-    if (!sp) return; const p = me(), out = G.active() === G.world, [a, b] = out ? sp.away(p.x, p.z) : [99, 99], near = Math.min(a, b) < 60;
+  update(dt, time, api) {
+    if (!sp) return; const { G, me, count } = api, p = me(), out = G.active() === G.world, [a, b] = out ? sp.away(p.x, p.z) : [99, 99], near = Math.min(a, b) < 60;
     if (near) sp.update(dt, filming ? [p.x, p.z - 40] : [p.x, p.z], d => WATER.plop(.55 * Math.max(0, 1 - d / 9)));
+    if (a < 20 && !filming && !G.F().springRuns && count(CLOGS) >= 3 && G.state() === 'play' && !G.sheetOpen() && !G.talking()) comes(api);
+    if (filming && G.state() === 'play') { filming = false; api.refresh(); }      // the film was broken off
     if ((wait -= dt) > 0) return; wait = .2; const on = G.F().springRuns && !filming, k = d => Math.max(0, 1 - d / NEAR) ** 2.4; if (!filming) WATER.setBrook(on ? Math.max(k(a), .62 * k(b)) : 0);
     // as long as it is blocked, a drop falls now and then, and the vault makes it sound large
     if (!on && !filming && a < 7 && (drops -= .2) < 0) { drops = 2.2 + Math.random() * 4; WATER.plop(.22 * (1 - a / 7), 1.5); }
@@ -61,7 +63,7 @@ function give(api) {
 
 // the water comes back: a cough, the first gush, the basin fills, and then it finds its old way down, stone by stone
 function comes(api) {
-  const { G, t, film, say } = api, A = WATER, W = sp.WAY, S = 9.2, ease = q => q * q * (3 - 2 * q), part = (s, a, b) => Math.min(1, Math.max(0, (s - a) / (b - a))); const tall = G.camera.aspect < 1, A0 = tall ? at(-.05, .78, .25) : at(0, .28, .4), A1 = tall ? at(2.9, -.35, 6) : at(2.75, -.85, 5.3), eye = A0.clone(); let step = 0; filming = true;      // first the arch and the basin, then along the brook
+  const { G, t, film, say } = api, A = WATER, W = sp.WAY, S = 9.2, ease = q => q * q * (3 - 2 * q), part = (s, a, b) => Math.min(1, Math.max(0, (s - a) / (b - a))); const tall = G.camera.aspect < 1, A0 = tall ? at(-.05, .78, .25) : at(0, .28, .4), A1 = tall ? at(2.9, -.35, 6) : at(2.75, -.85, 5.3), eye = A0.clone(); let step = 0; filming = true; api.F().springRuns = 1; G.save();      // first the arch and the basin, then along the brook
   sp.set(0, 0); A.gush('cough');
   film({ dur: S, fov: tall ? 64 : 52, from: at(2.3, 1.45, 2.75), to: at(2.7, 2.5, 3), look: eye, look2: eye, words: [t('places.spring'), t('QS.springComes')],
     each(q) { const s = q * S; eye.lerpVectors(A0, A1, ease(part(s, 3.6, 7.2))); const first = part(s, 1.5, 2.1), fill = ease(part(s, 2.0, 4.4)), down = part(s, 4.1, 8.7);
@@ -108,7 +110,7 @@ deep(TXT.en, {
 });
 deep(TXT.es, {
   places: { spring: 'La fuente del pinar' },
-  L: { springhouse: 'Fuente del pinar', springclog0: 'Rama caída', springclog1: 'Piedras caídas', springclog2: 'Nido de hojarasca', springjug: 'Cántaro', springniche: 'Hornacina', springbench: 'Banco de piedra' },
+  L: { springhouse: 'la fuente del pinar', springclog0: 'la rama caída', springclog1: 'las piedras caídas', springclog2: 'el nido de hojarasca', springjug: 'el cántaro', springniche: 'la hornacina', springbench: 'el banco de piedra' },
   items: { jug: ['Cántaro de agua', 'Un cántaro de barro de la fuente del pinar, lleno hasta el cuello y tan frío que suda. El guiso de Pepa lo está esperando.'] },
   Q: { spring: { t: 'Agua para el guiso', g: 'Pepa', d: 'El mejor guiso de Pepa pide agua de la vieja fuente del pinar, subiendo por el sendero de detrás de la finca. Lleva semanas seca. Nadie sabe por qué, porque todo el mundo esperaba a que subiera otro a mirar.',
     s: { clear: 'Quita lo que atasca la fuente del pinar', fill: 'Llena el cántaro en la fuente', give: 'Llévale el agua a Pepa' }, end: 'La fuente vuelve a correr y el guiso está al fuego. Pepa dice que la primera cucharada le supo a sus diecinueve años.' } },

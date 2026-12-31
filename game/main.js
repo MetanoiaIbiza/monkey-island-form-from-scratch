@@ -16,7 +16,7 @@ import { createDuo, fillText, CALM, EVENING } from './duo.js';
 import { asPeople, keyLight, withPores } from './gfx/people.js';
 import { faceOf, eyesOf, poser } from './gfx/face.js';
 import { createMoods, sheltered } from './moods.js';
-import { noise2, fbm, sstep, lerp, tab, rnd, COAST, CLIFF, PATH, FLAT, TIDE, H, distPath, flattenPlaces, levelVillage, inlet, inland } from './gfx/terrain.js';
+import { noise2, fbm, sstep, lerp, tab, rnd, COAST, CLIFF, PATH, FLAT, TIDE, H, distPath, flattenPlaces, levelVillage, inlet, inland, UPHILL } from './gfx/terrain.js';
 import { solid, deck, onDeck, pushOut, inSolid } from './gfx/solid.js';
 import { findWay, openPlace } from './way.js';
 import { createParkour } from './parkour.js';
@@ -48,7 +48,7 @@ import { createScenes } from './gfx/scenes.js';
 import { createStage } from './gfx/stage.js';
 import { createShots } from './gfx/shots.js';
 import { createActing } from './gfx/acting.js';
-import { paintMap, toMap } from './gfx/map.js';
+import { paintMap, toMap, DRAWN } from './gfx/map.js';
 import { createDisplay } from './display.js';
 import { createLeaves } from './leaf.js';
 window.ISLAND = true;      // this browser could read all the files: without this sign index.html says that it is too old
@@ -616,7 +616,7 @@ const overEdge = (x, z, u, v) => edgeAt(u, v) && !edgeAt(x, z);      // from x, 
 let way = null, wayTo = null; const _w = new THREE.Vector3();
 let onFace = false; const standAt = (x, z) => pushOut(_w.set(x, 0, z), .36) || !walkable(x, z) || !onFace && edgeAt(x, z) ? NaN : groundY(x, z), slope = (x, z) => onDeck(x, z) ? 9 : climb(x, z) * .85;      // height of the ground for the search, and how steep it may get
 function corner(p, stop) {
-  if (wayTo !== moveTarget) { wayTo = moveTarget; onFace = edgeAt(p.x, p.z); way = active === world ? findWay(p, moveTarget, stop, standAt, slope, true) : null; }
+  if (wayTo !== moveTarget) { wayTo = moveTarget; onFace = edgeAt(p.x, p.z); way = active === world ? findWay(p, moveTarget, stop, standAt, slope, UPHILL) : null; }
   while (way && way.length && Math.hypot(way[0].x - p.x, way[0].z - p.z) < .3) way.shift();
   return way && way.length ? way[0] : moveTarget;
 }
@@ -795,7 +795,7 @@ function arrive(s, blocked) {
   if (blocked) { const p = player.root.position; if (Math.hypot(s.pos.x - p.x, s.pos.z - p.z) > s.r * 2.2) return say(null, t('tooFar')); }
   if (!s.far) { const v = s.isSea ? { x: s.pos.x, z: s.pos.z - 9 } : s.obj && s.obj.getWorldPosition ? s.obj.getWorldPosition(new THREE.Vector3()) : s.pos; lookAtY(player.root, v.x, v.z); }
   if (s.direct) { s.direct(); save(); return; }
-  if (sel) { const k = sel; sel = null; renderInv(); const fn = s.use && s.use[k]; if (fn) fn(); else say(null, t('tryUse', { i: t('items.' + k)[0].toLowerCase(), t: spotName(s) })); save(); return; }
+  if (sel) { const k = sel; sel = null; renderInv(); const fn = s.use && s.use[k]; if (fn) fn(); else say(null, t('tryUse', { i: low(t('items.' + k)[0]), t: spotName(s) })); save(); return; }
   if (personOf(s)) talk.meet(s); else sheet(s);
 }
 const _rock = new THREE.Vector3(-30, 90, -485), _gaze = new THREE.Vector3(), personOf = s => ({ tomeu: 'tomeu', ctomeu: 'tomeu', pepa: 'pepa', bruno: 'bruno', keeper: 'keeper' })[s.id] || null;
@@ -827,7 +827,8 @@ function custom(html, bind) { talk.custom(html, bind); }
 function sheet(s) { talk.thing(s); }
 function hideSheet() { talk.hide(); }
 function renderInv() { display.shelf(S.inv, sel); }      // an empty bag does not cover the picture
-const pickItem = k => { if (!k) return; sel = sel === k ? null : k; renderInv(); say(null, sel ? `<b>${t('items.' + k)[0]}.</b> ${t('items.' + k)[1]}<br><i>${t('tapUse')}</i>` : t('putBack', { i: t('items.' + k)[0].toLowerCase() })); };
+const low = s => s.charAt(0).toLowerCase() + s.slice(1);      // only the first letter: the god Bes stays a name in the middle of a sentence
+const pickItem = k => { if (!k) return; sel = sel === k ? null : k; renderInv(); say(null, sel ? `<b>${t('items.' + k)[0]}.</b> ${t('items.' + k)[1]}<br><i>${t('tapUse')}</i>` : t('putBack', { i: low(t('items.' + k)[0]) })); };
 inv.addEventListener('click', e => { const el = e.target.closest('[data-k]'); if (el) pickItem(el.dataset.k); });
 inv.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); const el = e.target.closest('[data-k]'); if (el) pickItem(el.dataset.k); } });
 // one message at a time. While somebody talks, a menu is open or a banner is up they wait, so no face and no page is covered
@@ -945,7 +946,9 @@ const showHint = () => { say(t('hint'), `${quests.hint() || hint()}<br><i>${t('d
 // a hint also draws the way on the ground, as far as somebody can see it
 function showWay() {
   const g = active === world && STATE === 'play' && !quests.racing && quests.goal(), to = g && g.target, p = player.root.position; if (!to || Math.hypot(to.x - p.x, to.z - p.z) < 2.5) return trail.hide();
-  const was = onFace; onFace = edgeAt(p.x, p.z); const way = findWay(p, to, 1.1, standAt, slope, true) || [], at = { x: to.x, z: to.z }; onFace = was; const end = way.length ? way[way.length - 1] : p, l = Math.hypot(at.x - end.x, at.z - end.z); trail.show([{ x: p.x, z: p.z }, ...way.map(q => ({ x: q.x, z: q.z })), ...(l > .1 ? [at] : [])]);
+  const was = onFace; onFace = edgeAt(p.x, p.z); const way = findWay(p, to, 1.1, standAt, slope, UPHILL) || [], at = { x: to.x, z: to.z }, end = way.length ? way[way.length - 1] : p, l = Math.hypot(at.x - end.x, at.z - end.z); let open = false;
+  for (let s = .5; s < l - 4; s += .5) { const x = end.x + (at.x - end.x) * s / l, z = end.z + (at.z - end.z) * s / l, y = standAt(x, z); if (y !== y) { at.x = x; at.z = z; open = true; break; } }      // no line through a rock: it ends in front of it
+  onFace = was; trail.show([{ x: p.x, z: p.z }, ...way.map(q => ({ x: q.x, z: q.z })), ...(l > .1 ? [at] : [])], { open });
 }
 
 
@@ -982,7 +985,7 @@ const beside = (cv, k) => (_, x, z, room) => {
   let [a, b] = toMap(cv, x, z); for (const n in PLACES) { const [p, q] = toMap(cv, PLACES[n][0], PLACES[n][1]), d = Math.hypot(a - p, b - q), far = (17 + (room || 7)) * k; if (d >= far) continue; if (d > 3 * k) { a = p + (a - p) * far / d; b = q + (b - q) * far / d; } else { a = p + far * .72; b = q - far * .69; } }
   if (room) bigMarks.push([a / cv.width, b / cv.height, room]); return [a, b];
 };
-function markBigMap() { const cv = $('#bigmap'), [a, b] = toMap(cv, -150, -12); bigMarks = [[a / cv.width, (b - cv.width * .0125) / cv.height, cv.clientWidth * .013]];      // the drawing of the tower stays free of names as well
+function markBigMap() { const cv = $('#bigmap'); bigMarks = DRAWN.map(([x, z, up, r]) => { const [a, b] = toMap(cv, x, z); return [a / cv.width, (b - cv.width * up) / cv.height, cv.clientWidth * r]; });      // the drawings of the tower and of the places inland stay free of names as well
   drawMarks(cv, cv.getContext('2d'), bigBase, 2.2 * cv.width / 1200, beside(cv, cv.width / (cv.clientWidth || 1000))); leaves.spread(bigMarks); }
 function renderBigMap() {
   const cv = $('#bigmap'), here = placeKey(); if (!bigBase) { const fine = leaves.upright() || devicePixelRatio > 1.4 ? 2 : 1; cv.width *= fine; cv.height *= fine; bigBase = display.tear(paintMap(cv, fine), .19); }
@@ -1249,7 +1252,7 @@ const parkHost = () => ({
 const warm = new Map(); let played = 0;
 // what quests.js may see and use
 const questHost = () => ({ display, leaves, places: INLAND_PLACES,
-  duo: () => duo,
+  duo: () => duo, dog: () => dog, busy: () => busy || !!park && park.busy,
   t, tRaw, $, AUDIO, buzz, PAGEKEYS, pages: pageObjs, nPages, has, add, drop, objective, sideQuest, spot, spots, spotPos: SP, placeAt, say, custom, hideSheet, toast, openScreen, discover, save, setState, resize, snapCamera, canvasTex, cap, world, camera, finds, fire: fire.fire, sparkle: fire.sparkle, celebrate: fire.celebrate, necklace,
   S: () => S, F: () => F, player: () => player, active: () => active, state: () => STATE, sheetOpen: () => !sheetEl.hidden, talking: () => talk.scene, hush: () => duo.hush(), calm: () => CALM.matches, npc: { tomeu: () => tomeu, pepa: () => pepa, bruno: () => bruno }
 });

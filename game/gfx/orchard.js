@@ -1,6 +1,6 @@
 // The hidden orchard above the quarry: a round platform with the water wheel, the channel, the tank, beds, fruit trees, pergola, shed, hives and the wall around it all.
 // Everything is written in metres from the middle of the orchard (INLAND.orchard in terrain.js): x east, z inland, y up. What there is to do stands in places/orchard.js.
-//   const A = makeOrchard(world)     A.at(x, z): place in the world; A.spots: where things are; A.donkey; A.show({ pot, turns }); A.flow: how far the water has come; A.tick(dt, time)
+//   const A = makeOrchard(world)     A.at(x, z): place in the world; A.spots: where things are; A.donkey; A.show({ pot, turns }); A.flow: how far the water has come; A.cast(angle): the donkey takes her place for a picture of the film; A.tick(dt, time)
 // The wheel is one mesh with bones: the upright axle with beam and toothed wheel, the drum, and one bone for each pot. The donkey leads: the angle of the axle is the way she has gone.
 import * as THREE from '../lib/three.js';
 import { ENV, LITE, envUniforms } from './core.js';
@@ -285,7 +285,7 @@ function pergola(b, t, L) {
   b.at(.62, .465, .82, .4).use(STRAW, { tint: '#d9b871', su: 3, sv: 2 }).lathe([[.19, .012], [.21, .02], [.105, .03], [.1, .09], [.075, .13], [0, .14]], 14, { round: true, wob: .02 }).use(CLOTH, { tint: '#8f3f33' }).lathe([[.107, .032], [.104, .055]], 14).back(); b.part = CORE;
   b.part = SHADE; for (const [x, z] of posts) b.use(LOG).stick([x, 0, z], [x, h, z], .08, 4); b.use(WOOD).box(0, .7, 0, 1.9, .06, .8); for (const z of [-.86, .82]) b.box(0, .4, z, 1.9, .06, .28); b.part = CORE; b.back();
   settle(b, from, X, Z, turn);
-  const wx = p => [O[0] + p[0], O[1] + p[2]]; for (const [x, z] of posts) { const [a, e] = wx(P(x, 0, z)); solid({ x: a, z: e, r: .13, y: H(a, e) + h }); } { const [a, e] = wx(P(0, 0, 0)); solid({ x: a, z: e, hw: .98, hd: .42, turn, y: H(a, e) + .77 }); } for (const z of [-.86, .82]) { const [a, e] = wx(P(0, 0, z)); solid({ x: a, z: e, hw: .95, hd: .15, turn, y: H(a, e) + .46 }); }
+  const wx = p => [O[0] + p[0], O[1] + p[2]]; for (const [x, z] of posts) { const [a, e] = wx(P(x, 0, z)); solid({ x: a, z: e, r: .13, y: H(a, e) + h }); } { const [a, e] = wx(P(0, 0, 0)); solid({ x: a, z: e, hw: .98, hd: .42, turn, y: H(a, e) + .77, top: true }); } for (const z of [-.86, .82]) { const [a, e] = wx(P(0, 0, z)); solid({ x: a, z: e, hw: .95, hd: .15, turn, y: H(a, e) + .46, top: true }); }
 }
 
 // the tool shed: three walls of field stones, a front of posts, a thick roof of straw
@@ -318,9 +318,9 @@ function hives(b, t) {
 
 function border(b, L, land) {
   const g = atan2(gate[1], gate[0]), half = 1.45 / 15.1, ring = a => 15.35 + .3 * sin(a * 3 + 1) + .18 * sin(a * 5 + 2), N = 22, pts = []; for (let i = 0; i <= N; i++) { const a = g + half + (TAU - 2 * half) * i / N; pts.push([cos(a) * ring(a), sin(a) * ring(a)]); } dry(b, land, pts, .74, .46);
-  for (let i = 0; i < N; i++) { const p = pts[i], q = pts[i + 1], x = O[0] + (p[0] + q[0]) / 2, z = O[1] + (p[1] + q[1]) / 2; solid({ x, z, hw: hypot(q[0] - p[0], q[1] - p[1]) / 2 + .1, hd: .26, turn: atan2(-(q[1] - p[1]), q[0] - p[0]), y: H(x, z) + .74 }); }
+  for (let i = 0; i < N; i++) { const p = pts[i], q = pts[i + 1], x = O[0] + (p[0] + q[0]) / 2, z = O[1] + (p[1] + q[1]) / 2; solid({ x, z, hw: hypot(q[0] - p[0], q[1] - p[1]) / 2 + .1, hd: .26, turn: atan2(-(q[1] - p[1]), q[0] - p[0]), y: H(x, z) + .74, top: true }); }
   // two posts of stone at the way in, limed on top, a gate of branches that nobody has closed for years
-  const G = [pts[0], pts[N]]; for (const p of G) { b.at(p[0], land(...p), p[1], -g + jit(.06)); for (let i = 0; i < 4; i++) b.use(MARES, { tint: pick(['#cdb58d', '#c0a67d', '#d3bd97']) }).box(jit(.012), -.1 + i * .31, jit(.012), .5 - i * .01, .305, .5 - i * .01, { e: .024, j: .01 }); b.use({ skin: 'lime', tint: '#efe8d8', rough: .95, su: .5, sv: .5, vary: 0, wear: .4 }).box(0, 1.14, 0, .56, .09, .56, { e: .025 }); b.lathe([[.2, 1.22], [.14, 1.3], [0, 1.34]], 8, { round: true }); b.part = SHADE; b.box(0, 0, 0, .5, 1.25, .5); b.part = CORE; b.back(); const X = O[0] + p[0], Z = O[1] + p[1]; solid({ x: X, z: Z, r: .36, y: H(X, Z) + 1.25 }); }
+  const G = [pts[0], pts[N]]; for (const p of G) { b.at(p[0], land(...p), p[1], -g + jit(.06)); for (let i = 0; i < 4; i++) b.use(MARES, { tint: pick(['#cdb58d', '#c0a67d', '#d3bd97']) }).box(jit(.012), -.1 + i * .31, jit(.012), .5 - i * .01, .305, .5 - i * .01, { e: .024, j: .01 }); b.use({ skin: 'lime', tint: '#efe8d8', rough: .95, su: .5, sv: .5, vary: 0, wear: .4 }).box(0, 1.14, 0, .56, .09, .56, { e: .025 }); b.lathe([[.2, 1.22], [.14, 1.3], [0, 1.34]], 8, { round: true }); b.part = SHADE; b.box(0, 0, 0, .5, 1.25, .5); b.part = CORE; b.back(); const X = O[0] + p[0], Z = O[1] + p[1]; solid({ x: X, z: Z, r: .36, y: H(X, Z) + 1.21, top: true }); }
   { const p = G[1], a = -g - .55; b.at(p[0] + .06, 0, p[1] + .34, a + 2.75); for (const y of [.28, .66, 1.0]) b.use(LOG, { tint: '#9a8468' }).tube(crook([.05, y, 0], [1.42, y + jit(.03), 0], 3, .012), .026, { k: 6, cap: 1.3 }); for (let i = 0; i < 5; i++) b.use(LOG, { tint: '#8d775c' }).tube(crook([.1 + i * .31, .1, .035], [.1 + i * .31 + jit(.03), 1.14 + jit(.05), .035], 3, .012), .022, { k: 6, cap: 1.3 }); b.tube([[.08, .3, -.03], [1.38, .98, -.03]], .022, { k: 6 }); b.back(); }
   return { pts, G };
 }
@@ -392,11 +392,11 @@ export function makeOrchard(world, canvasTex) {
   const slate = slateOf(canvasTex); { const [x, , z] = canal.P(ROUND + .135, 0, 0); slate.position.set(x, SLATE.y + SLATE.h / 2, z); slate.rotation.y = PI / 2 - TO_TANK; close.add(slate); }
 
   /* what one walks on and what is in the way */
-  const [WX, WZ] = at(...wheel), base = H(WX, WZ), put = (x, y, z, o) => solid({ x: O[0] + x, z: O[1] + z, y: base + y, ...o }); for (let i = 0; i < 6; i++) deck({ x: WX, z: WZ, hw: ROUND * .985, hd: ROUND * sin(PI / 12) * 1.02, turn: i * PI / 6, y: base + TOP, sound: 'stone' });
+  const [WX, WZ] = at(...wheel), base = H(WX, WZ), put = (x, y, z, o) => solid({ x: O[0] + x, z: O[1] + z, y: base + y, ...o }); solid({ x: WX, z: WZ, r: ROUND - .04, y: base + TOP, top: true, deck: true }); for (let i = 0; i < 6; i++) deck({ x: WX, z: WZ, hw: ROUND * .985, hd: ROUND * sin(PI / 12) * 1.02, turn: i * PI / 6, y: base + TOP, sound: 'stone' });
   for (let i = 0; i < 5; i++) { const r = ROUND - .1 + (i + .5) * .72; deck({ x: WX + cos(RAMP) * r, z: WZ + sin(RAMP) * r, hw: .37, hd: .98, turn: -RAMP, y: base + TOP - (i + 1) * TOP / 6, sound: 'stone' }); }
-  const mill = (x, z) => canal.P(x, 0, z), box = (x, z, hw, hd, y) => { const [X, , Z] = mill(x, z); put(X, y, Z, { hw, hd, turn: -TO_TANK }); }; put(...[wheel[0], TOP + 1.6, wheel[1]], { r: 1.3 }); box(1.3, 0, .84, 1.12, TOP + .75); for (const s of [-1, 1]) box(0, s * 1.27, .24, .24, TOP + 1.6);
-  box(ROUND + .5, 0, .52, .58, .5); { const { m, x0, x1 } = canal; box((x0 + m - .72) / 2, 0, (m - .72 - x0) / 2, .28, .38); box((m + .72 + x1) / 2, 0, (x1 - m - .72) / 2, .28, .38); const [X, , Z] = mill(m, 0); deck({ x: O[0] + X, z: O[1] + Z, hw: .78, hd: .5, turn: -TO_TANK, y: base + .44, sound: 'stone' }); for (const s of [-1, 1]) { const [X, , Z] = mill(m, s * .64); deck({ x: O[0] + X, z: O[1] + Z, hw: .72, hd: .24, turn: -TO_TANK, y: base + .22, sound: 'stone' }); } }
-  put(TX, RIM, TZ, { hw: E, hd: E, turn: 0 }); for (const [x, z] of beds) put(x, .36, z, { hw: BED[0] + .02, hd: BED[1], turn: 0 });
+  const mill = (x, z) => canal.P(x, 0, z), box = (x, z, hw, hd, y, o) => { const [X, , Z] = mill(x, z); put(X, y, Z, { hw, hd, turn: -TO_TANK, ...o }); }; put(...[wheel[0], TOP + 1.6, wheel[1]], { r: 1.3 }); box(1.3, 0, .84, 1.12, TOP + .75); for (const s of [-1, 1]) box(0, s * 1.27, .24, .24, TOP + 1.6);
+  box(ROUND + .5, 0, .52, .58, .5); { const { m, x0, x1 } = canal; box((x0 + m - .72) / 2, 0, (m - .72 - x0) / 2, .28, .38, { top: true }); box((m + .72 + x1) / 2, 0, (x1 - m - .72) / 2, .28, .38, { top: true }); const [X, , Z] = mill(m, 0); deck({ x: O[0] + X, z: O[1] + Z, hw: .78, hd: .5, turn: -TO_TANK, y: base + .44, sound: 'stone' }); for (const s of [-1, 1]) { const [X, , Z] = mill(m, s * .64); deck({ x: O[0] + X, z: O[1] + Z, hw: .72, hd: .24, turn: -TO_TANK, y: base + .22, sound: 'stone' }); } }
+  for (const s of [-1, 1]) { put(TX + s * (E - .18), RIM, TZ, { hw: .19, hd: E, turn: 0, top: true }); put(TX, RIM, TZ + s * (E - .18), { hw: E, hd: .19, turn: 0, top: true }); } put(TX, RIM + 1.2, TZ, { hw: E - .42, hd: E - .42, turn: 0, thin: true }); for (const [x, z] of beds) put(x, .36, z, { hw: BED[0] + .02, hd: BED[1], turn: 0 });
 
   const A = { root, at, base, mill: (x, z) => { const [X, , Z] = mill(x, z); return at(X, Z); }, parts: { body, skin, water, wetness, slate }, spots: { wheel: at(...wheel), shed: at(...(p => [p[0], p[2]])(inShed(.95, 0, -.3))), hay: at(...HAY), basin: at(...(p => [p[0], p[2]])(mill(ROUND + 1.0, 0))), table: at(arbor[0], arbor[1]), tank: at(...tank), gate: at(...gate) }, jar: inShed(.42, 1.048, -.8), basket: (() => { const [X, Z, turn] = arbor, c = cos(turn), s = sin(turn), x = -.62, z = -.86; return [X + x * c + z * s, .465, Z - x * s + z * c]; })(), water: -1 };
   return life(A, { pose, bones, slate, land, base });
@@ -467,16 +467,20 @@ function life(A, { pose, bones, base }) {
   const ringTo = a => { const c = cos(a) * WALK, s = sin(a) * WALK; const [x, z] = A.mill(c, s); return [x, z, -a - TO_TANK]; }, idle = () => [wait[0], wait[1], waitTurn], circle = s => ringTo(s / WALK);
   // walls that go with her: three round ones along her back and one at the end of the beam. They are filed once with a wide radius, so that the grid of solid.js knows them all around the platform
   const guard = [0, 1, 2, 3].map(() => solid({ x: WX, z: WZ, r: 5.5, y: base + TOP + 1.3 })), post = [0, 1, 2].map(i => solid({ x: wait[0], z: wait[1] + (i - 1) * .52, r: .34, y: waitY + 1.3 })); wallsAt(WX, WZ); guard.forEach(o => { o.r = .33; o.x = FAR; });
+  // she stands where her way says, at once: nobody may look for her at the corner of the world before the first tick
+  const stand = () => { const [x, z, h] = D.path(D.s); D.root.position.x = x; D.root.position.z = z; D.root.rotation.y = h; };
   const wrap = a => { a = (a + PI) % TAU; return (a < 0 ? a + TAU : a) - PI; }, near = (p, min_, max_) => { const x = p[0] - WX, z = p[2] - WZ, r = hypot(x, z); if (r < 1.6 || r > 3.95 || p[1] < base + .5) return false; const c = cos(TO_TANK), s = sin(TO_TANK), a = atan2(-x * s + z * c, x * c + z * s), d = wrap(a - D.s / WALK); return d > min_ && d < max_; };
   Object.defineProperties(A, Object.getOwnPropertyDescriptors({
     // 'wait': loose at the manger, 'stand': in front of the beam, 'work': she walks and rests as she likes
-    set mode(m) { if (m === mode) return; const was = mode; mode = m; if (was === 'go') greet = 0; if (m === 'wait') { D.path = idle; D.harness = false; D.root.position.y = waitY; guard.forEach(o => { o.x = FAR; }); post.forEach((o, i) => { o.x = wait[0]; }); } else if (was === 'wait' || !was) { D.path = circle; D.harness = true; D.root.position.y = base + TOP - .03; post.forEach(o => { o.x = FAR; }); D.s = 4.1 * WALK; } nextRest = 40; rest = 0; }, get mode() { return mode; },
+    set mode(m) { if (m === mode) return; const was = mode; mode = m; if (was === 'go') greet = 0; if (m === 'wait') { D.path = idle; D.harness = false; D.root.position.y = waitY; guard.forEach(o => { o.x = FAR; }); post.forEach((o, i) => { o.x = wait[0]; }); } else if (was === 'wait' || !was) { D.path = circle; D.harness = true; D.root.position.y = base + TOP - .03; post.forEach(o => { o.x = FAR; }); D.s = 4.1 * WALK; } stand(); nextRest = 40; rest = 0; }, get mode() { return mode; },
     show({ pot, turns }) { bones[2 + POTS].scale.setScalar(pot ? 1 : 1e-4); if (turns) { A.water = 60; A.mode = 'work'; } },
+    // angle on her circle, seen from the tank: 0 is next to it, PI behind the wheel. v: how fast she is already going. Whatever held her back before is over
+    cast(angle, v = 0) { D.path = circle; D.s = angle * WALK; D.v = v; A.hold = still = rest = 0; stand(); },
     get turning() { return D.v > .05; }, get mouth() { return D.head(new THREE.Vector3()); },
     tick(dt, tt) {
-      const far = hypot(ENV.you[0] - WX, ENV.you[2] - WZ); if (far > 150) return; const you = ENV.you, dog = ENV.dog; dt = min(dt, .1);
+      const far = hypot(ENV.you[0] - WX, ENV.you[2] - WZ); if (far > 150) { D.root.visible = false; return; } const you = ENV.you, dog = ENV.dog; dt = min(dt, .1);
       if (mode === 'work' || mode === 'go') {
-        const blocked = near(you, -.55, .95) || near(dog, .12, .72); still = blocked ? .7 : Math.max(0, still - dt); if (mode === 'work') { if (rest > 0) { rest -= dt; if (rest <= 0) nextRest = 45 + 30 * Math.random(); } else if ((nextRest -= dt) < 0) rest = 9 + 7 * Math.random(); }
+        const blocked = mode === 'work' && (near(you, -.55, .95) || near(dog, .12, .72)); still = blocked ? .7 : Math.max(0, still - dt); if (mode === 'work') { if (rest > 0) { rest -= dt; if (rest <= 0) nextRest = 45 + 30 * Math.random(); } else if ((nextRest -= dt) < 0) rest = 9 + 7 * Math.random(); }
         // somebody who comes up to her is looked over for twelve seconds at most, then the work goes on. She is only curious again after they have been away, and never right after the film. 3.4 is as far as her name reaches in main.js (r + .9)
         const o = D.root.position, by = hypot(you[0] - o.x, you[2] - o.z); if (mode === 'work' && by < 3.4 && greet > 0) { greet -= dt; still = max(still, .4); } else if (by > 5) greet = min(12, greet + dt * 1.2);
         A.hold = max(0, (A.hold || 0) - dt); D.want = still > 0 || rest > 0 || A.hold > 0 ? 0 : PACE;

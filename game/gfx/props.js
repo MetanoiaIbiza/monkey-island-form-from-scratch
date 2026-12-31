@@ -178,6 +178,7 @@ const F_COLOUR = `
   float bare_ = wear_.y > .004 ? smoothstep( -.07, .07, sk_.a - 1. + wear_.y ) : 0.; diffuseColor.rgb = mix( diffuseColor.rgb, abs( ly_ - ${SKIN.lime}. ) < .5 ? vec3( .60, .45, .29 ) : vec3( .30, .215, .145 ), bare_ );   // paint has come off
   diffuseColor.rgb *= lum_ * vec3( 1.16 - .16 * lum_, 1., .78 + .22 * lum_ );                                                                                          // dark places warm, light places a little cooler
   #ifdef PROPS_THIN
+    { float green_ = smoothstep( .04, .35, 1. - max( diffuseColor.r, diffuseColor.b ) / max( diffuseColor.g, .01 ) ); diffuseColor.rgb = mix( diffuseColor.rgb, dot( diffuseColor.rgb, vec3( .3, .55, .15 ) ) * vec3( .70, .88, .98 ), .65 * E_NIGHT * green_ ); }      // leaves by moonlight have hardly any colour, as those of flora.js (moonEye)
     vec2 px_ = fwidth( vSkin.xy ) * 256.; diffuseColor.a = mix( 1., sk_.a * ( 1. + .22 * max( 0., log2( max( px_.x, px_.y ) + 1e-4 ) ) ), out_ );                         // far away the outline must not melt away
   #endif`;
 // the clear view of core.js: walls and rock stay, the camera goes around them (solid.js)

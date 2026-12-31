@@ -43,7 +43,7 @@ export function woodGeo(detail) {
 // n: cards near by, wide: how far from the middle they stand (share of the height), open: how far they lean out, soft: how the wind moves them, tint of the leaves, glow of flowers and stems
 const N = 9, WILD = {
   cane: { n: 7, wide: .13, open: .07, soft: .8, tint: [.74, .78, .6], glow: .5 }, oleander: { n: 7, wide: .1, open: .24, soft: .35, tint: [.84, .96, .9], glow: .72 }, asphodel: { n: 3, wide: .1, open: .1, soft: .4, tint: [.95, 1, .95], glow: .5 }, fennel: { n: 4, wide: .1, open: .16, soft: .75, tint: [.95, .98, .8], glow: .75 },
-  lavender: { n: 9, wide: .42, open: .5, soft: .4, tint: [.9, .95, 1], glow: .85 }, thistle: { n: 3, wide: .12, open: .12, soft: .2, tint: [1, 1, .92], glow: .8 }, fern: { n: 9, wide: .3, open: .55, soft: .35, tint: [.56, .62, .46], glow: .6 }, cistus: { n: 9, wide: .5, open: .55, soft: .3, tint: [.62, .68, .56], glow: .7 }
+  lavender: { n: 9, wide: .42, open: .5, soft: .4, tint: [.9, .95, 1], glow: .85 }, thistle: { n: 3, wide: .12, open: .12, soft: .2, tint: [1, 1, .92], glow: .8 }, fern: { n: 9, wide: .3, open: .55, soft: .35, tint: [.52, .5, .43], glow: .6 }, cistus: { n: 9, wide: .5, open: .55, soft: .3, tint: [.62, .68, .56], glow: .7 }
 }, KIND = Object.fromEntries(Object.keys(WILD).map((k, i) => [k, i])), K = Object.keys(WILD).length;
 const wildGeo = cards => { const P = [], I = []; for (let i = 0; i < cards; i++) { P.push(-1, 0, i, 1, 0, i, -1, 1, i, 1, 1, i); I.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 1, i * 4 + 3, i * 4 + 2); } const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); return g; };
 const WILD_V = (LEAF, LEAF_V) => /* glsl */`#include <common>
@@ -56,7 +56,8 @@ void main() {
   vec2 d = vec2( cos( a ), sin( a ) ), foot = place.xz + d * out_ * way_.y * size; vec3 wind = windAt( place.xz, look.w ), mid = place.xyz + vec3( 0., size * .5, 0. );
   vec2 by = foot - E_YOU.xz, dog = foot - E_DOG.xz; float nd = length( by ), ne = length( dog ); vec2 aside_ = by / max( nd, .1 ) * smoothstep( 1., .25, nd ) + dog / max( ne, .1 ) * smoothstep( .8, .2, ne ) * .7;      // who walks through them bends them away
   vec3 way = normalize( vec3( d.x * out_ * way_.z, 1., d.y * out_ * way_.z ) + vec3( wind.x, 0., wind.y ) * way_.w * .55 + vec3( aside_.x, 0., aside_.y ) * .75 );
-  float l = size * ( .66 + .4 * chance ) * ( i < 3. ? 1. + .12 * k : ( 1. - k ) * step( i, way_.x - .5 ) ) * clearView( mid, size * .4 ) * smoothstep( uEnd, uEnd * .8, distance( place.xz, uEye.xz ) ), tall = l * cut.w, wide = l * cut.z; wide *= .5 * mix( 1., 1.25, k * step( .3, way_.y ) ) * ( other > .5 ? 1. : -1. );
+  // right before the camera it ducks, or one fern would fill the picture
+  float l = size * ( .66 + .4 * chance ) * ( i < 3. ? 1. + .12 * k : ( 1. - k ) * step( i, way_.x - .5 ) ) * clearView( mid, size * .4 ) * smoothstep( .5, 1.9, distance( mid, uEye ) - size * .3 ) * smoothstep( uEnd, uEnd * .8, distance( place.xz, uEye.xz ) ), tall = l * cut.w, wide = l * cut.z; wide *= .5 * mix( 1., 1.25, k * step( .3, way_.y ) ) * ( other > .5 ? 1. : -1. );
   vec3 f = toLight( mid ), side = normalize( cross( way, f ) + vec3( 1e-4, 0., 0. ) ); f = cross( side, way ); float h = l, w = wide / cut.w;
   vec3 at = vec3( foot.x, place.y - .02 - .03 * h, foot.y ) + way * h * t + side * position.x * w; at.xz += wind.xy * way_.w * h * t * t * .22; at.y -= .25 * dot( aside_, aside_ ) * h * t;
   vUv = cut.xy + vec2( position.x * .5 + .5, t ) * cut.zw; vec3 n = normalize( way * .6 + vec3( d.x * out_, .45, d.y * out_ ) + side * position.x * .4 * sign( wide ) );
@@ -79,7 +80,7 @@ void main() {
   gl_Position = size < .05 ? vec4( 2., 2., 2., 1. ) : projectionMatrix * viewMatrix * vec4( at, 1. ); vUv = uCut.xy + ( position.xy * .5 + .5 ) * uCut.zw;
   vec3 s = normalize( vec3( co, 0., si ) - n * dot( n, vec3( co, 0., si ) ) ), u = cross( s, n ); shade( at, s, u, n, n, sunAt( at + vec3( 0., .12, 0. ) ) * .8, .46, vec3( 1. ), vec3( .62 ) * mix( vec3( .92, .8, .7 ), vec3( 1.22, .98, .76 ), look.z ) );
 }`;
-const litterGeo = () => { const p = [], I = [], n = 3; for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { p.push(i / n * 2 - 1, j / n * 2 - 1, 0); if (i < n && j < n) { const a = j * (n + 1) + i; I.push(a, a + 1, a + n + 1, a + 1, a + n + 2, a + n + 1); } } const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(I); return g; };
+const litterGeo = (n = 3) => { const p = [], I = []; for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { p.push(i / n * 2 - 1, j / n * 2 - 1, 0); if (i < n && j < n) { const a = j * (n + 1) + i; I.push(a, a + 1, a + n + 1, a + 1, a + n + 2, a + n + 1); } } const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(I); return g; };
 
 // ivy on the tower, the lime kiln and the dry walls of the farms, measured on the stones once: [x, y, z, which way the wall looks, half size]
 const IVY = [
@@ -118,11 +119,20 @@ const IVY_V = (LEAF, LEAF_V) => /* glsl */`#include <common>
 ${LEAF} ${LEAF_V}
 attribute vec4 place, look; uniform vec4 uCut; uniform float uEnd;
 void main() {
-  float si = sin( place.w ), co = cos( place.w ), spin = ( fract( look.w * 7.3 ) - .5 ) * 1.5, size = look.x * smoothstep( uEnd, uEnd * .8, distance( place.xyz, uEye ) ); vec3 n = vec3( si, 0., co ), s = vec3( co, 0., - si ), u = vec3( 0., 1., 0. ); vec2 q = position.xy; float arch = ( 1. - q.x * q.x ) * ( 1. - q.y * q.y );
-  vec3 s1 = s * cos( spin ) + u * sin( spin ), u1 = u * cos( spin ) - s * sin( spin ); vec3 wind = windAt( place.xz, look.w ), at = place.xyz + ( s1 * q.x + u1 * q.y ) * size + n * ( .03 + ( .1 + .05 * fract( look.w * 3.7 ) + .02 * wind.z * E_WIND ) * arch );
+  float si = sin( place.w ), co = cos( place.w ), spin = ( fract( look.w * 7.3 ) - .5 ) * 3.4, size = look.x * smoothstep( uEnd, uEnd * .8, distance( place.xyz, uEye ) ), own = look.w * 6.283, turn_ = atan( position.y, position.x + 1e-4 ); vec3 n = vec3( si, 0., co ), s = vec3( co, 0., - si ), u = vec3( 0., 1., 0. ); vec2 q = position.xy; float arch = ( 1. - q.x * q.x ) * ( 1. - q.y * q.y );
+  // one picture, but no two patches alike: each has its own lobes, some are long and narrow, and all of them creep upwards
+  vec2 r_ = q * ( 1. + dot( q, q ) * ( .17 * sin( turn_ * 2. + own ) + .15 * sin( turn_ * 3. + own * 5. ) + .08 * sin( turn_ * 5. + own * 11. ) ) ) * vec2( mix( .68, 1.12, fract( look.w * 11.3 ) ), mix( 1.3, .84, fract( look.w * 5.9 ) ) );
+  vec3 s1 = s * cos( spin ) + u * sin( spin ), u1 = u * cos( spin ) - s * sin( spin ); vec3 wind = windAt( place.xz, look.w ), at = place.xyz + ( s1 * r_.x + u1 * r_.y ) * size + n * ( .03 + ( .1 + .05 * fract( look.w * 3.7 ) + .02 * wind.z * E_WIND ) * arch );
   vUv = uCut.xy + ( vec2( look.y > .5 ? - q.x : q.x, q.y ) * .5 + .5 ) * uCut.zw; gl_Position = size < .02 ? vec4( 2., 2., 2., 1. ) : projectionMatrix * viewMatrix * vec4( at, 1. ); n = normalize( n + s * q.x * .5 + u * ( .25 + q.y * .4 ) );
   shade( at, look.y > .5 ? - s1 : s1, u1, normalize( vec3( si, 0., co ) ), n, sunAt( at + vec3( si, 0., co ) * .15 ), .4 + .35 * arch, mix( vec3( .72, .84, .8 ), vec3( 1.05, 1., .8 ), look.z ), vec3( .7 ) );
 }`;
+
+// round the patches of the list grow younger ones, small and in a crooked line upwards, so that the ivy has an edge like a map and not like a string of coins
+function creep(list) {
+  const R = seeded(41), all = [...list]; for (const [x, y, z, a, s] of list) { const round = x < 0 ? 1 / 3.2 : 0, top = x < -100 ? 99 : x < 0 ? 13.6 : y + .12;      // the tower and the kiln are round, the walls of the farms straight and low
+    for (let i = 0, n = R() < .3 ? 1 : R() < .7 ? 2 : 3, u = 0, v = 0; i < n; i++) { const e = 1.57 + (R() - .5) * 3.6, o = s * (.62 + .3 * R()), size = s * (.58 - .12 * i) * (.8 + .4 * R()); u = max(-.7, min(.7, u + cos(e) * o)); v += sin(e) * o * .9; if (y + v < H(x, z) + .1 || y + v > top) break; const back = u * u * round / 2; all.push([x + cos(a) * u - sin(a) * back, y + v, z - sin(a) * u - cos(a) * back, a + u * round, size]); } }
+  return all;
+}
 
 // everything in the world that can be tapped on: nothing may grow in front of it. Animals walk about, they do not count
 function things(world) { const found = new Map(), v = new THREE.Vector3(); world.traverse(o => { const s = o.userData.spot; if (s && !s.far && !found.has(s) && !/^(happy|bagheera|cat\d)/.test(s.id)) { (s.obj || o).getWorldPosition(v); found.set(s, { x: s.pos ? s.pos.x : v.x, z: s.pos ? s.pos.z : v.z, on: v.clone() }); } }); return [...found.values()]; }
@@ -138,7 +148,7 @@ export function buildWood(world, kit) {
   const kinds = { uCut: { value: Object.keys(WILD).map(cell) }, uWay: { value: Object.values(WILD).map(o => new THREE.Vector4(o.n, o.wide, o.open, o.soft)) }, uGlow: { value: Object.values(WILD).map(o => o.glow) }, uLight: { value: Object.values(WILD).map(o => new THREE.Vector3(...o.tint)) } }, wildV = WILD_V(LEAF, LEAF_V);
   const W = [[wildGeo(N), 0, 40, 170], [wildGeo(3), 40, 240, 1100], [wildGeo(N), 0, 70, 24, true]].map(([geo, from, to, room, shadow]) => ({ geo, from, to, room, shadow, only: shadow ? p => p.size > 1.3 : null, mesh: make(wildV, geo, { ...leaves, ...kinds, uSwap: shadow ? none : swapW, uEnd: shadow ? { value: 9e3 } : endW }, shadow, true) }));
   const litterEnd = { value: 26 }, L = litterGeo(), lm = make(LITTER_V(LEAF, LEAF_V), L, { ...leaves, uCut: { value: cell('litter') }, uEnd: litterEnd }, false, true); lm.renderOrder = .1; lm.material.depthWrite = false;
-  const A = litterGeo(), am = make(IVY_V(LEAF, LEAF_V), A, { ...leaves, uCut: { value: cell('ivy') }, uEnd: { value: 90 } }, false, true); am.material.side = THREE.DoubleSide; stand([{ geo: A, from: 0, to: 90, room: 140, mesh: am }])(IVY.filter(([x, y, z]) => !spots.some(s => hypot(s.on.x - x, s.on.y - y, s.on.z - z) < 1.35)).map(([x, y, z, turn, size], i) => ({ x, y, z, turn, size, r: 1, b: i % 2, tint: (i * .618) % 1, chance: (i * .381 + .1) % 1 })));
+  const A = litterGeo(6), am = make(IVY_V(LEAF, LEAF_V), A, { ...leaves, uCut: { value: cell('ivy') }, uEnd: { value: 90 } }, false, true); am.material.side = THREE.DoubleSide; stand([{ geo: A, from: 0, to: 90, room: 230, mesh: am }])(creep(IVY).filter(([x, y, z]) => !spots.some(s => hypot(s.on.x - x, s.on.y - y, s.on.z - z) < 1.35)).map(([x, y, z, turn, size], i) => ({ x, y, z, turn, size, r: 1, b: i % 2, tint: (i * .618) % 1, chance: (i * .381 + .1) % 1 })));
   const fillT = stand([...P, foot(.09, 40, 60)]), fillW = stand([...W, foot(.5, 34, 110)]), fillL = stand([{ geo: L, from: 0, to: 30, room: 90, mesh: lm }]);
   later.push(() => {
     for (const t of trees) { t.y = MAP.height(t.x, t.z); t.b = t.bend + 2 * t.young; } fillT(trees);

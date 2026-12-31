@@ -7,6 +7,13 @@ const [SX, SZ] = INLAND.spring, REACH = 39, OPEN = 9.6;
 export const woods = (x, z) => { const r = Math.hypot(x - SX, z - SZ); return r > REACH + 6 ? 0 : (1 - sstep(25, REACH, r + 7 * fbm(x * .07 + 9, z * .07, 2))) * sstep(50, 63, z) * sstep(9, -7, x); };
 // the same for shaders, w: some noise around 0 that frays the rim. The clearing keeps its grass
 export const GLSL_WOODS = /* glsl */`float woods( vec2 p, float w ) { float r = distance( p, vec2( ${SX}., ${SZ}. ) ) + w; return r > ${REACH}. ? 0. : ( 1. - smoothstep( 24., ${REACH}., r ) ) * smoothstep( 50., 63., p.y + w ) * smoothstep( 9., -7., p.x + w ) * smoothstep( 5., 10.5, r ); }`;
+// Spring meadows: poppies, daisies and crown daisies so close together that they colour the slope. Below the ruins beside the track, where the path from the wood comes out at the ruins, and below the orchard.
+// [middle x, z, half width, half depth]. Bushes make room for them (flora.js), ways and walls cut their edge
+export const BLOOMS = [[36, 32, 10, 6.5], [6.5, 74.5, 6.5, 7], [-259, 50.5, 9, 5]];
+const bloomAt = k => 1 - sstep(.7, 1.05, k);
+export const blooms = (x, z) => Math.max(...BLOOMS.map(([a, b, w, d]) => bloomAt(Math.hypot((x - a) / w, (z - b) / d))));
+// w: some noise around 0 that frays the rim
+export const GLSL_BLOOMS = /* glsl */`float blooms( vec2 p, float w ) { float d = 9.; ${BLOOMS.map(([a, b, w, d]) => `d = min( d, length( ( p - vec2( ${a.toFixed(1)}, ${b.toFixed(1)} ) ) / vec2( ${w.toFixed(1)}, ${d.toFixed(1)} ) ) ); `).join('')}return 1. - smoothstep( .7, 1.05, d + w ); }`;
 // from the spring one looks down to the sea and to Es Vedrà: nothing tall stands in this gap
 export const outlook = (x, z) => z < SZ - 4 && Math.abs(x - SX - (SZ - z) * .012) < 2.2 + (SZ - z) * .085;
 // pines that grew here long before the wood was planted (flora.js draws them, they stay where they are)

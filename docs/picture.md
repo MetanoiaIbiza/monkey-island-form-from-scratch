@@ -50,6 +50,8 @@ The wild plants (`gx_flora_wild`: cane, oleander, asphodel, fennel, lavender, th
 
 The pine wood round the spring is planned in `gfx/woodplan.js`, in plain numbers without three.js. The trunks and their walls, the needles on the ground, the thin meadow under the crowns and the gap towards Es Vedrà all ask the same functions `woods()` and `outlook()`. Savins, wild olives and tamarisks (`WILDTREES`) stand in the same file. Measured at six places, the wood and the wild plants cost 1 to 8 % more triangles at medium quality and 3 to 14 % at high, the most in the wood itself.
 
+The same file holds `BLOOMS`, the three spring meadows, where poppies, daisies and crown daisies stand so close that they colour the slope: `[x, z, half width, half depth]`. The ground, the grass and the flowers of `gfx/flora.js` ask `blooms()`. Bushes make room for them; ways and walls cut their edge. Their flowers are drawn up to about 38 m away, elsewhere the ring of flowers ends earlier.
+
 ## Es Vedrà
 
 The rock is one mesh (`gfx/vedra.js`), carved by scripts from real elevation data. Four things are calculated beforehand and lie in pictures: colour (`gx_vedra_skin`), direction of the surface and openness (`gx_vedra_form`), and the shadows of the sun at four heights (`gx_vedra_light`), between which the game blends. Phones load smaller files that end in `_m`. The crossing (`gfx/crossing.js`) shows the part around the cave with finer stone, but takes colour and light from the same pictures, so there is no seam. The painted pictures are smeared on the flat scree at the right foot. When the camera is closer than about 200 m, only their soft version counts there, and stones and bushes come from the pictures of the cliffs and the noise. Close to the gate `gfx/crossing.js` lays a finer picture over the stone; the real direction of the surface decides from which side it is laid on, otherwise walls and roof show long streaks.
@@ -93,7 +95,7 @@ It follows the story (`storyTime()` in `main.js`): .05 at the start, .34 once To
 ## From the scene to the screen
 
 1. **Shadows.** One shadow map. It covers a field 60 m wide in front of the camera and moves in whole shadow pixels, otherwise the edges would swim.
-2. **Mirror of the sea.** The world is drawn once more, seen from below, but only the things that are marked for it. Left out at low quality, and when no sea is in the picture.
+2. **Mirror of the sea.** The world is drawn once more, seen from below, but only the things that are marked for it. Left out at low quality, and when no sea is in the picture. More than 45 m inland every second picture is enough.
 3. **The world**, with its real brightness (half float) and its depth. Solid things come first, then the sky, only where nothing covers it.
 4. **Up to five small passes** (`gfx/post.js`):
 
@@ -160,6 +162,21 @@ What a whole picture costs, with shadow, mirror and all passes, on a phone at me
 | Watchtower | 87 | 316,000 | 120 | 613,000 |
 | Quarry | 80 | 252,000 | 102 | 448,000 |
 | Cove | 95 | 299,000 | 119 | 455,000 |
+
+The places inland, measured one after the other in the same way, as an average over several pictures because the shadow and the mirror take turns. The two known places are there to compare with:
+
+| Place | Phone, low: calls | triangles | Phone, medium: calls | triangles | Computer, medium: calls | triangles | Computer, high: calls | triangles |
+|---|---|---|---|---|---|---|---|---|
+| Village, for comparison | 101 | 275,000 | 119 | 339,000 | 161 | 592,000 | 161 | 656,000 |
+| Pine path, for comparison | 105 | 317,000 | 125 | 440,000 | 150 | 649,000 | 151 | 716,000 |
+| Ses Païsses | 95 | 272,000 | 107 | 343,000 | 126 | 526,000 | 126 | 594,000 |
+| Pine spring | 103 | 282,000 | 109 | 348,000 | 131 | 518,000 | 130 | 582,000 |
+| From the spring to the sea | 127 | 385,000 | 176 | 498,000 | 213 | 775,000 | 213 | 822,000 |
+| In the pine wood | 143 | 341,000 | 176 | 463,000 | 215 | 747,000 | 214 | 809,000 |
+| Meadow below Ses Païsses | 118 | 405,000 | 191 | 564,000 | 238 | 849,000 | 239 | 924,000 |
+| Hidden orchard | 87 | 303,000 | 98 | 363,000 | 116 | 528,000 | 117 | 577,000 |
+
+Two kinds of views are the heaviest: over the meadow, with dense grass and flowers in front and Ses Païsses behind, and out of the wood, where the sea, Es Vedrà and the far hills stand between the trees all at once. What keeps them in bounds: pines and wild plants become simple early (table above), the loose stones lie in heaps of 62 m so that only those in sight are drawn, the spring throws the shadow of a few plain boxes, more than 45 m inland the sea mirrors only in every second picture, and the donkey is not drawn from more than 150 m away.
 
 The photographed surfaces changed these numbers by less than 5 %. What they do cost is download (about 7.7 MB more on a computer, 2.7 MB more on a phone) and memory for textures, and at high quality 5 to 15 % more time per picture.
 

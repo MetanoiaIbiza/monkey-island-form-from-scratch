@@ -6,9 +6,9 @@
 const { robot } = require('./g_robot.js'), { log } = require('./g_lib.js'); const [part = 'enter', lang = 'en', from = 0, to = 1e4] = process.argv.slice(2), born = Date.now(), over = sec => Date.now() - born > sec * 1000;      // what does not fit into the time is reported as not run, with the number to go on from
 const TOOLS = `(async () => {
   const m = await import(new URL('./gfx/solid.js', document.baseURI)), W = window.__w = { SOLIDS: m.SOLIDS, DECKS: m.DECKS, inSolid: m.inSolid, onDeck: m.onDeck }, g = __g;
-  // distance from the wall to a point, negative inside
+  // distance from the wall to a point, negative inside. One with deck: true is the edge of a floor, whoever stands in it is on the boards
   W.gap = (s, x, z) => { const dx = x - s.x, dz = z - s.z; if (s.r) return Math.hypot(dx, dz) - s.r; const u = Math.abs(dx * s.c - dz * s.s) - s.hw, v = Math.abs(dx * s.s + dz * s.c) - s.hd; return Math.max(u, v) > 0 ? Math.hypot(Math.max(u, 0), Math.max(v, 0)) : Math.max(u, v); };
-  W.worst = (x, z) => { let b = 9, w = -1; m.SOLIDS.forEach((s, i) => { const d = W.gap(s, x, z); if (d < b) { b = d; w = i; } }); return [b, w]; };
+  W.worst = (x, z) => { let b = 9, w = -1; m.SOLIDS.forEach((s, i) => { if (s.deck) return; const d = W.gap(s, x, z); if (d < b) { b = d; w = i; } }); return [b, w]; };
   W.size = s => s.r || Math.hypot(s.hw, s.hd);
   W.name = i => { const s = m.SOLIDS[i]; if (!s) return '?'; const known = [[84, 14, 9, 'bar'], [-150, -12, 6, 'tower'], [-121, 25, 3, 'shed'], [-116.5, 22.5, .5, 'post'], [-118.6, 24, .8, 'sea chest'], [13, -6.5, 1, 'boat'], [20, 1.5, .5, 'Tomeu'], [-268, -2, .5, 'Bruno'], [128, 33, 12, 'church'], [-28, 47, 12, 'finca'], [52, 50, 9, 'small house'], [86, 84, 9, 'mill']].find(k => Math.hypot(k[0] - s.x, k[1] - s.z) < k[2]); return (known ? known[3] + ' ' : '') + '#' + i + ' at ' + s.x.toFixed(1) + ', ' + s.z.toFixed(1) + (s.r ? ' round ' + s.r.toFixed(2) : ' box ' + s.hw.toFixed(1) + ' x ' + s.hd.toFixed(1)); };
   W.frame = () => new Promise(r => { const f0 = g.frames, k = () => g.frames > f0 ? r() : setTimeout(k, 0); k(); });
@@ -27,7 +27,7 @@ const TOOLS = `(async () => {
   await R.tap('#mContinue'); await R.close(); const n = await ev(TOOLS); log('solid things', n.solids, 'decks', n.decks); B.is(n.solids > 15 && n.decks >= 2, 'there are walls and decks', n);
   if (part === 'enter') {
     // trunks and posts of the same size behave the same: every thing larger than half a metre and every third of the thin ones
-    const list = await ev(() => __w.SOLIDS.map((s, i) => [i, __w.size(s)]).filter(([i, r]) => r > .5 || i % 3 === 0 || i < 40).map(q => q[0])), mine = list.slice(+from, +to); let walks = 0, dogWalks = 0, inMe = [], tight = [], inDog = [], free = 0;
+    const list = await ev(() => __w.SOLIDS.map((s, i) => [i, __w.size(s)]).filter(([i, r]) => !__w.SOLIDS[i].deck && (r > .5 || i % 3 === 0 || i < 40)).map(q => q[0])), mine = list.slice(+from, +to); let walks = 0, dogWalks = 0, inMe = [], tight = [], inDog = [], free = 0;
     let done = 0; for (const i of mine) {
       if (over(66)) break; done++;
       const r = await ev(async i => { const g = __g, W = __w, s = W.SOLIDS[i], out = { walks: 0, me: 9, dog: 9, no: 0, meAt: null, dogAt: null, slid: 0 }, sides = i < 18 ? W.size(s) > .5 ? 10 : 4 : W.size(s) > 2 ? 5 : 3;      // the village has some two hundred

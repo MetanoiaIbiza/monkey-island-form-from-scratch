@@ -79,6 +79,8 @@ const coat = u => change(new THREE.MeshStandardMaterial({ roughness: .93, metaln
     if ( kind < .5 || kind > 4.5 ) {
       vec3 f_ = normalize( vFlow + vec3( 1e-4 ) ); float len = vCoat.a; vec3 h_ = headOf( p_ ); float head_ = smoothstep( .98, 1.05, p_.y ) * step( .55, p_.z ) * step( -.10, h_.z );
       hair = hairOf( p_, vRn, f_, mix( 4.6, 2.9, len ) ); float tuft = hairOf( p_ + vec3( .31 ), vRn, f_, .62 ).x, m = ( hair.x - .5 ) * 2.2 + ( tuft - .5 ) * 2.6;
+      // darker over the back, and when the low sun paints everything the colour of straw her grey stays cool: otherwise she melts into ground and wall
+      c_ *= mix( vec3( 1. ), vec3( .62, .62, .66 ), smoothstep( .72, 1.04, p_.y ) * smoothstep( .74, .34, p_.z ) ) * mix( vec3( 1. ), vec3( .70, .76, .92 ), smoothstep( .55, .2, E_SUNDIR.y ) * ( 1. - E_NIGHT ) );
       // the cross on her back, dark rings round the lower legs, and what is sharp in a face
       float ax = abs( p_.x ), back_ = smoothstep( .022, .012, ax + m * .010 ) * smoothstep( .95, .99, p_.y ) * step( p_.z, .42 ), cross_ = smoothstep( .030, .017, abs( p_.z - .262 - .10 * smoothstep( 1.02, .80, p_.y ) + m * .012 ) ) * smoothstep( .80, .90, p_.y + m * .03 ) * ( 1. - head_ );
       float leg = smoothstep( .60, .50, p_.y ) * step( .05, ax ), rings = smoothstep( .45, .85, .5 + .5 * cos( ( p_.y - .30 + m * .006 + p_.z * .12 ) * 150. ) ) * leg * smoothstep( .36, .42, p_.y ) * smoothstep( .60, .52, p_.y ) * smoothstep( .070, .11, ax );
@@ -96,10 +98,11 @@ const coat = u => change(new THREE.MeshStandardMaterial({ roughness: .93, metaln
       gloss = vKind.y; hairy = 0.; float r_ = texture2D( uNoise, vRest.xy * vec2( 2., 9. ) + vRest.z * 3. ).b; c_ *= .78 + .44 * r_;
     } else if ( kind < 2.5 ) { hairy = 0.; c_ = donkeyEye( vKind.yz * 2. - 1., p_.x, seen ); gloss = mix( .4, .95, seen ); }
     else if ( kind < 3.5 ) {
-      // strands of the mane and the tail are cut out of broad bands
-      float n_ = floor( vCoat.a * 255. + .5 ), x_ = vKind.y * n_, id = floor( x_ ), r1 = fract( sin( id * 12.99 + n_ * 3.7 ) * 43758.5 ), t_ = vKind.z, tip = .74 + .26 * r1, w_ = ( 1. - pow( clamp( t_ / tip, 0., 1. ), 3. ) ) * .56 + .10, x2 = abs( fract( x_ + ( r1 - .5 ) * t_ * .7 ) - .5 ), aa = max( fwidth( x_ ), .02 );
-      if ( t_ > tip || x2 > w_ + aa * .5 && aa < .7 ) discard;
-      c_ *= ( .55 + .9 * r1 ) * ( .50 + .75 * t_ ); c_ += vec3( .035, .026, .020 ) * smoothstep( .3, 1., t_ ) * r1;
+      // the hairs of the mane and the tail are cut out of broad bands: closed at the root, single and pointed towards the tips, gathered in loose locks. From afar a hair is thinner than a pixel, then the band stays closed
+      float n_ = floor( vCoat.a * 255. + .5 ), way_ = vKind.y * n_, t_ = vKind.z, lock_ = sin( way_ * .83 + n_ + 1.7 * sin( way_ * .31 ) ), x_ = way_ * 2.7 + lock_ * 1.6 * t_ * t_, far_ = smoothstep( .3, .8, fwidth( x_ ) ), id = floor( x_ ), r1 = fract( sin( id * 12.99 + n_ * 3.7 ) * 43758.5 ), r2 = fract( r1 * 17.3 ), strand_ = texture2D( uNoise, vec2( way_ * .16 + n_ * .37, t_ * .16 + n_ * .21 ) ).b;      // strand_: a few hairs that stick together, still to be seen from some steps away
+      float tip = mix( .84 + .10 * lock_ - .34 * r1 * r1 + .10 * r2, 1.02 + .10 * lock_ - .5 * strand_, far_ ), up_ = t_ / tip, w_ = mix( .56, .06, smoothstep( .30, 1., up_ ) );
+      if ( up_ > 1. || abs( fract( x_ + ( r2 - .5 ) * .5 * t_ ) - .5 ) > max( w_, .6 * far_ ) ) discard;
+      c_ *= mix( .45 + 1.1 * r1, 1., far_ ) * ( .46 + .70 * t_ ) * ( .86 + .14 * lock_ ) * ( .30 + 1.05 * strand_ ); c_ += vec3( .040, .029, .021 ) * smoothstep( .35, .95, t_ ) * mix( r2 * r2 * 1.6, .5, far_ );
     } else { hairy = .6; float l_ = vCoat.a * 255., tw = fract( vKind.y * 2. + vKind.z * l_ * .42 ), s_ = abs( tw - .5 ) * 2.; c_ *= mix( 1.12, .42, smoothstep( .55, 1., s_ ) ) * ( .74 + .5 * texture2D( uNoise, vec2( vKind.y * .6, vKind.z * l_ * .05 ) ).a ); }
     diffuseColor.rgb = c_;`],
   ['fragmentShader', '#include <roughnessmap_fragment>', 'float roughnessFactor = mix( roughness, .10, gloss );'],
