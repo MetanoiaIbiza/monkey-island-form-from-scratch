@@ -58,7 +58,8 @@ void main() {
   } else {   // wood
     int s = int( -position.z - .5 ), i = base + ${CARDS * 4} + s * 6 + int( position.y + .5 ) * 3; vec4 A = row( i ), B = row( i + 1 ), C = row( i + 2 ); float a = position.x * 6.28318; vec3 y = cross( C.xyz, B.xyz ), r = B.xyz * cos( a ) + y * sin( a );
     p = stand( turned( A.xyz + r * A.w ) ); n = turned( r ); up = turned( C.xyz ); side = normalize( cross( up, n ) + vec3( 1e-5 ) ); f = n;
-    float u = s < ${RINGS[0][1]} ? position.x - .5 : ( abs( position.x * 2. - 1. ) - .5 ) * min( 1., A.w * 36. ); vUv = vec2( .875 + u * .244, .25 + ( B.w - .5 ) * .488 );
+    float x = position.x, fold = s < ${FIRST[2]} ? .4 : s < ${FIRST[3]} ? .5 : ${(1 / 3).toFixed(5)}, u = s < ${RINGS[0][1]} ? x - .5 : ( ( x < fold ? 1. - x / fold : ( x - fold ) / ( 1. - fold ) ) - .5 ) * min( 1., A.w * 36. );      // the bark goes half round and back again: it turns at a corner, otherwise one side of five would have no width in the picture
+    vUv = vec2( .875 + u * .244, .25 + ( B.w - .5 ) * .488 );
     #ifndef SHADOW
       sun = sunAt( p + uSunD * .25 + n * .15 ); float high = kind > ${V.savin} ? 0. : smoothstep( .12, .75, A.y ); vec3 bark = mix( vec3( 1.12, 1.1, 1.08 ), vec3( 1.32, 1.19, 1.08 ), high * ( .4 + .6 * look.z ) ) * mix( .85, 1.15, fract( look.w * 9.1 ) );      // grey plates below, rusty red above
       shade( p, side, up, f, n, sun, mix( .5, .72, smoothstep( 0., .3, A.y ) ), vec3( 1. ), bark );

@@ -363,7 +363,7 @@ function surfGeometry(world, strip, rock = strip.userData.rock) {
   const ends = new Map(), P = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], E1 = new THREE.Vector3(), E2 = new THREE.Vector3(), box = new THREE.Box3(), sky = new Float32Array(STRIP);
   const end = (x, z, nx, nz) => { const key = Math.round(x * 40) + '_' + Math.round(z * 40); let e = ends.get(key); if (!e) ends.set(key, e = { x, z, nx: 0, nz: 0, to: [] }); e.nx += nx; e.nz += nz; return e; };
   for (const top of world.children) { let alive = false; top.traverse(o => { alive = alive || o.isSkinnedMesh || o.isBone; }); if (!alive) top.traverseVisible(o => {
-    if (!o.isMesh || o.isInstancedMesh || o.material.isShaderMaterial && o.name !== 'vedra' || GROUND.includes(o)) return;
+    if (!o.isMesh || o.isInstancedMesh || o.geometry.isInstancedBufferGeometry || o.material.isShaderMaterial && o.name !== 'vedra' || GROUND.includes(o)) return;      // crowds (crowns.js, flora.js): the numbers of their points are no places
     const g = o.geometry, pos = g.attributes.position, idx = g.index; if (!g.boundingBox) g.computeBoundingBox(); box.copy(g.boundingBox).applyMatrix4(o.matrixWorld);
     if (box.min.y > -.15 || box.max.y < .1 || Math.hypot((box.min.x + box.max.x) / 2 - BOAT[0], (box.min.z + box.max.z) / 2 - BOAT[1]) < 4) return;
     const at = (i, v) => v.fromBufferAttribute(pos, idx ? idx.getX(i) : i).applyMatrix4(o.matrixWorld);
