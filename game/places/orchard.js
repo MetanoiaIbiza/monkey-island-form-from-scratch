@@ -6,14 +6,14 @@ import { H, QPOS } from '../gfx/terrain.js';
 import { FINDS, makeOrchard } from '../gfx/orchard.js';
 import { TXT, deep } from './text.js';
 
-const V = (x, y, z) => new THREE.Vector3(x, y, z); let A = null, begun = false, last = 0, drip = 0;
+const V = (x, y, z) => new THREE.Vector3(x, y, z); let A = null, begun = false, drip = 0;
 const TREE = [8.3, -11.2];      // the orange tree beside the gate, the one whose fruit hangs low
 
 export const orchard = {
   get A() { return A; },
   quests({ G, F, got, posOf }) {
     const at = k => { const p = A.spots[k]; return V(p[0], H(...p), p[1]); }, ready = () => F().wheelTurns;
-    return [{ id: 'wheel', cat: 'villager', giver: 'tomeu', avail: () => F().oarGiven || F().door, xp: 220, steps: [
+    return [{ id: 'wheel', cat: 'villager', giver: 'tomeu', avail: () => F().oarGiven || F().door || F().wheelTurns, xp: 220, steps: [
       { id: 'look', ok: () => ready() || F().wheelSeen || F().wheelPot || F().wheelOil || F().donkeyFed, to: () => at('wheel') },
       { id: 'pot', ok: () => ready() || F().wheelPot, to: () => got('pot') ? at('wheel') : posOf('pot') },
       { id: 'oil', ok: () => ready() || F().wheelOil, to: () => got('oil') ? at('wheel') : at('shed') },
@@ -36,14 +36,14 @@ export const orchard = {
     /* the wheel, the slate, the donkey */
     const usePot = () => { if (!G.has('pot')) return; G.drop('pot'); F().wheelPot = F().wheelSeen = 1; sfx('upd', .5, .8); refresh(); after('potUse'); }, useOil = () => { if (!G.has('oil')) return; G.drop('oil'); F().wheelOil = F().wheelSeen = 1; sfx('bubble', .8, .7); after('oilUse'); };
     const feed = () => { if (F().donkeyFed) return say(null, 'QS.donkeyFull'); G.drop('orange'); F().donkeyFed = 1; D.chewing = 6; sfx('pop', .8, .8); after('donkeyEat'); };
-    // what is still missing? When nothing is, it begins
-    const after = key => { const f = F(); evaluate(); G.save(); if (f.wheelPot && f.wheelOil && f.donkeyFed && !f.wheelTurns) return begin(api); const rest = [!f.wheelPot && 'needPot', !f.wheelOil && 'needOil', !f.donkeyFed && 'needFood'].filter(Boolean); G.say(null, `${S(key)}<br><br>${rest.map(k => S(k)).join(' ')}`); };
+    // what is still missing? When nothing is, the film begins as soon as the card is laid aside (see update)
+    const after = key => { const f = F(); evaluate(); G.save(); if (due(f)) return G.say(null, S(key), () => G.hideSheet()); const rest = [!f.wheelPot && 'needPot', !f.wheelOil && 'needOil', !f.donkeyFed && 'needFood'].filter(Boolean); G.say(null, `${S(key)}<br><br>${rest.map(k => S(k)).join(' ')}`); };
     const [wx, wz] = A.spots.wheel, w = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.35, 2.4, 10), new THREE.MeshBasicMaterial({ visible: false })); w.position.set(wx, A.base + 2, wz); G.world.add(w); W.wheel = w;
     G.spot({ id: 'q_wheel', label: 'waterWheel', obj: w, pos: V(wx, A.base + 1, wz), r: 3.7, find: () => active('wheel') && !F().wheelSeen, look: () => { const f = F(); if (f.wheelTurns) return S('wheelRuns'); const first = !f.wheelSeen; f.wheelSeen = 1; evaluate(); G.save();
       return (first ? S('wheelLook') + '<br><br>' : '') + S(f.wheelPot && f.wheelOil ? 'wheelReady' : 'wheelNeeds') + ' ' + [!f.wheelPot && (G.has('pot') ? 'havePot' : 'needPot'), !f.wheelOil && (G.has('oil') ? 'haveOil' : 'needOil'), !f.donkeyFed && 'needFood'].filter(Boolean).map(k => S(k)).join(' '); },
       more: () => [G.has('pot') && { t: S('potDo'), a: usePot }, G.has('oil') && { t: S('oilDo'), a: useOil }].filter(Boolean), take: () => S(F().wheelTurns ? 'wheelTakeRuns' : 'wheelTake'), use: { pot: usePot, oil: useOil, orange: () => say(null, 'QS.wheelOrange') } });
     { const [x, z] = A.spots.basin; G.spot({ id: 'q_slate', label: () => F().wheelTurns ? 'slate' : 'dryStone', obj: A.parts.slate, pos: V(x, H(x, z), z), r: 2.1, find: () => active('wheel') && !!F().wheelTurns && !F().slateRead, look: () => { if (!F().wheelTurns) return S('slateDry'); if (!F().slateRead) { F().slateRead = 1; sfx('sparkle', .7); evaluate(); G.save(); return S('slateRead'); } return S('slateAgain'); } }); }
-    G.spot({ id: 'donkey', label: 'donkey', obj: D.hit, pos: D.root.position, r: 2.5, find: () => active('wheel') && !F().donkeyFed && G.has('orange'), look: () => { A.hold = 7; return S(F().wheelTurns ? 'donkeyWork' : F().donkeyFed ? 'donkeyReady' : 'donkeyLook'); }, more: () => [!F().donkeyFed && G.has('orange') && { t: S('orangeDo'), a: feed }].filter(Boolean), take: () => S('donkeyTake'), use: { orange: feed, oranges: () => { D.chewing = 6; say(null, 'QS.donkeyShare'); } } });
+    G.spot({ id: 'q_donkey', label: 'donkey', obj: D.hit, pos: D.root.position, r: 2.5, find: () => active('wheel') && !F().donkeyFed && G.has('orange'), look: () => { A.hold = 7; return S(F().wheelTurns ? 'donkeyWork' : F().donkeyFed ? 'donkeyReady' : 'donkeyLook'); }, more: () => [!F().donkeyFed && G.has('orange') && { t: S('orangeDo'), a: feed }].filter(Boolean), take: () => S('donkeyTake'), use: { orange: feed, oranges: () => { D.chewing = 6; say(null, 'QS.donkeyShare'); } } });
     also('tomeu', { oranges: () => share(api) }); orchard.refresh(api);
   },
   talk(api, npc, ask, line) {
@@ -55,29 +55,41 @@ export const orchard = {
     if (!A || !W.pot) return; const f = F(); W.pot.visible = !got('pot'); W.oil.visible = !got('oil'); W.oranges.visible = !got('oranges'); W.oranges.userData.full.visible = !!f.wheelTurns; A.show({ pot: f.wheelPot || f.wheelTurns, turns: !!f.wheelTurns && !begun });
   },
   update(dt, tt, api) {
-    A.tick(dt, tt); notice(dt, tt, api.G); const { G } = api, far = Math.hypot(ENV.you[0] - A.spots.wheel[0], ENV.you[2] - A.spots.wheel[1]);
+    const { G } = api; A.tick(dt, tt); notice(dt, tt, G); const far = Math.hypot(ENV.you[0] - A.spots.wheel[0], ENV.you[2] - A.spots.wheel[1]);
     // pots that tip over and water that runs, softly, when one stands near
     if (A.turning && A.water > 0 && far < 22 && (drip -= dt) < 0) { drip = .55 + .3 * Math.random(); G.AUDIO.play('bubble', .16 * (1 - far / 22) ** 1.5, .55 + .5 * Math.random()); }
-    if (last > 0 && (last -= dt) <= 0) begun = false;
+    if (begun && G.state() === 'play') { begun = false; A.water = 60; api.refresh(); }      // the film was broken off
+    if (!begun && far < 40 && due(api.F()) && G.state() === 'play' && !G.sheetOpen() && !G.talking()) begin(api);
   }
 };
 
 // The dog notices her as she notices him: he looks up at her, the first time with his head on one side, later now and then. His head belongs to gfx/acting.js, which lets it sink back by itself as soon as nobody writes here
 let met = 0, eye = 0, side = 0;
 function notice(dt, tt, G) {
-  const dog = G.dog, L = dog && dog.life; if (!L || !L.P) return; const p = A.donkey.root.position, q = dog.root.position, x = p.x - q.x, z = p.z - q.z, d = Math.hypot(x, z); if (d > 12) met = 0; if (d > 12 && eye < .01) return;
-  let a = Math.atan2(x, z) - dog.root.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a)); const free = G.state === 'play' && !G.busy && !(G.duo && G.duo.stage.on) && !(L.eye > 0) && !dog.pose;
+  const dog = G.dog(), L = dog && dog.life; if (!L || !L.P) return; const p = A.donkey.root.position, q = dog.root.position, x = p.x - q.x, z = p.z - q.z, d = Math.hypot(x, z); if (d > 12) met = 0; if (d > 12 && eye < .01) return;
+  let a = Math.atan2(x, z) - dog.root.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a)); const free = G.state() === 'play' && !G.busy() && !G.duo().stage.on && !(L.eye > 0) && !dog.pose;
   const on = free && d < 5.5 && Math.abs(a) < 2.1 && (met < 5 || Math.sin(tt * .47) > .1); eye += ((on ? 1 : 0) - eye) * Math.min(1, dt * 4); if (eye < .01) return;
   if (on) { side += (Math.max(-1.05, Math.min(1.05, a)) - side) * Math.min(1, dt * 5); const was = met; met += dt; if (was < 1.2 && met >= 1.2 && !L.act) { L.act = 'tilt'; L.t = 0; } } if (free) { L.yaw = side * eye; L.pitch = .16 * eye; L.ear = Math.max(L.ear || 0, .22 * eye); }
 }
 
+// all three jobs are done and it has not turned yet
+const due = f => !!(f.wheelPot && f.wheelOil && f.donkeyFed && !f.wheelTurns);
+
 // The moment: she puts her shoulder to it, the pots come up, the water runs from stone to stone
 function begin(api) {
-  const { G, F, film, t, refresh, evaluate, sfx } = api, f = F(), [wx, wz] = A.spots.wheel, y = A.base, P = (x, h, z) => { const [a, b] = A.at(x, z); return V(a, y + h, b); };
-  f.wheelTurns = f.wheelSeen = 1; begun = true; last = 60; G.save(); A.mode = 'go'; A.water = -1; refresh();
-  const run = (from, to, k) => { A.water = from + (to - from) * k; }, one = { dur: 7, from: P(-.9, 2.1, -7.3), to: P(-.3, 1.9, -6.2), look: P(-5.6, 1.75, -5.0), look2: P(-3.0, 1.75, -3.5), words: [t('QS.film1'), t('QS.film1b')] };
-  const two = { dur: 6.5, fov: 36, from: P(-2.5, 2.35, -5.5), to: P(-1.9, 2.05, -4.7), look: P(-4.6, 1.5, -2.0), look2: P(-3.9, 1.2, -1.5), words: [t('QS.film2'), t('QS.film2b')], each: k => run(-.6, 3.4, k * k) }, three = { dur: 8.5, from: P(1.6, 4.2, -5.6), to: P(9.8, 5.4, -12.4), look: P(1, .3, 1.8), look2: P(5.8, 0, 0), words: [t('QS.film3'), t('QS.film3b')], each: k => run(3.4, 32, k) };
-  one.end = () => film({ ...two, end: () => film({ ...three, end: () => { A.water = 60; A.mode = 'work'; begun = false; sfx('win', .7); refresh(); evaluate(); G.save(); G.say(null, t('QS.filmEnd')); } }) }); film(one);
+  const { G, F, film, t, refresh, evaluate, sfx } = api, f = F(), y = A.base, P = (x, h, z) => { const [a, b] = A.at(x, z); return V(a, y + h, b); }, M = (x, h, z) => { const [a, b] = A.mill(x, z); return V(a, y + h, b); };      // P: from the middle of the orchard, M: from the axle, x to the tank
+  f.wheelTurns = f.wheelSeen = 1; begun = true; G.save(); A.mode = 'go'; A.water = -1; refresh(); clear(api);
+  const run = (from, to, k) => { A.water = from + (to - from) * k; }, tall = G.camera.aspect < 1, her = V(0, 0, 0), axle = P(-5.6, 1.9, -2.6);
+  // 1: the camera goes along with her, she stays in the upper half, above the words. 2: from inside her circle on the pots, while she passes behind the wheel. 3: after the water
+  const follow = () => { her.copy(A.donkey.root.position).y += tall ? .75 : .4; G.camera.lookAt(her.lerp(axle, tall ? .12 : .3)); };
+  const one = { dur: 7, from: P(-.9, 2.1, -7.3), to: P(-.3, 1.9, -6.2), look: axle, words: [t('QS.film1'), t('QS.film1b')], wordsFor: 4.6, each: follow };
+  const two = { dur: 6.5, fov: tall ? 52 : 38, from: M(2.75, 2.9, -1.9), to: M(2.5, 2.6, -1.5), look: M(.95, 1.25, -.1), look2: M(1.15, 1.15, .1), words: [t('QS.film2'), t('QS.film2b')], wordsFor: 3.8, each: k => run(-.6, 3.4, k * k) }, three = { dur: 8.5, from: P(1.6, 4.2, -5.6), to: P(9.8, 5.4, -12.4), look: P(1, .3, 1.8), look2: P(5.8, 0, 0), words: [t('QS.film3'), t('QS.film3b')], each: k => run(3.4, 32, k) };
+  one.end = () => { A.cast(2.2, .72); film({ ...two, end: () => film({ ...three, end: () => { A.water = 60; A.mode = 'work'; begun = false; sfx('win', .7); refresh(); evaluate(); G.save(); G.say(null, t('QS.filmEnd')); } }) }); }; A.cast(4.1); film(one);
+}
+// whoever stands on the platform would be in her way and in the picture: you and the dog wait at the foot of the ramp
+function clear({ G }) {
+  const p = G.player().root, d = G.dog().root, [wx, wz] = A.spots.wheel; if (Math.hypot(p.position.x - wx, p.position.z - wz) > 4.6) return;
+  for (const [o, x, z] of [[p, .1, -8.6], [d, 1.1, -8.3]]) { const [a, b] = A.at(x, z); o.position.set(a, H(a, b), b); o.rotation.y = Math.atan2(wx - a, wz - b); }
 }
 function share(api) { const { F, G, active, complete, evaluate, say } = api; if (F().wheelShare) return say('Tomeu', 'DQ.tomeuOrangesMore'); if (!active('wheel')) return say('Tomeu', 'DQ.tomeuOrangesEarly'); F().wheelShare = 1; say('Tomeu', 'DQ.tomeuOrangesR'); evaluate(); complete('wheel'); G.save(); }
 
@@ -104,7 +116,7 @@ deep(TXT.en, {
     donkeyLook: 'Paciència. She was a foal when your grandfather sailed off. She has thought about work ever since, and she is against it.', donkeyReady: 'Paciència licks her lips. She would be ready now. She will not say so twice.', donkeyWork: 'Paciència walks when she likes, rests when she likes, and gets paid in fruit. {dog} is taking notes.', donkeyTake: 'You could carry her for about as long as she could carry a tune.',
     orangeDo: 'Offer her the orange', donkeyEat: 'She sniffs it, looks at you, looks at the wheel, and sees through the whole plan. Then she eats it, peel and all.', donkeyFull: 'She has eaten. Now she would like to be asked nicely.', donkeyShare: 'One for her. It is gone before you have finished deciding which.',
     film1: 'Paciència leans into it.', film1b: 'For twenty years nobody has asked her properly.', film2: 'A drop. A pot. Then all of them.', film2b: 'The well gives back what it has saved.', film3: 'And the water finds its old way.', film3b: 'Basin, channel, tank, beds. Not one leak. They really could build.',
-    filmEnd: 'The earth drinks, turns dark and smells of rain. Behind you Paciència goes round as if she had never stopped. At the platform the water is running over an old slate.'
+    filmEnd: 'The earth drinks, turns dark and smells of rain. Behind you Paciència goes round as if she had never done anything else. At the platform the water is running over an old slate.'
   },
   DQ: {
     tomeuWheel: 'What is up there, behind the old quarry?', tomeuWheelR: 'The orchard! That’s the “hort” in Cala d’Hort, or did you think it’s called after me? Your grandfather and I built a water wheel there, one whole summer. He drew, I carried. Since he sailed off it hasn’t turned once. I bring the trees two buckets a day, and my back sends its regards. A pot fell into the quarry, the axle screams, and Paciència, that’s the donkey, goes nowhere without an orange. Have a look, would you?',
@@ -136,7 +148,7 @@ deep(TXT.es, {
     donkeyLook: 'Paciencia. Era una pollina cuando tu abuelo se hizo a la mar. Desde entonces ha meditado mucho sobre el trabajo y está en contra.', donkeyReady: 'Paciencia se relame. Ahora sí estaría dispuesta. No piensa repetirlo.', donkeyWork: 'Paciencia anda cuando quiere, descansa cuando quiere y cobra en fruta. {dog} toma nota.', donkeyTake: 'A cuestas no la llevas ni tú ni nadie.',
     orangeDo: 'Ofrecerle la naranja', donkeyEat: 'La huele, te mira, mira la noria y cala el plan entero. Luego se la come, con piel y todo.', donkeyFull: 'Ya ha comido. Ahora le gustaría que se lo pidieran por favor.', donkeyShare: 'Una para ella. Desaparece antes de que termines de elegir cuál.',
     film1: 'Paciencia arrima el hombro.', film1b: 'En veinte años nadie se lo había pedido como es debido.', film2: 'Una gota. Un cangilón. Y luego, todos.', film2b: 'El pozo devuelve lo que tenía ahorrado.', film3: 'Y el agua encuentra su camino de siempre.', film3b: 'Pila, acequia, alberca, bancales. Ni una fuga. Construir, sabían.',
-    filmEnd: 'La tierra bebe, se oscurece y huele a lluvia. A tu espalda, Paciencia da vueltas como si no hubiera parado nunca. Al pie de la noria, el agua corre sobre una vieja pizarra.'
+    filmEnd: 'La tierra bebe, se oscurece y huele a lluvia. A tu espalda, Paciencia da vueltas como si no hubiera hecho otra cosa en su vida. Al pie de la noria, el agua corre sobre una vieja pizarra.'
   },
   DQ: {
     tomeuWheel: '¿Qué hay ahí arriba, detrás de la cantera?', tomeuWheelR: '¡El huerto! El «Hort» de Cala d’Hort. ¿O creías que la cala se llama así por mí? Tu abuelo y yo levantamos allí una noria, un verano entero. Él dibujaba y yo cargaba. Desde que se fue no ha dado ni una vuelta. Les subo a los árboles dos cubos al día, y mi espalda te manda saludos. Un cangilón se cayó a la cantera, el eje chilla y Paciencia, que es la burra, no da un paso sin una naranja. ¿Le echas un vistazo?',

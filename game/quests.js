@@ -227,12 +227,12 @@ export function initQuests(G) {
   }
   let shot = null; const _look = V(0, 0, 0);
   function film(o) { G.hideSheet(); G.hush(); G.camera.clearViewOffset(); shot = { t: 0, look2: o.look, ...o, fov0: G.camera.fov }; G.setState('cine'); if (o.words) caption(o.words); }
-  // the camera of a film: true while it runs
+  // the camera of a film: true while it runs. wordsFor: the words are taken away after so many seconds, the picture stands alone then
   function filmCamera(dt) {
     if (!shot) return false; const c = shot; c.t += dt; const k = Math.min(1, c.t / c.dur), e = k * k * (3 - 2 * k);
     G.camera.position.lerpVectors(c.from, c.to, e); const y = H(G.camera.position.x, G.camera.position.z) + .5; if (G.camera.position.y < y) G.camera.position.y = y;
     G.camera.lookAt(_look.lerpVectors(c.look, c.look2, Math.min(1, e * 1.4))); if (c.fov) { G.camera.fov = c.fov0 + (c.fov - c.fov0) * Math.min(1, k * 3); G.camera.updateProjectionMatrix(); }
-    if (c.each) c.each(k); if (k >= 1) endFilm(); return true;
+    if (c.each) c.each(k); if (c.words && c.t > c.wordsFor) { c.words = null; hideCaption(); } if (k >= 1) endFilm(); return true;
   }
   function endFilm(quiet) { const c = shot; if (!c) return; shot = null; hideCaption(); G.setState('play'); G.resize(); G.snapCamera(); if (c.end && !quiet) c.end(); }
   const skip = () => { if (shot && shot.t > 1.2) endFilm(); };      // a tap ends a film early

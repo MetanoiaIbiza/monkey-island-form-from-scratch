@@ -1,6 +1,6 @@
 // The hidden orchard above the quarry: a round platform with the water wheel, the channel, the tank, beds, fruit trees, pergola, shed, hives and the wall around it all.
 // Everything is written in metres from the middle of the orchard (INLAND.orchard in terrain.js): x east, z inland, y up. What there is to do stands in places/orchard.js.
-//   const A = makeOrchard(world)     A.at(x, z): place in the world; A.spots: where things are; A.donkey; A.show({ pot, turns }); A.flow: how far the water has come; A.tick(dt, time)
+//   const A = makeOrchard(world)     A.at(x, z): place in the world; A.spots: where things are; A.donkey; A.show({ pot, turns }); A.flow: how far the water has come; A.cast(angle): the donkey takes her place for a picture of the film; A.tick(dt, time)
 // The wheel is one mesh with bones: the upright axle with beam and toothed wheel, the drum, and one bone for each pot. The donkey leads: the angle of the axle is the way she has gone.
 import * as THREE from '../lib/three.js';
 import { ENV, LITE, envUniforms } from './core.js';
@@ -467,16 +467,20 @@ function life(A, { pose, bones, base }) {
   const ringTo = a => { const c = cos(a) * WALK, s = sin(a) * WALK; const [x, z] = A.mill(c, s); return [x, z, -a - TO_TANK]; }, idle = () => [wait[0], wait[1], waitTurn], circle = s => ringTo(s / WALK);
   // walls that go with her: three round ones along her back and one at the end of the beam. They are filed once with a wide radius, so that the grid of solid.js knows them all around the platform
   const guard = [0, 1, 2, 3].map(() => solid({ x: WX, z: WZ, r: 5.5, y: base + TOP + 1.3 })), post = [0, 1, 2].map(i => solid({ x: wait[0], z: wait[1] + (i - 1) * .52, r: .34, y: waitY + 1.3 })); wallsAt(WX, WZ); guard.forEach(o => { o.r = .33; o.x = FAR; });
+  // she stands where her way says, at once: nobody may look for her at the corner of the world before the first tick
+  const stand = () => { const [x, z, h] = D.path(D.s); D.root.position.x = x; D.root.position.z = z; D.root.rotation.y = h; };
   const wrap = a => { a = (a + PI) % TAU; return (a < 0 ? a + TAU : a) - PI; }, near = (p, min_, max_) => { const x = p[0] - WX, z = p[2] - WZ, r = hypot(x, z); if (r < 1.6 || r > 3.95 || p[1] < base + .5) return false; const c = cos(TO_TANK), s = sin(TO_TANK), a = atan2(-x * s + z * c, x * c + z * s), d = wrap(a - D.s / WALK); return d > min_ && d < max_; };
   Object.defineProperties(A, Object.getOwnPropertyDescriptors({
     // 'wait': loose at the manger, 'stand': in front of the beam, 'work': she walks and rests as she likes
-    set mode(m) { if (m === mode) return; const was = mode; mode = m; if (was === 'go') greet = 0; if (m === 'wait') { D.path = idle; D.harness = false; D.root.position.y = waitY; guard.forEach(o => { o.x = FAR; }); post.forEach((o, i) => { o.x = wait[0]; }); } else if (was === 'wait' || !was) { D.path = circle; D.harness = true; D.root.position.y = base + TOP - .03; post.forEach(o => { o.x = FAR; }); D.s = 4.1 * WALK; } nextRest = 40; rest = 0; }, get mode() { return mode; },
+    set mode(m) { if (m === mode) return; const was = mode; mode = m; if (was === 'go') greet = 0; if (m === 'wait') { D.path = idle; D.harness = false; D.root.position.y = waitY; guard.forEach(o => { o.x = FAR; }); post.forEach((o, i) => { o.x = wait[0]; }); } else if (was === 'wait' || !was) { D.path = circle; D.harness = true; D.root.position.y = base + TOP - .03; post.forEach(o => { o.x = FAR; }); D.s = 4.1 * WALK; } stand(); nextRest = 40; rest = 0; }, get mode() { return mode; },
     show({ pot, turns }) { bones[2 + POTS].scale.setScalar(pot ? 1 : 1e-4); if (turns) { A.water = 60; A.mode = 'work'; } },
+    // angle on her circle, seen from the tank: 0 is next to it, PI behind the wheel. v: how fast she is already going. Whatever held her back before is over
+    cast(angle, v = 0) { D.path = circle; D.s = angle * WALK; D.v = v; A.hold = still = rest = 0; stand(); },
     get turning() { return D.v > .05; }, get mouth() { return D.head(new THREE.Vector3()); },
     tick(dt, tt) {
       const far = hypot(ENV.you[0] - WX, ENV.you[2] - WZ); if (far > 150) { D.root.visible = false; return; } const you = ENV.you, dog = ENV.dog; dt = min(dt, .1);
       if (mode === 'work' || mode === 'go') {
-        const blocked = near(you, -.55, .95) || near(dog, .12, .72); still = blocked ? .7 : Math.max(0, still - dt); if (mode === 'work') { if (rest > 0) { rest -= dt; if (rest <= 0) nextRest = 45 + 30 * Math.random(); } else if ((nextRest -= dt) < 0) rest = 9 + 7 * Math.random(); }
+        const blocked = mode === 'work' && (near(you, -.55, .95) || near(dog, .12, .72)); still = blocked ? .7 : Math.max(0, still - dt); if (mode === 'work') { if (rest > 0) { rest -= dt; if (rest <= 0) nextRest = 45 + 30 * Math.random(); } else if ((nextRest -= dt) < 0) rest = 9 + 7 * Math.random(); }
         // somebody who comes up to her is looked over for twelve seconds at most, then the work goes on. She is only curious again after they have been away, and never right after the film. 3.4 is as far as her name reaches in main.js (r + .9)
         const o = D.root.position, by = hypot(you[0] - o.x, you[2] - o.z); if (mode === 'work' && by < 3.4 && greet > 0) { greet -= dt; still = max(still, .4); } else if (by > 5) greet = min(12, greet + dt * 1.2);
         A.hold = max(0, (A.hold || 0) - dt); D.want = still > 0 || rest > 0 || A.hold > 0 ? 0 : PACE;

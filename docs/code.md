@@ -26,7 +26,7 @@ Start it in the main folder with `node tools/serve.js` and open http://localhost
 | `quests.js` | The quests: what there is to do, the things that belong to them, marks over heads, the race, the quest log |
 | `duo.js` | The player and the dog: figures, clothes, movements, names, the paw menu, the two on the title and in the ending |
 | `moods.js` | What people say about the weather, wet clothes, the wet dog |
-| `way.js` | The way round a house to a place that was tapped |
+| `way.js` | The way round a house to a place that was tapped. Places above a cliff are reached by the footpaths in `UPHILL` (`gfx/terrain.js`): a new place up there needs its path in that list |
 | `lib/three.js`, `lib/three/` | Where three.js comes from, and its four helper files (figures, joining shapes) with their licences |
 | `audio.js`, `voice.js` | Sound and music, spoken lines and when which word of them is heard |
 | `gfx/core.js`, `looks.js`, `weather.js`, `sky.js`, `air.js`, `surface.js`, `grade.js`, `post.js` | Light, weather and the finished picture |
@@ -108,7 +108,7 @@ spot({ id: 'rose', label: 'rose', obj: roseBush, pos: roseBush.position, r: 2, s
 | Field | Meaning |
 |---|---|
 | `id` | Its own name. `SP('rose')` is where it is |
-| `label` | Key of its name in `L`, for example `L.rose`, or a function that returns the key |
+| `label` | Key of its name in `L`, for example `L.rose`, or a function that returns the key. The name also stands inside sentences, so in Spanish it is written in lower case with its article: `la cisterna`. The game makes the capital for the sign itself |
 | `obj` | The thing one can tap |
 | `pos`, `r` | Where one goes to use it, and how near one has to be (metres, 2.4 if left out) |
 | `show` | When the spot is there. It only switches the spot; the thing itself has to be hidden as well, by a line in `loop()` or in `anims` |

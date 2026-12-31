@@ -84,7 +84,10 @@ function finish(api) {
   const c = Math.cos(AT.turn), s = Math.sin(AT.turn), [mx, mz] = AT.mosaic, y = site.root.position.y, P = (x, h, z) => V(mx + x * c + z * s, y + h, mz - x * s + z * c);
   // whoever laid the last stone steps aside to look at it, otherwise the back of a head would hide the god
   const me = G.player().root, at = P(2.55, .06, -1.7); me.position.copy(at); me.rotation.y = Math.atan2(mx - at.x, mz - at.z);
-  api.sfx('paper', .8, .5); api.film({ dur: 7.5, from: P(.3, 6.0, 2.6), to: P(-.4, 3.0, 4.0), look: P(0, 0, .95), look2: P(0, 1.5, -6), words: [t('L.ruBes'), t('QS.ruSweep')], each: k => site.sweep(Math.min(1, Math.max(0, k * 1.5 - .12))), end: () => { sweeping = false; site.sweep(1); api.refresh(); G.sparkle(V(AT.coin[0], y + .1, AT.coin[1])); api.sfx('coin', .6); api.evaluate(); } });
+  // while the words stand below, the camera looks past him, so that he lies in the upper half. After that they go, and he has the picture for himself
+  const tall = G.camera.aspect < 1, DUR = 9.5, WORDS = 3.2, a = tall ? P(.3, 8.2, 3.6) : P(.3, 9, 4.6), b = tall ? P(-.2, 6.9, 2.9) : P(-.4, 4.9, 3), low = P(0, 0, tall ? 1.8 : 2.3), mid = P(0, 0, .1), aim = V(0, 0, 0);
+  const each = k => { const s = k * DUR, u = Math.min(1, Math.max(0, (s - WORDS) / 3.4)), e = u * u * (3 - 2 * u); site.sweep(Math.min(1, Math.max(0, (s - .8) / 5))); G.camera.position.lerpVectors(a, b, e * .85 + k * .15); G.camera.lookAt(aim.lerpVectors(low, mid, e)); };
+  api.sfx('paper', .8, .5); api.film({ dur: DUR, wordsFor: WORDS, from: a, to: b, look: low, words: [t('L.ruBes'), t('QS.ruSweep')], each, end: () => { sweeping = false; site.sweep(1); api.refresh(); G.sparkle(V(AT.coin[0], y + .1, AT.coin[1])); api.sfx('coin', .6); api.evaluate(); } });
 }
 function give(api) {
   const { G, F, got, active, done, say } = api; if (done('mosaic')) return say('Bruno', 'DQ.brunoMosaicAgain'); if (!active('mosaic') || !F().mosaic || !got('bes')) return say('Bruno', 'DQ.brunoMosaicR');
@@ -126,7 +129,7 @@ deep(TXT.es, {
   places: { ruins: 'Ses Païsses' },
   Q: { mosaic: { t: 'Dos mil años de arena', g: 'Bruno', d: 'Encima de la playa quedan los muros de una casa que se levantó hace dos mil años. En el suelo hay una figura y Bruno se muere por dibujarla. Lo malo es que tres puñados de esa figura se han ido de paseo.',
     s: { find: 'Busca las piedrecitas que faltan, en las ruinas y alrededor', lay: 'Recompón el suelo antiguo de las ruinas', coin: 'Mira qué ha dejado la arena', give: 'Enséñale la monedita a Bruno' }, end: 'Bes vuelve a bailar en su suelo y Bruno lo ha dibujado por los cuatro costados. La moneda se queda contigo.' } },
-  L: { ruFloor: 'Suelo antiguo', ruBes: 'Bes bailando', ruTess: 'Piedrecitas de colores', ruNest: 'Nido de gaviota', ruHollow: 'Cama de cabra', ruGame: 'Tres en raya', ruCoin: 'Monedita de bronce', ruCistern: 'Cisterna', ruPress: 'Prensa de aceite', ruTomb: 'Tumba en la roca', ruColumns: 'Columnas antiguas', ruOlive: 'Acebuche', ruLoad: 'Piedras en una rastra' },
+  L: { ruFloor: 'el suelo antiguo', ruBes: 'Bes bailando', ruTess: 'las piedrecitas de colores', ruNest: 'el nido de gaviota', ruHollow: 'la cama de la cabra', ruGame: 'el tres en raya', ruCoin: 'la monedita de bronce', ruCistern: 'la cisterna', ruPress: 'la prensa de aceite', ruTomb: 'la tumba en la roca', ruColumns: 'las columnas antiguas', ruOlive: 'el acebuche', ruLoad: 'las piedras de la rastra' },
   items: { tess: ['Piedrecitas de mosaico', 'Piedras de colores, ninguna más grande que un diente. Todas juntas son parte del retrato de alguien.'], bes: ['Moneda de Bes', 'De bronce, con dos mil años encima. Por un lado baila el dios; por el otro quedan cinco letras gastadas: ’ybšm, la isla de Bes.'] },
   QS: {
     ruFloorLook: 'Miles de piedrecitas de colores, medio tapadas por la arena. Un ojo te mira desde el suelo y, un poco más abajo, alguien te saca la lengua. Hay huecos, como si faltara un puñado por aquí y otro por allá.',

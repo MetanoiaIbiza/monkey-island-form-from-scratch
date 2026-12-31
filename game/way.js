@@ -2,13 +2,26 @@
 //   near           how close to the goal is close enough
 //   at(x, z)       height of the ground there, NaN where nobody can stand
 //   climb(x, z)    how steep one can go up there (metres per metre)
-//   wide           if the way is not found close by, look again further around: some yards have their only gate on the far side
+//   wide           if the way is not found close by, look again further around: some yards have their only gate on the far side. May be a list of footpaths [[x, z], ...]:
+//                  a place high above, with a cliff in between, is only reached by one of them, and so is the coast from up there
 // Returns the corners of the way [{ x, z }, ...], or null when the straight line is free or nothing better can be found.
 const PIECE = .3;
 export function findWay(from, to, near, at, climb, wide = false) {
   const a = search(from, to, near, at, climb, 14, 14000, 7000); if (!wide || a.there) return a.way;
-  let stand = false; for (let k = 0; k < 9 && !stand; k++) { const l = k ? near * .9 : 0, y = at(to.x + Math.sin(k * .785) * l, to.z + Math.cos(k * .785) * l); stand = y === y; } if (!stand) return a.way;      // nobody can stand there: no need to look for a way
-  const b = search(from, to, near, at, climb, 32, 26000, 26000); return b.there ? b.way : a.way;
+  const long = wide.length && gap(from, to) > REACH && !(a.way && gap(a.way[a.way.length - 1], to) < near + 3), up = long && byPath(from, to, near, at, climb, wide, true); if (up) return up;
+  let stand = false; for (let k = 0; k < 9 && !stand; k++) { const l = k ? near * .9 : 0, y = at(to.x + Math.sin(k * .785) * l, to.z + Math.cos(k * .785) * l); stand = y === y; }      // nobody can stand there: no need to look for a way
+  const b = stand && search(from, to, near, at, climb, 32, 26000, 26000); return b && b.there ? b.way : long && byPath(from, to, near, at, climb, wide, false) || a.way;
+}
+// By a footpath, up from the coast to a goal near its end or down from there: to where one steps on it, along it, and on from its other end. Null if that does not work either
+const REACH = 26, gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+function byPath(from, to, near, at, climb, paths, up) {
+  const end = P => P[P.length - 1], P = paths.flatMap(P => { const Q = P.map(([x, z]) => ({ x, z })); return [Q, Q.slice().reverse()]; }).find(P => up ? gap(end(P), to) < REACH && gap(end(P), from) > REACH : gap(P[0], from) < REACH && gap(P[0], to) > REACH && gap(end(P), to) < gap(P[0], to)); if (!P) return null;
+  for (const i of P.map((q, i) => i).sort((a, b) => gap(P[a], from) - gap(P[b], from)).slice(0, 3)) {      // from the nearest point of it. A rock may stand before that one, then from the next
+    if (gap(P[i], from) > 130) return null; const way = []; let here = from, ok = true;
+    for (const q of P.slice(i)) { if (gap(here, q) < 1.2) continue; const s = search(here, q, 1.2, at, climb, 14, 14000, 7000); if (!s.there) { ok = false; break; } way.push(...(s.way || [q])); here = end(way); } if (!ok) continue;
+    const s = search(here, to, near, at, climb, 14, 14000, 7000); if (s.way) way.push(...s.way); if (s.there || !up || gap(end(way), to) < near + 4) return way;      // down on the coast the rest of a long way may stay open
+  }
+  return null;
 }
 // M: how far around both to look, `most`: into how many cells to cut that, `last`: how many of them to try. there: the way leads to the goal
 function search(from, to, near, at, climb, M, most, last) {
