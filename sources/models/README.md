@@ -6,6 +6,7 @@
 | `keeper.gltf.json`, `keeper_0.webp` … `keeper_3.webp` | `creatures/`, completely from code | `game/gfx/creatures.js` |
 | `gx_cats_cat.json` | `cats/mk_cat.mjs` out of `cats/cat.json` | `game/gfx/cats.js` |
 | `gx_donkey.json` | `donkey/`, completely from code | `game/gfx/donkey.js` |
+| `gx_life.json`, `gx_life_c.webp`, `gx_life_c_m.webp` | `life/`, completely from code | `game/gfx/zoo.js` |
 
 The Keeper is the giant lizard in the cave. He and the goat were not modelled by hand, and nothing is downloaded for them: their shapes are formulas in Python, and fur and scales are painted by code. The movements of all animals are not here, they are written in `creatures.js` and `cats.js`.
 
