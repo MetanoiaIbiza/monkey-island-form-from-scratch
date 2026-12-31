@@ -128,7 +128,7 @@ void main() {
   gl_FragColor = vec4( sum / all, 1. );
 }`;
 const JOIN_F = HEAD + `
-uniform sampler2D tSoft, tLens, tPast; uniform mat4 uBack; uniform mat3 uTurn; uniform vec2 uHalf; uniform vec3 uRay, uStepYou, uStepDog; uniform vec4 uMix; uniform float uKeep, uFine; uniform int uCorners, uAround;
+uniform sampler2D tSoft, tLens, tPast; uniform mat4 uBack; uniform mat3 uTurn; uniform vec2 uHalf; uniform vec3 uRay, uStepYou, uStepDog; uniform vec4 uMix; uniform vec2 uSwing; uniform float uKeep, uFine; uniform int uCorners, uAround;
 // the picture before, read at any place without getting softer each time (cubic, with five reads)
 vec3 past( vec2 uv ) {
   if ( uAround < 9 ) return texture2D( tPast, uv ).rgb;
@@ -161,11 +161,11 @@ void main() {
   m /= float( uAround ); v = sqrt( max( v / float( uAround ) - m * m, 0. ) ) * 1.1;
   // where was this point in the picture before? The nearest thing around it decides, so that edges move with the thing in front. Person and dog walk by themselves
   vec2 uv = vUv + o * uPx; vec3 p = place( uv, uZ.y / ( ( z - 1. ) * 2. + uZ.x ) ), w = uEye + uTurn * p, y = w - E_YOU, n = w - E_DOG;
-  vec3 go = y.y > .04 && y.y < 2.2 && dot( y.xz, y.xz ) < .5 ? uStepYou : n.y > .04 && n.y < 1.1 && dot( n.xz, n.xz ) < .7 ? uStepDog : vec3( 0. ); p -= go * uTurn;
+  bool man = y.y > .04 && y.y < 2.2 && dot( y.xz, y.xz ) < .5, dog = n.y > .04 && n.y < 1.1 && dot( n.xz, n.xz ) < .7; vec3 go = man ? uStepYou : dog ? uStepDog : vec3( 0. ); p -= go * uTurn;
   vec4 b = uBack * vec4( p, 1. ); vec2 was = vUv - uv + b.xy / max( b.w, .01 ) * .5 + .5;
-  // the sea moves, glitter on it is there only for a moment, and arms and legs swing: there the new picture counts more
+  // the sea moves, glitter on it is there only for a moment, and who walks also swings arms, legs and back (uSwing): there the new picture counts more, otherwise the pattern on the shirt smears
   float keep = was.x < 0. || was.y < 0. || was.x > 1. || was.y > 1. || b.w < .01 ? 0. : uKeep, sea = 1. - smoothstep( .15, .4, abs( w.y ) );
-  keep *= ( 1. - .3 * min( 1., length( go ) * 40. ) ) * ( 1. - sea * ( .35 + .45 * smoothstep( .5, .8, max( now.r, max( now.g, now.b ) ) * E_EXPOSURE ) ) );
+  keep *= ( 1. - .55 * ( man ? uSwing.x : dog ? uSwing.y : 0. ) ) * ( 1. - sea * ( .35 + .45 * smoothstep( .5, .8, max( now.r, max( now.g, now.b ) ) * E_EXPOSURE ) ) );
   vec3 c = mix( now, clamp( past( was ), m - v, m + v ), keep ); gl_FragColor = vec4( sane( c ), 1. );
 }`;
 const LAST_F = HEAD + GLSL_GRADE + `
@@ -234,7 +234,7 @@ export function speedControl(last, change) {
 
 export function buildPost({ renderer }) {
   const v2 = () => ({ value: new THREE.Vector2() }), v3 = () => ({ value: new THREE.Vector3() }), v4 = () => ({ value: new THREE.Vector4() }), tex = () => ({ value: null });
-  const U = { tPlain: tex(), tScene: tex(), tDepth: tex(), tSoft: tex(), tGlow: tex(), tWide: tex(), tLens: tex(), tNow: tex(), tPast: tex(), uPx: v2(), uHalf: v2(), uZ: v2(), uLens: v4(), uEye: v3(), uTurn: { value: new THREE.Matrix3() }, uSun: v4(), uSunV: v3(), uRay: v3(), uGrain: { value: new THREE.Vector4(0, 0, .02, 1) }, uMix: { value: new THREE.Vector4(1, .6, .55, .3) }, uCorners: { value: 8 }, uRays: { value: 10 }, uTouch: { value: 0 }, uAround: { value: 9 }, uWide: { value: 0 }, uPhase: { value: 0 }, uKeep: { value: 0 }, uEdge: { value: 1 }, uFine: { value: .5 }, uBlades: { value: 18 }, uBack: { value: new THREE.Matrix4() }, uStepYou: v3(), uStepDog: v3() };
+  const U = { tPlain: tex(), tScene: tex(), tDepth: tex(), tSoft: tex(), tGlow: tex(), tWide: tex(), tLens: tex(), tNow: tex(), tPast: tex(), uPx: v2(), uHalf: v2(), uZ: v2(), uLens: v4(), uEye: v3(), uTurn: { value: new THREE.Matrix3() }, uSun: v4(), uSunV: v3(), uRay: v3(), uGrain: { value: new THREE.Vector4(0, 0, .02, 1) }, uMix: { value: new THREE.Vector4(1, .6, .55, .3) }, uCorners: { value: 8 }, uRays: { value: 10 }, uTouch: { value: 0 }, uAround: { value: 9 }, uWide: { value: 0 }, uPhase: { value: 0 }, uKeep: { value: 0 }, uEdge: { value: 1 }, uFine: { value: .5 }, uBlades: { value: 18 }, uBack: { value: new THREE.Matrix4() }, uStepYou: v3(), uStepDog: v3(), uSwing: v2() };
   const pass = (fragmentShader, defines = {}, vertexShader = SCREEN_V) => screenPass(new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, defines, uniforms: envUniforms(U), vertexShader, fragmentShader }));
   const soft = pass(SOFT_F, {}, SOFT_V), glow = pass(GLOW_F), wide = pass(WIDE_F), lens = pass(LENS_F), join = pass(JOIN_F), last = pass(LAST_F);
   let T = null, w = 1, h = 1, count = 0, calm = 1, shown = null; const s = new THREE.Vector2(), sun = new THREE.Vector3();
@@ -260,7 +260,7 @@ export function buildPost({ renderer }) {
     calm = 1 - Math.min(1, ENV.rain * 1.5); U.uKeep.value = Math.min(far > .002 || turned < .999999 ? .9 : .94, count / (count + 1)) * (.2 + .8 * calm);
     U.uEdge.value = Math.max(1 - calm, Math.min(1, 1 - (count - 1) / 5)); U.uPhase.value = ENV.turn = calm < .8 ? 0 : count * .618034 % 1;
     U.uBack.value.multiplyMatrices(view, camera.matrixWorld);
-    for (const [k, f, i] of STEPS) { const x = f[0] - feet[i], y = f[1] - feet[i + 1], z = f[2] - feet[i + 2]; if (x * x + y * y + z * z < 1) k.value.set(x, y, z); else k.value.set(0, 0, 0); feet[i] = f[0]; feet[i + 1] = f[1]; feet[i + 2] = f[2]; }
+    for (const [k, f, i] of STEPS) { const x = f[0] - feet[i], y = f[1] - feet[i + 1], z = f[2] - feet[i + 2]; if (x * x + y * y + z * z < 1) k.value.set(x, y, z); else k.value.set(0, 0, 0); const s = i ? 'y' : 'x', w = U.uSwing.value; w[s] = Math.max(w[s] * .9, Math.min(1, k.value.length() * 60)); feet[i] = f[0]; feet[i + 1] = f[1]; feet[i + 2] = f[2]; }
     view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); eye.copy(U.uEye.value); front.copy(ahead); shown = scene;
   }
   const STEPS = [[U.uStepYou, ENV.you, 0], [U.uStepDog, ENV.dog, 3]];
