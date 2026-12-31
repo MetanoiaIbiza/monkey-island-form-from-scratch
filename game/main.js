@@ -5,6 +5,7 @@ import { MeshoptDecoder } from './lib/three/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from './lib/three/utils/SkeletonUtils.js';
 import { TXT } from './story.js';
 import './story_quests.js';
+import { INLAND_PLACES } from './places/index.js';
 import { initQuests } from './quests.js';
 import { createAudio } from './audio.js';
 import { createVoices } from './voice.js';
@@ -15,7 +16,7 @@ import { createDuo, fillText, CALM, EVENING } from './duo.js';
 import { asPeople, keyLight, withPores } from './gfx/people.js';
 import { faceOf, eyesOf, poser } from './gfx/face.js';
 import { createMoods, sheltered } from './moods.js';
-import { noise2, fbm, sstep, lerp, tab, rnd, COAST, CLIFF, PATH, FLAT, TIDE, H, distPath, flattenPlaces, levelVillage, inlet } from './gfx/terrain.js';
+import { noise2, fbm, sstep, lerp, tab, rnd, COAST, CLIFF, PATH, FLAT, TIDE, H, distPath, flattenPlaces, levelVillage, inlet, inland } from './gfx/terrain.js';
 import { solid, deck, onDeck, pushOut, inSolid } from './gfx/solid.js';
 import { findWay, openPlace } from './way.js';
 import { createParkour } from './parkour.js';
@@ -549,7 +550,7 @@ function spawnPlayer() {
 function setState(s) { STATE = s; document.body.classList.toggle('cine', s === 'cine'); if (s === 'cine') { moveTarget = pendingSpot = null; marker.visible = false; for (const k in keys) keys[k] = false; } else if (s === 'play') canvas.focus({ preventScroll: true }); }
 function walkable(x, z) {
   if (active === cave) { return x > -7.5 && x < 13.5 && z > -3.2 && z < 5.2 && !(x < -6.1 && z > 1.9); }      // not into the water where the boat lies
-  if (x < -300 || x > 150 || z < -45 || z > 95) return false;
+  if (x < -300 || x > 150 || z < -45 || z > 106) return false;
   return !!onDeck(x, z) || H(x, z) > -.3;
 }
 // tall plants are solid: whoever walks against one is pushed to its side
@@ -960,8 +961,8 @@ function enterCave(first) {
 function enterWorld(px, pz) { moveTarget = pendingSpot = null; marker.visible = false; active = world; S.scene = 'world'; world.add(player.root); world.add(dog.root); player.root.position.set(px, H(px, pz), pz); duo.reset(); }
 
 /* ================= places, map, fast travel ================= */
-const PLACES = { beach: [8, 8, 0], bar: [74, 4, -.9], path: [-108, 26, -1.2], tower: [-140, 0, -.7], quarry: [-254, 5, -.5], cove: [112, -6, -1.9] };
-function placeKey() { if (active === cave) return 'cave'; const { x, z } = player.root.position; return x > 117 && z < 2 ? 'cove' : x > 60 ? Math.hypot(x - 84, z - 14) < 14 ? 'bar' : 'village' : x > -55 ? 'beach' : x > -128 ? 'path' : x > -195 ? 'tower' : x > -238 ? 'path' : 'quarry'; }
+const PLACES = { beach: [8, 8, 0], bar: [74, 4, -.9], path: [-108, 26, -1.2], tower: [-140, 0, -.7], quarry: [-254, 5, -.5], cove: [112, -6, -1.9], ruins: [31, 68, 2.6], spring: [-37, 82, 2.6], orchard: [-262, 69, 2.8] };
+function placeKey() { if (active === cave) return 'cave'; const { x, z } = player.root.position; return inland(x, z) || (x > 117 && z < 2 ? 'cove' : x > 60 ? Math.hypot(x - 84, z - 14) < 14 ? 'bar' : 'village' : x > -55 ? 'beach' : x > -128 ? 'path' : x > -195 ? 'tower' : x > -238 ? 'path' : 'quarry'); }
 function discover(k) { S.disc = S.disc || {}; if (!S.disc[k]) { S.disc[k] = 1; if (STATE === 'play' && k !== 'beach') toast(t('U.newPlace'), t('places.' + k)); if (STATE === 'play') AUDIO.play('open', .6); } }
 let lastWhere = '';
 function refreshWhere() { const k = placeKey(); discover(k); const n = t('places.' + k); if (n !== lastWhere) { lastWhere = n; $('#where').textContent = n; } $('#mapbtn').style.display = active === cave ? 'none' : ''; }
@@ -985,7 +986,7 @@ function markBigMap() { const cv = $('#bigmap'), [a, b] = toMap(cv, -150, -12); 
   drawMarks(cv, cv.getContext('2d'), bigBase, 2.2 * cv.width / 1200, beside(cv, cv.width / (cv.clientWidth || 1000))); leaves.spread(bigMarks); }
 function renderBigMap() {
   const cv = $('#bigmap'), here = placeKey(); if (!bigBase) { const fine = leaves.upright() || devicePixelRatio > 1.4 ? 2 : 1; cv.width *= fine; cv.height *= fine; bigBase = display.tear(paintMap(cv, fine), .19); }
-  leaves.places(['quarry', 'tower', 'path', 'beach', 'bar', 'cove'].map(k => { const [a, b] = toMap(cv, PLACES[k][0], PLACES[k][1]); return { k, x: a / cv.width * 100, y: b / cv.height * 100, name: t('places.' + k), known: !!(S.disc && S.disc[k]), here: here === k }; }), t('U.notFound'), t('U.youAreHere'), travel);
+  leaves.places(['quarry', 'tower', 'path', 'beach', 'bar', 'cove', 'ruins', 'spring', 'orchard'].map(k => { const [a, b] = toMap(cv, PLACES[k][0], PLACES[k][1]); return { k, x: a / cv.width * 100, y: b / cv.height * 100, name: t('places.' + k), known: !!(S.disc && S.disc[k]), here: here === k }; }), t('U.notFound'), t('U.youAreHere'), travel);
 }
 function travel(k) {
   closeAll(); STATE = 'play'; document.body.classList.remove('menu');
@@ -1247,7 +1248,7 @@ const parkHost = () => ({
 // builds the shaders of a scene before it is shown, so nothing stutters when the weather turns or the cave opens. World: while the loading picture is up. Cave: quietly in the background
 const warm = new Map(); let played = 0;
 // what quests.js may see and use
-const questHost = () => ({ display, leaves,
+const questHost = () => ({ display, leaves, places: INLAND_PLACES,
   t, tRaw, $, AUDIO, buzz, PAGEKEYS, pages: pageObjs, nPages, has, add, drop, objective, sideQuest, spot, spots, spotPos: SP, placeAt, say, custom, hideSheet, toast, openScreen, discover, save, setState, resize, snapCamera, canvasTex, cap, world, camera, finds, fire: fire.fire, sparkle: fire.sparkle, celebrate: fire.celebrate, necklace,
   S: () => S, F: () => F, player: () => player, active: () => active, state: () => STATE, sheetOpen: () => !sheetEl.hidden, talking: () => talk.scene, hush: () => duo.hush(), calm: () => CALM.matches, npc: { tomeu: () => tomeu, pepa: () => pepa, bruno: () => bruno }
 });

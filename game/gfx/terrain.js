@@ -29,14 +29,19 @@ export const CLIFF = [[-360, 1], [-302, 1], [-290, .15], [-246, .15], [-216, 1],
 const ELEV2 = [[112.6, 1.6], [117.6, 11.5], [128, 13], [180, 24]], CLIFF2 = [[112.6, 0], [117.4, 1], [180, 1]];
 // the village round the bay: rock pools of the quarry [x0, x1, z0, z1, top of the stone rim (levelVillage() sets it); their water is the sea at y 0], side tracks, houses [x, z, turn], fishermen's huts [x, z, number]
 export const POOLS = [[-254, -247.6, 5.9, 10.2, .80], [-274.6, -268.6, 4.6, 9.0, .84], [-278.8, -274.2, -7.4, -4.2, .62]];
-export const TRACKS = [[[93, 24], [103, 25.5], [112, 28.5], [119, 29], [123, 30]], [[-24, 12], [-27, 24], [-26, 33], [-27, 40]], [[50, 9], [51, 24], [50, 36], [51, 44]], [[-128, 16], [-122, 21]]];
+export const TRACKS = [[[93, 24], [103, 25.5], [112, 28.5], [119, 29], [123, 30]], [[-24, 12], [-27, 24], [-26, 33], [-27, 40]], [[50, 9], [51, 24], [50, 36], [51, 44]], [[-128, 16], [-122, 21]],
+  [[51, 40], [42, 47], [37, 58], [31, 68]], [[-236.5, 1], [-236, 12], [-235.6, 24], [-235, 36], [-246, 50], [-258, 64], [-263, 70]]];      // the last two: up to the ruins, up to the orchard
 // where people walk over the beach: trodden by feet only, no ruts. They join the path, the tracks, the jetty, the bar and the huts
 // small fields near the houses [x, z, half width, half depth], and the trees people planted [x, z, kind, height]: 0 olive, 1 fig, 2 carob, 3 almond
 export const FIELDS = [[-10, 55, 8, 6], [-43.5, 26, 6.5, 4.5], [68, 52, 5.5, 7], [104, 41, 7.5, 5.5]];
 export const GROVES = [[-6.5, 51.8, 3, 3.3], [-7.7, 57.6, 3, 3.7], [-14.3, 58.9, 3, 3.1], [-14.2, 50.7, 3, 3.5], [-3.7, 55, 3, 3], [-11.4, 54.5, 3, 3.6], [-42.5, 24.4, 1, 3.5], [-39.2, 27.9, 1, 3.9], [-38.7, 23.2, 1, 3], [67.8, 46.6, 0, 3.6], [70.1, 55.9, 0, 3.9], [64.9, 49.7, 0, 3.2], [65.6, 55.7, 0, 3.5], [68.3, 52.1, 0, 3.3],
   [106.6, 40.6, 0, 3.6], [99.9, 39.5, 2, 4.4], [101.4, 44.9, 0, 3.3], [109.4, 44.2, 0, 3.9], [104, 37.1, 0, 3.1], [109.7, 37.3, 2, 4], [119, 46.6, 2, 4.8], [139.5, 21.1, 0, 3.6], [142.4, 39.9, 3, 3.4], [-39.9, 44.8, 0, 3.8], [-14.1, 46.6, 1, 3.7], [-22.9, 59.1, 2, 4.6], [-42.2, 50, 3, 3.4], [-21.1, 33.9, 0, 3.5], [41.2, 43.6, 0, 3.7], [57.9, 59.3, 1, 3.6], [60.1, 41.1, 3, 3.3], [43.1, 52.5, 2, 4.4], [81.7, 93, 3, 3.5], [75.2, 79.4, 0, 3.6]];
-export const WAYS = [[[-50, 6], [-38, 9.6], [-24, 12], [2, 12.6], [28, 12], [50, 9.5], [66, 9.6], [74, 6.4], [88, 5.8], [95, 11], [108.3, 10.2]], [[95, 11], [94.2, 18], [93, 24]]];
+export const WAYS = [[[-50, 6], [-38, 9.6], [-24, 12], [2, 12.6], [28, 12], [50, 9.5], [66, 9.6], [74, 6.4], [88, 5.8], [95, 11], [108.3, 10.2]], [[95, 11], [94.2, 18], [93, 24]],
+  [[-27, 40], [-40, 44], [-46, 55], [-45, 67], [-41, 76], [-36, 84]], [[-36, 90], [-24, 93], [-6, 91], [8, 86]]];      // to the spring, and from there to the ruins
 export const SPOTS = { church: [128, 33, -2.214], finca: [-28, 47, Math.PI - .12], small: [52, 50, Math.PI + .25], mill: [86, 84, -2.6] };
+// the three places inland, one file each in places/ and gfx/: middle x, z, how far the level ground reaches, radius without wild plants, radius in which one is "there"
+export const INLAND = { ruins: [24, 80, 17, 16, 21], spring: [-34, 88, 12, 7, 18, -1.6], orchard: [-268, 84, 19, 19, 24] };
+export const inland = (x, z, i = 4) => { for (const k in INLAND) { const p = INLAND[k]; if (Math.hypot(x - p[0], z - p[1]) < p[i]) return k; } return null; };
 export const HUTS = [[95.9, 5.6, 0], [99.9, 5.2, 1], [108.1, 4.6, 2], [-61.2, 3.4, 3], [-56.9, 3.0, 4]];
 export const JETTY = 50;      // x of the jetty
 export const TERRACES = [-297.5, -240, 13.5, 24];      // the cut steps at the back of the quarry (pools.js): x from, to, z from, to
@@ -89,7 +94,7 @@ export const onTrack = (x, z) => { let m = 1e9; for (const P of TRACKS) m = Math
 export const onWay = (x, z) => { let m = 1e9; for (const P of WAYS) m = Math.min(m, along(P, x, z)); return m; };           // the same for the footways
 // no tree, bush or tall grass may stand here: houses, huts, jetty, quarry, bar and side tracks
 export function cleared(x, z) {
-  if (x > -300 && x < -237 && z > -13 && z < 27.5 || inlet(x, z) < 2.9) return true;
+  if (x > -300 && x < -237 && z > -13 && z < 27.5 || inlet(x, z) < 2.9 || inland(x, z, 3)) return true;
   const c = (k, r) => Math.hypot(x - SPOTS[k][0], z - SPOTS[k][1]) < r; if (c('church', 14) || c('finca', 12) || c('small', 9) || c('mill', 5.5) || Math.hypot(x + 86, z - 32) < 3.1 || Math.hypot(x + 162, z + 16) < 1.5) return true;      // the last two: lime kiln, beacon
   for (const [hx, hz] of HUTS) if (Math.abs(x - hx) < 3.2 && z > hz - 12 && z < hz + 7) return true;
   return Math.abs(x - JETTY) < 2 && z < 6 || x > 70 && x < 95 && z > -2 && z < 25 || onTrack(x, z) < 1.7;
@@ -123,5 +128,6 @@ export function flattenPlaces() { addFlat(-150, -12, 10); addFlat(-118, 22, 7); 
 export function levelVillage() {
   for (const p of POOLS) { let sum = 0; const q = [[p[0] - 2.7, p[2]], [p[1] + 2.7, p[3]], [p[0], p[3] + 2.7], [p[1], p[2] - 2.7], [p[0] - 2.7, p[3]], [p[1] + 2.7, p[2]]]; for (const [x, z] of q) sum += hRaw(x, z); p[4] = Math.max(.55, sum / q.length + .10); }
   for (const [k, r] of [['church', 16], ['finca', 15], ['small', 11], ['mill', 14]]) { const [x, z] = SPOTS[k]; FLAT.push({ x, z, r, h: hRaw(x, z), n: 1 }); }
+  for (const k in INLAND) { const [x, z, r, , , dy = 0] = INLAND[k]; FLAT.push({ x, z, r: r * 1.6, h: hRaw(x, z) + dy, n: 1 }); }
   for (const [x, z] of HUTS) FLAT.push({ x, z: z + 2.5, r: 5.6, h: Math.max(.8, hRaw(x, z + 1.5)), n: 1 });
 }

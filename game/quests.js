@@ -58,6 +58,9 @@ export function initQuests(G) {
       steps: [{ id: 'catch', ok: () => fishN() >= 3, n: () => [fishN(), 3], to: () => G.has('mussel') ? null : G.spotPos('pool') }, { id: 'give', ok: () => done('fishing'), to: () => G.spotPos('bruno') }] },
     { id: 'fetch', cat: 'challenge', auto: () => F().free, autoDone: true, xp: 100, steps: [{ id: 'play', ok: () => fetchN() >= 3, n: () => [fetchN(), 3] }] }
   ];
+  // the places inland bring their own quests, see places/index.js
+  const api = { G, t, tRaw, V, S, F, q, active, done, got, count, start: (...a) => start(...a), complete: (...a) => complete(...a), evaluate: (...a) => evaluate(...a), refresh: () => refreshWorld(), pick: (...a) => pick(...a), put: (...a) => put(...a), find: (...a) => find(...a), front: (...a) => front(...a), say: (...a) => say(...a), film: (...a) => film(...a), sfx, buzz, W, me, posOf, nearestOf, xp: (...a) => giveXp(...a) };
+  for (const P of G.places) if (P.quests) QUESTS.push(...P.quests(api));
   const BY = Object.fromEntries(QUESTS.map(d => [d.id, d]));
 
   /* ================= progress ================= */
@@ -130,6 +133,7 @@ export function initQuests(G) {
     buildMarks();
     // the people of the island take the new things
     const also = (id, uses) => { const s = G.spots.find(x => x.id === id); if (s) s.use = { ...s.use, ...uses }; };
+    for (const P of G.places) if (P.build) P.build({ ...api, also });
     also('pepa', { herbs: pepaHerbs }); also('bruno', { pigments: brunoPigments }); also('tomeu', { charm: tomeuCharm, hierbas: tomeuHierbas });
     const stone = G.spots.find(s => s.id === 'carve'), look = stone.look; stone.look = () => { if (!q('fire') && F().metTomeu) setTimeout(() => start('fire'), 400); return look(); };
     refreshWorld();
@@ -137,6 +141,7 @@ export function initQuests(G) {
   function refreshWorld() {
     for (const k of [...COWRIES, 'murex']) if (W[k]) W[k].visible = !got(k); for (const k of WOOD) if (W[k]) W[k].visible = !got(k) && !F().built; for (const k of FEATHERS) if (W[k]) W[k].visible = !got(k) && !got('charm');
     if (charm) charm.visible = !got('charm'); if (stack) stack.visible = !!F().built; if (blaze) blaze.on = !!F().lit2; if (lid) lid.rotation.x = F().chest ? -1.9 : 0; G.necklace(!!S().necklace);
+    for (const P of G.places) if (P.refresh) P.refresh(api);
   }
 
   /* ================= marks over people who have something to say ================= */
@@ -173,6 +178,7 @@ export function initQuests(G) {
     if (npc === 'pepa') { ask('hierbas', 'pepaHelp', 'Pepa'); line(active('hierbas') && count(HERBS) >= 4, 'pepaHerbs', pepaHerbs); ask('cowries', 'pepaCowrie', 'Pepa'); line(active('cowries') && count(COWRIES) >= 8, 'pepaCowrieGive', pepaCowries); }
     if (npc === 'bruno') { ask('colours', 'brunoPaint', 'Bruno'); line(active('colours') && pigments() >= 3, 'brunoGive', brunoPigments); ask('fishing', 'brunoFish', 'Bruno'); line(active('fishing') && fishN() >= 3, 'brunoFishDone', () => { G.add('hook'); say('Bruno', 'DQ.brunoFishDoneR'); complete('fishing'); }); }
     if (npc === 'tomeu') { ask('charm', 'tomeuCharm', 'Tomeu'); line(active('charm') && G.has('charm'), 'tomeuCharmGive', tomeuCharm); line(active('fire') && !F().legend, 'tomeuFire', () => { F().legend = 1; say('Tomeu', 'DQ.tomeuFireR'); evaluate(); }); ask('race', 'tomeuRace', 'Tomeu'); line(G.has('hierbas'), 'tomeuHierbas', tomeuHierbas); }
+    for (const P of G.places) if (P.talk) P.talk(api, npc, ask, line);
     return o;
   }
   function pepaHerbs() { if (!active('hierbas') || count(HERBS) < 4) return say('Pepa', 'DQ.pepaHelpR'); G.drop('herbs'); G.add('hierbas'); say('Pepa', 'DQ.pepaHerbsR'); complete('hierbas'); }
@@ -335,7 +341,7 @@ export function initQuests(G) {
   /* ================= every frame ================= */
   let wait = 0;
   function update(dt, tt) {
-    calm += dt;
+    calm += dt; for (const P of G.places) if (P.update) P.update(dt, tt, api);
     if ((wait += dt) > .35) { wait = 0; evaluate(); renderBadge(); } updateMarks(tt); updateRace(dt, tt); if (pennant) pennant.rotation.y = Math.sin(tt * 2.2) * .18; if (lid && F().chest) lid.rotation.x += (-1.9 - lid.rotation.x) * Math.min(1, dt * 3);
     // standing at a cairn is enough to take in the view
     if (outside() && G.state() === 'play' && !shot && !race && !G.sheetOpen()) { const p = me(), i = POS.cairns.findIndex(([x, z], k) => !got('cairn' + k) && Math.hypot(x - p.x, z - p.z) < 2.6); if (i >= 0) visitCairn(i); }
