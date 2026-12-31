@@ -31,7 +31,7 @@ class Tree {
   }
   // a limb with side branches, boughs on all of them. o: len, rise, lift, wild, r, subs, sub (length), size of the boughs
   bough(p, turn, o) {
-    const R = this.R, d = [cos(turn) * cos(o.rise), sin(o.rise), sin(turn) * cos(o.rise)], P = this.way(p, d, o.len, 3, o.lift, o.wild ?? .3); this.limb(P, o.r, o.r * .18, 4); const opts = { flat: o.flat, lift: o.up }; this.spray(P, .62, o.n ?? 4, o.size, opts);
+    const R = this.R, d = [cos(turn) * cos(o.rise), sin(o.rise), sin(turn) * cos(o.rise)], P = this.way(p, d, o.len, 3, o.lift, o.wild ?? .3); this.limb(P, o.r, o.r * .18, 4); const opts = { flat: o.flat, lift: o.up, cell: o.cell, pad: o.pad, wide: o.wide }; this.spray(P, .62, o.n ?? 4, o.size, opts);
     for (let i = 0; i < o.subs; i++) { const t = (o.bare ?? .32) + (.88 - (o.bare ?? .32)) * (i + .2 + .5 * R()) / o.subs, q = along(P, t), a = wayAt(P, t), s = i % 2 ? 1 : -1, side = unit(cross(a, [0, 1, 0])), w = unit(add(add(a, side, s * (.7 + .5 * R())), [0, 1, 0], (o.subLift ?? .2) + .3 * (R() - .5))), l = o.len * (o.sub ?? .5) * (1.2 - .55 * t) * (.8 + .4 * R()), Q = this.way(q, w, l, 2, o.lift, .3); this.limb([Q[0], Q[2]], o.r * .42, o.r * .1, 3, 1); this.spray(Q, .3, o.m ?? 3, o.size * (.8 + .3 * R()), opts); }
   }
   // how much sky every bough sees, and from where: rays from its middle through the balls of all clumps
@@ -97,6 +97,16 @@ function savin() {
     T.cards.push({ c: along(t, .8), a: [x * .3, 1, z * .3], w: f ? .055 : .075, h: f ? .2 : .26, cell: CELLS.savin, pad: 0, id: T.id++, order: 0, turn: f % 2 }); });
   return T.shade(7);
 }
+/* ---------- trees people have planted, and wild olives ---------- */
+// a short, thick, crooked trunk that forks low, and a loose round crown of leaves in clumps. n: limbs, size: of the boughs, rise: how steep the limbs go up
+const farm = (seed, o) => () => {
+  const T = new Tree(seed), R = T.R, t = T.limb([[0, -.04, 0], [.026, .04, .012], [-.02, .1, .024], [.018, .16, -.014], [-.006, .22, .008]], o.r, o.r * .72, 8), leaf = { cell: CELLS.mastic, pad: 0, wide: .56, flat: .85 }; T.wood[0].flare = 1;
+  for (let i = 0; i < o.n; i++) {
+    const a = (i + .3 * R()) / o.n * TAU, e = o.rise * (.8 + .4 * R()), L = T.limb(T.way(along(t, .86 + .1 * R()), [cos(a) * cos(e), sin(e), sin(a) * cos(e)], .38 + .07 * R(), 2, .1, .75), o.r * .54, o.r * .2, 5); T.spray(L, .6, 5, o.size, { ...leaf, lift: .45 });
+    for (const [u, d, len, rise] of [[.4, -1, .25, -.12], [.6, 1, .26, .16], [.9, .2, .2, .8]]) T.bough(along(L, u), a + d * (.9 + .4 * R()), { ...leaf, len, rise, lift: .15, r: o.r * .2, subs: 2, size: o.size * .95, up: .3, wild: .5, n: 4, m: 3 });
+  } return T.shade(o.thick);
+};
+const olive = farm(611, { n: 3, r: .066, rise: .92, size: .22, thick: 5 }), broad = farm(1999, { n: 3, r: .062, rise: .74, size: .285, thick: 7 });
 /* ---------- bushes: about as high as wide, one unit is their size ---------- */
 // several mounds that have grown into each other, of every one the boughs stand out like the spokes of a fan: no bush is round. o: mounds [how far out, height, width], boughs of one mound, cell, l: length of a bough, wide, up: how steep (0 lies, 1 stands)
 const shrub = (seed, o) => () => {
@@ -112,6 +122,7 @@ const shrub = (seed, o) => () => {
 const mastic = shrub(3, { cell: CELLS.mastic, n: 11, l: .56, wide: .52, mounds: [[.12, 1.02, .6], [.5, .74, .5], [.55, .56, .46], [.52, .82, .44]] }), mastic2 = shrub(91, { cell: CELLS.mastic, n: 11, l: .5, wide: .54, mounds: [[.2, .72, .6], [.58, .52, .5], [.62, .66, .42], [.5, .4, .5]] });
 const juniper = shrub(17, { cell: CELLS.savin, n: 11, l: .54, wide: .42, up: .4, mounds: [[.1, 1.15, .48], [.44, .8, .46], [.52, .58, .5], [.5, .92, .36]] }), rosemary = shrub(29, { cell: CELLS.rosemary, n: 9, l: .6, wide: .5, up: .6, mounds: [[.12, .92, .5], [.4, .74, .44], [.42, .62, .4]] });
 const thyme = shrub(57, { cell: CELLS.rosemary, n: 9, l: .4, wide: .6, up: .1, mounds: [[.1, .56, .5], [.4, .42, .42], [.44, .48, .38]] }), broom = shrub(71, { cell: CELLS.rosemary, n: 9, l: .8, wide: .42, up: .9, mounds: [[.08, 1.4, .46], [.34, 1.12, .42], [.36, .94, .44]] });
-// kinds: name, grower. The first eight are trees (one unit high), their pictures for the distance lie in gx_pines, those of the bushes in gx_bushes
-export const TREES = [['coastA', coastA], ['coastB', coastB], ['coastC', coastC], ['stone', stone], ['woodA', woodA], ['woodB', woodB], ['young', young], ['savin', savin], ['mastic', mastic], ['mastic2', mastic2], ['juniper', juniper], ['rosemary', rosemary], ['thyme', thyme], ['broom', broom]];
+// kinds: name, grower. The first ten are trees (one unit high), their pictures for the distance lie in gx_pines, those of the bushes in gx_bushes
+export const TREES = [['coastA', coastA], ['coastB', coastB], ['coastC', coastC], ['stone', stone], ['woodA', woodA], ['woodB', woodB], ['young', young], ['savin', savin], ['olive', olive], ['broad', broad], ['mastic', mastic], ['mastic2', mastic2], ['juniper', juniper], ['rosemary', rosemary], ['thyme', thyme], ['broom', broom]];
+export const LONE = 10;      // so many of them are trees
 export const V = Object.fromEntries(TREES.map(([n], i) => [n, i]));

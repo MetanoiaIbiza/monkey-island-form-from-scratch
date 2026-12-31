@@ -7,7 +7,7 @@ import { SOLIDS, DECKS, solid } from './solid.js';
 import { places } from './land.js';
 import { buildWood, wildLeaves, wildFragment } from './wood.js';
 import { GLSL_WOODS, WILDTREES } from './woodplan.js';
-import { buildCrowns, dress, isSavin } from './crowns.js';
+import { buildCrowns, dress, isGrown } from './crowns.js';
 import { LITE, ENV, GFX, LIGHT, LAND, GLSL_LAND, GLSL_SEE, SCREEN_V, envUniforms, screenPass, floatGeo, every } from './core.js';
 
 const num = v => { const s = String(+v.toFixed(5)); return /[.e]/.test(s) ? s : s + '.'; };      // number -> GLSL float
@@ -650,7 +650,7 @@ function buildPlants(world, camera, maps, view, later) {
   const foot = (wide, to, room) => { const geo = footGeo(), mesh = new THREE.Mesh(geo, leafMaterial({ vertexShader: FOOT_V, fragmentShader: FOOT_F, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }, { uWide: { value: new THREE.Vector2(wide, to) } }, maps)); mesh.renderOrder = .1; return { geo, from: 0, to, room, mesh }; };
   const stand = layers => crowd(world, layers, camera, view), fillB = stand([...B, foot(.85, 38, 160)]), fill = { bushes: list => fillB(dress.bushes(list, MAP.height)), pines: stand([...P, foot(.16, 45, 60)]), agaves: stand([...solidPlant(agaveGeo()), foot(.8, 38, 30)]), pears: stand([...solidPlant(pearGeo()), foot(.8, 38, 20)]), grove: stand([...T, foot(.34, 45, 30)]) };
   for (const [x, z, , size] of [...GROVES, ...WILDTREES]) solid({ x, z, r: .26, y: H(x, z) + size * .4 });
-  let bushes; later.push(() => { bushes = onOldLand(placePlants); }, () => { onOldLand(bushes); for (const k in MAP.plants) MAP.plants[k] = MAP.plants[k].filter(p => !cleared(p.x, p.z) && onWay(p.x, p.z) > .9); plantFarms(); }, () => { for (const k in fill) fill[k](k === 'pines' ? dress.coast(MAP.plants.pines, MAP.plants.grove) : k === 'grove' ? MAP.plants.grove.filter(p => !isSavin(p)) : MAP.plants[k]); });
+  let bushes; later.push(() => { bushes = onOldLand(placePlants); }, () => { onOldLand(bushes); for (const k in MAP.plants) MAP.plants[k] = MAP.plants[k].filter(p => !cleared(p.x, p.z) && onWay(p.x, p.z) > .9); plantFarms(); }, () => { for (const k in fill) fill[k](k === 'pines' ? dress.coast(MAP.plants.pines, MAP.plants.grove) : k === 'grove' ? MAP.plants.grove.filter(p => !isGrown(p)) : MAP.plants[k]); });
   buildWood(world, { MAP, later, make, stand, foot, fill, set, LEAF, LEAF_V, crowns, dice });
   GFX.on(level => {
     soft.value = level === 1 ? 0 : 1; for (const m of mats) { m.alphaToCoverage = level !== 1; m.needsUpdate = true; }   // where the picture is multisampled, the edges of the leaves get smooth for free
