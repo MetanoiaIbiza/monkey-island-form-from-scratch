@@ -437,6 +437,13 @@ export function createDuo(host) {
     const l = gapTo(goat, to) || 1, x = goat.x + (to.x - goat.x) * 8 / l, z = goat.z + (to.z - goat.z) * 8 / l; to.go(); setMode('fetch', 'run'); ball.visible = true; ball.position.set(goat.x, H(goat.x, goat.z) + .3, goat.z); C.goal = { x, z, d: 8 }; launch(); return false;
   }
 
+  // he drinks where there is water. from: where he stands, to: where the water is, lap: the sound of one sip
+  function drink({ from, to, lap }) { if (C.mode !== 'follow' || F().goat || gapTo(dog().root.position, { x: from[0], z: from[1] }) > 14) return false; setMode('drink'); C.goal = { from, to, lap, next: .3 }; return true; }
+  function drinking(dt) {
+    const { from, to } = C.goal, d = dog().root; if (C.phase !== 'do') { const left = steer(dt, from[0], from[1], 4.6, .1); if (left < .3 || C.stuck > .6 && left < 1.2) { C.phase = 'do'; C.t = 0; } else if (C.t > 7 || C.stuck > 2) comeBack(); return false; }
+    C.v = 0; turn(d, dt, Math.atan2(to[0] - d.position.x, to[1] - d.position.z), 7); if (C.t > .5) dog().pose = 'sniff'; if ((C.goal.next -= dt) < 0 && C.t > 1) { C.goal.next = .23 + Math.random() * .1; if (C.goal.lap) C.goal.lap(); } if (C.t > 5.2 || gapTo(me(), d.position) > 9) comeBack(); return false;
+  }
+
   /* --- stroking a cat (gfx/cats.js): the person kneels down beside it, the dog sits at a polite distance and looks at it --- */
   const BY = { x: -.50, z: .27 }, bySide = Math.atan2(BY.x, BY.z), byFar = Math.hypot(BY.x, BY.z), palm = new THREE.Vector3(); let touch = 0;
   function stroke(cat, on) {
@@ -478,6 +485,7 @@ export function createDuo(host) {
     C.zoom = CALM.matches ? 0 : mix(C.zoom, near ? 1 : 0, Math.min(1, dt * 3));
     paw.classList.toggle('wait', C.mode === 'search' && C.phase === 'wait');
   }
+  DO.drink = drinking;
 
   /* ================= old post and sea chest beside the shed ================= */
   const chest = Object.assign(makeChest(host), { k: F().free ? 1 : 0 });
@@ -517,6 +525,7 @@ export function createDuo(host) {
   /* ================= what main.js uses ================= */
   return {
     stage, actor, update, whisper, hush, openMenu, buildMemory, pet, stroke, search, throwBall, unpack, hide, chase,
+    drink,
     get speaker() { return profile.you ? esc(profile.you) : t('duo.youLabel'); }, get gala() { return profile.outfit === 'gala'; }, get glasses() { return profile.glasses === 'on'; },
     reset() { if (host.landed) host.landed(); setMode('follow'); C.side = -1; chest.k = F().free ? 1 : 0; hush(); home(); },
     mark(x, z, yaw) { setMode('mark'); C.goal = { x, z, yaw }; const d = dog().root; d.position.set(x, host.groundY(x, z), z); d.rotation.y = yaw; C.v = 0; }, unmark() { if (C.mode === 'mark') comeBack(); },

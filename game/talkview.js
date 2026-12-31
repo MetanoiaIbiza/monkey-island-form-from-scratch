@@ -10,6 +10,7 @@ import { plotter, mark, MARK, GOLD, clamp, px, inOut, out, part } from './course
 
 // where a thing stands in its picture (assets/icon_<name>.webp), as parts of the width: empty edge below, left and right edge
 const STAND = { ball: [.062, .07, .94], biscuit: [.206, 0, 1], charm: [.231, .07, .93], chart: [.3, 0, 1], cowrie: [.256, .07, .93], driftwood: [.325, 0, 1], feather: [.075, .34, .66], firesteel: [.269, .07, .93], fish: [.319, 0, 1], herbs: [.131, .12, .78], hierbas: [.075, .35, .65], hook: [.088, .34, .67], key: [.319, 0, 1], lantern: [.006, .23, .77], line: [.137, 0, 1], mussel: [.25, .01, 1], necklace: [.262, .07, .93], oar: [.075, 0, 1], pigments: [.238, .07, .93], rosemary: [0, .06, .94], shell: [.169, 0, .99], spyglass: [.338, .07, .93], treasure: [.238, .07, .93], wood: [.338, .07, .93] };
+STAND.jug = [.075, .15, .8];
 const HOLE = { story: 7.6, asked: 4.3, bye: 12.5 }, INK = '#4a2d15';
 
 /* card: #sheet, msg: #msg, calm() = nothing moves */

@@ -8,6 +8,7 @@ const SFX = {
 };
 const AMB = ['waves', 'wind', 'birds', 'crickets'];
 
+export const WATER = {};      // the sounds of a small water: setBrook(0..1), plop(volume, rate), gush('cough' or nothing). There as soon as createAudio has run
 export function createAudio(opts = {}) {
   const base = opts.base || 'assets/audio/';
   const set = Object.assign({ sound: true, music: .55, sfx: .85, amb: .4 }, opts.settings || {});
@@ -105,6 +106,32 @@ export function createAudio(opts = {}) {
     // rain in the embers hisses
     if (k > .04 && now.rain > .12 && set.sound && ctx.state === 'running' && Math.random() < .2 + .5 * now.rain) puff(ctx.currentTime + Math.random() * .2, 3800 + Math.random() * 2600, .6, .03, .25 + Math.random() * .5, k * (.05 + .10 * now.rain), 'highpass', 2400);
   }
+
+  // a small brook: a soft hiss and many bubbles, each one a short tone that rises. Five seconds in a loop, the bubbles left and right in different places
+  let brookG = null;
+  function setBrook(k) {
+    if (!ctx) return; if (!brookG) {
+      if (k <= 0) return; const sr = ctx.sampleRate, n = sr * 5, b = ctx.createBuffer(2, n, sr);
+      for (let c = 0; c < 2; c++) {
+        const d = b.getChannelData(c); let lo = 0, hi = 0, sw = 0; for (let i = 0; i < n + sr / 2; i++) { const w = Math.random() * 2 - 1; lo += (w - lo) * .22; hi += (lo - hi) * .06; if (i % 900 === 0) sw = .75 + .25 * Math.sin(i / sr * 7.54 + c) * Math.sin(i / sr * 2.513); const v = (lo - hi) * .075 * sw; if (i < n) d[i] = v; }
+        for (let j = 0; j < 420; j++) { const at = Math.random() * n | 0, f = 340 + Math.random() ** 2.2 * 1900, a = (.02 + Math.random() ** 3 * .16) * Math.min(1, 700 / f + .25), len = sr * (.02 + 14 / f) | 0, up = .25 + Math.random() * .9; let ph = 0; for (let i = 0; i < len; i++) { const q = i / len; ph += f * (1 + up * q * q) * 6.2832 / sr; d[(at + i) % n] += Math.sin(ph) * a * Math.min(1, i / 40) * Math.exp(-q * 5); } }
+        for (let i = 0; i < 2400; i++) { const q = i / 2400; d[i] = d[i] * q + d[n - 2400 + i] * (1 - q); }
+      }
+      const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(); s.buffer = b; s.loop = true; s.loopEnd = 5 - 2400 / sr; f.type = 'highshelf'; f.frequency.value = 3200; f.gain.value = -7; brookG = ctx.createGain(); brookG.gain.value = 0; s.connect(f); f.connect(brookG); brookG.connect(ambBus); s.start();
+    }
+    brookG.gain.setTargetAtTime(k * 1.5, ctx.currentTime, .3);
+  }
+  // one bubble: a drop, a frog that jumps in. rate: higher for small ones
+  function bubble(t, f, dec, vol, up = 1.9) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * up, t + dec); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .006); g.gain.exponentialRampToValueAtTime(vol * .01, t + dec); o.connect(g); g.connect(sfxBus); o.start(t); o.stop(t + dec + .02); }
+  function plop(vol = .5, rate = 1) { if (!ctx || !set.sound || ctx.state !== 'running' || vol <= .004) return; const t = ctx.currentTime, r = rate * (.88 + Math.random() * .24); puff(t, 1800 * r, .8, .004, .09, .16 * vol, 'lowpass', 500); bubble(t + .02, 420 * r, .12, .34 * vol); bubble(t + .09, 610 * r, .08, .13 * vol); }
+  // the spring comes back: 'cough' is air in the pipe, without a name the first gush
+  function gush(kind) {
+    if (!ctx || !set.sound || ctx.state !== 'running') return; const t = ctx.currentTime;
+    if (kind === 'cough') { for (let i = 0; i < 9; i++) bubble(t + .06 + i * .075 + Math.random() * .03, 95 + Math.random() * 90, .13, .26 * (1 - i / 12), 1.7); puff(t, 260, .9, .05, .7, .12, 'lowpass', 110); return; }
+    puff(t, 900, .5, .05, 1.5, .34, 'lowpass', 2600); puff(t + .02, 170, .8, .02, .5, .42, 'lowpass', 70); puff(t + .25, 2600, .6, .2, 1.8, .10, 'bandpass', 1500); for (let i = 0; i < 26; i++) bubble(t + .1 + Math.random() * 1.7, 240 + Math.random() * 700, .07 + Math.random() * .08, .05 + Math.random() * .10);
+  }
+
+  Object.assign(WATER, { setBrook, plop, gush });
 
   /* ---------------- place and weather ---------------- */
   // rain: a steady hiss with single drops in it, the same four seconds in a loop, different left and right

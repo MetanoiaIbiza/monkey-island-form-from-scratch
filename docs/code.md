@@ -39,6 +39,7 @@ Start it in the main folder with `node tools/serve.js` and open http://localhost
 | `gfx/props.js`, `houses.js`, `village.js`, `boats.js`, `finds.js`, `cove.js` | Things and buildings |
 | `gfx/people.js`, `creatures.js`, `cats.js` | Skin and cloth, the goat and the Keeper, the cats |
 | `gfx/crossing.js`, `gfx/map.js` | The boat trip, the map |
+| `gfx/spring.js`, `places/spring.js` | The pine spring: house, basin, brook and frogs, and the quest of the blocked water |
 | `gfx/scenes.js` | The directed moments: the first look into the cave, the wall that sinks, the way home and the fire at the end |
 
 Every file except `main.js` says in its first lines what it does. `main.js` is divided by headings such as `/* ===== player, camera, input ===== */`.

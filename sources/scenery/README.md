@@ -12,6 +12,8 @@ Pictures of the game that are calculated by scripts, and the lighter files for p
 | `gx_cave_*.webp` | `cave/` | Rock, net of light on the water, stone door and paving of the cave, and its light | 1.5 minutes |
 | `gx_flora_leaves.webp` | `flora/` | The calculated leaves. The game does not use them any more | 15 seconds |
 | `tower_m`, `vedra_m` (`.gltf.json`), `hero_A_24_m`, `hero_A_35_m`, `dog_2_m` (`.webp`) | `phone/` | Smaller models and textures. `main.js` and `duo.js` load them on phones, except `tower_m` and `vedra_m`, see below | 5 seconds |
+| `gx_spring_leaves.webp` | `spring/` | Fern, maidenhair, ivy, mint, grass and moss of the spring | 20 seconds |
+| `icon_jug.webp` | `jug/` | The jug of spring water in the bag | 10 seconds |
 | `icon_ball.webp` | `ball/` | The leather ball in the bag | 10 seconds |
 | (colours in `game/gfx/looks.js`) | `colours/` | Helper: which colour has to be written there to get a wanted one on the screen | – |
 
@@ -95,6 +97,14 @@ cp sources/scenery/ball/tmp/icon_ball.webp game/assets/          # when you like
 
 The dirt on the leather is random, so every picture is a little different.
 
+## Jug: `jug/`
+
+Turns the outline of the clay jug of the spring (`JUG` in `game/gfx/spring.js`) into its picture for the bag, the same way as the ball:
+
+```
+NODE_PATH="tests/node_modules:$NODE_PATH" THREE=tests/node_modules/three node sources/scenery/jug/icon.js game/assets/icon_jug.webp
+```
+
 ## Colours: `colours/`
 
 ```
@@ -108,7 +118,7 @@ Both use the formulas of `game/gfx/grade.js`. If those change, change `film.py` 
 
 These files came finished out of an earlier version of this game. What they were made with was not kept, so there are no sources for them:
 
-- all `icon_*.webp` except the ball: the things in the bag
+- all `icon_*.webp` except the ball and the jug: the things in the bag
 - `vedra`, `tower`, `rocks`, `finds` and `happy` (`.gltf.json`), and `happy_0.webp`. The game does not load them any more, nor `tower_m` and `vedra_m`: its islands, rocks, tower and finds are built by code in `game/gfx` (`land.js`, `props.js`, `finds.js`), and the dog is `dog.gltf.json`
 - the three islanders, see `sources/hero/islanders`
 - the shape of the cats, see `sources/models`
