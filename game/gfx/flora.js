@@ -55,7 +55,7 @@ function bakeMaps(renderer) {
     vec4 place = texture2D( uPlaces, ( p - vec2( ${num(AREA.x0)}, ${num(AREA.z0)} ) ) / vec2( ${num(AW)}, ${num(AD)} ) ); float trod = place.a * 4., field = place.x; free *= smoothstep( .95, 1.55, trod + ( small - .5 ) * .7 ) * ( 1. - .9 * smoothstep( .84, .94, field ) );
     float meadow = max( smoothstep( .02, .3, l.y ) * ( .55 + .45 * smoothstep( .3, .55, mid * .6 + small * .4 ) ), .34 * ( 1. - smoothstep( 0., .2, l.z ) ) * smoothstep( 1., 2., l.x ) * smoothstep( .42, .62, small * .6 + mid * .4 ) );
     meadow = max( meadow, .75 * smoothstep( 2.6, 1.7, trod ) * smoothstep( .35, .1, l.z ) * smoothstep( .9, 1.6, l.x ) );      // nobody treads on the edges of the tracks: the grass is thick there
-    meadow *= 1. - .95 * smoothstep( .38, .62, place.y + ( small - .5 ) * .5 );      // where the ground is painted as bare rock (land.js), only the cracks carry a tuft
+    meadow *= 1. - .95 * smoothstep( .5, .85, place.y + ( small - .5 ) * .7 );      // where the ground is painted as bare rock (land.js), only the cracks carry a tuft
     float green = smoothstep( .3, .72, big * .45 + mid * .35 + small * .2 + l.w * .16 );
     float dune = mix( .8, 1., smoothstep( 1., .8, l.z ) ) * smoothstep( .1, .3, l.z ) * smoothstep( .92, 1.35, l.x + ( mid - .5 ) * .5 ) * smoothstep( .22, .5, texture2D( uNoise, p * .031 + .7 ).r );
     float flower = smoothstep( .53, .71, texture2D( uNoise, p * .013 + .77 ).r * .7 + small * .3 );
