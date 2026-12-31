@@ -69,7 +69,7 @@ export function createFriend(host) {
   const axis = s => s.r ? [1, 0] : s.hw >= s.hd ? [s.c, -s.s] : [s.s, s.c], STEP = .2;
   function askTop(s) {
     if (s.perch !== undefined) return; s.perch = null; const g = host.groundY(s.x, s.z), up = s.y - g, thick = s.r || min(s.hw, s.hd); if (s.top || s.from !== undefined || up < LOW || up > HOP + .3 || thick < .09) return;
-    const L = max(0, (s.r || max(s.hw, s.hd)) - .1), n = clamp(Math.ceil(L * 2 / STEP), 2, 60), [ax, az] = axis(s), pts = []; for (let i = 0; i <= n; i++) { const u = -L + 2 * L * i / n; pts.push([s.x + ax * u, s.z + az * u, u]); } jobs.push({ s, pts, ys: [], real: [], g, st: 2 * L / n });
+    const L = max(0, (s.r || max(s.hw, s.hd)) - .1), n = clamp(Math.ceil(L * 2 / STEP), 2, s.row === null ? 60 : 30), [ax, az] = axis(s), pts = []; for (let i = 0; i <= n; i++) { const u = -L + 2 * L * i / n; pts.push([s.x + ax * u, s.z + az * u, u]); } jobs.push({ s, pts, ys: [], real: [], g, st: 2 * L / n });
   }
   function collect() { if (!solidOnes) { solidOnes = []; world.traverse(m => { if (!m.isMesh || m.isSkinnedMesh || m.isInstancedMesh && m.count > 300 || GROUND.includes(m) || !m.geometry || !m.geometry.attributes.position) return; const a = [].concat(m.material)[0]; if (!a || a.transparent || a.alphaTest > 0 || a.depthWrite === false) return; if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); const b = m.geometry.boundingSphere; if (!b || !(b.radius > 0)) return; solidOnes.push(m); }); } }
   function measure() {
