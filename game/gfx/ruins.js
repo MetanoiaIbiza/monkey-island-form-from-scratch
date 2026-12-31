@@ -221,7 +221,7 @@ function head(b, x, y, z) {
 /* ================= the tomb in the rock ================= */
 function buildTomb(b, { land, wall, stand }) {
   const x = -1.5, z = 15.9, F = .32, tones = ['#a99f8a', '#8f866f', '#c2b89f'], cutTone = tone('#cbbb99'), dark = tone('#5b5143'), W = 1.55, T = 2.2;
-  for (const [X, y, Z, sx, sy, sz] of [[-8.6, .25, 18.6, 1.3, 1.0, 1.2], [5.9, -.18, 18.9, 1.4, 1.1, 1.3], [-5.9, .08, 14.5, .5, .36, .42], [2.9, .06, 14.15, .4, .28, .36], [-8.0, .1, 16.3, .7, .5, .6]]) { boulder(b, X, land(X, Z) * .8 + y, Z, sx, sy, sz, { n: LITE ? 6 : 9, cuts: 24, tones }); crude(b, X, land(X, Z) - .2, Z, sx * 1.3, sy * 1.1, sz * 1.3, .4); }
+  for (const [X, y, Z, sx, sy, sz] of [[-8.6, .25, 18.6, 1.3, 1.0, 1.2], [5.9, -.18, 18.9, 1.4, 1.1, 1.3], [-5.9, .08, 14.5, .5, .36, .42], [2.9, .06, 14.15, .4, .28, .36], [-8.0, .1, 16.3, .7, .5, .6]]) { boulder(b, X, land(X, Z) * .8 + y, Z, sx, sy, sz, { n: LITE ? 6 : 9, cuts: 24, tones }); crude(b, X, land(X, Z) - (y < 0 ? .95 : .2), Z, sx * 1.3, sy * 1.1, sz * 1.3, .4); }
   // The rock itself: four beds of limestone one upon the other, each a step further back, the way it lies in the hills. Along its edge every bed has broken into blocks. An edge is a line of [across, inland],
   // from the cut outwards and back into the slope. Close to the door the blocks are not broken but cut: straight, with the strokes of the pick on them
   const FACE = tone('#bfb196'), PALE_ = tone('#d2c7af'), GREY_ = tone('#8f897b'), TOPS = tone('#aea795'), LICHEN = tone('#77746a'), RUST = tone('#b58f60'), EARTH = tone('#8a7354'), stonePen = { ...LIME, tint: '#ffffff', keep: .5, vary: .1, rough: .97 }, cutPen = { ...CUT, keep: .5, tint: '#ffffff', vary: .08 };
