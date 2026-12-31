@@ -236,6 +236,10 @@ export function createDuo(host) {
   const wEl = $('#whisper'); let wLeft = 0;
   const hush = () => { wLeft = 0; wEl.textContent = ''; };
   function whisper(html) { if (!html) return; host.hideSheet(); wEl.innerHTML = `<p class="soft">${html}</p>`; wLeft = 2.4 + html.length * .055; }
+  // small talk is what nobody has asked for: the cat, her presents, a remark about the weather. There is one clock for all of it (friend.js, moods.js), or every one of them speaks in turn and the player gets no rest:
+  // long pauses, and never on the heels of another text, whether that was an answer, a card, a banner or a message
+  const PAUSE = 75, BREATH = 10; let chatT = PAUSE - 35, restT = 0;
+  const mayChat = (pause = PAUSE) => chatT > pause && restT > BREATH, chat = html => { whisper(html); chatT = 0; };
 
   /* ================= stage: title, sheet and ending play on the beach of Cala d'Hort, with their own pair ================= */
   // the pair of the running game never moves for it, so the saved position stays what it is
@@ -502,6 +506,8 @@ export function createDuo(host) {
     d.tilt(C.pitch); d.anim(dt, C.v, sit); const near = C.mode === 'pet' || C.mode === 'cat';
     touch = clamp(touch + (C.mode === 'cat' && C.phase === 'do' && C.t > .55 ? dt / .35 : -dt / .25), 0, 1); if (touch > 0) host.player.reach(palm, touch * touch * (3 - 2 * touch));
     C.zoom = CALM.matches ? 0 : mix(C.zoom, near ? 1 : 0, Math.min(1, dt * 3)); smaller(dt);
+    chatT += dt; restT = wLeft > 0 || host.sheetOpen() || host.news() ? 0 : restT + dt;
+    if (thirst && ((thirst.t -= dt) < 0 || C.mode === 'follow')) { const { o, t } = thirst; thirst = null; if (t > 0) drink(o); }
     paw.classList.toggle('wait', C.mode === 'search' && C.phase === 'wait');
   }
   DO.drink = drinking;
@@ -549,7 +555,7 @@ export function createDuo(host) {
 
   /* ================= what main.js uses ================= */
   return {
-    get tiny() { return tiny; }, nearBy, get friend() { return friend; }, set friend(f) { friend = f; $('#catFld').hidden = !f; $('#catFld').parentNode.classList.toggle('three', !!f); }, steerWith, nextGoal, route, turn, pickLine, guest(step) { setMode('led'); C.goal = { step }; }, walk: steer, free: () => C.mode === 'led' && comeBack(), get quiet() { return wLeft <= 0; },      // for friend.js, the cat
+    get tiny() { return tiny; }, nearBy, get friend() { return friend; }, set friend(f) { friend = f; $('#catFld').hidden = !f; $('#catFld').parentNode.classList.toggle('three', !!f); }, steerWith, nextGoal, route, turn, pickLine, guest(step) { setMode('led'); C.goal = { step }; }, walk: steer, free: () => C.mode === 'led' && comeBack(), get quiet() { return wLeft <= 0; }, get rest() { return restT; }, mayChat, chat,      // for friend.js, the cat
     stage, actor, update, whisper, hush, openMenu, buildMemory, pet, stroke, search, throwBall, unpack, hide, chase,
     drink,
     get speaker() { return profile.you ? esc(profile.you) : t('duo.youLabel'); }, get gala() { return profile.outfit === 'gala'; }, get glasses() { return profile.glasses === 'on'; },

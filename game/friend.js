@@ -328,7 +328,7 @@ export function createFriend(host) {
       K.act = 'free'; K.see = null; const l = go(dt, b.x, b.z, clamp(host.speed + 1.6, 1.8, 5), .1); if (l < .2 && !moving() && !host.sheetOpen()) { K.phase = 'lay'; K.t = 0; } return;
     }
     stop(dt); face(p, dt, 5); if (K.t < .7) { look(o.x + sin(root.rotation.y) * .3, o.y, o.z + cos(root.rotation.y) * .3); K.act = 'look'; return; }
-    if (thing && thing.phase === 'mouth') { const y = root.rotation.y, x = o.x + sin(y) * .34, z = o.z + cos(y) * .34; thing.phase = 'ground'; thing.t = 0; thing.o.position.set(x, soil(x, z), z); thing.o.rotation.set(0, y + rnd(-.8, .8), 0); thing.way = y + PI + (chance(.5) ? 1 : -1) * rnd(.8, 1.4); const s = S(); s.gifts++; host.save(); const L = [].concat(t('duo.catGift.' + K.gift)); duo.whisper(L[(s.gifts >> 2) % L.length]); voice('chirp', .8); }
+    if (thing && thing.phase === 'mouth') { const y = root.rotation.y, x = o.x + sin(y) * .34, z = o.z + cos(y) * .34; thing.phase = 'ground'; thing.t = 0; thing.o.position.set(x, soil(x, z), z); thing.o.rotation.set(0, y + rnd(-.8, .8), 0); thing.way = y + PI + (chance(.5) ? 1 : -1) * rnd(.8, 1.4); const s = S(); s.gifts++; host.save(); const L = [].concat(t('duo.catGift.' + K.gift)); duo.chat(L[(s.gifts >> 2) % L.length]); voice('chirp', .8); }
     if (K.gift === 'lizard' && K.t < 3) { if (thing) look(thing.o.position.x, thing.o.position.y, thing.o.position.z); K.act = K.t > 1.3 && K.t < 2.2 ? 'pounce' : 'look'; } else { atYou(); K.act = 'sit'; } if (K.t > 6 || moving() && K.t > 1.5) { set('with'); K.still = 2; }
   }
   function things(dt, tt) {
@@ -373,25 +373,28 @@ export function createFriend(host) {
   /* ================= what is said, and when ================= */
   function voice(kind, vol = 1) { const d = camera.position.distanceTo(o); if (d < 40) { V.copy(o).project(camera); host.AUDIO.meow(kind, vol * clamp(1.15 - d / 34, .12, 1), V.z < 1 ? V.x * .7 : 0); } }
   const say = (key, now) => { if (now || duo.quiet) duo.whisper(duo.pickLine(key)); };
-  // lines that are only said once in a game; a scene that comes again plays without words
-  function told(key) { const s = S(); if (s.said[key] || !duo.quiet || host.sheetOpen() || host.staged()) return false; const v = t('duo.cat1.' + key); if (!v || typeof v !== 'string') return false; s.said[key] = 1; duo.whisper(v); K.sayT = 26; return true; }      // kept with the next save of the game, a few seconds later
+  // lines that are only said once in a game; a scene that comes again plays without words. When a line may come, the clock for small talk in duo.js knows
+  function told(key) { const s = S(); if (s.said[key] || !duo.mayChat() || host.sheetOpen() || host.staged()) return false; const v = t('duo.cat1.' + key); if (!v || typeof v !== 'string') return false; s.said[key] = 1; duo.chat(v); return true; }      // kept with the next save of the game, a few seconds later
   const near = (id, r) => { const s = host.spots.find(q => q.id === id); return !!s && !inCave() && gap(s.pos, me()) < r; }, F = k => !!host.F()[k];
-  // [line, when]. The first one that fits is said, one every half minute at most
+  // where you are, and since when. A place found only a moment ago has its own message and plenty to look at: the line about it keeps for the second visit, unless you stay and it has been quiet for long
+  const at_ = k => K.here === k && (!K.fresh || K.hereT > 14 && duo.mayChat(150));
+  function whereabouts() { const s = host.S(), k = host.place(); if (K.game !== s) { K.game = s; K.known = { ...s.disc }; K.here = ''; } if (k !== K.here) { K.here = k; K.hereT = 0; K.fresh = !K.known[k]; K.known[k] = 1; } }
+  // [line, when]. The first one that fits is said
   const LINES = [
     ['cat0', () => near('cat0', 5)], ['cat1', () => near('cat1', 5)], ['cat2', () => near('cat2', 5)], ['goat', () => near('goat', 7) && (F('goat') || F('goatJoke')) && !!K.seat && !!K.seat.sat && !!K.seat.goat],
     ['landed', () => inCave() && F('atSea')], ['dark', () => inCave() && !F('lit')], ['lizard', () => inCave() && F('open')],
-    ['ruins', () => host.place() === 'ruins'], ['spring', () => host.place() === 'spring'], ['orchard', () => host.place() === 'orchard'], ['bar', () => host.place() === 'bar'], ['village', () => host.place() === 'village'], ['quarry', () => host.place() === 'quarry'], ['cove', () => host.place() === 'cove'], ['tower', () => host.place() === 'tower'], ['path', () => host.place() === 'path'],
+    ...['ruins', 'spring', 'orchard', 'bar', 'village', 'quarry', 'cove', 'tower', 'path'].map(k => [k, () => at_(k)]),
     ['swim', () => K.wasSwimming && K.mode === 'with' && gap(o, me()) < 5], ['roof', () => K.mode === 'roof' && K.t > 1.5], ['wall', () => K.mode === 'with' && ground && K.t > 2], ['storm', () => ENV.storm > .4 && !inCave() && !!K.seat && !!K.seat.sat && !!K.seat.pal && gap(dog().position, o) < .95], ['rain', () => ENV.rain > .35 && !inCave()], ['night', () => ENV.night > .75 && !inCave()],
     ['sail', () => host.has('oar') === false && F('lanternGiven') && near('tomeu', 6)], ['chart', () => host.has('chart') && !inCave()]
   ];
   function story(dt) {
-    if (host.swims) K.wasSwimming = true; if ((K.sayT -= dt) > 0) return; K.sayT = 1; if (!free() || !duo.quiet || !root.visible || duo.mode === 'pet' || duo.mode === 'cat' || K.mode === 'explore' || host.busy && K.mode !== 'roof') return; const s = S();
+    if (host.swims) K.wasSwimming = true; K.hereT = (K.hereT || 0) + dt; if ((K.sayT -= dt) > 0) return; K.sayT = 1; whereabouts(); if (!free() || !duo.mayChat() || !root.visible || duo.mode === 'pet' || duo.mode === 'cat' || K.mode === 'explore' || K.mode === 'gift' || host.busy && K.mode !== 'roof') return; const s = S();
     if (!s.met) return; if (gap(o, me()) > 9 || !inView()) return; for (const [k, when] of LINES) if (!s.said[k] && when() && told(k)) { if (/^cat\d$/.test(k)) voice(chance(.5) ? 'say' : 'chirp', .7); return; }
   }
-  // the first time in this game: out of the grass, as if never away
+  // the first time in this game: out of the grass, as if no time at all had passed
   function greet(dt) {
     const s = S(); if (s.met) return; if (K.enter === false && K.greet === undefined) { K.enter = true; K.old = F('metTomeu') || (host.S().xp || 0) > 20 || inCave(); if (K.mode === 'with') set('gone'); }
-    if (K.greet > 0 && free() && duo.quiet && (K.greet -= dt) <= 0) { s.met = 1; duo.whisper(t(K.old ? 'duo.catBack' : 'duo.catFirst')); voice('say', .9); K.sayT = 30; K.greet = undefined; host.save(); }
+    if (K.greet > 0 && free() && duo.rest > 1 && (K.greet -= dt) <= 0) { s.met = 1; duo.chat(t(K.old ? 'duo.catBack' : 'duo.catFirst')); voice('say', .9); K.greet = undefined; host.save(); }
   }
 
   /* ================= during a talk ================= */
@@ -469,8 +472,8 @@ export function createFriend(host) {
     if (host.filmed() || host.staged() && !S().met) { if (K.mode !== 'staged') set('staged'); show(false); return; }      // a film has the picture
     if (K.mode === 'staged') S().met ? beside() : set('gone'); if (K.mode === 'mark') heard();
     greet(dt); if (host.swims && !['shore', 'gone', 'jump'].includes(K.mode)) { if (ground) down(o); else set('shore'); }
-    if (!climbing(dt)) { if (K.mode === 'with') { if (ground) onWall(dt); else follow(dt); } else if (K.mode === 'roof') onRoof(dt); else if (K.mode === 'jump') jumping(dt); else if (K.mode === 'climb') K.up ? climbUp(dt) : climb(dt); else if (K.mode === 'gone') gone(dt); else if (K.mode === 'shore') shore(dt); else if (K.mode === 'pet') called(dt); else if (K.mode === 'explore') exploring(dt); else if (K.mode === 'gift') giving(dt, tt); else if (K.mode === 'scene') playing(dt); else set('with'); } else if (K.mode === 'jump') jumping(dt); else if (K.mode === 'climb') K.up ? climbUp(dt) : climb(dt);
-    if ((K.giftT -= dt) < 0) { K.giftT = 12; if (K.mode === 'with' && !ground && ENV.rain < .1 && S().met && free() && !host.busy && duo.idle && duo.quiet && K.still > 2 && gap(o, me()) < 8 && gift()) K.giftT = rnd(370, 560); } story(dt);
+    K.low = 0; if (!climbing(dt)) { if (K.mode === 'with') { if (ground) onWall(dt); else follow(dt); } else if (K.mode === 'roof') onRoof(dt); else if (K.mode === 'jump') jumping(dt); else if (K.mode === 'climb') K.up ? climbUp(dt) : climb(dt); else if (K.mode === 'gone') gone(dt); else if (K.mode === 'shore') shore(dt); else if (K.mode === 'pet') called(dt); else if (K.mode === 'explore') exploring(dt); else if (K.mode === 'gift') giving(dt, tt); else if (K.mode === 'scene') playing(dt); else if (K.mode === 'drink') drinking(dt); else set('with'); } else if (K.mode === 'jump') jumping(dt); else if (K.mode === 'climb') K.up ? climbUp(dt) : climb(dt);
+    if ((K.giftT -= dt) < 0) { K.giftT = 12; if (K.mode === 'with' && !ground && ENV.rain < .1 && S().met && free() && !host.busy && duo.idle && duo.mayChat() && K.still > 2 && gap(o, me()) < 8 && gift()) K.giftT = rnd(370, 560); } story(dt);
     if (root.visible && !inCave()) { seenAt[0] = o.x; seenAt[1] = o.y; seenAt[2] = o.z; ENV.cat = seenAt; }      // whoever sits in the village sees it
     if (!root.visible) return; const soft = K.mode !== 'jump' && K.mode !== 'climb'; if (soft) { const y = under(o.x, o.z), l = K.soil ? hypot(o.x - K.soil.x, o.z - K.soil.z) * 1.3 + .004 : 0, up = K.soil && K.soil.g === ground ? clamp(y - K.soil.y, -l, l) : 0, d = o.y + up - y; o.y = y + (abs(d) > 1.5 ? 0 : clamp(d * Math.exp(-dt * 16), -.07, .3)); K.soil = { x: o.x, y, z: o.z, g: ground }; } else K.soil = null;      // it goes along with a slope exactly; only steps and edges are smoothed
     feed(dt, tt);

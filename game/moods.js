@@ -42,7 +42,7 @@ export function createMoods({ host, wx, duo, t, drops, mayTalk }) {
           bones.forEach((b, i) => { if (!b) return; was[i].copy(b.quaternion); ax.copy(fwd).applyQuaternion(b.getWorldQuaternion(q).invert()); b.quaternion.multiply(q.setFromAxisAngle(ax, ROLL[i][1] * Math.PI / 180 * a * Math.sin(k * SHAKE * 33 - ROLL[i][2]))); b.updateMatrixWorld(true); }); rolled = true;
         }
       }
-      if (lineIn > 0 && (lineIn -= dt) <= 0) { if (mayTalk() && (line !== 'duo.rainLines' || ENV.rain > .2)) { const L = [].concat(t(line)); duo.whisper(L[Math.floor(Math.random() * L.length)]); lines++; } }
+      if (lineIn > 0 && (lineIn -= dt) <= 0) { const rain = line === 'duo.rainLines'; if (rain && ENV.rain <= .2) return; if (mayTalk() && duo.mayChat()) { const L = [].concat(t(line)); duo.chat(L[Math.floor(Math.random() * L.length)]); lines++; } else if (rain) lineIn = 4; }      // the rain can wait for its remark, the shaking cannot
     }
   };
 }
