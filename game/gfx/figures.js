@@ -8,7 +8,7 @@ const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
 // [name of the material, what it has]. folds: blue is shade. leg: the second set of folds. weave: [threads per picture, strength]. swing: how loose, by the place on the body in the rest pose (metres)
 const CUT = [
   [/^hero_trousers/, { folds: 1, leg: 1, fuzz: .026, weave: [340, .2], swing: (x, y) => ss(.42, .1, y) * .55 }],
-  [/^hero_shirt$/, { folds: 1, weave: [520, .1], gloss: .7, swing: (x, y) => x > .22 ? ss(.24, .38, x) * .5 : ss(1.2, .86, y) }],
+  [/^hero_shirt$/, { folds: 1, weave: [520, .1], gloss: .7, swing: (x, y) => x > .22 ? ss(.24, .38, x) * .3 : ss(1.2, .86, y) }],
   // what lies under or over the shirt goes with it; the pendant only to the sides and away from the chest; the hair on top a little
   [/^hero_straps/, { swing: (x, y) => ss(1.2, .86, y) * .85 }],
   [/^hero_tee/, { swing: (x, y) => ss(1.2, .86, y) * .85, under: (x, y, z) => y > 1.2 && y < 1.56 && z < .004 }],      // under: hidden below the shirt. There it lay up to 5 mm too far out and came through the back of the collar, so this part is left out
@@ -16,7 +16,7 @@ const CUT = [
   [/^hero_(pendant|chain)/, { front: 1, swing: (x, y) => ss(1.5, 1.22, y) * .6 }],
   [/^hero_hair_top/, { swing: (x, y) => ss(1.74, 1.86, y) * .4 }],
   // the islanders: one picture for everything they wear. woven: where it is cloth (not on shoes and hats)
-  [/^tomeu_clothes/, { folds: 1, fuzz: .03, weave: [420, .16], woven: (x, y) => ss(.1, .16, y) * ss(1.56, 1.5, y), swing: (x, y) => x > .3 ? 0 : ss(.6, .12, y) * .4 }],
+  [/^tomeu_clothes/, { folds: 1, legs: .72, fuzz: .03, weave: [420, .16], woven: (x, y) => ss(.1, .16, y) * ss(1.56, 1.5, y), swing: (x, y) => x > .3 ? 0 : ss(.6, .12, y) * .4 }],
   [/^pepa_clothes/, { folds: 1, fuzz: .03, weave: [420, .14], woven: (x, y) => ss(.08, .14, y) * ss(1.5, 1.42, y), swing: (x, y) => x > .34 ? 0 : ss(.86, .1, y) * 1.1 }],
   [/^bruno_clothes/, { folds: 1, fuzz: .03, weave: [440, .16], woven: (x, y) => ss(.12, .2, y) * ss(1.66, 1.6, y), swing: (x, y) => y < .42 || x > .36 ? 0 : ss(1, .5, y) * .9 }]
 ];
@@ -41,6 +41,11 @@ export function dressUp(model) {
   model.traverse(m => { if (!m.isMesh) return; const c = cutOf((Array.isArray(m.material) ? m.material[0] : m.material || {}).name); if (!c) return; const g = m.geometry; if (g.attributes.aFold) return;
     const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { at(m, i, v); a[i * 3] = v.x >= 0 ? 0 : 1; a[i * 3 + 1] = c.leg ? ss(.68, .84, v.y) : c.woven ? c.woven(Math.abs(v.x), v.y, v.z) : 1; a[i * 3 + 2] = c.swing ? c.swing(Math.abs(v.x), v.y, v.z) : 0; }
     g.setAttribute('aFold', new THREE.BufferAttribute(a, 3));
+    // away from the body, for every point: from the middle of the trunk or of its leg at this height. Not the normal: a hem is doubled, and its two layers have to move together
+    const o = new Float32Array(n * 2), sum = {}, key = p => Math.abs(p.x) > .22 && p.y > 1 ? '' : (c.leg || (c.legs && p.y < c.legs) ? p.x < 0 ? 'l' : 'r' : 't') + Math.round(p.y * 16);
+    if (c.swing && !/hair/.test(m.material.name)) for (let i = 0; i < n; i++) { const k = key(at(m, i, v)); if (!k) continue; const q = sum[k] ||= [9, -9, 9, -9]; q[0] = Math.min(q[0], v.x); q[1] = Math.max(q[1], v.x); q[2] = Math.min(q[2], v.z); q[3] = Math.max(q[3], v.z); }
+    for (let i = 0; i < n; i++) { const q = sum[key(at(m, i, v))]; if (!q) continue; const x = v.x - (q[0] + q[1]) / 2, z = v.z - (q[2] + q[3]) / 2, l = Math.hypot(x, z); if (l > .004) { o[i * 2] = x / l; o[i * 2 + 1] = z / l; } }
+    g.setAttribute('aOut', new THREE.BufferAttribute(o, 2));
     if (c.under && g.index) { const tri = [0, 1, 2].map(() => new THREE.Vector3()), I = g.index.array, keep = []; for (let i = 0; i < I.length; i += 3) { tri.forEach((p, k) => at(m, I[i + k], p)); const mid = k => (tri[0][k] + tri[1][k] + tri[2][k]) / 3; if (!c.under(mid('x'), mid('y'), mid('z'))) keep.push(I[i], I[i + 1], I[i + 2]); } g.setIndex(keep); } });
   return U;
 }
@@ -48,10 +53,15 @@ export function dressUp(model) {
 const has = (s, a, b) => { if (!s.includes(a)) throw new Error('figures.js: ' + a); return s.replace(a, b); };
 export function patch(sh, name, U) {
   const c = cutOf(name); if (!c) return; for (const k in U) if (/^fig/.test(k)) sh.uniforms[k] = U[k];
-  sh.vertexShader = 'attribute vec3 aFold; uniform vec4 figBend, figWave; uniform vec3 figSway; varying float vFold;\n' + has(sh.vertexShader, '#include <skinning_vertex>', `#include <skinning_vertex>
+  sh.vertexShader = 'attribute vec3 aFold; attribute vec2 aOut; uniform vec4 figBend, figWave; uniform vec3 figSway; varying float vFold;\n' + has(sh.vertexShader, '#include <skinning_vertex>', `#include <skinning_vertex>
     { vec2 leg_ = aFold.x < .5 ? figBend.xy : figBend.zw; vFold = ${c.leg ? 'mix( leg_.x, leg_.y, aFold.y )' : 'aFold.y'};      // knee and hip of this side, or how much it is woven
-      float w_ = aFold.z, m_ = ${METRE}, p_ = dot( transformed, vec3( 9., 5., 7. ) ) / m_; vec3 s_ = ${c.front ? 'vec3( figSway.x, 0., max( 0., figSway.z ) )' : 'figSway - objectNormal * min( 0., dot( objectNormal, figSway ) ) * .85'};      // cloth is stopped by the body, it swings away from it
-      transformed += ( s_ + objectNormal * figWave.y * ( .5 + .5 * sin( figWave.x + p_ ) ) ) * w_ * m_; }`);
+      float w_ = aFold.z, m_ = ${METRE}, p_ = dot( transformed, vec3( 9., 5., 7. ) ) / m_; vec3 o_ = vec3( aOut.x, 0., aOut.y );
+      #ifdef USE_SKINNING
+      o_ = ( skinMatrix * vec4( o_, 0. ) ).xyz;
+      #endif
+      o_ /= max( length( o_ ), 1e-9 );
+      vec3 s_ = ${c.front ? 'vec3( figSway.x, 0., max( 0., figSway.z ) )' : 'figSway - o_ * min( 0., dot( o_, figSway ) ) * .85'};      // cloth is stopped by the body, it swings away from it
+      transformed += ( s_ + o_ * figWave.y * ( .5 + .5 * sin( figWave.x + p_ ) ) ) * w_ * m_; }`);
   let f = 'uniform sampler2D figWeave; varying float vFold;\n' + sh.fragmentShader;
   if (c.low) f = has(f, '#include <aomap_fragment>', '#include <aomap_fragment>\n      { float low_ = .55 + .45 * vFold; reflectedLight.indirectDiffuse *= low_; reflectedLight.indirectSpecular *= low_; }');
   if (c.folds) {
