@@ -38,7 +38,7 @@ export function createZoo(files, map, kinds) {
     const s = { k, v, b: b0, e: new Float32Array(k.bones * 3), t: new Float32Array(k.bones * 3), pos: new Float32Array(3), R: Float32Array.of(1, 0, 0), U: Float32Array.of(0, 1, 0), F: Float32Array.of(0, 0, 1), size: 1, lift: 0, on: false, near: false, was: '', used: false, coat: c };
     if (k.blob) { const [w, l, dark, fwd = 0, up = 0] = k.blob; for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { pos.set([x * w * 1.6, .0015, z * l * 1.6 + fwd], v * 3); nor.set([0, 127, 0, 0], v * 4); uv.set([(x + 1) * 32767, (z + 1) * 32767], v * 2); bon.set([b0 + k.bones, b0 + k.bones], v * 2); mix.set([255, dark * 255, up * 255, 255], v * 4); v++; } }
     const n = k.P.length / 3; pos.set(k.P, v * 3); uv.set(k.U, v * 2); const coat = k.coats ? k.coats[c % k.coats.length] : 0;
-    for (let i = 0; i < n; i++) { nor.set(k.N.subarray(i * 3, i * 3 + 3), (v + i) * 4); bon[(v + i) * 2] = b0 + k.J[i * 4]; bon[(v + i) * 2 + 1] = b0 + k.J[i * 4 + 1]; const low = k.blob ? (1 - sst(0, .62, k.P[i * 3 + 1] / k.top)) * clamp(.60 - .55 * k.N[i * 3 + 1] / 127, 0, 1) : 0; mix.set([k.J[i * 4 + 2], k.J[i * 4 + 3], coat * 51, low * 120], (v + i) * 4); }      // low: how much light the ground and the own body take away down there
+    for (let i = 0; i < n; i++) { nor.set(k.N.subarray(i * 3, i * 3 + 3), (v + i) * 4); bon[(v + i) * 2] = b0 + k.J[i * 4]; bon[(v + i) * 2 + 1] = b0 + k.J[i * 4 + 1]; const low = k.blob ? (1 - sst(0, .62, k.P[i * 3 + 1] / k.top)) * clamp(.60 - .55 * k.N[i * 3 + 1] / 127, 0, 1) : 0; mix.set([k.J[i * 4 + 2], k.J[i * 4 + 3], coat * 51 + (k.blob ? (k.blob[4] || 0) * 40 : 0), low * 120], (v + i) * 4); }      // low: how much light the ground and the own body take away down there
     v += n; b0 += k.bones + 1; k.free.push(s); slots.push(s);
   }
   const g = new THREE.BufferGeometry(), attr = (n, a, w, norm) => g.setAttribute(n, new THREE.BufferAttribute(a, w, norm)); attr('position', pos, 3); attr('normal', nor, 4, true); attr('uv', uv, 2, true); attr('aBone', bon, 2); attr('aMix', mix, 4, true); g.setIndex(new THREE.BufferAttribute(index, 1)); g.index.setUsage(THREE.DynamicDrawUsage); g.setDrawRange(0, 0);
@@ -46,10 +46,10 @@ export function createZoo(files, map, kinds) {
   const mat = edit(new THREE.MeshStandardMaterial({ map, roughness: .92, metalness: 0, envMapIntensity: .8, transparent: true, shadowSide: THREE.DoubleSide }), 'zoo', [
     ['vertexShader', '#include <common>', '#include <common>' + POSE], ['vertexShader', '#include <beginnormal_vertex>', 'vec3 objectNormal = normal, lifeP = position; lifePose( lifeP, objectNormal ); vMix = aMix.yzw;'], ['vertexShader', '#include <begin_vertex>', 'vec3 transformed = lifeP;'],
     ['vertexShader', '#include <project_vertex>', `#include <project_vertex>
-      if ( aMix.w > .5 ) { mvPosition.xyz *= 1. - ( .012 + .06 * aMix.z ) / max( length( mvPosition.xyz ), .3 ); gl_Position = projectionMatrix * mvPosition; }      // the shade a little nearer, so that uneven stones do not cut it`],
+      mvPosition.xyz *= 1. - ( aMix.w > .5 ? .012 + .06 * aMix.z : .014 + .0765 * max( 0., fract( aMix.z * 5. + .05 ) - .05 ) ) / max( length( mvPosition.xyz ), .3 ); gl_Position = projectionMatrix * mvPosition;      // on the way to the eye a little nearer, so that uneven stones cut neither the shade nor the feet: what one sees stays in its place`],
     ['fragmentShader', '#include <common>', '#include <common>\nvarying vec3 vMix; uniform vec4 uTint[ 5 ];'],
     ['fragmentShader', '#include <map_fragment>', `
-      vec4 tint_ = uTint[ int( vMix.y * 5. + .5 ) ]; bool shade_ = vMix.z > .5; diffuseColor.rgb = texture2D( map, vMapUv ).rgb;
+      vec4 tint_ = uTint[ int( vMix.y * 5. + .05 ) ]; bool shade_ = vMix.z > .5; diffuseColor.rgb = texture2D( map, vMapUv ).rgb;
       diffuseColor.rgb = mix( diffuseColor.rgb, dot( diffuseColor.rgb, vec3( .35, .55, .10 ) ) * 2.4 * tint_.rgb, tint_.a * ( 1. - smoothstep( .12, .3, diffuseColor.r - max( diffuseColor.g, diffuseColor.b ) * 2.2 ) ) );      // another coat, but the comb stays red
       if ( shade_ ) { float d_ = length( vMapUv * 2. - 1. ); diffuseColor = vec4( 0., 0., 0., vMix.x * ( 1. - smoothstep( .12, 1., d_ ) ) ); if ( diffuseColor.a < .01 ) discard; }
       else diffuseColor.a = vMix.x > .985 ? .42 : 1.;`],
