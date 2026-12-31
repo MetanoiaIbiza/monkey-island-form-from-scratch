@@ -407,7 +407,7 @@ export function makeBagheera({ camera, lamp = () => 0, ground = null }) {
     let y = 0, q = 0, seen = false; const L = cat.lookAt;
     if (L && Number.isFinite(L.x)) { v1.copy(L); if (root.parent) root.parent.worldToLocal(v1); toLocal(v1).sub(v2.copy(P[at.head])); const a = atan2(v1.x, v1.z), b = atan2(v1.y, max(.12, hypot(v1.x, v1.z))); if (abs(a) < 2.3) { y = a; q = b; seen = true; } }
     if (!seen && T > st.next) { st.next = T + 1.2 + 4 * hash(floor(T * 3), 6); st.wy = (hash(floor(T * 7), 7) - .5) * (st.go > .5 ? .5 : 1.7); st.wp = (hash(floor(T * 5), 8) - .55) * .45; } if (!seen) { y = st.wy; q = st.wp; }
-    const lim = act === 'free' && st.v > 1.5 ? .55 : 1.3; st.yaw = near(st.yaw, clamp(y, -lim, lim), 8, dt); st.pitch = near(st.pitch, -clamp(q, -.75, .85), 7, dt); st.tilt = near(st.tilt, clamp(y, -.6, .6) * -.10, 4, dt); st.gx = near(st.gx, clamp(y - st.yaw, -.4, .4), 16, dt); st.gy = near(st.gy, clamp(q + st.pitch, -.3, .3), 16, dt);
+    const lim = act === 'free' && st.v > 1.5 ? .55 : 1.3; st.yaw = near(st.yaw, clamp(y, -lim, lim), 8, dt); st.pitch = near(st.pitch, -clamp(q, -.75, .60), 7, dt); st.tilt = near(st.tilt, clamp(y, -.6, .6) * -.10, 4, dt); st.gx = near(st.gx, clamp(y - st.yaw, -.4, .4), 16, dt); st.gy = near(st.gy, clamp(q + st.pitch, -.3, .3), 16, dt);
   }
   /* ---------- legs ---------- */
   function legs(dt, kr) {
