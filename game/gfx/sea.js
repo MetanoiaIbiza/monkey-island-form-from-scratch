@@ -204,10 +204,12 @@ void main() {
   /* ---- slope of the surface: moved waves + three sizes of ripples ---- */
   float near = 1. - smoothstep( 35., 75., dist ), flatten = .3 + .7 * smoothstep( 0., .6, dep );
   float a1 = ( .078 + .07 * E_WAVES ) * ( .45 + .55 * ruf ) * near * flatten, a2 = ( .05 + .05 * E_WAVES + .13 * E_WAVES * E_WAVES ) * ruf * flatten, a3 = ( .020 + .115 * E_WAVES ) * ( .6 + .4 * ruf ) * smoothstep( 0., 2.5, dep );
-  vec2 p3 = M3 * p; vec4 w2 = texture2D( uRipple, dist < 95. ? M2 * p * ${f1(1 / LAYERS[1][0])} + uFlow[ 1 ].xy : vec2( log2( dist ) * .9 - uFlow[ 1 ].x * 2., atan( v.x, v.z ) * 3.2 ), .4 + .7 * E_WAVES ), w3 = texture2D( uRipple, p3 * ${f1(1 / LAYERS[2][0])} + uFlow[ 2 ].xy, .3 );
+  // from: the look goes down on the water from above, from a cliff or a tower. There the dots of the screen lie close together even far out, and the ripples stay to be seen: without them only broad soft patches would be left. row: metres into the part where they lie in rows
+  float from = smoothstep( .05, .12, v.y ), row = min( dist - 95., ( .075 - v.y ) * 900. );
+  vec2 p3 = M3 * p; vec4 w2 = texture2D( uRipple, row < 0. ? M2 * p * ${f1(1 / LAYERS[1][0])} + uFlow[ 1 ].xy : vec2( log2( dist ) * .9 - uFlow[ 1 ].x * 2., atan( v.x, v.z ) * 3.2 ), .4 + .7 * E_WAVES ), w3 = texture2D( uRipple, p3 * ${f1(1 / LAYERS[2][0])} + uFlow[ 2 ].xy, .3 );
   // far away these waves are smaller than a dot of the screen. There the same picture lies in rows before the eye, so the water still breaks up into fine short dashes; where one takes over from the other both are gone
-  w2 = mix( vec4( .5 ), w2, smoothstep( 0., 18., abs( dist - 95. ) ) ); float rows = step( 95., dist ), mid = smoothstep( 20., 70., dist );
-  vec2 sl = vA.xy * mix( 1., .55, smoothstep( 25., 110., dist ) ) + ( ( rows > .5 ? v.xz * ( w2.x - .5 ) * 1.3 : ( w2.xy - .5 ) * M2 ) * a2 * mix( 1., .62, mid ) + ( w3.xy - .5 ) * M3 * a3 * mix( 1., .6, smoothstep( 20., 90., dist ) ) ) * 6.67;
+  w2 = mix( vec4( .5 ), w2, smoothstep( 0., 18., abs( row ) ) ); float mid = smoothstep( 20., 70., dist ) * ( 1. - from );
+  vec2 sl = vA.xy * mix( 1., .55, smoothstep( 25., 110., dist ) * ( 1. - .8 * from ) ) + ( ( row > 0. ? v.xz * ( w2.x - .5 ) * 1.3 : ( w2.xy - .5 ) * M2 ) * a2 * mix( 1., .62, mid ) + ( w3.xy - .5 ) * M3 * a3 * mix( 1., .6, smoothstep( 20., 90., dist ) ) ) * 6.67;
   // the smallest ripples, in two sizes that run across each other: without them the water looks like glass
   if ( near > 0. ) { vec2 q1 = M1 * p * ${f1(1 / LAYERS[0][0])}; sl += ( texture2D( uRipple, q1 + uFlow[ 0 ].xy ).xy - .5 ) * M1 * a1 * 6.67;
     if ( dist < 30. ) sl += ( texture2D( uRipple, ( M2 * p ) * .83 - uFlow[ 0 ].yx * 1.7 ).xy - .5 ) * M2 * a1 * 4.4 * ( 1. - smoothstep( 12., 30., dist ) ); }
@@ -297,8 +299,14 @@ void main() {
     if ( level > E_DOG.y - .01 ) k = max( k, max( max( collar( uOcc[ 7 ], .05, p ), collar( uOcc[ 8 ], .05, p ) ), max( collar( uOcc[ 9 ], .05, p ), collar( uOcc[ 10 ], .05, p ) ) ) ); cov = max( cov, k * .75 );
   }
   cov = max( cov, max( ( 1. - smoothstep( .02, .2 + .3 * E_WAVES, off ) ) * ( .5 + .2 * rise ), ( 1. - smoothstep( .0, .30, corps ) ) * .66 ) );
+  #if SEA_Q < 1
+    cov = min( cov, .8 );      // at low quality a point of the screen is large and no picture is joined with the next: a closed cover of foam would be a flat white sheet, so the lace always keeps its holes
+  #endif
   cov = mix( film * .62, cov, wetIn ); float d = lace - 1. + cov, foam = max( smoothstep( -.28 * blur, .16 + .3 * blur, d ) * mix( .6, 1., smoothstep( .03, .5, d ) ) * smoothstep( .01, .12, cov ), dash * .85 );
   vec3 white = uFoamCol * ( .68 + .46 * smoothstep( 0., .6, d ) ) * ( .55 + .45 * vA.w ) * mix( 1., .66 + .62 * wide_, .35 + .65 * E_STORM );      // heaps and hollows in the white
+  #if SEA_Q < 1
+    white *= .74 + .4 * lace;
+  #endif
   #if SEA_Q > 1
     if ( foam > .02 && dist < 16. ) white *= 1. + clamp( ( lace - textureLod( uFoam, ( ride + uLightDir.xz * .045 ) * .4 + uFlow[ 2 ].zw, 0. ).r ) * 1.5, -.3, .3 );      // the lace is a little thick: light on one side
   #endif
@@ -363,7 +371,7 @@ function surfGeometry(world, strip, rock = strip.userData.rock) {
   const ends = new Map(), P = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], E1 = new THREE.Vector3(), E2 = new THREE.Vector3(), box = new THREE.Box3(), sky = new Float32Array(STRIP);
   const end = (x, z, nx, nz) => { const key = Math.round(x * 40) + '_' + Math.round(z * 40); let e = ends.get(key); if (!e) ends.set(key, e = { x, z, nx: 0, nz: 0, to: [] }); e.nx += nx; e.nz += nz; return e; };
   for (const top of world.children) { let alive = false; top.traverse(o => { alive = alive || o.isSkinnedMesh || o.isBone; }); if (!alive) top.traverseVisible(o => {
-    if (!o.isMesh || o.isInstancedMesh || o.material.isShaderMaterial && o.name !== 'vedra' || GROUND.includes(o)) return;
+    if (!o.isMesh || o.isInstancedMesh || o.geometry.isInstancedBufferGeometry || o.material.isShaderMaterial && o.name !== 'vedra' || GROUND.includes(o)) return;      // crowds (crowns.js, flora.js): the numbers of their points are no places
     const g = o.geometry, pos = g.attributes.position, idx = g.index; if (!g.boundingBox) g.computeBoundingBox(); box.copy(g.boundingBox).applyMatrix4(o.matrixWorld);
     if (box.min.y > -.15 || box.max.y < .1 || Math.hypot((box.min.x + box.max.x) / 2 - BOAT[0], (box.min.z + box.max.z) / 2 - BOAT[1]) < 4) return;
     const at = (i, v) => v.fromBufferAttribute(pos, idx ? idx.getX(i) : i).applyMatrix4(o.matrixWorld);

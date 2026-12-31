@@ -48,7 +48,7 @@ The leaves (`gx_flora_cards`, with the direction of every leaf in `gx_flora_reli
 
 The wild plants (`gx_flora_wild`: cane, oleander, asphodel, fennel, lavender, thistle, fern, rockrose, ivy, the boughs of the pines and the needles on the ground) were grown by a script, see `sources/scenery/flora_wild/`. All of them are drawn by one list of cards in `gfx/wood.js`, so the whole kingdom costs four draw calls. Which kind likes which ground stands in `plantWild()`; groups placed by hand stand in `GROUPS`.
 
-The pine wood round the spring is planned in `gfx/woodplan.js`, in plain numbers without three.js. The trunks and their walls, the needles on the ground, the thin meadow under the crowns and the gap towards Es Vedrà all ask the same functions `woods()` and `outlook()`. Savins, wild olives and tamarisks (`WILDTREES`) stand in the same file. Measured at six places, the wood and the wild plants cost 1 to 8 % more triangles at medium quality and 3 to 14 % at high, the most in the wood itself.
+The pine wood round the spring is planned in `gfx/woodplan.js`, in plain numbers without three.js. The trunks and their walls, the needles on the ground, the thin meadow under the crowns and the gap towards Es Vedrà all ask the same functions `woods()` and `outlook()`. Savins, wild olives and tamarisks (`WILDTREES`) stand in the same file, and `filmed()`: where the camera flies in the films of the five lookouts no crown may stand. Measured at six places, the wood and the wild plants cost 1 to 8 % more triangles at medium quality and 3 to 14 % at high, the most in the wood itself.
 
 The same file holds `BLOOMS`, the three spring meadows, where poppies, daisies and crown daisies stand so close that they colour the slope: `[x, z, half width, half depth]`. The ground, the grass and the flowers of `gfx/flora.js` ask `blooms()`. Bushes make room for them; ways and walls cut their edge. Their flowers are drawn up to about 38 m away, elsewhere the ring of flowers ends earlier.
 
@@ -60,6 +60,8 @@ The same file holds `BLOOMS`, the three spring meadows, where poppies, daisies a
 - `gfx/fur.js`: near the camera the dog gets thin layers of fur, all in one draw call. How many and up to what distance stands in `SHELLS` and `NEAR` (low, medium, high). Its shadow is drawn from a seventh of the triangles, which pays for the layers. The layers have a light shape of their own (`assets/dog_fur.json`) that lies closer to the body than the hair is long: a coarser one cuts through the coat and leaves grey patches. Paws, ears and face get no layers. The soft edge (`EDGE`) is a pattern that changes with every picture, not `alphaToCoverage`: `gfx/post.js` reads the alpha channel of solid things, and edges by coverage get dark lines in the shade.
 - `gfx/hair.js`: the same for the short hair of the player.
 
+A picture of a figure can get lost on the way, for example when a phone changes from one mast to the next. `gfx/mend.js` asks for it a second time, and if it still does not come, a plain one of one point takes its place: the trousers are then plain blue instead of invisible.
+
 The models of the figures keep their points as whole numbers, the node of each mesh holds the scale. `transformed` in a shader and `getVertexPosition` therefore are not metres. Use `METRE` and `at()` from `gfx/figures.js`, or a movement of some centimetres is invisible.
 
 `gfx/living.js` moves what the clips leave stiff. It takes its turns out again before the clips run, so nothing adds up. With reduced motion only breath and the feet on the ground stay.
@@ -70,7 +72,7 @@ Pines, stone pines, savins, bushes and the trees people have planted (olive, fig
 
 - All shapes lie in one table (a picture of numbers, `uTree`). The vertex shader reads the kind of each tree out of it, so all kinds that stand in one crowd are one draw call.
 - A bough is a card with a picture out of `gx_crowns`: single needles, drawn four times larger and then made smaller. It is fixed to its branch and only turns round it to the eye, so a branch keeps its shape when one walks past.
-- The light comes from the front, through the leaf (strongest when one looks into the sun), from the sky and from the ground. Inside the crown it gets darker because less sky is seen there, nothing is painted black.
+- The light comes from the front, through the leaf (strongest when one looks into the sun), from the sky and from the ground. Inside the crown it gets darker because less sky is seen there, nothing is painted black. For the shadow map a crown has fewer, larger boughs (`dark` in `CROWDS`) and `dense` says how much light they hold back: the pine wood lets sun spots through to its floor.
 - Further away a tree becomes a picture of itself (`gx_pines`, `gx_bushes`, four views and their mirrored backs). The change takes 5 to 8 m, point by point, so nothing jumps. The table `CROWDS` says where it happens and how many boughs each quality draws.
 - `dress.coast()`, `dress.wood()` and `dress.bushes()` choose the kind for each place. Only the tamarisks (kind 6 in the list of the planted trees) are still drawn by `flora.js`. Trees stand exactly where they stood, because their trunks are walls. Bushes get smaller neighbours where the ground is good, so they grow into thickets; paths, houses and keys stay free.
 

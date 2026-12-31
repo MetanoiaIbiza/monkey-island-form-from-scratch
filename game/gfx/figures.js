@@ -5,10 +5,10 @@ import * as THREE from '../lib/three.js';
 import { LITE } from './core.js';
 
 const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-// [name of the material, what it has]. folds: blue is shade. leg: the second set of folds. weave: [threads per picture, strength]. swing: how loose, by the place on the body in the rest pose (metres)
+// [name of the material, what it has]. folds: blue is shade. deep: how dark a fold makes the colour and the light of the sky (a printed shirt has pale fields, there deep lines look like dirt). pale: how much flatter the folds are where the cloth is light. leg: the second set of folds. weave: [threads per picture, strength]. swing: how loose, by the place on the body in the rest pose (metres)
 const CUT = [
   [/^hero_trousers/, { folds: 1, leg: 1, fuzz: .026, weave: [340, .2], swing: (x, y) => ss(.42, .1, y) * .55 }],
-  [/^hero_shirt$/, { folds: 1, weave: [520, .1], gloss: .7, swing: (x, y) => x > .22 ? ss(.24, .38, x) * .3 : ss(1.2, .86, y) }],
+  [/^hero_shirt$/, { folds: 1, deep: [.15, .3], pale: .5, weave: [520, .1], gloss: .7, swing: (x, y) => x > .22 ? ss(.24, .38, x) * .3 : ss(1.2, .86, y) }],
   // what lies under or over the shirt goes with it; the pendant only to the sides and away from the chest; the hair on top a little
   [/^hero_straps/, { swing: (x, y) => ss(1.2, .86, y) * .85 }],
   [/^hero_tee/, { swing: (x, y) => ss(1.2, .86, y) * .85, under: (x, y, z) => y > 1.2 && y < 1.56 && z < .004 }],      // under: hidden below the shirt. There it lay up to 5 mm too far out and came through the back of the collar, so this part is left out
@@ -64,19 +64,20 @@ export function patch(sh, name, U) {
       transformed += ( s_ + o_ * figWave.y * ( .5 + .5 * sin( figWave.x + p_ ) ) ) * w_ * m_; }`);
   let f = 'uniform sampler2D figWeave; varying float vFold;\n' + sh.fragmentShader;
   if (c.low) f = has(f, '#include <aomap_fragment>', '#include <aomap_fragment>\n      { float low_ = .55 + .45 * vFold; reflectedLight.indirectDiffuse *= low_; reflectedLight.indirectSpecular *= low_; }');
+  const deep = (c.deep || [.45, .7]).map(v => v.toFixed(2));
   if (c.folds) {      // in light cloth the light goes from fold to fold: the deeper ones stay lighter than in dark cloth
-    f = has(f, '#include <normal_fragment_maps>', `vec4 fold_ = texture2D( normalMap, vNormalMapUv ), yarn_ = texture2D( figWeave, vNormalMapUv * ${c.weave[0].toFixed(1)} / 16. ); vec2 dir_ = fold_.xy * 2. - 1.;
+    f = has(f, '#include <normal_fragment_maps>', `vec4 fold_ = texture2D( normalMap, vNormalMapUv ), yarn_ = texture2D( figWeave, vNormalMapUv * ${c.weave[0].toFixed(1)} / 16. ); vec2 dir_ = fold_.xy * 2. - 1.;${c.pale ? ` dir_ *= 1. - ${c.pale.toFixed(2)} * smoothstep( .15, .5, diffuseColor.g );` : ''}
       ${c.leg ? `bool cloth_ = vNormalMapUv.x < .652 || vNormalMapUv.y < .766; if ( cloth_ ) dir_ = mix( dir_, texelRoughness.rb * 2. - 1., vFold );` : ''}
       dir_ = dir_ * normalScale + ( yarn_.xy * 2. - 1. ) * ${c.weave[1].toFixed(2)}${c.leg ? '' : ' * vFold; yarn_ = mix( vec4( 1., 1., 1., .5 ), yarn_, vFold )'};
       normal = normalize( tbn * vec3( dir_, sqrt( max( .06, 1. - dot( dir_, dir_ ) ) ) ) );
-      float shade_ = pow( fold_.b, 1. - .6 * smoothstep( .15, .6, diffuseColor.g ) ) * mix( 1., yarn_.b, .45 ), up_ = dot( normal - normalize( vNormal ), ( viewMatrix * vec4( 0., 1., 0., 0. ) ).xyz ); diffuseColor.rgb *= ( .55 + .45 * shade_ ) * ( .86 + .28 * yarn_.a );`);
+      float shade_ = pow( fold_.b, 1. - .6 * smoothstep( .15, .6, diffuseColor.g ) ) * mix( 1., yarn_.b, .45 ), up_ = dot( normal - normalize( vNormal ), ( viewMatrix * vec4( 0., 1., 0., 0. ) ).xyz ); diffuseColor.rgb *= mix( 1., shade_, ${deep[0]} ) * ( .86 + .28 * yarn_.a );`);
     f = has(f, '#include <aomap_fragment>', `#include <aomap_fragment>
       { // in the shade light still comes more from above and from the side of the sun: a fold is seen there too. Cloth with loose threads is a little lighter at its outline
         float side_ = 0., rim_ = 1. - saturate( dot( normal, normalize( vViewPosition ) ) );
         #if NUM_DIR_LIGHTS > 0
         side_ = dot( normal - normalize( vNormal ), directionalLights[ 0 ].direction );
         #endif
-        vec3 around_ = reflectedLight.indirectDiffuse * ( .3 + .7 * shade_ ) * clamp( 1. + 1.1 * up_ + .7 * side_, .3, 2. ); reflectedLight.indirectDiffuse = around_${c.fuzz ? ` * ( 1. + rim_ * rim_ * rim_ * ${c.fuzz.toFixed(3)} / max( diffuseColor.rgb, vec3( .02 ) ) )` : ''}; }
+        vec3 around_ = reflectedLight.indirectDiffuse * mix( 1., shade_, ${deep[1]} ) * clamp( 1. + 1.1 * up_ + .7 * side_, .3, 2. ); reflectedLight.indirectDiffuse = around_${c.fuzz ? ` * ( 1. + rim_ * rim_ * rim_ * ${c.fuzz.toFixed(3)} / max( diffuseColor.rgb, vec3( .02 ) ) )` : ''}; }
       reflectedLight.indirectSpecular *= shade_; reflectedLight.directSpecular *= shade_;`);
     if (c.gloss) f = has(f, '#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n      roughnessFactor *= ${c.gloss.toFixed(2)};`);
     if (c.leg) f = has(f, '#include <metalnessmap_fragment>', 'float metalnessFactor = metalness; if ( vMetalnessMapUv.x < .652 || vMetalnessMapUv.y < .766 ) metalnessFactor = 0.; else metalnessFactor *= texelRoughness.b;');      // blue is metal only on belt and buckle

@@ -81,8 +81,9 @@ function begin(api) {
   f.wheelTurns = f.wheelSeen = 1; begun = true; G.save(); A.mode = 'go'; A.water = -1; refresh(); clear(api);
   const run = (from, to, k) => { A.water = from + (to - from) * k; }, tall = G.camera.aspect < 1, her = V(0, 0, 0), axle = P(-5.6, 1.9, -2.6);
   // 1: the camera goes along with her, she stays in the upper half, above the words. 2: from inside her circle on the pots, while she passes behind the wheel. 3: after the water
-  const follow = () => { her.copy(A.donkey.root.position).y += tall ? .75 : .4; G.camera.lookAt(her.lerp(axle, tall ? .12 : .3)); };
-  const one = { dur: 7, from: P(-.9, 2.1, -7.3), to: P(-.3, 1.9, -6.2), look: axle, words: [t('QS.film1'), t('QS.film1b')], wordsFor: 4.6, each: follow };
+  const follow = () => { const r = A.donkey.root, a = r.rotation.y, s = tall ? .6 : 0; her.copy(r.position).y += tall ? .75 : .4; her.x += Math.sin(a) * s; her.z += Math.cos(a) * s;      // an upright picture is hardly wider than she is long: there it looks at her shoulder, so that her head stays in
+    G.camera.lookAt(her.lerp(axle, tall ? .12 : .3)); };
+  const one = { dur: 7, from: P(-.9, 2.1, -7.3), to: tall ? P(-.4, 2, -6.8) : P(-.3, 1.9, -6.2), look: axle, words: [t('QS.film1'), t('QS.film1b')], wordsFor: 4.6, each: follow };
   const two = { dur: 6.5, fov: tall ? 52 : 38, from: M(2.75, 2.9, -1.9), to: M(2.5, 2.6, -1.5), look: M(.95, 1.25, -.1), look2: M(1.15, 1.15, .1), words: [t('QS.film2'), t('QS.film2b')], wordsFor: 3.8, each: k => run(-.6, 3.4, k * k) }, three = { dur: 8.5, from: P(1.6, 4.2, -5.6), to: P(9.8, 5.4, -12.4), look: P(1, .3, 1.8), look2: P(5.8, 0, 0), words: [t('QS.film3'), t('QS.film3b')], each: k => run(3.4, 32, k) };
   one.end = () => { A.cast(2.2, .72); film({ ...two, end: () => film({ ...three, end: () => { A.water = 60; A.mode = 'work'; begun = false; sfx('win', .7); refresh(); evaluate(); G.save(); G.say(null, t('QS.filmEnd')); } }) }); }; A.cast(4.1); film(one);
 }

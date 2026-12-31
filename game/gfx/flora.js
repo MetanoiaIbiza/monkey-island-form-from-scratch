@@ -3,10 +3,10 @@
 import * as THREE from '../lib/three.js';
 import { mergeGeometries } from '../lib/three/utils/BufferGeometryUtils.js';
 import { AREA, COAST, CLIFF, PATH, KEYSPOTS, FLAT, FIELDS, GROVES, H, seeded, tab, fbm, sstep, distPath, nearBuild, nearKey, onOldLand, onWay, cleared, SPOTS, HUTS } from './terrain.js';
-import { SOLIDS, DECKS, solid } from './solid.js';
+import { SOLIDS, DECKS, solid, within } from './solid.js';
 import { places, sunMap } from './land.js';
 import { buildWood, wildLeaves, wildFragment } from './wood.js';
-import { GLSL_WOODS, GLSL_BLOOMS, BLOOMS, blooms, WILDTREES } from './woodplan.js';
+import { GLSL_WOODS, GLSL_BLOOMS, BLOOMS, blooms, WILDTREES, filmed } from './woodplan.js';
 import { buildCrowns, dress, isGrown } from './crowns.js';
 import { LITE, ENV, GFX, LIGHT, LAND, GLSL_LAND, GLSL_SEE, SCREEN_V, envUniforms, screenPass, floatGeo, every } from './core.js';
 
@@ -52,9 +52,10 @@ function bakeMaps(renderer) {
     vec3 n = normalize( vec3( -x, 2.4, -z ) ); gl_FragColor = vec4( l.x, n.x, n.z, l.z );`);
   const grow = pass(`
     float big = texture2D( uNoise, p * .0047 + .13 ).r, mid = texture2D( uNoise, p * .019 + .41 ).r, small = texture2D( uNoise, p * .083 ).r, free = house( p, .5 ) * ( .35 + .65 * story( p, 1.7 ) ) * smoothstep( 1.1, 2.1, toPath( p ) + ( small - .5 ) * .8 );
-    float trod = texture2D( uPlaces, ( p - vec2( ${num(AREA.x0)}, ${num(AREA.z0)} ) ) / vec2( ${num(AW)}, ${num(AD)} ) ).a * 4., field = texture2D( uPlaces, ( p - vec2( ${num(AREA.x0)}, ${num(AREA.z0)} ) ) / vec2( ${num(AW)}, ${num(AD)} ) ).x; free *= smoothstep( .95, 1.55, trod + ( small - .5 ) * .7 ) * ( 1. - .9 * smoothstep( .84, .94, field ) );
+    vec4 place = texture2D( uPlaces, ( p - vec2( ${num(AREA.x0)}, ${num(AREA.z0)} ) ) / vec2( ${num(AW)}, ${num(AD)} ) ); float trod = place.a * 4., field = place.x; free *= smoothstep( .95, 1.55, trod + ( small - .5 ) * .7 ) * ( 1. - .9 * smoothstep( .84, .94, field ) );
     float meadow = max( smoothstep( .02, .3, l.y ) * ( .55 + .45 * smoothstep( .3, .55, mid * .6 + small * .4 ) ), .34 * ( 1. - smoothstep( 0., .2, l.z ) ) * smoothstep( 1., 2., l.x ) * smoothstep( .42, .62, small * .6 + mid * .4 ) );
     meadow = max( meadow, .75 * smoothstep( 2.6, 1.7, trod ) * smoothstep( .35, .1, l.z ) * smoothstep( .9, 1.6, l.x ) );      // nobody treads on the edges of the tracks: the grass is thick there
+    meadow *= 1. - .95 * smoothstep( .5, .85, place.y + ( small - .5 ) * .7 );      // where the ground is painted as bare rock (land.js), only the cracks carry a tuft
     float green = smoothstep( .3, .72, big * .45 + mid * .35 + small * .2 + l.w * .16 );
     float dune = mix( .8, 1., smoothstep( 1., .8, l.z ) ) * smoothstep( .1, .3, l.z ) * smoothstep( .92, 1.35, l.x + ( mid - .5 ) * .5 ) * smoothstep( .22, .5, texture2D( uNoise, p * .031 + .7 ).r );
     float flower = smoothstep( .53, .71, texture2D( uNoise, p * .013 + .77 ).r * .7 + small * .3 );
@@ -179,7 +180,7 @@ void main() {
   float tall = ( dune > .5 ? mix( .6, 1., r.x ) : mix( .28, .54, amount * amount * .75 + r.z * .25 ) * ( .62 + .72 * q.z * q.z + .16 * r.x ) * mix( .42, 1., smoothstep( .05, .5, amount ) ) ) * mix( 1., 1.25, uFar ), wide = root.z * ( dune > .5 ? .0062 : .0052 ) * mix( 1., 2.1, thin ) * mix( 1., 3.4, uFar );
   float green = clamp( m.g + ( q.x - .5 ) * .7 + ( root.w - .5 ) * .45, 0., 1. ), ear = 0., reach = blade.z, high = blade.w;
   vec3 tip = mix( uTip[ 0 ], uTip[ 1 ], green ), low = mix( uRoot[ 0 ], uRoot[ 1 ], green ); if ( dune > .5 ) { tip = uTip[ 2 ]; low = uRoot[ 2 ]; }
-  if ( uFar > .5 ) tip = mix( tip, uFlower[ drift( p, q.z ) ], .5 * smoothstep( .15, .6, m.a ) * step( .5, r.y ) + .4 * blooms( p, 0. ) * step( .3, r.y ) );      // a far drift is a shimmer of its colour
+  if ( uFar > .5 ) tip = mix( tip, uFlower[ drift( p, q.z ) ], ( .26 * smoothstep( .15, .6, m.a ) * step( .6, r.y ) + .2 * blooms( p, 0. ) * step( .55, r.y ) ) * ( 1. - .5 * smoothstep( 35., 80., far ) ) );      // a far drift is a shimmer of its colour
   float mat = part > 2.5 ? smoothstep( 9., 18., far ) : 0., lie = part > 2.5 ? smoothstep( 5., 9., far ) : 0.;   // ground leaves: slim near the eye, further away broad mats that cover the soil
   if ( part > 2.5 ) { reach = 1.; high *= mix( .5, 1., mat ); wide = mix( wide * 2.2, .075 * root.z, mat ); low = mix( low, tip, .25 ); tip = mix( low, tip, .5 - .25 * mat ); }
   else if ( part > .5 ) { size *= step( mix( .5, .93, green ) - .4 * smoothstep( .5, .62, texture2D( uNoise, p * .023 + .6 ).r ), r.z ) * ( 1. - dune ); high = 1.5; low = tip; wide *= .7; if ( part > 1.5 ) { ear = 1.; t = 1.; wide = .0085; tip = low = mix( uTip[ 0 ] * 1.15, tip, smoothstep( 9., 26., far ) ); } }   // some dry tufts carry an ear
@@ -190,7 +191,7 @@ void main() {
   float h = full * sqrt( max( 1. - side * side / max( full * full, 1e-5 ) * .85, .06 ) ) * ( 1. - .9 * lie ), curve = mix( mix( t, t * t, .66 ), t, thin );
   vec2 spot = root.xy * ( dune > .5 ? 1.2 : 1. ) * ( .5 + .5 * size ), off = spot + lean * curve; foot.xz += spot; foot.y -= dot( g.yz, off ) / max( sqrt( max( 1. - dot( g.yz, g.yz ), 0. ) ), .4 ) + .015;
   vec3 at = foot + vec3( lean.x * curve, h * t, lean.y * curve ), way = normalize( vec3( lean.x * ( .4 + 1.2 * t ), h + .001, lean.y * ( .4 + 1.2 * t ) ) ), toEye = normalize( uEye - at );
-  float w = max( wide, far * uPx * .6 ) * smoothstep( 0., .3, size ) * min( 1., eye * .3 ) * min( 1., .2 + full * 4. ); if ( t > .3 && t < .7 ) w *= mix( .74, .5, thin );   // never thinner than a pixel
+  float w = max( wide, far * uPx * .6 ) * smoothstep( 0., .3, size ) * min( 1., eye * .3 ) * min( 1., .2 + full * 4. ); if ( t > .3 && t < .7 ) w *= mix( .74, .5, thin ); else if ( t < .1 ) w *= mix( .4, 1., thin );      // near by it comes thin out of the ground, not with a cut end.   // never thinner than a pixel
   at += normalize( mix( normalize( cross( way, toEye ) ), normalize( cross( way, vec3( g.y, 1., g.z ) ) ), lie ) + vec3( 1e-4, 0., 0. ) ) * position.x * w + way * position.y * ear * max( w, .011 ) * 2.6; at.y += .04 * lie;
 
   // light: the low sun reaches the tips, sky light the upper half, and against the sun the blades glow
@@ -237,15 +238,15 @@ ${DRIFT}
 void main() {
   vec2 p = tile.xy + uTile * fract( seed.xy + tile.zw ); vec3 r = hash( floor( p * 41. ) ), h = hash( floor( p / 1.3 ) + 7. ); p = mix( p, ( floor( p / 1.3 ) + .25 + .5 * h.xy ) * 1.3, .45 );
   vec4 m = texture2D( uMeadow, mapUv( p ) ), g = texture2D( uGround, mapUv( p ) ); vec3 foot = vec3( p.x, g.x - .02, p.y ); float far = distance( p, uEye.xz ), eye = distance( foot, uEye ), part = floor( position.z ), t = part > .5 ? 1. : position.y;
-  float rich = blooms( p, 0. ), size = smoothstep( .0, .2, m.a * mix( smoothstep( .15, .5, m.r ), smoothstep( .01, .12, m.r ), rich ) * ( 1. - step( m.r, m.b ) ) - seed.w * .85 ) * smoothstep( uRing.w, uRing.z, far ); int kind = drift( p, h.z * .8 + r.z * .2 );
-  float poppy = float( kind == 3 ), full = min( mix( .22, .42, r.x ) * ( 1. + .4 * rich ) * size, roomFor( p, eye ) * 1.1 ), wide = mix( .02, .029, r.y ) * ( 1. + .45 * poppy ) * ( 1. + .2 * rich ) * smoothstep( 0., .3, size ) * ( 1. + .5 * smoothstep( 8., 18., far ) + .7 * smoothstep( 18., 38., far ) ); vec3 wind = windAt( p, seed.w );
+  float rich = blooms( p, 0. ), size = smoothstep( .0, .2, m.a * mix( smoothstep( .15, .5, m.r ), smoothstep( .01, .12, m.r ), rich ) * ( 1. - step( m.r, m.b ) ) - seed.w * .85 ) * smoothstep( uRing.w, uRing.z, far ) * step( .4 * smoothstep( 20., 34., far ), r.z ); int kind = drift( p, h.z * .8 + r.z * .2 );
+  float poppy = float( kind == 3 ), full = min( mix( .22, .42, r.x ) * ( 1. + .4 * rich ) * size, roomFor( p, eye ) * 1.1 ), wide = mix( .02, .029, r.y ) * ( 1. + .45 * poppy ) * ( 1. + .2 * rich ) * smoothstep( 0., .3, size ) * ( 1. + .5 * smoothstep( 8., 18., far ) + .3 * smoothstep( 18., 38., far ) ); vec3 wind = windAt( p, seed.w );
   vec2 lean = ( ( r.yz - .5 ) * .5 + wind.xy * 1.1 + pressed( p ) ) * full; float up = full * sqrt( max( 1. - dot( lean, lean ) / max( full * full, 1e-5 ) * .8, .1 ) );
   vec3 top = foot + vec3( lean.x, up, lean.y ), at = mix( foot, top, t ), way = normalize( top - foot + vec3( 0., 1e-4, 0. ) ), toEye = normalize( uEye - at ), side = normalize( cross( way, toEye ) ), n = vec3( 0., 1., 0. ), c;
   if ( part < .5 ) { at += side * position.x * max( .004, far * uPx * .5 ); c = mix( uRoot[ 1 ], uTip[ 1 ], t * .7 ); }
   else if ( part < 1.5 ) { at = foot + vec3( ( r.x - .5 ) * position.y, .5 * position.y, ( r.z - .5 ) * position.y ) * full + side * position.x * .012 * ( 1. - position.y ); c = mix( uRoot[ 1 ], uTip[ 1 ], position.y ); }
   else {   // looks up, a little to the sun and to the eye, so its petals can be seen
     n = normalize( way * .8 + toEye * .5 + uSunD * .25 ); vec3 q = normalize( cross( n, vec3( sin( r.x * 6. ), .1, cos( r.x * 6. ) ) ) ), o = cross( n, q ); float mid = step( dot( position.xy, position.xy ), .01 ), notch = mix( mix( .52, .86, poppy ), 1., step( 2.1, position.z ) );
-    at += ( q * position.x + o * position.y ) * wide * notch + n * wide * ( mid * -.35 + .1 ); c = mix( uFlower[ kind ] * mix( .7, 1., step( 2.1, position.z ) ), uHeart[ kind ], mid ) * ( .85 + .3 * r.y );
+    at += ( q * position.x + o * position.y ) * wide * notch + n * wide * ( mid * -.35 + .1 ); c = mix( uFlower[ kind ] * mix( .7, 1., step( 2.1, position.z ) ), uHeart[ kind ], mid ) * ( .85 + .3 * r.y ); c = mix( c, uTip[ 1 ], .45 * smoothstep( 16., 36., far ) );      // from some way off the green between the petals mixes in
   }
   float sun = sunAt( foot + vec3( 0., .35, 0. ) + uSunD * .15 ), back = max( dot( -toEye, uSunD ), 0. ); c *= uSunC * sun * ( .6 * max( dot( n, uSunD ), 0. ) + .35 + .8 * back * back ) * mix( .5, 1., t ) + skyLight( n ) * mix( .4, .72, t );
   gl_Position = size < .02 ? vec4( 2., 2., 2., 1. ) : projectionMatrix * viewMatrix * vec4( at, 1. ); vCol = envAir( moonEye( c ), at );
@@ -666,7 +667,10 @@ function buildPlants(world, camera, maps, view, later) {
   const foot = (wide, to, room) => { const geo = footGeo(), mesh = new THREE.Mesh(geo, leafMaterial({ vertexShader: FOOT_V, fragmentShader: FOOT_F, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }, { uWide: { value: new THREE.Vector2(wide, to) } }, maps)); mesh.renderOrder = .1; return { geo, from: 0, to, room, mesh }; };
   const stand = layers => crowd(world, layers, camera, view), fillB = stand([...B, foot(.85, 38, 160)]), fill = { bushes: list => fillB(dress.bushes(list, MAP.height)), pines: stand([...P, foot(.16, 45, 60)]), agaves: stand([...solidPlant(agaveGeo()), foot(.8, 38, 30)]), pears: stand([...solidPlant(pearGeo()), foot(.8, 38, 20)]), grove: stand([...T, foot(.34, 45, 30)]) };
   for (const [x, z, , size] of [...GROVES, ...WILDTREES]) solid({ x, z, r: .26, y: H(x, z) + size * .4 });
-  let bushes; later.push(() => { bushes = onOldLand(placePlants); }, () => { onOldLand(bushes); for (const k in MAP.plants) MAP.plants[k] = MAP.plants[k].filter(p => !cleared(p.x, p.z) && onWay(p.x, p.z) > .9 && (k === 'pines' || blooms(p.x, p.z) < .3)); plantFarms(); }, () => { for (const k in fill) fill[k](k === 'pines' ? dress.coast(MAP.plants.pines, MAP.plants.grove) : k === 'grove' ? MAP.plants.grove.filter(p => !isGrown(p)) : MAP.plants[k]); });
+  let bushes; later.push(() => { bushes = onOldLand(placePlants); }, () => { onOldLand(bushes); for (const k in MAP.plants) MAP.plants[k] = MAP.plants[k].filter(p => !cleared(p.x, p.z) && onWay(p.x, p.z) > .9 && (k === 'pines' || blooms(p.x, p.z) < .3)); plantFarms();
+    for (const k of ['pines', 'bushes']) MAP.plants[k] = MAP.plants[k].filter(p => k === 'bushes' && p.size < 1.1 || !filmed(p.x, p.z, p.size));
+    MAP.plants.bushes = MAP.plants.bushes.filter(p => onWay(p.x, p.z) > .9 + .5 * Math.max(0, p.size - 1) && !SOLIDS.some(s => s.from === undefined && within(s, p.x, p.z, .1)));      // no stem in a garden wall or a stone, and no branches over a way
+  }, () => { for (const k in fill) fill[k](k === 'pines' ? dress.coast(MAP.plants.pines, MAP.plants.grove) : k === 'grove' ? MAP.plants.grove.filter(p => !isGrown(p)) : MAP.plants[k]); });
   buildWood(world, { MAP, later, make, stand, foot, fill, set, LEAF, LEAF_V, crowns, dice });
   GFX.on(level => {
     soft.value = level === 1 ? 0 : 1; for (const m of mats) { m.alphaToCoverage = level !== 1; m.needsUpdate = true; }   // where the picture is multisampled, the edges of the leaves get smooth for free
