@@ -6,6 +6,7 @@
 // until: the words at which a view or an engraving ends; without: at the end of the sentence.
 // How it is cut: the face is the most important picture. A line begins and ends with it, a joke gets its beat on the face or on the dog, and between two views there is a second of face or none at all.
 // Tomeu is small and dry (a look instead of a gesture), Pepa much and warm, Bruno in big strokes, the Keeper hardly moves. Check with tests/game/check_cues.mjs, which can also show every line as a strip of time.
+// Pepa's lines about the pine spring stand in places/spring.js.
 export const CUES = {
   /* ---------- Tomeu ---------- */
   'D.tHi': { mood: 'warm', cues: [{ act: 'greet' }, { at: ['What does', '¿Qué quiere'], look: 'rock' }, { at: ['want today', 'hoy la mar'], look: 'you' }] },
@@ -41,6 +42,20 @@ export const CUES = {
     { at: ['Beat that', 'Mejora eso'], face: 'squint' }, { at: ['Beat that', 'Mejora eso'], mood: 'sly' }, { at: ['I’ll stop', 'dejaré de'], face: 'smirk' }] },
   'DQ.tomeuHierbas': { mood: 'warm', cues: [{ you: 'offer' }] },
   'DQ.tomeuHierbasR': { mood: 'merry', cues: [{ give: 'hierbas' }, { at: ['Ahh', 'Ahh'], face: 'squint' }, { at: ['the signal fires', 'las hogueras'], shot: 'beacon', until: ['ask me', 'Pregúntame'] }, { at: ['ask me', 'Pregúntame'], look: 'you' }, { at: ['I have several', 'Yo tengo'], act: 'shrug' }, { at: ['I have several', 'Yo tengo'], face: 'smirk' }] },
+  // the water wheel in the orchard (places/orchard.js)
+  'DQ.tomeuWheel': { mood: 'calm', cues: [{ you: 'point' }] },
+  'DQ.tomeuWheelR': { mood: 'warm', cues: [{ face: 'surprise' }, { at: ['or did you', '¿O creías'], face: 'squint' }, { at: ['built a water', 'levantamos allí'], shot: 'waterwheel', until: ['He drew', 'Él dibujaba'] }, { at: ['I carried', 'yo cargaba'], act: 'shrug' }, { at: ['Since he sailed', 'Desde que'], look: 'away' },
+    { at: ['Since he sailed', 'Desde que'], mood: 'sad' }, { at: ['I bring the', 'Les subo'], look: 'you' }, { at: ['and my back', 'y mi espalda'], mood: 'sly' }, { at: ['A pot fell', 'Un cangilón'], item: 'pot' }, { at: ['that’s the donkey', 'que es la burra'], face: 'eyeroll' }, { at: ['an orange', 'una naranja'], item: 'orange' }, { at: ['Have a look', '¿Le echas'], act: 'point' }] },
+  'DQ.tomeuWheelLate': { mood: 'proud', cues: [{ you: 'greet' }] },
+  'DQ.tomeuWheelLateR': { mood: 'awe', cues: [{ face: 'surprise' }, { at: ['The one your', '¿La que hicimos'], look: 'away' }, { at: ['I’ve been carrying', '¡Pero si llevo'], mood: 'grumpy' }, { at: ['I’ve been carrying', '¡Pero si llevo'], look: 'you' }, { at: ['Is it wet', '¿Corre el agua'], mood: 'warm' },
+    { at: ['Then go', 'Pues ve'], act: 'point' }, { at: ['a few oranges', 'unas naranjas'], item: 'oranges' }, { at: ['say no to', 'tampoco les'], face: 'smirk' }] },
+  'DQ.tomeuSlate': { mood: 'warm', cues: [{ you: 'smirk' }] },
+  'DQ.tomeuSlateR': { mood: 'warm', cues: [{ look: 'away' }, { at: ['I told him', 'Se lo dije'], look: 'you' }, { at: ['I told him', 'Se lo dije'], act: 'no' }, { at: ['the one with', 'el del sombrero'], face: 'smirk' }] },
+  'DQ.tomeuOranges': { mood: 'warm', cues: [{ you: 'offer' }] },
+  'DQ.tomeuOrangesR': { mood: 'warm', cues: [{ give: 'oranges' }, { at: ['They smell', 'Huelen'], look: 'item' }, { at: ['I still had', 'todavía tenía'], face: 'smirk' }, { at: ['that was the', 'ese era'], look: 'away' }, { at: ['I always let', 'Yo siempre'], look: 'you' }, { at: ['I always let', 'Yo siempre'], face: 'wink' },
+    { at: ['Keep the basket', 'Quédate la cesta'], take: 'oranges' }, { at: ['From today', 'Desde hoy'], mood: 'merry' }] },
+  'DQ.tomeuOrangesMore': { mood: 'merry', cues: [{ act: 'no' }, { at: ['Keep them', 'Quédatelas'], face: 'smirk' }] },
+  'DQ.tomeuOrangesEarly': { mood: 'sly', cues: [{ face: 'surprise' }, { at: ['So somebody', 'Entonces'], face: 'squint' }, { at: ['Sit down', 'Siéntate'], mood: 'warm' }] },
   'S.tomeuBiscuit': { mood: 'grumpy', cues: [{ you: 'offer' }, { item: 'biscuit' }, { look: 'item' }, { at: ['I won’t', 'No los'], act: 'no' }] },
   'S.tomeuDrift': { mood: 'grumpy', cues: [{ you: 'offer' }, { item: 'driftwood' }, { look: 'item' }, { at: ['It has more', 'Tiene más'], face: 'eyeroll' }] },
   // remarks about jacket and weather begin a talk: the first picture shows both of them anyway
@@ -127,6 +142,14 @@ export const CUES = {
   'DQ.brunoFishR': { mood: 'sly', cues: [{ face: 'smirk' }, { at: ['I bet my', 'Me apuesto'], act: 'offer' }, { at: ['three fish', 'tres peces'], item: 'fish' }, { at: ['Take mussels', 'Coge mejillones'], shot: 'pool', until: ['and fish', 'y pesca'] }, { at: ['wherever', 'donde el'], look: 'away' }] },
   'DQ.brunoFishDone': { mood: 'proud', cues: [{ you: 'smirk' }] },
   'DQ.brunoFishDoneR': { mood: 'merry', cues: [{ face: 'surprise' }, { at: ['And take this', 'Y llévate'], take: 'hook' }, { at: ['mostly at', 'sobre todo'], face: 'smirk' }] },
+  // the old floor in the ruins (places/ruins.js)
+  'DQ.brunoMosaic': { mood: 'merry', cues: [{ you: 'think' }] },
+  'DQ.brunoMosaicR': { mood: 'proud', cues: [{ act: 'point' }, { at: ['on the hill', 'en la loma'], shot: 'ruins', until: ['Two thousand', 'Tiene dos mil'] }, { at: ['and under the', 'bajo la arena'], face: 'surprise' }, { at: ['his tongue', 'la lengua'], act: 'laugh' }, { at: ['But three', 'Pero faltan'], mood: 'worried' }, { at: ['little stones', 'piedrecitas'], item: 'tess' },
+    { at: ['A gull took', 'Unas se las'], look: 'sky' }, { at: ['and the children', 'y el resto'], look: 'you' }, { at: ['and the children', 'y el resto'], act: 'shrug' }, { at: ['then lay them', 'y luego'], mood: 'warm' }] },
+  'DQ.brunoMosaicGive': { mood: 'proud', cues: [{ you: 'offer' }] },
+  'DQ.brunoMosaicGiveR': { mood: 'merry', cues: [{ give: 'bes' }, { face: 'surprise' }, { at: ['The first people', 'Lo trajeron'], look: 'item' }, { at: ['he chases away', 'espanta a'], look: 'you' }, { at: ['makes children laugh', 'hace reír'], act: 'laugh' }, { at: ['They named', 'Y le pusieron'], shot: 'mosaic', until: ['Say that', 'Repite eso'] },
+    { at: ['with your mouth', 'con la boca'], face: 'eyeroll' }, { at: ['Keep the coin', 'Quédate la moneda'], take: 'bes' }, { at: ['before the goat', 'antes de que'], face: 'squint' }] },
+  'DQ.brunoMosaicAgain': { mood: 'warm', cues: [{ act: 'point' }, { at: ['can’t be', 'no puede'], face: 'wink' }] },
 
   /* ---------- the Keeper ---------- */
   'S.keeperLook': { cues: [{ dog: 'tilt' }] },

@@ -2,16 +2,16 @@
 // node check_cues.mjs --show D.t2r        shows lines as a strip of time: what is heard, and what the picture does meanwhile (a pattern, for example  "^DQ")
 // node check_cues.mjs --table             all views and engravings with the lines that use them and how long they stand (for SHOTS.md)
 // The game folder is looked for in $GAME_DIR, otherwise two folders above this file
-import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
+import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url'; import { words } from '../../tools/words.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), GAME = process.env.GAME_DIR || path.resolve(HERE, '../../game'), load = f => import(pathToFileURL(path.join(GAME, f)));
 
 /* ---------- what there is ---------- */
 const GESTURES = 'greet point shrug think laugh offer take no'.split(' '), MOODS = 'calm warm merry grumpy sly sad proud worried awe stern'.split(' '), FACES = 'wink frown surprise eyeroll smirk squint'.split(' ');
 const KINDS = {
   mood: MOODS, act: GESTURES, face: FACES, look: 'you dog rock away down sky item work'.split(' '),
-  shot: 'rock rock_dusk tower towerdoor boat shed chest goat rosemary pot key lamp cats easel shell pool waterline kiln quarry murex thyme fennel sabina chamomile cowrie westcliffs nest beacon cove flag dog tail you both keeper_eye keeper_chart stones caveboat'.split(' '),
+  shot: 'rock rock_dusk tower towerdoor boat shed chest goat rosemary pot key lamp cats easel shell pool waterline kiln quarry murex thyme fennel sabina chamomile cowrie westcliffs nest beacon cove flag dog tail you both keeper_eye keeper_chart stones caveboat ruins mosaic waterwheel spring'.split(' '),
   plate: 'legend sardine papergoat ferrer_table ferrer_boat signalfires gullthief oldrace'.split(' '),
-  item: 'ball biscuit charm chart cowrie driftwood feather firesteel fish herbs hierbas hook key lantern line mussel necklace oar pigments rosemary shell spyglass treasure wood'.split(' '),
+  item: 'ball bes biscuit charm chart cowrie driftwood feather firesteel fish herbs hierbas hook jug key lantern line mussel necklace oar oil orange oranges pigments pot rosemary shell spyglass tess treasure wood'.split(' '),
   dog: 'tilt sit sniff wag lookaway proud hide leave yawn bark sneeze'.split(' '), you: [...GESTURES, ...FACES, ...MOODS]
 }; KINDS.give = KINDS.take = KINDS.item;
 const LASTING = ['shot', 'plate'], OWN = ['dog', 'tail', 'you', 'both', 'keeper_eye'];      // views of the people themselves
@@ -22,10 +22,11 @@ const OPENS = { 'D.t2r': 'what happened to the oar', 'D.p1r': 'that smells amazi
 const ENDS = { 'S.rainTomeu': 'the dog is meant', 'D.p2r': 'the lantern is the reward, and she winks when everything is said' };
 
 /* ---------- texts, voices and times, as the game sees them ---------- */
-const { TXT } = await load('story.js'); await load('story_quests.js'); const { CUES, AFTER = {} } = await load('cues.js'), { createVoices, lookup } = await load('voice.js');
+const { TXT, CUES, AFTER } = await words(GAME), { createVoices, lookup } = await load('voice.js');
 globalThis.fetch = async f => { const p = path.join(GAME, f), there = fs.existsSync(p); return { ok: there, json: async () => JSON.parse(fs.readFileSync(p, 'utf8')) }; };
 let lang = 'en'; const V = createVoices({ audio: { ctx: null }, lang: () => lang, settings: {} }); await V.ready; const index = JSON.parse(fs.readFileSync(path.join(GAME, 'assets/voice/index.json')));
 const icons = new Set(fs.readdirSync(path.join(GAME, 'assets')).map(f => (/^icon_(\w+)\.webp$/.exec(f) || [])[1]).filter(Boolean)), SHOTS = fs.existsSync(path.join(GAME, 'gfx/shots.js')) ? (await load('gfx/shots.js')).SHOTS : null;
+const PLACES = path.join(GAME, 'places'), OWNSHOTS = new Set(!fs.existsSync(PLACES) ? [] : fs.readdirSync(PLACES).flatMap(f => [...fs.readFileSync(path.join(PLACES, f), 'utf8').matchAll(/\bSHOTS\.(\w+) = /g)].map(m => m[1])));      // views that a place adds when it is built, see places/spring.js
 const at = (l, k) => k.split('.').reduce((o, x) => o && o[x], TXT[l]), plain = s => s.replace(/<br\s*\/?>/g, ' ').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim(), PAUSE = /[.!?…:]["”’»)]*$/, BREATH = /[,;–—]["”’»)]*$/;
 // a text as it stands on the screen. Pepa's wish has two places where she adds what she has already got
 const VARIANTS = { 'D.p2r': [{ r: '', f: '' }, { r: 'D.p2rose', f: '' }, { r: '', f: 'D.p2fish' }] }, NAMES = { you: 'Ferrer', dog: 'Happy' };
@@ -51,7 +52,7 @@ function script(C, T, text, l) {
 /* ---------- which lines have to be there ---------- */
 const SPOKEN = k => ['en', 'es'].every(l => Object.values(index[l]).some(ix => { const e = lookup(ix, shown(l, k, (VARIANTS[k] || [{}])[0])); return e && e.length; }));
 const flat = (o, p = '') => Object.entries(o).flatMap(([k, v]) => typeof v === 'string' ? [p + k] : v && typeof v === 'object' && !Array.isArray(v) ? flat(v, p + k + '.') : []), ALL = flat(TXT.en);
-const ASKED = 'D.t1 D.t2 D.t3 D.t5 D.t4 D.p1 D.p2 D.p3 D.p5 D.p4 D.b1 D.b2 D.b3 D.b4 DQ.pepaHelp DQ.pepaHerbs DQ.pepaCowrie DQ.pepaCowrieGive DQ.brunoPaint DQ.brunoGive DQ.brunoFish DQ.brunoFishDone DQ.tomeuCharm DQ.tomeuCharmGive DQ.tomeuFire DQ.tomeuRace DQ.tomeuHierbas'.split(' ');
+const ASKED = 'D.t1 D.t2 D.t3 D.t5 D.t4 D.p1 D.p2 D.p3 D.p5 D.p4 D.b1 D.b2 D.b3 D.b4 DQ.pepaHelp DQ.pepaHerbs DQ.pepaCowrie DQ.pepaCowrieGive DQ.brunoPaint DQ.brunoGive DQ.brunoFish DQ.brunoFishDone DQ.tomeuCharm DQ.tomeuCharmGive DQ.tomeuFire DQ.tomeuRace DQ.tomeuHierbas DQ.tomeuWheel DQ.tomeuWheelLate DQ.tomeuSlate DQ.tomeuOranges DQ.pepaSpring DQ.pepaSpringSoon DQ.pepaSpringGive DQ.brunoMosaic DQ.brunoMosaicGive'.split(' ');
 const NEED = [...ALL.filter(k => /^(D|DQ)\./.test(k) && SPOKEN(k)), ...ALL.filter(k => /^S\.(\w*(Tomeu|Pepa|Bruno)|(tomeu|pepa|bruno|keeper|riddle)\w*)$/.test(k) && (SPOKEN(k) || /^S\.keeper|^S\.riddle/.test(k)))].filter(k => !/^S\.riddleA|^D\.(p2rose|p2fish)$/.test(k));
 
 /* ---------- the check ---------- */
@@ -62,7 +63,7 @@ for (const [key, C] of [...Object.entries(CUES)]) {
   for (const x in C) if (!['mood', 'cues'].includes(x)) fail(key, `what is "${x}"?`); if (C.mood && !MOODS.includes(C.mood)) fail(key, `no mood "${C.mood}"`); if (ASKED.includes(key) && (C.cues || []).length > 1) fail(key, 'one gesture is enough when the player asks'); let sound = true;
   for (const c of C.cues || []) {
     cues++; const kinds = Object.keys(c).filter(x => x !== 'at' && x !== 'until'), kind = kinds[0]; if (kinds.length !== 1 || !KINDS[kind]) { fail(key, 'one thing for every note: ' + JSON.stringify(c)); sound = false; continue; }
-    if (!KINDS[kind].includes(c[kind])) fail(key, `${kind} "${c[kind]}" does not exist`); if (['item', 'give', 'take'].includes(kind) && !icons.has(c[kind])) fail(key, `there is no picture icon_${c[kind]}.webp`); if (kind === 'shot' && SHOTS && !SHOTS[c.shot]) fail(key, `gfx/shots.js has no view "${c.shot}"`); if (c.until && !LASTING.includes(kind)) fail(key, 'only views and engravings have an end');
+    if (!KINDS[kind].includes(c[kind])) fail(key, `${kind} "${c[kind]}" does not exist`); if (['item', 'give', 'take'].includes(kind) && !icons.has(c[kind])) fail(key, `there is no picture icon_${c[kind]}.webp`); if (kind === 'shot' && SHOTS && !SHOTS[c.shot] && !OWNSHOTS.has(c.shot)) fail(key, `gfx/shots.js has no view "${c.shot}"`); if (c.until && !LASTING.includes(kind)) fail(key, 'only views and engravings have an end');
     for (const x of ['at', 'until']) if (c[x]) { if (!Array.isArray(c[x]) || c[x].length !== 2) { fail(key, `${x} needs two places, English and Spanish`); sound = false; continue; } c[x].forEach((s, j) => { const l = j ? 'es' : 'en'; if (/[{}<>]/.test(s)) { fail(key, `${l} "${s}": no names and no tags`); sound = false; } for (const v of VARIANTS[key] || [{}]) { const t = plain(shown(l, key, v, {})), n = t.split(s).length - 1, i = t.indexOf(s); if (n !== 1) { fail(key, `${l} "${s}" is there ${n} times`); sound = false; } else if (i && !/[\s“‘«¿¡("]$/.test(t.slice(0, i))) { fail(key, `${l} "${s}" begins in the middle of a word`); sound = false; } } }); }
     if (sound && c.at && c.until) for (const l of ['en', 'es']) { const t = plain(shown(l, key, {}, {})), j = l === 'es' ? 1 : 0; if (wordAt(t, c.until[j]) <= wordAt(t, c.at[j])) fail(key, `${l}: ends before it begins (${c.until[j]})`); }
   }
