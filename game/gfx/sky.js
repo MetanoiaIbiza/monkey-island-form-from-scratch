@@ -40,8 +40,8 @@ vec3 stars( vec3 d ) {
   vec3 a = abs( d ), dx = dFdx( d ), dy = dFdy( d ); vec2 p = a.y > max( a.x, a.z ) ? d.xz / a.y : a.x > a.z ? d.yz / a.x + 3. : d.yx / a.z + 6.;
   vec2 q = p * 46., i = floor( q ), f = fract( q ) - .5; float r = starHash( i ), r2 = starHash( i + 71.7 ), big = smoothstep( .93, 1., r );
   float l = length( f - ( vec2( r2, starHash( i + 31.3 ) ) - .5 ) * .7 ), px = 50. * sqrt( max( dot( dx, dx ), dot( dy, dy ) ) ) / max( a.x, max( a.y, a.z ) );      // size of a pixel in the grid
-  float s = step( .62, r ) * ( .10 + .30 * r2 * r2 + 1.6 * big * r2 ), blink = .78 + .22 * sin( mod( E_TIME * ( 1.2 + 2.4 * r2 ), 6.2831853 ) + r * 60. );
-  return mix( vec3( 1., .86, .7 ), vec3( .78, .88, 1. ), fract( r2 * 7. ) ) * s * blink * ( 1. - smoothstep( px * .3, px * 1.5, l - .012 - .02 * big ) );
+  float s = step( .56, r ) * ( .07 + .34 * r2 * r2 * r2 + 2.1 * big * r2 * r2 ), blink = .78 + .22 * sin( mod( E_TIME * ( 1.2 + 2.4 * r2 ), 6.2831853 ) + r * 60. );
+  return mix( vec3( 1., .86, .7 ), vec3( .78, .88, 1. ), fract( r2 * 7. ) ) * s * blink * ( 1. - smoothstep( px * .15, px * 1.2, l - .004 - .024 * big * r2 ) );
 }
 vec3 milkyWay( vec3 d ) {
   float w = dot( d, vec3( .62, .30, .72 ) ), n = texture2D( uNoise, vec2( atan( d.x, d.y ) * .55, w * 1.3 ) ).r;
