@@ -1055,7 +1055,8 @@ function updateHUD(tt) {
     if (off) { let dx = v.x, dy = -v.y; if (behind) { dx = -dx; dy = -dy; } const a = Math.atan2(dy, dx); const r = Math.min((W / 2 - m) / Math.abs(Math.cos(a) || 1e-3), (Hh / 2 - m - 70) / Math.abs(Math.sin(a) || 1e-3)); x = W / 2 + Math.cos(a) * r; y = Hh / 2 + Math.sin(a) * r;
       const { up, low } = boxes(); for (const r of up) if (x > r.left - 26 && x < r.right + 26 && y > r.top - 20 && y < r.bottom + 26) y = r.bottom + 34;      // not on top of what stands at the top, nor on the stick, the rings of the thumb and the bag
       for (const r of low) if (x > r.left - 26 && x < r.right + 26 && y > r.top - 50 && y < r.bottom + 26) y = r.top - 52;
-      if (y + 50 < cardTop) { wpBox = { left: x - 28, right: x + 28, top: y - 26, bottom: y + 48 }; arrow = [x, y, a + Math.PI / 2, `${Math.round(dist)} ${t('U.m')}`]; } }      // not behind an open card
+      const free = !$('#whisper p') || !up.some(r => x + 24 > r.left && x - 24 < r.right && y - 24 < r.bottom && y + 40 > r.top);      // a small screen and a long sentence: no room between the two, then it waits until the sentence is over
+      if (free && y + 50 < cardTop) { wpBox = { left: x - 28, right: x + 28, top: y - 26, bottom: y + 48 }; arrow = [x, y, a + Math.PI / 2, `${Math.round(dist)} ${t('U.m')}`]; } }      // not behind an open card
   }
   display.point(...arrow || [0, 0, 0, '']);
   // interaction prompt for the nearest thing within reach
