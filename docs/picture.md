@@ -54,6 +54,12 @@ In the evening the real sun stands behind the rock. The light on it is moved rou
 
 If one of the files is missing, a plain grey mountain appears and the game goes on.
 
+## The land behind the land
+
+The piece of the island one can walk on ends about 230 m inland. What lies behind it is `gfx/farland.js` (the shape: ridges up to Sa Talaiassa, capes, woods, all calculated) and `gfx/faraway.js` (what is drawn: hills, tree cards, white farms, a church, the Bledes in the west, Formentera in the south-east, sails, thin smoke). The far ground starts exactly at the height of the near ground, so there is no edge. It takes its colour from the same air as everything else (`envHaze` and `envVeil` in `gfx/air.js`), and adds a little of its own from ridge to ridge. That makes about 45 000 triangles in three draw calls (28 000 on phones), plus one call with 10 000 (7 000) in the mirror of the sea for the coasts and sails.
+
+The tree cards (`gx_far_trees`) are pictures of the game's own trees, made by `sources/scenery/far_trees`.
+
 ## Hours and weather
 
 **The colours** of light and sky stand in one file, `gfx/looks.js`:

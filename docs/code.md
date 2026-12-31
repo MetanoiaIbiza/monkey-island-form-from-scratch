@@ -34,6 +34,7 @@ Start it in the main folder with `node tools/serve.js` and open http://localhost
 | `gfx/tops.js`, `straw.js`, `crag.js` | Roofs and blocks one can stand on, the heaps of straw one can leap into, and where the visible rock of a cliff stands for somebody who climbs it |
 | `gfx/terrain.js`, `solid.js` | The shape of the island, walls and floors. Pure maths, no drawing |
 | `gfx/vedra.js`, `scans.js` | The rock Es Vedrà, the scanned pictures of the ground |
+| `gfx/farland.js`, `faraway.js` | The hills, islands and sails far away: their shape, and how they are drawn |
 | `gfx/land.js`, `sea.js`, `pools.js`, `flora.js`, `cave.js`, `fx.js`, `fire.js`, `signs.js` | Ground, water, plants, cave, dust and sparks, fire, the signs of light |
 | `gfx/trail.js` | The golden line on the ground that a hint draws to the next goal |
 | `gfx/props.js`, `houses.js`, `village.js`, `boats.js`, `finds.js`, `cove.js` | Things and buildings |
