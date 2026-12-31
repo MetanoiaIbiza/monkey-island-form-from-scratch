@@ -2,14 +2,14 @@
 // This file knows where everybody lives and what they do; gfx/zoo.js draws all of them in one draw call (two where they cast a shadow). The models come from sources/models/life.
 // Nobody of them stands in the way, holds anything back or is needed for anything. Butterflies, swifts and the gulls over the sea belong to gfx/flora.js, frogs and dragonflies to gfx/spring.js.
 import * as THREE from '../lib/three.js';
-import { ENV, GFX, LITE, TEST, every } from './core.js';
+import { ENV, GFX, LITE, TEST, GROUND, every } from './core.js';
 import { H, tab, COAST, INLAND } from './terrain.js';
 import { pushOut } from './solid.js';
 import { createZoo } from './zoo.js';
 import { createLifeSound } from '../lifesound.js';
 import '../places/lifetext.js';
 
-const { sin, cos, abs, exp, floor, min, max, PI, atan2, hypot, sign } = Math, TAU = PI * 2;
+const { sin, cos, abs, exp, floor, ceil, min, max, PI, atan2, hypot, sign } = Math, TAU = PI * 2;
 const clamp = (x, a, b) => max(a, min(b, x)), sst = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, ang = a => atan2(sin(a), cos(a));
 const near = (now, want, speed, dt) => now + (want - now) * (1 - exp(-speed * dt)), rnd = (a, b) => a + Math.random() * (b - a), pick = l => l[floor(Math.random() * l.length)];
 const wave = (t, a, b = 0) => sin(t * a + b) * .6 + sin(t * a * 1.73 + b * 2.1) * .4;
@@ -25,7 +25,7 @@ const KINDS = {
   gull: { n: 3, near: 8, see: 85, cast: true, blob: [.11, .22, .40] }, gullF: { n: 3, near: 14, see: 140 },
   hoopoe: { n: 1, near: 5, see: 40, cast: true, blob: [.05, .11, .40] }, hoopoeF: { n: 1, near: 8, see: 60 },
   shag: { n: 2, near: 11, see: 150, blob: [.11, .15, .40] }, shagW: { n: 1, near: 11, see: 150, blob: [.11, .15, .40] },
-  falcon: { n: 3, near: 18, see: 280 }, bat: { n: 5, near: 7, see: 42 }, sheep: { n: 3, near: 12, see: 190, cast: true, blob: [.24, .42, .40], coats: [0, 4, 0] }, fish: { n: 14, near: 3.5, see: 24, blob: [.15, .44, .62, 0, .5] }, bee: { n: 10, near: 3, see: 8 }
+  falcon: { n: 3, near: 18, see: 280 }, bat: { n: 5, near: 7, see: 42 }, sheep: { n: 3, near: 12, see: 190, cast: true, blob: [.24, .42, .40], coats: [0, 4, 0] }, fish: { n: 14, near: 3.5, see: 24, blob: [.16, .46, .95, 0, .5] }, bee: { n: 10, near: 3, see: 8 }
 };
 
 /* ================= where they live ================= */
@@ -73,8 +73,21 @@ const nod = (ph, amp) => { const u = (ph / PI + .15) % 1; return u < .68 ? amp *
 function flap(s, up, late, sweep = 0) { turn(s, 'wingAL', 0, sweep, up); turn(s, 'wingAR', 0, -sweep, -up); turn(s, 'wingBL', 0, -sweep * 1.6, late); turn(s, 'wingBR', 0, sweep * 1.6, -late); }
 
 /* ================= everybody together ================= */
+// The ground that is drawn is a net of triangles and lies up to 10 cm beside H(). Under a man nobody sees that, under a hen everybody does: where animals walk, the true height is read out of the triangles once. x0, x1, z0, z1
+const WALKED = [[-37, -19, 29, 46], [-34, 67, -2, 17], [-252, -238, -14, -1], [117, 132, -16, -5], [-97, -54, 9, 30], [-268, -258, 54, 77], ...MEADOWS.map(m => [m[0] - m[2] - 2, m[0] + m[2] + 2, m[1] - m[2] - 2, m[1] + m[2] + 2])];
+function trueGround(walkY) {
+  const STEP = .25, maps = WALKED.map(([x0, x1, z0, z1]) => { const w = ceil((x1 - x0) / STEP) + 1, h = ceil((z1 - z0) / STEP) + 1; return { x0, z0, w, h, a: new Float32Array(w * h).fill(-99) }; });
+  for (const t of GROUND) { const g = t.geometry, p = g.attributes.position.array, I = g.index.array, B = g.boundingBox; for (const m of maps) {
+    const X1 = m.x0 + (m.w - 1) * STEP, Z1 = m.z0 + (m.h - 1) * STEP; if (B.min.x > X1 || B.max.x < m.x0 || B.min.z > Z1 || B.max.z < m.z0) continue;
+    for (let i = 0; i < I.length; i += 3) { const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3, ax = p[a], az = p[a + 2], bx = p[b], bz = p[b + 2], cx = p[c], cz = p[c + 2], lx = min(ax, bx, cx), hx = max(ax, bx, cx), lz = min(az, bz, cz), hz = max(az, bz, cz); if (hx < m.x0 || lx > X1 || hz < m.z0 || lz > Z1) continue;
+      const D = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz); if (abs(D) < 1e-9) continue; const u1 = min(m.w - 1, floor((hx - m.x0) / STEP)), v1 = min(m.h - 1, floor((hz - m.z0) / STEP));
+      for (let v = max(0, ceil((lz - m.z0) / STEP)); v <= v1; v++) for (let u = max(0, ceil((lx - m.x0) / STEP)); u <= u1; u++) { const x = m.x0 + u * STEP - cx, z = m.z0 + v * STEP - cz, k = ((bz - cz) * x + (cx - bx) * z) / D, l = ((cz - az) * x + (ax - cx) * z) / D; if (k > -1e-4 && l > -1e-4 && k + l < 1.0002) { const y = k * p[a + 1] + l * p[b + 1] + (1 - k - l) * p[c + 1], q = v * m.w + u; if (y > m.a[q]) m.a[q] = y; } } } } }
+  return (x, z) => { const y = walkY(x, z); for (const m of maps) { const u = (x - m.x0) / STEP, v = (z - m.z0) / STEP, i = floor(u), j = floor(v); if (i < 0 || j < 0 || i > m.w - 2 || j > m.h - 2) continue; if (y - H(x, z) > .02) return y;      // a floor, a step, a terrace
+    const q = j * m.w + i, a = m.a, f = u - i, g = v - j, d = (a[q] * (1 - f) + a[q + 1] * f) * (1 - g) + (a[q + m.w] * (1 - f) + a[q + m.w + 1] * f) * g; return abs(d - y) < .25 ? d : y; } return y; };
+}
 // level: how much of the voices may be heard at this moment, atSea: the boat is on its way
-export function buildLife({ world, camera, groundY, spot, say, t, audio, still = () => false, hour = () => .2, level = () => 1, atSea = () => false }) {
+export function buildLife({ world, camera, groundY: walkY, spot, say, t, audio, still = () => false, hour = () => .2, level = () => 1, atSea = () => false }) {
+  const groundY = trueGround(walkY);
   if (!files || TEST.has('nolife')) return null;
   const zoo = createZoo(files, picture, KINDS), herds = [], _p = { x: 0, z: 0 }; world.add(zoo.mesh); let now = 0, calm = false, dark = 0, wet = 0, fast = 0, lx = 0, lz = 0, told = 0;
   const voices = audio ? createLifeSound({ audio, camera, level, trees: OWLS.map(([x, z]) => [x, H(x, z) + 5, z]), ponds: [[INLAND.spring[0], H(INLAND.spring[0], INLAND.spring[1]) + .3, INLAND.spring[1]], [INLAND.orchard[0], H(INLAND.orchard[0], INLAND.orchard[1]) + .3, INLAND.orchard[1]]], church: [128, H(128, 33) + 11, 33] }) : null, sound = voices && voices.make;
@@ -261,13 +274,13 @@ export function buildLife({ world, camera, groundY, spot, say, t, audio, still =
 
   /* ---------- fish in the clear shallows: the shoal parts when somebody wades ---------- */
   {
-    // x, the z at which the drawn ground lies 50 cm under the water and the one at which it lies 1.05 m under it, half the length of the strip: outside the foam and still where you can wade. The ground that is drawn differs from H() near the edge of the water
-    const BAYS = [[46.8, -4.15, -6.55, 2], [28.5, -3.95, -5.45, 2.4], [10, -3.15, -4.5, 3.4], [-8, -2.45, -3.65, 3], [-267.5, -8.95, -9.75, 2.2], [124.4, -14.3, -15.9, 1.8], [121, -12.95, -14.5, 2.2], [97, -8.5, -10.5, 3]], own = []; for (let i = 0; i < KINDS.fish.n; i++) { const s = zoo.take('fish'); if (s) own.push(s.me = { s, x: 0, z: 0, y: 0, yaw: 0, sp: .2, ph: i * 1.7, off: i * 3.7, size: .5 + .5 * ((i * .618) % 1), dart: 0, a: 0, b: 0 }); } let to = null, look = 0; const S = { at: null, k: 0 };
+    // x, the z at which the drawn ground lies 38 cm under the water and the one at which it lies 80 cm under it, half the length of the strip: behind the foam, still where you can wade. The ground that is drawn differs from H() near the edge of the water
+    const BAYS = [[46.8, -3.9, -5.45, 2], [28.5, -3.65, -4.65, 2.4], [10, -2.75, -4.05, 3.4], [-8, -2.25, -2.95, 3], [-267.5, -8.75, -9.35, 2.2], [124.4, -13.95, -15.1, 1.8], [121, -12.6, -13.8, 2.2], [97, -8.1, -9.65, 3]], own = []; for (let i = 0; i < KINDS.fish.n; i++) { const s = zoo.take('fish'); if (s) own.push(s.me = { s, x: 0, z: 0, y: 0, yaw: 0, sp: .2, ph: i * 1.7, off: i * 3.7, size: .8 + .5 * ((i * .618) % 1), dart: 0, a: 0, b: 0 }); } let to = null, look = 0; const S = { at: null, k: 0 };
     herds.push(dt => {
       if ((look -= dt) < 0) { look = 1; let best = 30; to = null; for (const b of BAYS) { const d = far(b[0], 0, b[1]) * (b === S.at ? .75 : 1); if (d < best) { best = d; to = b; } } } const B = move(S, to, dt, b => { for (const o of own) { o.x = b[0] + rnd(-1, 1) * b[3] * .6; o.z = rnd(b[2], b[1]); o.y = 0; } }); if (!B) { for (const o of own) hide(o.s); return; }
       const cx = B[0] + wave(now, .10, B[0]) * B[3] * .75, wide = B[1] - B[2], cz = B[1] - wide * (.5 + .3 * wave(now, .13, 2)), inYou = you[1] < .12, inDog = dog[1] < .12, many = GFX.level ? own.length : own.length * .6;
       own.forEach((o, i) => { const s = o.s; if (i > many) return hide(s); const gx = cx + sin(o.off * 2.3) * 1.25 + wave(now, .31, o.off) * .4, gz = cz + cos(o.off * 1.9) * .34 + wave(now, .27, o.off * 2) * .16; let ax = (gx - o.x) * .55, az = (gz - o.z) * .8; const flee = (px, pz, R) => { const dx = o.x - px, dz = o.z - pz, l = hypot(dx, dz) || .01; if (l < R) { const k = (1 - l / R) * (calm ? 1.2 : 4.6); ax += dx / l * k * 1.4; az += dz / l * k * .7; o.dart = max(o.dart, 1 - l / R); } }; if (inYou) flee(you[0], you[2], 1.7 + fast * .3); if (inDog) flee(dog[0], dog[2], 1.9);
-        const deep = (B[1] - o.z) / wide; if (deep < 0) az -= 2.4; else if (deep > 1) az += 1.6; const wantYaw = atan2(ax, az), v = clamp(hypot(ax, az) * .55, .05, calm ? .35 : 1.7), dh = clamp(ang(wantYaw - o.yaw), -(3 + 7 * o.dart) * dt, (3 + 7 * o.dart) * dt); o.yaw += dh; o.sp = near(o.sp, v, 3 + 5 * o.dart, dt); o.dart = max(0, o.dart - dt * .9); o.x += sin(o.yaw) * o.sp * dt; o.z += cos(o.yaw) * o.sp * dt; o.b = near(o.b, dh / max(dt, .001) * .06, 8, dt); const bed = -.50 - .55 * clamp((B[1] - o.z) / wide, -.4, 1.4), y = bed * (.42 + .30 * ((o.off * .37) % 1)) + .012 * sin(now * .7 + o.off); o.y = near(o.y || y, y, 3, dt); s.lift = (o.y - bed) / (o.size * S.k);
+        const deep = (B[1] - o.z) / wide; if (deep < 0) az -= 2.4; else if (deep > 1) az += 1.6; const wantYaw = atan2(ax, az), v = clamp(hypot(ax, az) * .55, .05, calm ? .35 : 1.7), dh = clamp(ang(wantYaw - o.yaw), -(3 + 7 * o.dart) * dt, (3 + 7 * o.dart) * dt); o.yaw += dh; o.sp = near(o.sp, v, 3 + 5 * o.dart, dt); o.dart = max(0, o.dart - dt * .9); o.x += sin(o.yaw) * o.sp * dt; o.z += cos(o.yaw) * o.sp * dt; o.b = near(o.b, dh / max(dt, .001) * .06, 8, dt); const bed = -.38 - .42 * clamp((B[1] - o.z) / wide, -.4, 1.4), y = bed * (.40 + .30 * ((o.off * .37) % 1)) + .012 * sin(now * .7 + o.off); o.y = near(o.y || y, y, 3, dt); s.lift = (o.y - bed) / (o.size * S.k);
         const d = far(o.x, o.y, o.z); if (!show(s, d, o.size * S.k)) return hide(s); o.ph = (o.ph + dt * (3.2 + 15 * o.sp)) % (TAU * 8); const k = .10 + .22 * min(1, o.sp * 1.4); soar(s, o.x, o.y, o.z, o.yaw, 0, .06 * sin(now * .9 + o.off)); turn(s, 'body', 0, -.35 * k * sin(o.ph)); turn(s, 'mid', 0, k * sin(o.ph - .7) + o.b * -.6); turn(s, 'tail', 0, 1.5 * k * sin(o.ph - 1.7) + o.b * -.8); }); });
   }
 
@@ -281,7 +294,7 @@ export function buildLife({ world, camera, groundY, spot, say, t, audio, still =
       const put = p => [p[0], groundY(p[0], p[2]) + p[1], p[2]], air = o => { const p = put(pick(G.at)); if (!G.hive) return p.map((v, i) => v + rnd(-.16, .16) * (i === 1 ? .7 : 1)); return o.home ? (o.home = false, [p[0] + rnd(2, 5), p[1] + rnd(.4, 2.2), p[2] + rnd(-2.5, 2.5)]) : (o.home = true, p); };
       for (const o of own) { const s = o.s; if (!o.a) { o.a = air(o); o.b = air(o); o.u = Math.random(); } if (o.sit > 0) o.sit -= dt; else o.u += dt / o.T; if (o.u >= 1) { o.a = o.b; o.b = air(o); o.u = 0; o.sit = G.hive ? (o.home ? 0 : rnd(.2, 1)) : rnd(.6, 3); const l = hypot(o.b[0] - o.a[0], o.b[1] - o.a[1], o.b[2] - o.a[2]); o.T = max(.7, l / rnd(.5, 1.0)); }
         const e = o.sit > 0 ? 0 : o.u * o.u * (3 - 2 * o.u), w = o.sit > 0 ? 0 : sin(o.u * PI), t1 = now + o.off, x = o.a[0] + (o.b[0] - o.a[0]) * e + w * (sin(t1 * 5.3) * .06 + sin(t1 * 2.1) * .13), y = o.a[1] + (o.b[1] - o.a[1]) * e + w * (sin(t1 * 6.7) * .04 + .10 + .06 * sin(t1 * 2.9)), z = o.a[2] + (o.b[2] - o.a[2]) * e + w * (cos(t1 * 4.7) * .06 + cos(t1 * 1.9) * .13), vx = x - o.x, vz = z - o.z; if (hypot(vx, vz) > 1e-5) o.yaw += ang(atan2(vx, vz) - o.yaw) * min(1, dt * 9); o.x = x; o.y = y; o.z = z;
-        if (!show(s, far(x, y, z), 1.3)) continue; soar(s, x, y, z, o.yaw, .12, .15 * sin(t1 * 7)); const b = o.sit > 0 ? 0 : 1; turn(s, 'wingL', 0, .5 * (1 - b), .25 + b * .8 * sin(now * 171 + o.off)); turn(s, 'wingR', 0, -.5 * (1 - b), -.25 - b * .8 * sin(now * 171 + o.off)); }
+        if (!show(s, far(x, y, z), 1.3)) continue; soar(s, x, y, z, o.yaw, .12, .15 * sin(t1 * 7)); const b = o.sit > 0 ? 0 : 1; const beat = calm ? 0 : b * .5 * sin(now * 171 + o.off); turn(s, 'wingL', 0, .7 * (1 - b), .12 + b * .36 + beat); turn(s, 'wingR', 0, -.7 * (1 - b), -.12 - b * .36 - beat); }
       if ((hum -= dt) < 0) { hum = .8; const p = G.at[1], d = hypot(eye.x - p[0], eye.z - p[2]); if (sound && d < 9) sound('bees', p[0], groundY(p[0], p[2]) + 1, p[2], G.hive ? 1 : .45); }
     });
   }
