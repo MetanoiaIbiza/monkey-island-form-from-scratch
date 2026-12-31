@@ -93,7 +93,7 @@ void RE_Direct_Bag( const in IncidentLight L, const in vec3 P, const in vec3 N, 
   R.directDiffuse += L.color * M.diffuseColor * RECIPROCAL_PI * saturate( ( nl + .35 ) / 1.35 );
   vec3 H = normalize( L.direction + V ); float a = dot( normalize( gDir + N * .10 ), H ), b = dot( normalize( gDir - N * .16 ), H ), wet = uFur.z;
   R.directSpecular += L.color * lit * gHair * ( vec3( .0042, .0046, .0052 ) * ( .35 + 1.3 * gFine ) * ( 1. + 3.6 * wet ) * pow( max( 1. - a * a, 0. ), 20. ) + vec3( .0026, .0023, .0022 ) * ( .34 + .66 * pow( max( 1. - b * b, 0. ), 5. ) ) );
-  R.directSpecular += L.color * gHair * vec3( .040, .031, .024 ) * edge * edge * edge * ( .10 + 1.5 * back * back ) * smoothstep( -.6, .3, nl );
+  R.directSpecular += L.color * gHair * vec3( .040, .031, .024 ) * edge * edge * edge * ( .10 + 1.5 * back * back ) * smoothstep( -.6, .3, nl ) * vCoat.x * vCoat.x * smoothstep( -.8, .1, dot( N, viewMatrix[1].xyz ) );
   R.directDiffuse += L.color * vec3( .046, .017, .010 ) * RECIPROCAL_PI * saturate( - nl ) * vCoat.z;                 // the sun shines through the ears
 }
 #undef RE_Direct
@@ -170,20 +170,20 @@ function coat(u, soft) {
 
 /* ================= poses ================= */
 // Heights in metres of the model, angles in degrees. hipY, chestY: height of both ends of the back | hipZ: hips forward | arch: back up like a bridge, below 0 hollow | chest: breast lifts (-) by itself
-// neck, head: down is +, 0 as in the model | roll: hips on their side | te tc tq: how high the tail points at its root, change per piece, bend | ta tb: the same sideways
+// neck, head: down is +, 0 as in the model | nl: how long the neck is, a cat that sits draws it in | roll: hips on their side | te tc tq: how high the tail points at its root, change per piece, bend | ta tb: the same sideways
 // fz hz: front and hind paws forward, fx hx: how wide they stand | heel: hind foot flat on the ground | lay: forearms on the ground | ear: 0 up .. 1 flat | shut: eyes
-const STAND = { hipY: .234, hipZ: 0, chestY: .233, arch: 5, chest: 0, neck: -1, head: 3, roll: 0, te: -16, tc: -22, tq: 4.2, ta: 0, tb: 0, fz: 0, hz: .008, fx: .92, hx: .9, heel: 0, lay: 0, ear: 0, shut: 0, out: 0 };
+const STAND = { hipY: .234, hipZ: 0, chestY: .233, arch: 5, chest: 0, neck: -1, head: 3, roll: 0, te: -16, tc: -22, tq: 4.2, ta: 0, tb: 0, fz: 0, hz: .008, fx: .92, hx: .9, heel: 0, lay: 0, ear: 0, shut: 0, out: 0, nl: 1 };
 const POSES = {
   stand: STAND,
   walk: { ...STAND, hipY: .228, chestY: .224, arch: 3, neck: 9, head: 2, te: -8, tc: -19, tq: 3.7, fx: .55, hx: .5, hz: 0 },
   trot: { ...STAND, hipY: .224, chestY: .222, arch: 3, neck: 6, head: 2, te: -8, tc: -6, tq: 1.3, fx: .6, hx: .55, hz: 0, ear: .1 },
   run: { ...STAND, hipY: .206, chestY: .200, arch: 4, neck: 17, head: 2, te: 4, tc: -3, tq: .4, fx: .7, hx: .85, hz: 0, ear: .45 },
-  sit: { ...STAND, hipY: .076, hipZ: .030, chestY: .206, arch: 54, chest: 2, neck: -9, head: -4, te: -14, tc: 2, tq: 0, ta: 62, tb: 24, fz: -.040, hz: .112, fx: .72, hx: 1.25, heel: 1 },
-  lie: { ...STAND, hipY: .090, hipZ: .020, chestY: .092, arch: 14, neck: -20, head: 8, te: -62, tc: 12, tq: 0, ta: 40, tb: 27, fz: .132, hz: .078, fx: .80, hx: 1.55, heel: 1, lay: 1, shut: .25, out: .1 },
-  lounge: { ...STAND, hipY: .066, hipZ: .010, chestY: .088, arch: 10, neck: -12, head: 10, roll: 58, te: -50, tc: 12, tq: 0, ta: 14, tb: -13, fz: .138, hz: .050, fx: .95, hx: 1, heel: .7, lay: 1, shut: .5, out: .1 },
+  sit: { ...STAND, nl: .70, hipY: .076, hipZ: .030, chestY: .206, arch: 54, chest: 2, neck: -9, head: -4, te: -14, tc: 2, tq: 0, ta: 62, tb: 24, fz: -.040, hz: .112, fx: .72, hx: 1.25, heel: 1 },
+  lie: { ...STAND, nl: .82, hipY: .090, hipZ: .020, chestY: .092, arch: 14, neck: -20, head: 8, te: -62, tc: 12, tq: 0, ta: 40, tb: 27, fz: .132, hz: .078, fx: .80, hx: 1.55, heel: 1, lay: 1, shut: .25, out: .1 },
+  lounge: { ...STAND, nl: .85, hipY: .066, hipZ: .010, chestY: .088, arch: 10, neck: -12, head: 10, roll: 58, te: -50, tc: 12, tq: 0, ta: 14, tb: -13, fz: .138, hz: .050, fx: .95, hx: 1, heel: .7, lay: 1, shut: .5, out: .1 },
   low: { ...STAND, hipY: .156, chestY: .138, arch: 8, neck: 22, head: -10, te: -16, tc: 3, tq: 0, fz: .014, hz: .030, fx: 1, hx: 1.05, ear: .12 },
-  pet: { ...STAND, hipY: .250, chestY: .221, arch: 44, neck: -20, head: -4, te: 74, tc: 5, tq: -1.4, fz: -.012, hz: .016, fx: .8, hx: .75, shut: .82, ear: .12 },
-  look: { ...STAND, hipY: .234, chestY: .243, arch: 0, neck: -26, head: 9, te: -14, tc: -20, tq: 4, fz: -.006, fx: .8 },
+  pet: { ...STAND, nl: .88, hipY: .250, chestY: .221, arch: 44, neck: -20, head: -4, te: 74, tc: 5, tq: -1.4, fz: -.012, hz: .016, fx: .8, hx: .75, shut: .82, ear: .12 },
+  look: { ...STAND, nl: .86, hipY: .234, chestY: .243, arch: 0, neck: -26, head: 9, te: -14, tc: -20, tq: 4, fz: -.006, fx: .8 },
   drink: { ...STAND, hipY: .186, chestY: .158, arch: 12, neck: 90, head: 46, te: -18, tc: 3, tq: 0, fz: .012, hz: .034, fx: 1.05, hx: 1.05, ear: .2, shut: .3 },
   bow: { ...STAND, hipY: .240, chestY: .112, arch: -20, neck: -40, head: -12, te: 58, tc: 9, tq: -.8, fz: .150, hz: .004, fx: 1, hx: 1, lay: .72, ear: .5, shut: .7 },
   long: { ...STAND, hipY: .222, hipZ: .034, chestY: .240, arch: -14, neck: -24, head: -8, te: -4, tc: 5, tq: 0, fz: .010, hz: -.075, fx: .9, hx: .8, ear: .3, shut: .5 },
@@ -352,7 +352,7 @@ export function makeBagheera({ camera, lamp = () => 0, ground = null }) {
     const C = at.chest; ax.copy(X).applyQuaternion(Q[C]); const cy = atan2(-ax.z, ax.x), air = W.jump, clim = W.climb; gaze(dt, lookK, act, T);
     for (const i of [at.neck1]) { const k = B.up[i]; P[i].copy(off[i]).applyQuaternion(Q[k]).add(P[k]); } st.neckY = near(st.neckY, P[at.neck1].y, 5, dt); const level = clamp((P[at.neck1].y - st.neckY) / .085, -.3, .3) * g * (1 - .5 * kr);
     const hp = (now.head + o.head) * D2 + st.pitch * lookK, hy = st.yaw * lookK + o.hyaw * D2, np = (now.neck + o.neck) * D2 + level + st.pitch * lookK * .35, crook = .10, bp = o.pitch * D2 * .55;
-    turn(Q[at.neck1], np + crook + bp, cy * .6 + hy * .30, 0); P[at.neck2].copy(off[at.neck2]).applyQuaternion(Q[at.neck1]).add(P[at.neck1]); turn(Q[at.neck2], np - crook + bp, cy * .3 + hy * .62, (o.tilt * D2 + st.tilt) * .4); P[at.head].copy(off[at.head]).applyQuaternion(Q[at.neck2]).add(P[at.neck2]); turn(Q[at.head], hp + bp * .6, cy * .1 + hy, o.tilt * D2 + st.tilt);
+    turn(Q[at.neck1], np + crook + bp, cy * .6 + hy * .30, 0); P[at.neck2].copy(bones[at.neck2].position.copy(off[at.neck2]).multiplyScalar(now.nl)).applyQuaternion(Q[at.neck1]).add(P[at.neck1]); turn(Q[at.neck2], np - crook + bp, cy * .3 + hy * .62, (o.tilt * D2 + st.tilt) * .4); P[at.head].copy(bones[at.head].position.copy(off[at.head]).multiplyScalar(now.nl)).applyQuaternion(Q[at.neck2]).add(P[at.neck2]); turn(Q[at.head], hp + bp * .6, cy * .1 + hy, o.tilt * D2 + st.tilt);
     child(at.jaw, (o.jaw) * D2, 0, 0);
     // ears: they listen on their own
     for (const [k, s, sd] of [['L', 1, 11], ['R', -1, 17]]) { const n = floor(T / 3.1), x = (T - n * 3.1 - hash(n, sd) * 2.6) / .30, tw_ = x > 0 && x < 1 ? sin(x * PI) : 0, e = clamp(now.ear + (o.ear || 0), 0, 1), sw = (hash(floor(T / 2.3), sd + 1) - .5) * .5; st['e' + k] = near(st['e' + k] || 0, sw, 8, dt); child(B[k].ear, -.25 * e - .22 * tw_, s * (.55 * e + st['e' + k] * (1 - e) + .3 * tw_), -s * (.62 * e)); }

@@ -4,7 +4,8 @@ const { open, log, book, phase } = require('./g_lib.js'), [lang = 'en', what = '
 const OLD = { v: 1, lang, scene: 'world', p: [10, 8], yaw: 0, inv: [], f: { metTomeu: 1, goatJoke: 1 }, seq: [], disc: { beach: 1, tower: 1, bar: 1, village: 1 } };
 (async () => {
   const B = book(`friend ${lang} ${what}`), HELP = () => {
-    const g = __g, f = g.duo.friend, q = g.player.root.position, V = new g.THREE.Vector3(); window.C = { f, q, K: f.state,
+    const g = __g, f = g.duo.friend, q = g.player.root.position, V = new g.THREE.Vector3(); import('./gfx/land.js').then(m => { C.seenY = m.seenY; });      // the paws stand on the ground one sees; on steep banks that lies higher than the ground the boots are led along
+    window.C = { f, q, K: f.state,
       gap: () => Math.hypot(f.at.x - q.x, f.at.z - q.z), text: () => document.querySelector('#whisper').textContent.trim(),
       wait: async (sec, until) => { const t0 = g.clock.elapsedTime; for (;;) { if (until && until()) return true; if (g.clock.elapsedTime - t0 > sec) return false; await new Promise(r => setTimeout(r, 0)); } },
       // the change from one place to the next takes real time, whatever the clock of the game says
@@ -14,7 +15,7 @@ const OLD = { v: 1, lang, scene: 'world', p: [10, 8], yaw: 0, inv: [], f: { metT
         W.tick = () => { if (g.frames === frame) return; frame = g.frames; W.n++; const o = f.at, d = C.gap(), v = f.root.visible; W.sum += d; W.max = Math.max(W.max, d); if (f.ground) W.up++;
           const near = g.camera.position.distanceTo(o) < 60, seen = () => { V.copy(o); V.y += .2; V.project(g.camera); return V.z < 1 && Math.abs(V.x) < .95 && Math.abs(V.y) < .95 && near; };
           if (vis !== null && v !== vis && seen() && v && g.STATE === 'play') W.pop++; vis = v; if (!v) { W.gone++; lost++; W.longest = Math.max(W.longest, lost); return; } if (d > 15) W.far++; lost = d > 15 ? lost + 1 : 0; W.longest = Math.max(W.longest, lost);
-          if (g.active === g.world && !f.ground && !['jump', 'climb', 'boat'].includes(f.mode)) { const h = o.y - g.groundY(o.x, o.z); if (Math.abs(h) > .4) say('sunk', +h.toFixed(2)); if (g.pushOut({ x: o.x, z: o.z }, .02)) say('wall'); if (g.groundY(o.x, o.z) < -.02) say('wet', +g.groundY(o.x, o.z).toFixed(2)); }
+          if (g.active === g.world && !f.ground && !['jump', 'climb', 'boat'].includes(f.mode)) { const h = o.y - g.groundY(o.x, o.z); if (Math.min(Math.abs(h), C.seenY ? Math.abs(o.y - C.seenY(o.x, o.z)) : 9) > .4) say('sunk', +h.toFixed(2)); if (g.pushOut({ x: o.x, z: o.z }, .02)) say('wall'); if (g.groundY(o.x, o.z) < -.02) say('wet', +g.groundY(o.x, o.z).toFixed(2)); }
           if (d < .24 && Math.abs(o.y - q.y) < .5 && !['pet', 'jump'].includes(f.mode)) W.close++; was.copy(o); }; return W; },
       go: async (x, z, W, sec = 40) => { const t0 = g.clock.elapsedTime; g.goTo(x, z); let far = 0, a = q.x, b = q.z; while (g.moving && g.clock.elapsedTime - t0 < sec) { W && W.tick(); far += Math.hypot(q.x - a, q.z - b); a = q.x; b = q.z; await new Promise(r => setTimeout(r, 0)); } return far; } };
   };
