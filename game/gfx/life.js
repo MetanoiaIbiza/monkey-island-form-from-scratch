@@ -110,7 +110,7 @@ export function buildLife({ world, camera, groundY: walkY, spot, say, t, audio, 
     const round = b => { for (const [ax, az, bx, bz] of LOW) { const X = bx - ax, Z = bz - az, k = clamp(((b.x - ax) * X + (b.z - az) * Z) / (X * X + Z * Z), 0, 1), dx = b.x - ax - X * k, dz = b.z - az - Z * k, l = hypot(dx, dz); if (l < .42 && l > 1e-4) { b.x += dx / l * (.42 - l); b.z += dz / l * (.42 - l); } } };
     const inYard = (x, z, k = 1) => { const d = hypot(x - cx, z - cz); return d > R * k ? [cx + (x - cx) / d * R * k, cz + (z - cz) / d * R * k] : [x, z]; };
     herds.push(dt => {
-      const D = far(cx, 8, cz), go = D < 70; if (!go) { for (const b of birds) hide(b.s); return; } apart(birds, .36, 1.6, dt);
+      const D = far(cx, 8, cz), go = D < 70; if (!go) { for (const b of birds) hide(b.s); return; } apart(birds, .36, 3.4, dt);      // as fast as they run, or they are pressed into each other at the edge of the yard
       for (const b of birds) {
         const s = b.s, d = far(b.x, 8, b.z); if (!show(s, d, b.size)) continue; const f = fear(b.x, b.z), bed = dark > .55 || wet > .35; b.left -= dt;
         if (f < (b.cock ? 1.15 : 1.5) && b.do !== 'run') { b.do = 'run'; b.left = rnd(.9, 1.7); b.side = Math.random() < .5 ? -1 : 1; snd(b.cock ? 'cock' : 'hen', s, 1); notice(s); }
