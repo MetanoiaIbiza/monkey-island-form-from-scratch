@@ -21,11 +21,11 @@ function shape(j) {
   const q = new Uint16Array(bytes(j.p).buffer), nn = new Int8Array(bytes(j.nn).buffer), dd = new Int8Array(bytes(j.d).buffer), cc = bytes(j.c), jj = bytes(j.j), ww = bytes(j.w), near = new Uint16Array(bytes(j.a).buffer), far = new Uint16Array(bytes(j.b).buffer);
   const P = [], N = [], D = [], C = [], K = [], J = [], W = [], bone = n => j.bones.findIndex(b => b[0] === n), HEAD = bone('head'), JAW = bone('jaw');
   for (let i = 0; i < j.n; i++) { for (let k = 0; k < 3; k++) { P.push(q[i * 3 + k] * j.q + j.o[k]); N.push(nn[i * 3 + k] / 127); D.push(dd[i * 3 + k] / 127); } for (let k = 0; k < 4; k++) { C.push(cc[i * 4 + k] / 255); J.push(jj[i * 4 + k]); W.push(ww[i * 4 + k] / 255); } K.push(0, 0, 0); }
-  const point = (p, n, k, b) => { P.push(...p); N.push(...n); D.push(0, 0, 0); C.push(1, 0, 0, 0); K.push(...k); J.push(b, 0, 0, 0); W.push(1, 0, 0, 0); return P.length / 3 - 1; };
+  const point = (p, n, k, b, d = [0, 0, 0]) => { P.push(...p); N.push(...n); D.push(...d); C.push(1, 0, 0, 0); K.push(...k); J.push(b, 0, 0, 0); W.push(1, 0, 0, 0); return P.length / 3 - 1; };
   const [hx, hy, hz, HS, , fy, fz] = j.head, F = V3(0, fy, fz), UP = V3(0, fz, -fy), inHead = (x, y, z) => [hx + x * HS, hy + (UP.y * y + F.y * z) * HS, hz + (UP.z * y + F.z * z) * HS], eyes = [], hairs = [], ground = [], tongue = [];
   for (const s of [-1, 1]) {      // the front of a ball: it looks forward and a little to the side
     const o = [j.eye[0] * s, j.eye[1], j.eye[2]], R = j.eye[3] * .955, A = V3(j.eye[4] * s, j.eye[5], j.eye[6]).normalize(), U = V3(s, 0, 0).addScaledVector(A, -A.x * s).normalize(), Y = V3().crossVectors(A, U).normalize(); if (Y.y < 0) Y.negate();
-    const rings = [0, .62, 1.18, 1.66], n = 12, at = (th, f) => { const x = sin(th) * cos(f), y = sin(th) * sin(f), d = [0, 1, 2].map(k => A.getComponent(k) * cos(th) + U.getComponent(k) * x + Y.getComponent(k) * y); return point(d.map((v, k) => o[k] + v * R * (th > 1.5 ? 1.13 : 1)), d, [1, x * s, y], HEAD); };
+    const rings = [0, .62, 1.18, 1.66], n = 12, at = (th, f) => { const x = sin(th) * cos(f), y = sin(th) * sin(f), d = [0, 1, 2].map(k => A.getComponent(k) * cos(th) + U.getComponent(k) * x + Y.getComponent(k) * y); const c = V3(s * .62, .30, -.72), v = V3(...d); c.addScaledVector(v, -c.dot(v)).normalize(); return point(d.map((v, k) => o[k] + v * R * (th > 1.5 ? 1.13 : 1)), d, [1, x * s, y], HEAD, c.toArray()); };
     const mid = at(0, 0); let last = null;
     for (const th of rings.slice(1)) { const r = Array.from({ length: n }, (_, i) => at(th, i / n * TAU)); for (let i = 0; i < n; i++) { const u = (i + 1) % n, T = last ? [[last[i], r[i], r[u]], [last[i], r[u], last[u]]] : [[mid, r[i], r[u]]]; for (const [x, y, z] of T) eyes.push(...(s > 0 ? [x, y, z] : [x, z, y])); } last = r; }      // the last ring is a dark hem that closes the gap to the lids
     // whiskers: thin ribbons, made as wide as half a pixel in the shader. The direction stands where others have the normal
@@ -57,22 +57,37 @@ uniform float uTongue, uBreath;
 const POSE_V = VARY + `
 attribute vec4 aCoat;
 attribute vec3 aKind, aDir;
+uniform vec4 uEye;
 `;
 const FACE = VARY + `
 uniform vec4 uEye;       // where the pupils look (x, y) | how far the lids are closed | how wide the pupils are
 uniform vec3 uIris;      // amber
 uniform float uGlow;     // light that comes back from the eyes at night
+uniform vec4 uBall;      // where the left eye is, its size
+uniform vec4 uHead;      // middle of the head (y, z), its size, how much it looks down: for the fine lines of the face
 uniform float uNight;    // 0 day .. 1 night: the coat takes a little more of the sky then, as the eye does
-float gHair, gFine = .5;      // 1 fur .. 0 bare | fine streaks of the hair
+float gHair, gFine = .5, gOpen = 1., gNose = 0., gLine = 0.;      // 1 fur .. 0 bare | fine streaks of the hair | how much light gets there | leather of the nose
 vec3 gDir;
+// nose, mouth and the split of the lip are finer than the triangles: they are drawn. Returns how dark the lines are
+float catFace( vec3 at, inout vec3 coat ) {
+  vec2 q = ( at.yz - uHead.xy ) / uHead.z, f = vec2( uHead.w, sqrt( 1. - uHead.w * uHead.w ) ); float x = abs( at.x ) / uHead.z, y = dot( q, vec2( f.y, - f.x ) ), z = dot( q, f ), px = fwidth( at.x ) + fwidth( at.y ) + 1e-5;
+  if ( z < .018 || y > .012 || x > .024 ) return 0.;
+  float wide = mix( .0016, .0058, smoothstep( -.0070, .0012, y ) ), front = smoothstep( .044, .049, z );
+  gNose = smoothstep( .0005, -.0005, x - wide ) * smoothstep( -.0076, -.0064, y ) * smoothstep( .0042, .0012, y ) * front;
+  vec2 hole = vec2( x - .0031, y + .0030 ) / vec2( .0014, .0010 ); hole.y -= hole.x * .5;
+  float nostril = smoothstep( 1.35, .5, length( hole ) ) * front, s = z + x * .55 - .029, mouth = y + .0183 - 8.2 * s * s;
+  float split = smoothstep( .00045 + px, .0001, x ) * smoothstep( -.0158, -.0150, y ) * smoothstep( -.0062, -.0070, y ) * front, lips = smoothstep( .00055 + px, .0001, abs( mouth ) ) * smoothstep( .0200, .0165, x );
+  coat *= 1. + .9 * exp( - dot( vec3( x - .0074, y + .0108, ( z - .0465 ) * .6 ), vec3( x - .0074, y + .0108, ( z - .0465 ) * .6 ) ) * 26000. );      // the pads the whiskers grow from
+  return max( max( split * .85, lips * .95 ), max( nostril, .45 * smoothstep( .0042, .0008, abs( mouth + .0008 ) ) * smoothstep( .021, .012, x ) ) );
+}
 vec4 catGrain( vec3 p, vec3 n, vec3 d ) {
   vec3 w = abs( n ); vec2 uv = w.x > max( w.y, w.z ) ? p.zy : w.z > w.y ? p.xy : p.xz; float down = w.y > max( w.x, w.z ) ? 0. : abs( d.y );      // hair is long along its direction and thin across
   return mix( texture2D( uNoise, uv * vec2( 1.7, 6.5 ) + .13 ), texture2D( uNoise, uv * vec2( 6.5, 1.7 ) + .41 ), smoothstep( .45, .75, down ) );
 }
 vec3 catEye( vec2 e, float left, vec3 coat, out float open, out float pupil ) {
-  float x = e.x * left, corner = pow( max( 1. - x * x / .80, 0. ), .52 ), lean = x * .22;      // x: outwards. The outer corner sits higher
-  float top = mix( .47, -.22, uEye.z ) * corner + lean, low = mix( -.56, -.30, uEye.z ) * corner + lean;
-  open = smoothstep( -.045, .045, top - e.y ) * smoothstep( -.045, .045, e.y - low );
+  float x = e.x * left, corner = pow( max( 1. - x * x / .80, 0. ), .52 ), lean = x * .22, shut = smoothstep( 0., .92, uEye.z );      // x: outwards. The outer corner sits higher
+  float top = mix( .47, -.27, shut ) * corner + lean, low = mix( -.56, -.28, shut ) * corner + lean;                                 // the upper lid comes down in an arc, the lower one a little way up
+  open = smoothstep( -.045, .045, top - e.y ) * smoothstep( -.045, .045, e.y - low ) * smoothstep( .01, .14, top - low );
   vec2 q = e - uEye.xy; float r = length( q ), a = atan( q.y, q.x ), wide = uEye.w;
   float ray = .5 + .5 * sin( a * 37. + sin( a * 11. ) * 2. ), fleck = texture2D( uNoise, q * .35 + .5 ).g;
   vec3 c = mix( uIris * vec3( 1.10, 1.28, 1.6 ), uIris * vec3( 1.02, .74, .45 ), smoothstep( .22, .80, r ) ) * ( .74 + .34 * ray * smoothstep( .15, .5, r ) + .22 * fleck );
@@ -82,7 +97,8 @@ vec3 catEye( vec2 e, float left, vec3 coat, out float open, out float pupil ) {
   c *= 1. - .60 * smoothstep( .36, .0, top - e.y );                                                                // the upper lid shades the eye
   c += vec3( 1.5, 1.5, 1.45 ) * smoothstep( .135, .065, length( e - vec2( .22, .29 ) ) ) * open;                   // spot of light that makes it alive
   float edge = min( abs( e.y - top ), abs( e.y - low ) );
-  return mix( mix( vec3( .0035, .003, .003 ), coat, smoothstep( .05, .22, edge ) ), c, open );
+  gLine = ( 1. - open ) * smoothstep( .15, .04, edge ) * mix( 1., smoothstep( .92, .70, abs( x ) ), shut );
+  return mix( mix( vec3( .0004 ), coat, smoothstep( .04, .17, edge ) ), c, open );
 }
 `;
 // black fur is dark where one looks into it, and it shines across the direction of the hair: a narrow pale band and a wide brown one, like on a black horse. The low sun behind the animal draws a bright line around it
@@ -91,8 +107,8 @@ void RE_Direct_Bag( const in IncidentLight L, const in vec3 P, const in vec3 N, 
   if ( gHair < .02 ) { RE_Direct_Physical( L, P, N, V, Nc, M, R ); return; }
   float nl = dot( N, L.direction ), edge = 1. - saturate( dot( N, V ) ), back = saturate( - dot( V, L.direction ) ), lit = saturate( nl * .82 + .18 );
   R.directDiffuse += L.color * M.diffuseColor * RECIPROCAL_PI * saturate( ( nl + .35 ) / 1.35 );
-  vec3 H = normalize( L.direction + V ); float a = dot( normalize( gDir + N * .10 ), H ), b = dot( normalize( gDir - N * .16 ), H ), wet = uFur.z;
-  R.directSpecular += L.color * lit * gHair * ( vec3( .0042, .0046, .0052 ) * ( .35 + 1.3 * gFine ) * ( 1. + 3.6 * wet ) * pow( max( 1. - a * a, 0. ), 20. ) + vec3( .0026, .0023, .0022 ) * ( .34 + .66 * pow( max( 1. - b * b, 0. ), 5. ) ) );
+  vec3 H = normalize( L.direction + V ); float a = dot( normalize( gDir + N * .10 ), H ), b = dot( normalize( gDir - N * .16 ), H ), nh = saturate( dot( N, H ) ), wet = uFur.z;
+  R.directSpecular += L.color * lit * gHair * gOpen * ( vec3( .0230, .0180, .0142 ) * ( .06 + 2.1 * gFine * gFine ) * ( 1. + 1.6 * wet ) * pow( max( 1. - a * a, 0. ), 20. ) * ( .10 + .90 * pow( nh, 9. ) ) + vec3( .0058, .0043, .0034 ) * ( .30 + .70 * pow( max( 1. - b * b, 0. ), 5. ) * ( .3 + .7 * nh * nh * nh ) ) );      // the narrow band lies along spine, shoulder blade and thigh, broken up by the hair
   R.directSpecular += L.color * gHair * vec3( .040, .031, .024 ) * edge * edge * edge * ( .10 + 1.5 * back * back ) * smoothstep( -.6, .3, nl ) * vCoat.x * vCoat.x * smoothstep( -.8, .1, dot( N, viewMatrix[1].xyz ) );
   R.directDiffuse += L.color * vec3( .046, .017, .010 ) * RECIPROCAL_PI * saturate( - nl ) * vCoat.z;                 // the sun shines through the ears
 }
@@ -100,20 +116,21 @@ void RE_Direct_Bag( const in IncidentLight L, const in vec3 P, const in vec3 N, 
 #define RE_Direct RE_Direct_Bag
 `;
 const LIGHT_END = `#include <lights_fragment_end>
-  { float edge_ = 1. - saturate( dot( normal, geometryViewDir ) ), open_ = vCoat.x * vCoat.x;                       // the sky lies on the coat as a soft sheen, strongest at the outline
+  { float edge_ = 1. - saturate( dot( normal, geometryViewDir ) ), open_ = gOpen * gOpen;                       // the sky lies on the coat as a soft sheen, strongest at the outline
     vec3 sky_ = irradiance * RECIPROCAL_PI;
     #if defined( USE_ENVMAP ) && defined( STANDARD )
       sky_ += iblIrradiance * RECIPROCAL_PI;
     #endif
     reflectedLight.indirectSpecular *= mix( ( 1. - .95 * edge_ ) * open_, .35 * open_, gHair ); reflectedLight.directSpecular *= mix( 1. - .9 * edge_, 1., gHair ); reflectedLight.indirectDiffuse *= .35 + .65 * open_;
     float up_ = saturate( .4 + .6 * inverseTransformDirection( normal, viewMatrix ).y );                             // back and shoulders catch more sky than the belly: that shows the form in the shade
-    reflectedLight.indirectSpecular += sky_ * open_ * gHair * ( 1. + .9 * uNight ) * ( .014 + .044 * up_ * up_ * ( .5 + gFine ) + .200 * edge_ * edge_ * edge_ + .05 * uFur.z * edge_ ); }`;
+    reflectedLight.indirectSpecular += sky_ * open_ * gHair * ( 1. + .9 * uNight ) * ( .027 + .078 * up_ * up_ * ( .4 + 1.2 * gFine ) + .230 * edge_ * edge_ * edge_ + .05 * uFur.z * edge_ ); }`;
 function coat(u, soft) {
   const m = new THREE.MeshStandardMaterial({ roughness: .62, metalness: 0, envMapIntensity: .8, transparent: soft, depthWrite: !soft, side: soft ? THREE.FrontSide : THREE.DoubleSide, shadowSide: THREE.BackSide });      // two-sided: through the fine gap between eye and lid one looks at the dark inside of the head, not at the sky behind it. Only the far side casts shadow, or the coat gets spots of its own shadow
   m.defines = { ...m.defines, ENV_SOAK: '0.', ENV_NOOCC: '', ...(soft ? { BAG_SOFT: '' } : {}) };
   const edits = [
     ['vertexShader', '#include <common>', '#include <common>' + POSE_V],
     ['vertexShader', '#include <beginnormal_vertex>', `vec3 objectNormal = normal, catP = position, catD = aDir; vCoat = aCoat; vKind = aKind; vRest = position; vRn = normal; vDir = aDir;
+      if ( aKind.x > .5 && aKind.x < 1.5 ) objectNormal = normalize( mix( normal, vec3( sign( position.x ) * .52, .16, .84 ), .78 * smoothstep( .2, .9, uEye.z ) ) );      // a closed lid lies flat in the face, it does not shine like a ball
       #ifdef BAG_SOFT
         float hair = ( float( gl_InstanceID ) + 1. ) / uFur.y, len = aCoat.w * ${HAIR.toFixed(4)};
         if ( aKind.x < .5 ) {
@@ -135,10 +152,11 @@ function coat(u, soft) {
       }`],
     ['fragmentShader', '#include <common>', '#include <common>' + FACE], ['fragmentShader', '#include <lights_physical_pars_fragment>', LIGHT_F], ['fragmentShader', '#include <lights_fragment_end>', LIGHT_END],
     ['fragmentShader', '#include <color_fragment>', `
-      vec4 grain = catGrain( vRest, vRn, normalize( vDir + 1e-5 ) ); float seen = 0., pupil = 0., strand = catGrain( vRest * 5. + .37, vRn, normalize( vDir + 1e-5 ) ).b * .7 + grain.b * .15 + grain.a * .15; gHair = 1. - vCoat.y; gFine = strand;
-      gDir = normalize( vDir + normalize( vNormal ) * ( strand - .5 ) * .30 );
-      vec3 black = mix( vec3( .0068, .0058, .0054 ), vec3( .0118, .0084, .0064 ), strand * .8 ) * ( .55 + .45 * vCoat.x );      // warm black: in the sun one sees that it is a very dark brown
-      vec3 coat = mix( black, vec3( .021, .013, .011 ), vCoat.y * .8 ); coat = mix( coat, vec3( .034, .022, .019 ) * ( .45 + .55 * grain.b ), vCoat.z * .8 );
+      vec4 grain = catGrain( vRest, vRn, normalize( vDir + 1e-5 ) ); float seen = 0., pupil = 0., strand = catGrain( vRest * 5. + .37, vRn, normalize( vDir + 1e-5 ) ).b * .7 + grain.b * .15 + grain.a * .15; float lid_ = vKind.x < .5 && uEye.z > .3 ? smoothstep( .3, .9, uEye.z ) * smoothstep( 1.75, 1.3, distance( vec3( abs( vRest.x ), vRest.yz ), uBall.xyz ) / uBall.w ) : 0., bare_ = vCoat.y * ( 1. - lid_ ); gHair = 1. - bare_; gFine = strand; gOpen = mix( vCoat.x, .95, lid_ );
+      if ( vKind.x < .5 ) gOpen *= .80 + .20 * smoothstep( -.29, -.19, vRest.z );      // the tail is thin and turns to the sky all round: without this it looks grey beside the body
+      gDir = normalize( vDir + normalize( vNormal ) * ( strand - .5 ) * .55 );
+      vec3 black = mix( vec3( .0098, .0082, .0075 ), vec3( .0186, .0134, .0104 ), strand * .8 ) * ( .55 + .45 * vCoat.x );      // warm black: in the sun one sees that it is a very dark brown
+      vec3 coat = mix( black, vec3( .021, .013, .011 ), bare_ * .8 ); coat = mix( coat, vec3( .034, .022, .019 ) * ( .45 + .55 * grain.b ), vCoat.z * .8 );
       #ifdef BAG_SOFT
         if ( vKind.x < .5 ) {
           float h = vKind.z; diffuseColor.a = smoothstep( h - .12, h + .14, ( grain.a * .65 + grain.b * .45 ) * 1.02 + .02 ) * smoothstep( .02, .12, vCoat.w ) * smoothstep( 8., 6.2, uFur.w ) * .92;
@@ -150,17 +168,17 @@ function coat(u, soft) {
           vec2 e_ = abs( p - ( uLow.xy + uLow.zw ) * .5 ) / vec2( .26, .43 ); diffuseColor = vec4( 0., 0., 0., ( 1. - s ) * .8 * smoothstep( 1., .8, max( e_.x, e_.y ) ) ); gHair = 0.; if ( diffuseColor.a < .01 ) discard;
         }
       #else
-        diffuseColor.rgb = coat;
+        if ( vKind.x < .5 && uFur.w < 5. ) gLine = catFace( vRest, coat ); diffuseColor.rgb = mix( coat, vec3( .021, .018, .018 ), gNose ); gHair *= 1. - gNose;
         if ( vKind.x > 3.5 ) { if ( uTongue < .04 ) discard; diffuseColor.rgb = vec3( .55, .17, .16 ) * ( .7 + .3 * grain.a ); gHair = 0.; }
-        else if ( vKind.x > .5 ) { diffuseColor.rgb = catEye( vKind.yz, vRest.x > 0. ? 1. : -1., vec3( .010, .008, .007 ), seen, pupil ); gHair = 1. - seen; }
+        else if ( vKind.x > .5 ) { diffuseColor.rgb = catEye( vKind.yz, vRest.x > 0. ? 1. : -1., black * mix( 1.5 - .9 * smoothstep( .50, .95, length( vKind.yz ) ), 1.04, uEye.z ), seen, pupil ); gHair = 1. - seen; gOpen = mix( mix( .62, .90, uEye.z ), 1., seen ); }
       #endif`],
-    ['fragmentShader', '#include <roughnessmap_fragment>', `float roughnessFactor = mix( mix( roughness, .34, vCoat.y * step( vKind.x, .5 ) ), .10, seen ); if ( vKind.x > 1.5 ) roughnessFactor = .5; roughnessFactor *= 1. - .35 * uFur.z * ( 1. - seen );`],
+    ['fragmentShader', '#include <roughnessmap_fragment>', `float roughnessFactor = mix( mix( roughness, mix( .42, .82, gNose ), bare_ * step( vKind.x, .5 ) ), .10, seen ); if ( vKind.x > 1.5 ) roughnessFactor = .5; roughnessFactor *= 1. - .35 * uFur.z * ( 1. - seen );`],
     ['fragmentShader', '#include <opaque_fragment>', `
       #ifdef BAG_SOFT
         if ( vKind.x > 2.5 ) outgoingLight = vec3( 0. );
       #else
-        if ( ! gl_FrontFacing ) outgoingLight *= .12;      // the inside: folds of a bent leg, the gap round the eyes
-        if ( vKind.x > .5 && vKind.x < 1.5 ) { float face_ = saturate( dot( normal, normalize( vViewPosition ) ) ); outgoingLight += ( uIris * vec3( .5, .55, .6 ) + vec3( .16, .34, .13 ) ) * uGlow * seen * ( .22 + pupil ) * face_ * face_ * face_; }
+        outgoingLight *= 1. - .85 * gLine; if ( ! gl_FrontFacing ) outgoingLight *= .12;      // the inside: folds of a bent leg, the gap round the eyes
+        if ( vKind.x > .5 && vKind.x < 1.5 ) { float face_ = saturate( dot( normal, normalize( vViewPosition ) ) ); outgoingLight += ( uIris * vec3( .5, .55, .6 ) + vec3( .16, .34, .13 ) ) * uGlow * seen * ( 1. - .93 * pupil ) * mix( 1.15, .10, smoothstep( .30, .86, length( vKind.yz - uEye.xy ) ) ) * face_ * face_ * face_; }      // brightest around the slit, soft towards the lids
       #endif
       #include <opaque_fragment>`]
   ];
@@ -177,18 +195,18 @@ const POSES = {
   stand: STAND,
   walk: { ...STAND, hipY: .228, chestY: .224, arch: 3, neck: 9, head: 2, te: -8, tc: -19, tq: 3.7, fx: .55, hx: .5, hz: 0 },
   trot: { ...STAND, hipY: .224, chestY: .222, arch: 3, neck: 6, head: 2, te: -8, tc: -6, tq: 1.3, fx: .6, hx: .55, hz: 0, ear: .1 },
-  run: { ...STAND, hipY: .206, chestY: .200, arch: 4, neck: 17, head: 2, te: 4, tc: -3, tq: .4, fx: .7, hx: .85, hz: 0, ear: .45 },
+  run: { ...STAND, hipY: .206, chestY: .196, arch: 4, neck: 17, head: 2, te: 4, tc: -3, tq: .4, fx: .7, hx: .85, fz: .016, hz: 0, ear: .45 },
   sit: { ...STAND, nl: .70, hipY: .076, hipZ: .030, chestY: .206, arch: 54, chest: 2, neck: -9, head: -4, te: -14, tc: 2, tq: 0, ta: 62, tb: 24, fz: -.040, hz: .112, fx: .72, hx: 1.25, heel: 1 },
   lie: { ...STAND, nl: .82, hipY: .090, hipZ: .020, chestY: .092, arch: 14, neck: -20, head: 8, te: -62, tc: 12, tq: 0, ta: 40, tb: 27, fz: .132, hz: .078, fx: .80, hx: 1.55, heel: 1, lay: 1, shut: .25, out: .1 },
   lounge: { ...STAND, nl: .85, hipY: .066, hipZ: .010, chestY: .088, arch: 10, neck: -12, head: 10, roll: 58, te: -50, tc: 12, tq: 0, ta: 14, tb: -13, fz: .138, hz: .050, fx: .95, hx: 1, heel: .7, lay: 1, shut: .5, out: .1 },
   low: { ...STAND, hipY: .156, chestY: .138, arch: 8, neck: 22, head: -10, te: -16, tc: 3, tq: 0, fz: .014, hz: .030, fx: 1, hx: 1.05, ear: .12 },
-  pet: { ...STAND, nl: .88, hipY: .250, chestY: .221, arch: 44, neck: -20, head: -4, te: 74, tc: 5, tq: -1.4, fz: -.012, hz: .016, fx: .8, hx: .75, shut: .82, ear: .12 },
+  pet: { ...STAND, nl: .88, hipY: .250, chestY: .221, arch: 44, neck: -20, head: -4, te: 74, tc: 5, tq: -1.4, fz: -.012, hz: .016, fx: .8, hx: .75, shut: .95, ear: .12 },
   look: { ...STAND, nl: .86, hipY: .234, chestY: .243, arch: 0, neck: -26, head: 9, te: -14, tc: -20, tq: 4, fz: -.006, fx: .8 },
   drink: { ...STAND, hipY: .186, chestY: .158, arch: 12, neck: 90, head: 46, te: -18, tc: 3, tq: 0, fz: .012, hz: .034, fx: 1.05, hx: 1.05, ear: .2, shut: .3 },
   bow: { ...STAND, hipY: .240, chestY: .112, arch: -20, neck: -40, head: -12, te: 58, tc: 9, tq: -.8, fz: .150, hz: .004, fx: 1, hx: 1, lay: .72, ear: .5, shut: .7 },
   long: { ...STAND, hipY: .222, hipZ: .034, chestY: .240, arch: -14, neck: -24, head: -8, te: -4, tc: 5, tq: 0, fz: .010, hz: -.075, fx: .9, hx: .8, ear: .3, shut: .5 },
   air: { ...STAND, hipY: .220, chestY: .220, arch: 0, neck: 4, head: 2, te: -4, tc: 4, tq: 0, ear: .3 },
-  climb: { ...STAND, hipY: .120, chestY: .112, arch: 8, neck: -34, head: -10, te: -16, tc: 3, tq: 0, fx: 1.35, hx: 1.3, ear: .3 }
+  climb: { ...STAND, hipY: .120, chestY: .112, arch: 8, neck: -34, head: -10, te: -44, tc: 24, tq: -3.4, fx: 1.35, hx: 1.3, ear: .3 }
 };
 const KEYS = Object.keys(STAND);
 
@@ -223,7 +241,7 @@ export const loadBagheera = (url = 'assets/gx_bagheera.json') => fetch(url).then
 export function makeBagheera({ camera, lamp = () => 0, ground = null }) {
   if (!kit) return null;
   const B = kit.bones, { at, rest, off } = B, V4 = (...a) => ({ value: new THREE.Vector4(...a) }), root = Object.assign(new THREE.Group(), { name: 'bagheera' }), fig = new THREE.Group(); fig.scale.setScalar(SIZE); root.add(fig);
-  const u = { uFur: V4(1, 3, 0, 9), uPaw: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, .03)) }, uLow: V4(0, -.11, 0, .1), uSoil: V4(), uTongue: { value: 0 }, uBreath: { value: 0 }, uEye: V4(0, 0, 0, .2), uIris: { value: new THREE.Color('#c8841c') }, uGlow: { value: 0 }, uNight: { value: 0 } };
+  const u = { uFur: V4(1, 3, 0, 9), uPaw: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, .03)) }, uLow: V4(0, -.11, 0, .1), uSoil: V4(), uTongue: { value: 0 }, uBreath: { value: 0 }, uEye: V4(0, 0, 0, .2), uIris: { value: new THREE.Color('#c8841c') }, uBall: V4(...kit.j.eye.slice(0, 4)), uGlow: { value: 0 }, uNight: { value: 0 }, uHead: V4(kit.j.head[1], kit.j.head[2], kit.j.head[3], kit.j.head[5]) };
   const bones = B.rest.map((_, i) => Object.assign(new THREE.Bone(), { name: 'bag_' + kit.j.bones[i][0] })), sk = new THREE.Skeleton(bones, B.inverse); bones.forEach((b, i) => { b.position.copy(off[i]); (B.up[i] < 0 ? fig : bones[B.up[i]]).add(b); });
   const mesh = (g, m) => { const o = new THREE.SkinnedMesh(g, m); o.bind(sk, new THREE.Matrix4()); o.boundingSphere = new THREE.Sphere(V3(0, .2, 0), .75); o.receiveShadow = true; fig.add(o); return o; }, skin = mesh(kit.body, coat(u, false)), soft = mesh(kit.fur, coat(u, true)); soft.raycast = () => {}; soft.renderOrder = 2;
   const range = (g, r) => g.setDrawRange(r[0], r[1]); let far = 9; skin.onBeforeRender = () => range(kit.body, far < 9 ? kit.NEAR : kit.FAR); skin.onBeforeShadow = () => range(kit.body, kit.CAST);
@@ -316,11 +334,12 @@ export function makeBagheera({ camera, lamp = () => 0, ground = null }) {
     if (T > st.moodAt) { st.moodAt = T + 5 + 9 * hash(floor(T), 3); st.mood = hash(floor(T), 9) < .62 ? 1 : 0; } const up = (cat.tailUp === undefined ? st.mood : cat.tailUp) * g * (st.walk + .5 * st.trot) / sum;
     let te = mix(now.te, 60, up), tc = mix(now.tc, 17, up), tq = mix(now.tq, -3.5, up);
     /* gait on top */
+    if (W.pet > .01) { const q = W.pet * sst(.30, .78, cat.palm || 0); te -= 46 * q; tc += 9 * q; o.tipA += 0; st.aside = -(cat.palmSide || 1) * 46 * q; } else st.aside = 0;      // the tail makes way for the hand and bends to the other side
     const f1 = st.phi, c1 = k => cos((f1 - k) * TAU), c2 = k => cos((f1 * 2 - k) * TAU), kw = g * st.walk / sum, kt = g * st.trot / sum, kr = g * st.run / sum, fast = clamp(v / 9, 0, 1);
     if (g > .01) {
       o.hip += kw * .0045 * c2(.70) + kt * .009 * c2(.95) + kr * (.014 * c2(.76) + .016 * c1(.86)); o.chest += kw * .0050 * c2(.20) + kt * .009 * c2(.98) + kr * (.013 * c2(.76) + .015 * c1(.30));
       o.arch += kw * 2.5 * c2(.1) + kr * mix(20, 34, fast) * c1(.90); o.side += kw * 6.5 * c1(.02) + kt * 3 * c1(0) + kr * 2 * c1(.05); o.yaw += kw * 5 * c1(.98) + kt * 3 * c1(.98); o.roll += kw * 3.2 * c1(.22) + kt * 1.5 * c1(.25); o.twist += kw * 4.0 * c1(.70);
-      o.z += kr * .020 * c1(.62); o.neck += kr * -7 * c1(.85); o.head += kr * -3 * c1(.80); o.tipE += kr * 16 * c1(.05) + kt * 5 * c2(.3); o.tipA += kw * 9 * c1(.3) + kt * 5 * c1(.2);
+      o.z += kr * .020 * c1(.62); o.neck += kr * (-6 - 9 * c1(.85)); o.head += kr * -3 * c1(.80); o.tipE += kr * 16 * c1(.05) + kt * 5 * c2(.3); o.tipA += kw * 9 * c1(.3) + kt * 5 * c1(.2);
     }
     const idle = (1 - g) * fr; if (idle > .01) { o.x += idle * .005 * beat(.11) * still; o.roll += idle * 1.6 * beat(.11, .02); o.hip -= idle * .003 * (1 + beat(.11, .3)); o.chest += idle * .0015 * beat(.3); o.tipA += idle * 10 * beat(.17); }
     // leaning into a turn, and the spine follows
@@ -331,6 +350,7 @@ export function makeBagheera({ camera, lamp = () => 0, ground = null }) {
     if (st.shake > 0) { st.shake -= dt; const k = sst(0, .2, st.shake) * sst(.95, .75, st.shake) * still; o.twist += 26 * k * sin(st.shake * 46); o.roll += 9 * k * sin(st.shake * 46 + 1); o.tilt += 14 * k * sin(st.shake * 46 - 1); }
     // landing: the front legs give way first, then the hind legs
     { const a = st.land, b = a - .07, q = x => x > 0 && x < .6 ? sin(min(1, x / .13) * PI / 2) * exp(-max(0, x - .06) * 9) : 0; o.chest -= .050 * q(a); o.hip -= .046 * q(b); o.neck -= 10 * q(a); }
+    { const q = clamp(-st.pitch, 0, .4) / .4 * max(W.sit, W.look, idle); o.chest += .011 * q; o.neck -= 9 * q; }      // looking up: breast and neck rise, the head itself tips back only a little
     /* paws */
     for (const f of feet) f.free = near(f.free, f.want, f.want ? 15 : 13, dt);
     step(dt, act === 'free' && t > .8 || act !== 'free' && t > 1.4);
@@ -355,7 +375,7 @@ export function makeBagheera({ camera, lamp = () => 0, ground = null }) {
     turn(Q[at.neck1], np + crook + bp, cy * .6 + hy * .30, 0); P[at.neck2].copy(bones[at.neck2].position.copy(off[at.neck2]).multiplyScalar(now.nl)).applyQuaternion(Q[at.neck1]).add(P[at.neck1]); turn(Q[at.neck2], np - crook + bp, cy * .3 + hy * .62, (o.tilt * D2 + st.tilt) * .4); P[at.head].copy(bones[at.head].position.copy(off[at.head]).multiplyScalar(now.nl)).applyQuaternion(Q[at.neck2]).add(P[at.neck2]); turn(Q[at.head], hp + bp * .6, cy * .1 + hy, o.tilt * D2 + st.tilt);
     child(at.jaw, (o.jaw) * D2, 0, 0);
     // ears: they listen on their own
-    for (const [k, s, sd] of [['L', 1, 11], ['R', -1, 17]]) { const n = floor(T / 3.1), x = (T - n * 3.1 - hash(n, sd) * 2.6) / .30, tw_ = x > 0 && x < 1 ? sin(x * PI) : 0, e = clamp(now.ear + (o.ear || 0), 0, 1), sw = (hash(floor(T / 2.3), sd + 1) - .5) * .5; st['e' + k] = near(st['e' + k] || 0, sw, 8, dt); child(B[k].ear, -.25 * e - .22 * tw_, s * (.55 * e + st['e' + k] * (1 - e) + .3 * tw_), -s * (.62 * e)); }
+    for (const [k, s, sd] of [['L', 1, 11], ['R', -1, 17]]) { const n = floor(T / 3.1), x = (T - n * 3.1 - hash(n, sd) * 2.6) / .30, tw_ = x > 0 && x < 1 ? sin(x * PI) : 0, e = clamp(now.ear + (o.ear || 0), 0, 1), sw = (hash(floor(T / 2.3), sd + 1) - .5) * .5; st['e' + k] = near(st['e' + k] || 0, sw, 8, dt); child(B[k].ear, -.25 * e - .22 * tw_ + clamp(-hp, 0, .5) * .8, s * (.55 * e + st['e' + k] * (1 - e) + .3 * tw_), -s * (.62 * e)); }
     legs(dt, kr); tails(dt, te, tc, tq, act);
     if (last) { pose(st.whole, st.sharp); st.sharp = false; }
   }
@@ -379,7 +399,7 @@ export function makeBagheera({ camera, lamp = () => 0, ground = null }) {
     },
     jump(k) { flight(k, st.air, 0); return .5; },
     pet(k, t, T, still) {
-      const a = sin(T * .62 % 1 * TAU), b = sin(T * .31 % 1 * TAU); o.hyaw += k * 17 * b; o.tilt += k * 20 * sin(T * .62 % 1 * TAU + .6); o.head += k * -7 * a; o.neck += k * 5 * a; o.hip += k * .006 * a; o.arch += k * 5 * a; o.x += k * .007 * b; o.roll += k * 3 * b; o.tipE += k * 4 * a; o.tipA += k * 14 * sin(T * .8 % 1 * TAU);
+      const a = sin(T * .62 % 1 * TAU), b = sin(T * .31 % 1 * TAU); o.hyaw += k * 17 * b; o.tilt += k * 20 * sin(T * .62 % 1 * TAU + .6); o.head += k * -7 * a; o.neck += k * 5 * a; o.hip += k * .006 * a; o.arch += k * 5 * a; o.x += k * .007 * b; o.roll += k * 3 * b; o.tipE += k * 4 * a; o.tipA += k * 14 * sin(T * .8 % 1 * TAU); o.shut = -.42 * k * sst(.7, 1, sin(T * .155 % 1 * TAU));
       const c = T % 1.5 / 1.5, f = feet[floor(T / 1.5) % 2]; if (t > .8 && c > .2 && c < .75) { f.want = .55; f.spot.set(f.s * .022, .016 * bump((c - .2) / .55), rest[B.L.P].z + now.fz + .004); f.flex = 26; } return .25;      // the front paws tread in turn
     },
     look(k, t, T) { o.tipA += k * 34 * sin(T * 1.6 % 1 * TAU) * (.4 + .6 * hash(floor(T / 1.9), 4)); o.tipE += k * 12 * sin(T * 1.6 % 1 * TAU + 1); const f = feet[1]; if (t > .5 && t < 5) { f.want = 1; f.spot.set(-.021, .030, rest[B.L.P].z + .012); f.flex = 48; } return 1; },
@@ -387,7 +407,7 @@ export function makeBagheera({ camera, lamp = () => 0, ground = null }) {
     // the body stands upright at the wall, which is in front of it; the paws go in turn, as fast as it really gains height
     climb(k, t, T, still, dt) {
       const s = .30; st.cl = ((st.cl || 0) + clamp(abs(st.vy) > .05 ? abs(st.vy) : cat.v || .6, .2, 4) * dt / s) % 1; o.pitch -= k * 89; o.arch += k * 9 * cos((st.cl - .1) * TAU);
-      o.back += k * .0955;      // the wall stands .105 m in front of the root, the paws lie flat on it
+      o.tipA += k * 26 * sin(st.cl * TAU); o.back += k * .0955;      // the wall stands .105 m in front of the root, the paws lie flat on it
       for (const f of feet) { const p = frac(st.cl - [.5, .06, 0, .56][f.i]), d = .62, a = p < d ? .5 - p / d : -.5 + (p - d) / (1 - d), h = p < d ? 0 : sin((p - d) / (1 - d) * PI) * .030; f.want = 1; f.flex = p < d ? -6 : 50; f.spot.set(f.s * (f.hind ? .046 : .042), .16 + (f.hind ? rest[B.L.B].z + .030 : rest[B.L.P].z + .085) + a * s * d, .0885 - h); }
       return .5;
     }
@@ -399,15 +419,16 @@ export function makeBagheera({ camera, lamp = () => 0, ground = null }) {
     const long = sst(.34, .0, a), tuck = sst(.12, .42, a) * sst(.95, .60, a), down = sst(.55, .92, a); o.arch += k * (-16 * long + 26 * tuck + 4 * down); o.neck += k * (8 * long - 14 * down); o.head += k * (10 * down - 4 * long); o.tipE += k * (-14 * long + 26 * down);
     if (hold) for (const f of feet) {
       f.want = 1; f.flex = f.hind ? 0 : 74 * (1 - down) * (1 - .5 * long);
-      if (f.hind) v1.set(f.s * .032, mix(mix(.016, .085, tuck), .070, down) - .2, rest[B.L.B].z + mix(mix(-.120, .060, sst(.10, .45, a)), .045, down)); else v1.set(f.s * .027, mix(mix(.125, .100, tuck), .018, down) - .2, rest[B.L.P].z + mix(mix(.070, .030, tuck), .045, down));
-      turn(q1, -up * RAD); v1.applyQuaternion(q1); f.spot.copy(v1); f.spot.y += .2 + (hop ? hop * 4 * a * (1 - a) : 0);
+      const hd = f.hind ? sst(.66, .97, a) : 0;      // before the front paws touch, the hind paws already reach for the ground behind them
+      if (f.hind) v1.set(f.s * .032, mix(mix(.016, .085, tuck), .006, hd) - .2, rest[B.L.B].z + mix(mix(-.120, .060, sst(.10, .45, a)), .034, hd)); else v1.set(f.s * .027, mix(mix(.125, .100, tuck), .018, down) - .2, rest[B.L.P].z + mix(mix(.070, .030, tuck), .045, down));
+      turn(q1, -up * RAD * (1 - .88 * hd)); v1.applyQuaternion(q1); f.spot.copy(v1); f.spot.y += .2 + (hop ? hop * 4 * a * (1 - a) : 0);
     }
   }
   function gaze(dt, k, act, T) {
     let y = 0, q = 0, seen = false; const L = cat.lookAt;
     if (L && Number.isFinite(L.x)) { v1.copy(L); if (root.parent) root.parent.worldToLocal(v1); toLocal(v1).sub(v2.copy(P[at.head])); const a = atan2(v1.x, v1.z), b = atan2(v1.y, max(.12, hypot(v1.x, v1.z))); if (abs(a) < 2.3) { y = a; q = b; seen = true; } }
     if (!seen && T > st.next) { st.next = T + 1.2 + 4 * hash(floor(T * 3), 6); st.wy = (hash(floor(T * 7), 7) - .5) * (st.go > .5 ? .5 : 1.7); st.wp = (hash(floor(T * 5), 8) - .55) * .45; } if (!seen) { y = st.wy; q = st.wp; }
-    const lim = act === 'free' && st.v > 1.5 ? .55 : 1.3; st.yaw = near(st.yaw, clamp(y, -lim, lim), 8, dt); st.pitch = near(st.pitch, -clamp(q, -.75, .60), 7, dt); st.tilt = near(st.tilt, clamp(y, -.6, .6) * -.10, 4, dt); st.gx = near(st.gx, clamp(y - st.yaw, -.4, .4), 16, dt); st.gy = near(st.gy, clamp(q + st.pitch, -.3, .3), 16, dt);
+    const lim = act === 'free' && st.v > 1.5 ? .55 : 1.3; st.yaw = near(st.yaw, clamp(y, -lim, lim), 8, dt); st.pitch = near(st.pitch, -clamp(q, -.75, .40), 7, dt); st.tilt = near(st.tilt, clamp(y, -.6, .6) * -.10, 4, dt); st.gx = near(st.gx, clamp(y - st.yaw, -.4, .4), 16, dt); st.gy = near(st.gy, clamp(q + st.pitch, -.3, .5), 16, dt);
   }
   /* ---------- legs ---------- */
   function legs(dt, kr) {
@@ -419,7 +440,7 @@ export function makeBagheera({ camera, lamp = () => 0, ground = null }) {
       f.roll = near(f.roll, flex + (f.hind ? 0 : lay * 66 * -1 * (1 - f.free)), 30, dt); f.toe = near(f.toe, toe, 40, dt);
       if (!f.hind) {
         // the shoulder blade swings with the leg and is pushed up over the back when the leg carries
-        v2.copy(rest[S.H]).sub(rest[C]).applyQuaternion(Q[C]).add(P[C]); v4.subVectors(F, v2); q1.copy(Q[C]).invert(); v4.applyQuaternion(q1); const ang = atan2(v4.z, max(.02, -v4.y)), sc = clamp(-.46 * (ang + .17), -.50, .42), dist = v4.length(), rise = clamp((.186 - dist) * .26, -.005, .015) * (1 - f.free * .7) * (1 - lay * .8);
+        v2.copy(rest[S.H]).sub(rest[C]).applyQuaternion(Q[C]).add(P[C]); v4.subVectors(F, v2); q1.copy(Q[C]).invert(); v4.applyQuaternion(q1); const ang = atan2(v4.z, max(.02, -v4.y)), sc = clamp(-.46 * (ang + .17), -.50 - .16 * kr, .42 - .16 * kr), dist = v4.length(), rise = clamp((.186 - dist) * .26, -.005, .015) * (1 - .7 * kr) * (1 - f.free * .7) * (1 - lay * .8);
         const pS = P[S.S].copy(off[S.S]); pS.y += rise; bones[S.S].position.copy(pS); pS.applyQuaternion(Q[C]).add(P[C]); turn(q1, sc, 0, f.s * now.out * .3); Q[S.S].copy(Q[C]).multiply(q1); P[S.H].copy(off[S.H]).applyQuaternion(Q[S.S]).add(P[S.S]);
         turn(q2, f.roll * RAD + hill, 0, 0); const w = P[S.W].copy(S.hand).applyQuaternion(q2).add(F); v4.subVectors(w, P[S.H]);
         const give = clamp(v4.length() - S.hum.L - S.fore.L + .004, 0, .020) * (1 - f.free); v4.normalize(); if (give > 0) { P[S.H].addScaledVector(v4, give); pS.addScaledVector(v4, give); bones[S.S].position.copy(pS).sub(P[C]).applyQuaternion(q0.copy(Q[C]).invert()); }      // a cat has no collarbone: a leg at its end draws the shoulder blade along
@@ -440,7 +461,7 @@ export function makeBagheera({ camera, lamp = () => 0, ground = null }) {
   function tails(dt, te, tc, tq, act) {
     const H = at.hips; ax.copy(X).applyQuaternion(Q[H]); const yaw = atan2(-ax.z, ax.x), soil = i => mix(st.hg, st.fg, clamp((P[i].z + .13) / .23, -.6, 1)); let el = 0, az = 0;
     for (let i = 0; i < 7; i++) {
-      const s = tail[i], b = B.tail[i], k = i / 6, om = 15 - 7 * k; el = te + tc * i + tq * i * i + o.tipE * k * k * 1.4; az = now.ta + now.tb * i + o.tipA * (k * k * 1.6 + .15) - clamp(st.w * 9, -40, 40) * k - o.side * .3 * (1 - k);
+      const s = tail[i], b = B.tail[i], k = i / 6, om = 15 - 7 * k; el = te + tc * i + tq * i * i + o.tipE * k * k * 1.4; az = now.ta + now.tb * i + o.tipA * (k * k * 1.6 + .15) + st.aside * (1 - .4 * k) - clamp(st.w * 9, -40, 40) * k - o.side * .3 * (1 - k);
       if (i) { el += (tail[i - 1].e - (te + tc * (i - 1) + tq * (i - 1) * (i - 1) + o.tipE * ((i - 1) / 6) ** 2 * 1.4)) * .35; }
       let d = s.e - el, m = (s.ve + om * d) * dt, e = exp(-om * dt); s.ve = (s.ve - om * m * .8) * e; s.e = el + (d + m) * e; d = s.a - az; m = (s.va + om * d) * dt; s.va = (s.va - om * m * .8) * e; s.a = az + (d + m) * e;
       if (i === 0) P[b].copy(off[b]).applyQuaternion(Q[H]).add(P[H]); else { const pr = B.tail[i - 1]; P[b].copy(off[b]).applyQuaternion(Q[pr]).add(P[pr]); }
@@ -454,8 +475,8 @@ export function makeBagheera({ camera, lamp = () => 0, ground = null }) {
   /* ---------- eyes, coat, shade ---------- */
   function shine(tt) {
     const close = far < 8, T = st.clock; skin.castShadow = far < 22; soft.visible = close; if (T > st.blink + 1) st.blink = T + 1.4 + 5 * hash(floor(T * 11), 1); const b = clamp((T - st.blink) / (W.pet > .5 || W.lie > .5 || W.sit > .5 ? .9 : .24), 0, 1), blink = b > 0 && b < 1 ? sst(0, .35, b) * sst(1, .6, b) : 0;
-    st.wet = clamp(cat.wet || 0, 0, 1); const keen = max(W.pounce, W.look * .4), wide = clamp(.10 + .30 * (1 - ENV.sunVis) + .75 * ENV.night + .45 * keen, 0, 1); st.wide += (wide - st.wide) * .08;
-    u.uEye.value.set(clamp(st.gx, -.3, .3) * .55, clamp(st.gy, -.25, .25) * .5, max(clamp(now.shut + (o.shut || 0), 0, 1), blink), st.wide); o.shut = 0; u.uFur.value.set(1 - .55 * st.wet, pickQ(1, 1, 6), .85 * st.wet, far); u.uTongue.value = clamp(o.tongue || 0, 0, 1); u.uBreath.value = sin(T % 60 * (W.pet > .3 ? 2.7 : st.v > 3 ? 7 : 1.9)) * (1 + .8 * clamp(st.v / 6, 0, 1));
+    st.wet = clamp(cat.wet || 0, 0, 1); const keen = max(W.pounce, W.look * .4), wide = clamp(.10 + .30 * (1 - ENV.sunVis) + .75 * ENV.night + .45 * keen - .62 * u.uGlow.value, 0, 1); st.wide += (wide - st.wide) * .08;
+    u.uEye.value.set(clamp(st.gx, -.3, .3) * .55, clamp(st.gy, -.25, .44) * .5, max(clamp(now.shut + (o.shut || 0), 0, 1), blink), st.wide); o.shut = 0; u.uFur.value.set(1 - .55 * st.wet, pickQ(1, 1, 6), .85 * st.wet, far); u.uTongue.value = clamp(o.tongue || 0, 0, 1); u.uBreath.value = sin(T % 60 * (W.pet > .3 ? 2.7 : st.v > 3 ? 7 : 1.9)) * (1 + .8 * clamp(st.v / 6, 0, 1));
     for (const f of feet) { v1.copy(f.now); toLocal(v1); const h = v1.y - (f.k < 1 ? mix(f.from.y, f.to.y, f.k) - root.position.y : f.free > .5 ? 0 : v1.y); u.uPaw.value[f.i].set(v1.x, v1.z + .004, sst(.10, 0, h), .024 + .10 * max(0, h)); }
     const hy = P[at.hips], cy = P[at.chest], drop = max(st.dropF, 0); u.uLow.value.set(hy.x, hy.z - .02, cy.x, cy.z + .05); u.uSoil.value.set((st.hg + st.fg) / 2, 0, clamp((st.fg - st.hg) / .23, -.8, .8), clamp(.62 * sst(.30, .07, min(hy.y, cy.y) - (st.hg + st.fg) / 2) + .16, 0, .75) * (1 - max(W.climb, W.jump * .8)) * (1 - drop * 0));
     v1.set(0, 0, 1).applyQuaternion(Q[at.head]); const a = root.rotation.y, x = v1.x * cos(a) + v1.z * sin(a), z = v1.z * cos(a) - v1.x * sin(a), moon = ENV.moon * max(0, x * ENV.moonDir[0] + z * ENV.moonDir[2] + .5); u.uNight.value = ENV.night; u.uGlow.value = ENV.night * min(1, lamp() * .8 + moon * .7) * .9;
@@ -464,7 +485,7 @@ export function makeBagheera({ camera, lamp = () => 0, ground = null }) {
   const RIDGE = [['head', 0, .3290, .2215], ['head', 0, .3370, .1950], ['neck2', 0, .3050, .1500], ['chest', 0, .2770, .0950], ['spine3', 0, .2650, .0300], ['spine1', 0, .2640, -.0600], ['hips', 0, .2620, -.1450]].map(([n, x, y, z]) => [at[n], V3(x, y, z).sub(rest[at[n]])]);
   const on = (i, out) => out.copy(RIDGE[i][1]).applyQuaternion(Q[RIDGE[i][0]]).add(P[RIDGE[i][0]]), toScene = out => { root.updateWorldMatrix(true, false); return root.localToWorld(out.multiplyScalar(SIZE)); };
   const cat = {
-    root, fig, skin, soft, bones, state: st, now, feet, u, act: 'free', v: 0, turnRate: 0, lookAt: null, air: 0, wet: 0, far: 9, ready: true, ground, update,
+    root, fig, skin, soft, bones, state: st, now, feet, u, act: 'free', v: 0, turnRate: 0, lookAt: null, palm: 0, palmSide: 1, air: 0, wet: 0, far: 9, ready: true, ground, update,
     head: out => { inHead(0, .028, .040, out); return toScene(out); },
     back: (out, k) => { const q = clamp(k, 0, 1) * (RIDGE.length - 1), i = min(RIDGE.length - 2, floor(q)); on(i, out); on(i + 1, v2); return toScene(out.lerp(v2, q - i)); },
     shake: () => { st.shake = .95; }, reset: () => { st.first = true; }

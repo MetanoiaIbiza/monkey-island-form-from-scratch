@@ -2,7 +2,7 @@
    gfx/bagheera.js is the animal (how it looks and moves), this file decides what it does: it comes along in its own way, likes to be up high, never swims,
    can be stroked, goes ahead to things worth finding, brings small gifts and has its scenes with the dog.
    main.js: loadFriend() while loading, createFriend(host) once people, walls and quests stand. Without the model there is no cat, and the game goes on as before.
-   K.mode: with · roof (up where the player has climbed) · jump · climb · gone (out of the picture, comes back near by) · shore · boat · staged (a talk or a film has the picture) · pet · explore · gift · scene
+   K.mode: with · roof (up where the player has climbed) · jump · climb · gone (out of the picture, comes back near by) · shore · boat · mark (a talk with its own pictures: the cat has a place in them) · staged (a film has the picture) · pet · explore · gift · scene
    What is kept in the saved game: S.friend = { met, said: { line: 1 }, high: { place: 1 }, gifts }. Where the cat stands is not saved, it is simply there. */
 import * as THREE from './lib/three.js';
 import { ENV, GROUND, every } from './gfx/core.js';
@@ -52,6 +52,10 @@ export function createFriend(host) {
     V.set(x, y + .2, z).project(camera); if (V.z > 1 || abs(V.x) > 1.14 || V.y > 1.18 || V.y < -1.3) return true; if (inCave()) return false;
     const c = camera.position, n = 16; for (let i = 2; i < n; i++) { const k = i / n; if (inSolid(mix(c.x, x, k), mix(c.y, y + .2, k), mix(c.z, z, k), .02)) return true; } return false;
   }
+  // is this place in the part of the screen that shows the world? While words are open they cover the rest: on upright screens below, else on the right
+  const tall = () => innerWidth < innerHeight;
+  function seen(x, y, z, edge = .86) { V.set(x, y + .15, z).project(camera); const words = host.sheetOpen(), side = duo.menuOpen && !tall(); return V.z < 1 && abs(V.x) < edge && V.y < .9 && V.y > (words && tall() ? -.12 : -.84) && !(words && !tall() && V.x > .12) && !(side && V.x > .45) && !hidden(x, y, z); }
+  const inView = () => root.visible && seen(o.x, o.y, o.z, .96);
   const away = () => root.parent === null || !root.visible || hidden(o.x, o.y, o.z);
   function put(x, z, yaw, on = null) { ground = on; o.set(x, under(x, z), z); K.trace = null; if (cat.reset) cat.reset(); if (yaw !== undefined) root.rotation.y = yaw; K.v = K.stuck = K.lag = 0; walker.round.way = []; }
   function set(mode, phase = '') { if (K.mode === 'pet' && K.on) { const e = K.on; K.on = null; e.end(); } if (K.mode === 'scene' && mode !== 'scene') endScene(); if (K.mode === 'gift' && mode !== 'gift') drop(); Object.assign(K, { mode, phase, t: 0, stuck: 0, lag: 0, still: 0, seat: null, see: null, told: false }); walker.round.way = []; }
@@ -108,14 +112,18 @@ export function createFriend(host) {
 
   /* ================= coming along ================= */
   // where the cat wants to be while you walk: in front, to the side or behind, never on the heels of the dog. [angle to your way, distance]
+  // an upright screen is narrow: there it is ahead or behind, hardly ever at the side. Of some places one is taken that the camera shows
   function wish(run) {
-    const p = feet(), yaw = host.player.root.rotation.y, d = dog().position, his = (d.x - p.x) * cos(yaw) - (d.z - p.z) * sin(yaw) > 0 ? 1 : -1, side = chance(.8) ? -his : his, k = Math.random();
-    K.off = run ? k < .3 ? [side * rnd(25, 50), rnd(2.2, 3.4)] : [side * rnd(80, 150), rnd(1.7, 3)] : k < .48 ? [side * rnd(14, 42), rnd(2.5, 4)] : k < .76 ? [side * rnd(60, 105), rnd(1.7, 2.8)] : [side * rnd(135, 170), rnd(1.9, 3.3)]; K.offT = rnd(6, 14);
+    const p = feet(), yaw = host.player.root.rotation.y, d = dog().position, his = (d.x - p.x) * cos(yaw) - (d.z - p.z) * sin(yaw) > 0 ? 1 : -1; K.offT = rnd(6, 14); K.blind = 0;
+    for (let i = 0; i < 9; i++) {
+      const side = chance(.8) ? -his : his, k = Math.random(); K.off = tall() ? k < .72 ? [side * rnd(8, 34), run ? rnd(1.9, 3.2) : rnd(2, 3.6)] : [side * rnd(150, 172), rnd(1.2, 2.1)] : run ? k < .3 ? [side * rnd(25, 50), rnd(2.2, 3.4)] : [side * rnd(80, 150), rnd(1.7, 3)] : k < .48 ? [side * rnd(14, 42), rnd(2.5, 4)] : k < .76 ? [side * rnd(60, 105), rnd(1.7, 2.8)] : [side * rnd(135, 170), rnd(1.9, 3.3)];
+      const a = yaw + K.off[0] * RAD; if (seen(p.x + sin(a) * K.off[1], p.y, p.z + cos(a) * K.off[1], .8)) return;
+    }
   }
   function follow(dt) {
     const p = feet(), d = gap(p, o), speed = host.speed, dy = p.y - o.y;
     if (moving()) {
-      K.still = 0; K.seat = null; if (!K.off || (K.offT -= dt) < 0) wish(speed > 4); const yaw = host.player.root.rotation.y + K.off[0] * RAD, l = K.off[1]; let x = p.x + sin(yaw) * l + sin(host.player.root.rotation.y) * speed * .3, z = p.z + cos(yaw) * l + cos(host.player.root.rotation.y) * speed * .3;
+      K.still = K.again = 0; K.seat = null; K.blind = inView() ? 0 : (K.blind || 0) + dt; if (!K.off || (K.offT -= dt) < 0 || K.blind > 2.2) wish(speed > 4); const yaw = host.player.root.rotation.y + K.off[0] * RAD, l = K.off[1]; let x = p.x + sin(yaw) * l + sin(host.player.root.rotation.y) * speed * .3, z = p.z + cos(yaw) * l + cos(host.player.root.rotation.y) * speed * .3;
       if (!open(x, z, .25) || abs(host.groundY(x, z) - p.y) > 1.6 || !inCave() && host.overEdge(p.x, p.z, x, z)) { K.offT -= dt * 6; if (wading()) { x = o.x; z = o.z; for (let l = 1.4; l < 9; l += .8) if (open(p.x, p.z + l)) { x = p.x; z = p.z + l; break; } } else { const b = host.player.root.rotation.y + PI - Math.sign(K.off[0]) * .5; x = p.x + sin(b) * 1.6; z = p.z + cos(b) * 1.6; if (!open(x, z)) { x = p.x; z = p.z; } } }
       // now and then something is more interesting than you are. A moment later the cat trots after you as if that had been the plan
       if (speed < 4 && d < 3.6 && K.pause === undefined && chance(dt / 16)) { K.pause = rnd(1.1, 2.4); const a = rnd(0, 7); look(o.x + sin(a) * 6, o.y + rnd(0, 2.5), o.z + cos(a) * 6); }
@@ -147,18 +155,28 @@ export function createFriend(host) {
   /* ================= when you stand still ================= */
   const covered = q => inCave() || ENV.rain <= .25 || host.sheltered(q.x, q.z) || ROOFS.some(r => hypot(r[0] - q.x, r[1] - q.z) < .9);
   function seat(p) {
-    const c = atan2(camera.position.x - p.x, camera.position.z - p.z), d = dog().position; let best = null, bw = 1e9;
+    const e = errand(p); if (e) return e; const c = atan2(camera.position.x - p.x, camera.position.z - p.z), d = dog().position; let best = null, bw = 1e9;
     if (!covered(p)) for (const [x, z] of ROOFS) { const l = hypot(x - p.x, z - p.z); if (l < 13 && l < bw && open(x, z)) { bw = l; best = { x, z, roof: true }; } } if (best) return best;
-    for (let i = 0; i < 26; i++) { const near = i === 0, a = near ? 0 : rnd(0, PI * 2), l = rnd(1.35, 3.3), x = near ? o.x : p.x + sin(a) * l, z = near ? o.z : p.z + cos(a) * l, far = hypot(x - p.x, z - p.z); if (far < 1.2 || far > 4 || !open(x, z, .24) || taken(x, z) || abs(host.groundY(x, z) - p.y) > .9 || !inCave() && host.overEdge(p.x, p.z, x, z)) continue;
-      const side = abs(wrap(atan2(x - p.x, z - p.z) - c)), w = hypot(x - o.x, z - o.z) * .55 + max(0, .9 - side) * 3 + max(0, side - 2.5) * .4 + max(0, 1 - hypot(x - d.x, z - d.z)) * 3 + (inCave() ? 0 : abs(host.groundY(x + .3, z) - host.groundY(x - .3, z)) + abs(host.groundY(x, z + .3) - host.groundY(x, z - .3))) * 2.4; if (w < bw) { bw = w; best = { x, z }; } } return best;
+    for (let i = 0; i < 40; i++) { const near = i === 0, a = near ? 0 : rnd(0, PI * 2), l = rnd(1.35, 3.3), x = near ? o.x : p.x + sin(a) * l, z = near ? o.z : p.z + cos(a) * l, far = hypot(x - p.x, z - p.z); if (far < 1.2 || far > 4 || !open(x, z, .24) || taken(x, z) || abs(host.groundY(x, z) - p.y) > .9 || !inCave() && host.overEdge(p.x, p.z, x, z)) continue;
+      const side = abs(wrap(atan2(x - p.x, z - p.z) - c)), w = hypot(x - o.x, z - o.z) * .55 + max(0, .9 - side) * 3 + max(0, side - 2.5) * .4 + max(0, 1 - hypot(x - d.x, z - d.z)) * 3 + (inCave() ? 0 : abs(host.groundY(x + .3, z) - host.groundY(x - .3, z)) + abs(host.groundY(x, z + .3) - host.groundY(x, z - .3))) * 2.4 + (seen(x, host.groundY(x, z), z) ? 0 : 4); if (w < bw) { bw = w; best = { x, z }; } } return best;
+  }
+  // small duties: in a storm it goes to the side of the dog, the goat it has to look at from in front. What is said about it is said when it sits there
+  function errand(p) {
+    const s = S(); if (!s.met || host.staged() && !host.sheetOpen()) return null; const try_ = (q, l, a0, more) => { for (const free of [true, false]) for (const e of [0, .5, -.5, 1, -1, 1.5, -1.5, 2.1, -2.1]) { const x = q.x + sin(a0 + e) * l, z = q.z + cos(a0 + e) * l; if (open(x, z, .2) && seen(x, host.groundY(x, z), z) && !(free && abs(V.x) < .45 && V.y < -.22 && V.y > -.66) && gap({ x, z }, p) > .8) return { x, z, face: q, ...more }; } return null; };      // free: not where the words about it will stand
+    if (ENV.storm > .4 && !inCave()) { const d = dog(), q = d.position, y = d.rotation.y, side = (o.x - q.x) * cos(y) - (o.z - q.z) * sin(y) > 0 ? 1 : -1; if (duo.idle && gap(q, p) < 5) return try_(q, .60, y + side * PI / 2, { pal: true }); }
+    if (!s.said.goat && near('goat', 7) && (F('goat') || F('goatJoke'))) { const g = host.spots.find(q => q.id === 'goat').pos; return try_(g, 1.75, atan2(p.x - g.x, p.z - g.z) + .45, { goat: true }); } return null;
   }
   function rest(dt, p, d) {
     if (K.still < .7) { stop(dt); K.act = 'free'; return; }
     if (K.seat && !K.seat.wet && !covered(o)) K.seat = null;      // it starts to rain: is there a roof?
-    if (!K.seat) { K.seat = seat(p) || { x: o.x, z: o.z, any: true }; K.seat.wet = !covered(o); K.play = 'come'; K.playT = 6; K.off = null; }
+    if (K.seat && !K.seat.face && (K.askT = (K.askT || 0) - dt) < 0) { K.askT = 2; if (errand(p)) K.seat = null; }      // the storm begins while it sits somewhere else
+    if (!K.seat) { K.seat = seat(p) || { x: o.x, z: o.z, any: true }; K.seat.wet = !covered(o); K.play = 'come'; K.playT = 6; K.off = null; K.blind = 0; }
     if (K.play === 'come') { K.act = 'free'; const l = go(dt, K.seat.x, K.seat.z, K.seat.roof ? 6 : clamp(gap(o, K.seat) * .9 + .5, .9, 5), .1); if (l < .16 || (K.playT -= dt) < 0 || K.stuck > .5) { K.v = 0; K.play = ''; K.playT = 0; K.seat.x = o.x; K.seat.z = o.z; } return; }
+    // you have turned round, or words cover the place: it gets up and sits down where one sees it. In a storm it stays with the dog
+    K.blind = K.seat.roof || inView() ? 0 : (K.blind || 0) + dt; if (K.blind > (host.sheetOpen() || duo.menuOpen ? .4 : 3) && K.still > (K.again || 0)) { K.blind = 0; K.again = K.still + 5; K.seat = null; return; } if (K.seat.pal && gap(dog().position, o) > 1.1 && duo.idle) { K.seat = null; return; }
+    if (K.seat.face && K.play === '' && !K.seat.sat) { K.seat.sat = true; K.play = 'sit'; K.playT = 7; K.who = K.seat.pal ? 'dog' : 'it'; K.it = K.seat.face; K.yaw = K.seat.pal ? dog().rotation.y + rnd(-.3, .3) : atan2(K.it.x - o.x, K.it.z - o.z); }
     // somebody comes too close: a cat steps aside before one has to ask
-    const q = dog().position; if (host.dogSpeed() > .6 && gap(q, o) < .55 && K.mode === 'with') { const a = atan2(o.x - q.x, o.z - q.z) + (chance(.5) ? .8 : -.8); K.seat = { x: o.x + sin(a) * 1.1, z: o.z + cos(a) * 1.1 }; if (open(K.seat.x, K.seat.z)) { K.play = 'come'; K.playT = 1.5; return; } }
+    const q = dog().position; if (host.dogSpeed() > .6 && gap(q, o) < .5 && K.mode === 'with') { const a = atan2(o.x - q.x, o.z - q.z) + (chance(.5) ? .8 : -.8); K.seat = { x: o.x + sin(a) * 1.1, z: o.z + cos(a) * 1.1 }; if (open(K.seat.x, K.seat.z)) { K.play = 'come'; K.playT = 1.5; return; } }
     stop(dt); pastime(dt, d);
     if (K.still > 9 && free() && (K.sceneT -= dt) < 0 && scene()) return;
     if (K.still > 5 && (K.hopT -= dt) < 0 && !inCave() && !K.seat.roof && ENV.rain < .25) { K.hopT = rnd(7, 13); const w = chance(.75) && perch(p, 4.6); if (w) { K.seat = { x: w.fx, z: w.fz }; K.play = 'come'; K.playT = 5; K.wall = w; } }
@@ -178,7 +196,7 @@ export function createFriend(host) {
     }
     if (K.yaw !== null && K.play !== 'lie') { turnTo(K.yaw, dt, 1.8); } K.act = K.play || 'sit';
     // eyes and ears are never on holiday
-    const g = K.gaze || [0, 1], n = K.playT; if (K.play === 'groom' || K.play === 'lie' && K.who !== 'dog') K.see = null; else if (K.who === 'you') atYou(); else if (K.who === 'dog' && gap(dog().position, o) < 7) atDog(); else if (K.who === 'sky' && gull()) look(K.gull.px, K.gull.py, K.gull.pz); else if (K.who === 'sky' && !inCave()) look(o.x + g[0] * 9 + sin(n * .8) * 4, o.y + 7 + sin(n * .5), o.z + g[1] * 9 + cos(n * .8) * 4); else if (K.who === 'low') look(o.x + g[0] * 1.4 + sin(n * 5) * .25, o.y + .03, o.z + g[1] * 1.4); else look(o.x + g[0] * 12, o.y + .6, o.z + g[1] * 12);
+    const g = K.gaze || [0, 1], n = K.playT; if (K.play === 'groom' || K.play === 'lie' && K.who !== 'dog') K.see = null; else if (K.who === 'you') atYou(); else if (K.who === 'dog' && gap(dog().position, o) < 7) atDog(); else if (K.who === 'sky' && gull()) look(K.gull.px, K.gull.py, K.gull.pz); else if (K.who === 'sky' && !inCave()) look(o.x + g[0] * 9 + sin(n * .8) * 4, o.y + 7 + sin(n * .5), o.z + g[1] * 9 + cos(n * .8) * 4); else if (K.who === 'it' && K.it) look(K.it.x, host.groundY(K.it.x, K.it.z) + .9, K.it.z); else if (K.who === 'low') look(o.x + g[0] * 1.4 + sin(n * 5) * .25, o.y + .03, o.z + g[1] * 1.4); else look(o.x + g[0] * 12, o.y + .6, o.z + g[1] * 12);
     if (host.folk) for (const q of host.folk()) if (hypot(q.x - o.x, q.z - o.z) < 5.5 && K.play === 'look') look(q.x, q.y + .35, q.z);
   }
   const upTo = w => { K.play = ''; up(w); };
@@ -230,7 +248,8 @@ export function createFriend(host) {
 
   /* ================= being stroked ================= */
   // the player kneels down and the hand goes over the back: duo.stroke() does that for every cat that can say where its back is
-  const fur = { root, ridge: (k, out, up = 0) => { cat.back(out, clamp(k, 0, 1)); out.y += up; return out; } };
+  // It ends at the loin: behind that is the tail, and the tail makes way for the hand. palmSide: on which side of the cat you kneel
+  const fur = { root, tiny: true, ridge: (k, out, up = 0) => { const p = me(), a = root.rotation.y; cat.palm = clamp(k, 0, 1); cat.palmSide = (p.x - o.x) * cos(a) - (p.z - o.z) * sin(a) > 0 ? 1 : -1; cat.back(out, cat.palm * .82); out.y += up; return out; } };
   function pet() {
     if (host.state !== 'play' || host.busy || !cat || K.mode === 'boat' || duo.mode === 'cat') return; host.stop(); host.hideSheet(); const p = me(), h = o.y - host.groundY(o.x, o.z), d = gap(p, o);
     if (K.mode !== 'gone' && root.visible && d < 4.5 && h < .52 && (!ground || h > .1) && K.mode !== 'jump') return stroke(); if (K.mode === 'gone' || !root.visible || d > 14) { const b = back(false) || back(true); if (!b) return; put(b.x, b.z); show(true); }
@@ -245,7 +264,7 @@ export function createFriend(host) {
   function stroke() {
     set('pet', 'wait'); K.v = 0; let hush = null; const on = {
       start() { K.phase = 'do'; const s = S(); s.strokes = (s.strokes || 0) + 1; duo.whisper(s.strokes === 2 ? t('duo.catDog') : duo.pickLine('duo.catLines')); host.save(); },
-      touch() { hush = host.AUDIO.purr(6.2); host.buzz([10, 50, 10, 50, 10]); }, end() { K.on = null; if (hush) hush(); if (K.mode === 'pet') { set('with'); K.still = 1; K.seat = { x: o.x, z: o.z }; K.play = chance(.6) ? 'stretch' : 'groom'; K.playT = 2.6; K.yaw = null; } } };
+      touch() { hush = host.AUDIO.purr(6.2); host.buzz([10, 50, 10, 50, 10]); }, end() { K.on = null; cat.palm = 0; if (hush) hush(); if (K.mode === 'pet') { set('with'); K.still = 1; K.seat = { x: o.x, z: o.z }; K.play = chance(.6) ? 'stretch' : 'groom'; K.playT = 2.6; K.yaw = null; } } };
     duo.stroke(fur, on); if (duo.mode === 'cat') K.on = on; else set('with');
   }
 
@@ -359,21 +378,76 @@ export function createFriend(host) {
   const near = (id, r) => { const s = host.spots.find(q => q.id === id); return !!s && !inCave() && gap(s.pos, me()) < r; }, F = k => !!host.F()[k];
   // [line, when]. The first one that fits is said, one every half minute at most
   const LINES = [
-    ['cat0', () => near('cat0', 5)], ['cat1', () => near('cat1', 5)], ['cat2', () => near('cat2', 5)], ['goat', () => near('goat', 7) && (F('goat') || F('goatJoke'))],
+    ['cat0', () => near('cat0', 5)], ['cat1', () => near('cat1', 5)], ['cat2', () => near('cat2', 5)], ['goat', () => near('goat', 7) && (F('goat') || F('goatJoke')) && !!K.seat && !!K.seat.sat && !!K.seat.goat],
     ['landed', () => inCave() && F('atSea')], ['dark', () => inCave() && !F('lit')], ['lizard', () => inCave() && F('open')],
     ['ruins', () => host.place() === 'ruins'], ['spring', () => host.place() === 'spring'], ['orchard', () => host.place() === 'orchard'], ['bar', () => host.place() === 'bar'], ['village', () => host.place() === 'village'], ['quarry', () => host.place() === 'quarry'], ['cove', () => host.place() === 'cove'], ['tower', () => host.place() === 'tower'], ['path', () => host.place() === 'path'],
-    ['swim', () => K.wasSwimming && K.mode === 'with' && gap(o, me()) < 5], ['roof', () => K.mode === 'roof' && K.t > 1.5], ['wall', () => K.mode === 'with' && ground && K.t > 2], ['storm', () => ENV.storm > .4 && !inCave()], ['rain', () => ENV.rain > .35 && !inCave()], ['night', () => ENV.night > .75 && !inCave()],
+    ['swim', () => K.wasSwimming && K.mode === 'with' && gap(o, me()) < 5], ['roof', () => K.mode === 'roof' && K.t > 1.5], ['wall', () => K.mode === 'with' && ground && K.t > 2], ['storm', () => ENV.storm > .4 && !inCave() && !!K.seat && !!K.seat.sat && !!K.seat.pal && gap(dog().position, o) < .95], ['rain', () => ENV.rain > .35 && !inCave()], ['night', () => ENV.night > .75 && !inCave()],
     ['sail', () => host.has('oar') === false && F('lanternGiven') && near('tomeu', 6)], ['chart', () => host.has('chart') && !inCave()]
   ];
   function story(dt) {
     if (host.swims) K.wasSwimming = true; if ((K.sayT -= dt) > 0) return; K.sayT = 1; if (!free() || !duo.quiet || !root.visible || duo.mode === 'pet' || duo.mode === 'cat' || K.mode === 'explore' || host.busy && K.mode !== 'roof') return; const s = S();
-    if (!s.met) return; if (gap(o, me()) > 9) return; for (const [k, when] of LINES) if (!s.said[k] && when() && told(k)) { if (/^cat\d$/.test(k)) voice(chance(.5) ? 'say' : 'chirp', .7); return; }
+    if (!s.met) return; if (gap(o, me()) > 9 || !inView()) return; for (const [k, when] of LINES) if (!s.said[k] && when() && told(k)) { if (/^cat\d$/.test(k)) voice(chance(.5) ? 'say' : 'chirp', .7); return; }
   }
   // the first time in this game: out of the grass, as if never away
   function greet(dt) {
     const s = S(); if (s.met) return; if (K.enter === false && K.greet === undefined) { K.enter = true; K.old = F('metTomeu') || (host.S().xp || 0) > 20 || inCave(); if (K.mode === 'with') set('gone'); }
     if (K.greet > 0 && free() && duo.quiet && (K.greet -= dt) <= 0) { s.met = 1; duo.whisper(t(K.old ? 'duo.catBack' : 'duo.catFirst')); voice('say', .9); K.sayT = 30; K.greet = undefined; host.save(); }
   }
+
+  /* ================= during a talk ================= */
+  // gfx/stage.js gives everybody a mark. The cat looks for its own: at the edge of the pictures, never between those who speak, never before a face, rather up on a wall than on the ground.
+  // The views are cut: if the next one does not show its place, the cat sits somewhere else by then. That is how cats are
+  const from = new THREE.Vector3(), to = new THREE.Vector3(), foot_ = new THREE.Vector3(), ahead_ = new THREE.Vector3(), right = new THREE.Vector3(), over = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), WEIGHT = { you: 2.4, two: 2.2, over: 1.4, dog: 1, tail: .6, close: .5, face: .5 };
+  const spot_ = (st, out, p, up) => { const s = sin(st.set.yaw), c = cos(st.set.yaw), b = K.base; return out.set(b.x + p[0] * c + p[2] * s, b.y + p[1] + up, b.z - p[0] * s + p[2] * c); };
+  function views(st) {
+    const L = tall() ? st.set.p : st.set.w, zw = tall() ? innerWidth : innerWidth * .58, zh = tall() ? innerHeight * .6 : innerHeight; return Object.keys(L).filter(k => L[k] && L[k].from).map(k => {
+      const v = L[k], up = st.up[v.on] || 0; spot_(st, from, v.from, up); spot_(st, to, v.to, up); const far = from.distanceTo(to), high = max(v.fit[1], v.fit[0] * zh / zw) / 2 / far; ahead_.subVectors(to, from).normalize(); right.crossVectors(ahead_, UP).normalize(); over.crossVectors(right, ahead_);
+      return { k, w: WEIGHT[k] || 0, from: from.clone(), f: ahead_.clone(), r: right.clone(), u: over.clone(), high, wide: high * zw / zh }; });      // on wide screens the text fades in at the right edge
+  }
+  const clear = (a, x, y, z) => { if (!inCave()) for (let i = 1; i < 14; i++) { const k = i / 14; if (inSolid(mix(a.x, x, k), mix(a.y, y, k), mix(a.z, z, k), .02)) return false; } return true; };      // nothing solid between the camera and a place
+  const inWay = (a, x, z, q, r, y = 0, h = 9) => { const dx = x - a.x, dz = z - a.z, k = clamp(((q.x - a.x) * dx + (q.z - a.z) * dz) / (dx * dx + dz * dz || 1), 0, 1); return k < .97 && hypot(a.x + dx * k - q.x, a.z + dz * k - q.z) < r && (h > 8 || mix(a.y, y, k) < h); };      // h: how high it is, one may look over it
+  // all places around with what the views would show of them. The tops of walls come from measure(), so they get more while the talk goes on
+  function marks(st) {
+    const big = !!st.set.eye, b = K.base, p = me(), d = dog().position, L = views(st), heads = [{ x: b.x, y: b.y + (big ? 1.95 : 1.55), z: b.z }, { x: p.x, y: p.y + 1.6, z: p.z }], list = [];
+    const rate = (x, y, z, on) => {
+      if (hypot(x - b.x, z - b.z) < (big ? 1.75 : .62) || hypot(x - p.x, z - p.z) < .6 || !on && hypot(x - d.x, z - d.z) < .5 || inWay(b, p.x, p.z, { x, z }, .5)) return; const by = {}, no = {}; let w = 0;      // by: what a view would have of this place, no: in this view it would be in the way
+      for (const v of L) {
+        const mid = foot_.set(x, y + .22, z).sub(v.from), l = mid.dot(v.f), far = mid.length(); if (far < .8) { no[v.k] = true; continue; } if (l <= .2) continue; const X = mid.dot(v.r) / l / v.wide, Y = mid.dot(v.u) / l / v.high, size = 1 / v.high / l;
+        for (const h of heads) { ahead_.set(h.x, h.y, h.z).sub(v.from); const hl = ahead_.length(); if (far < hl + .3 && ahead_.normalize().multiplyScalar(far).distanceTo(mid) < .12 + .18 * min(1, far / hl)) no[v.k] = true; }      // it would sit before a face
+        for (const q of [b, p]) if (inWay(v.from, q.x, q.z, { x, z }, .2, q.y + 1.15, y + .42)) no[v.k] = true;      // or before somebody's chest
+        if (no[v.k] || !v.w || abs(X) + .11 / v.wide / l > (X > 0 && !tall() ? .86 : .97) || Y + .27 * size > .97 || Y - .2 * size < (on ? -1.3 : -1) || inWay(v.from, x, z, b, big ? .9 : .4) || inWay(v.from, x, z, p, .4) || !on && inWay(v.from, x, z, d, .34, y + .2, d.y + .8)) continue;      // not behind an arm either
+        w += v.w * (by[v.k] = .25 + min(1, .5 * size) * 1.3);
+      }
+      if (w) list.push({ x, y, z, on, by, no, w: w + (on ? .9 : 0) - .06 * hypot(x - p.x, z - p.z) });
+    };
+    if (!inCave()) for (const s of SOLIDS) { if (hypot(s.x - b.x, s.z - b.z) > 7 + (s.r || max(s.hw, s.hd)) || s.from !== undefined) continue; askTop(s); const e = (s.r || max(s.hw, s.hd)) - .12; for (const q of s.perch || (s.top && e > .1 ? [{ a: -e, b: e, y: s.y, s, axis: axis(s) }] : [])) for (let u = q.a + .1; u <= q.b - .08; u += .22) { const [x, z] = at(q, u), y = topY(q, x, z), h = y - host.groundY(x, z); if (h > .12 && h < 1.7) rate(x, y, z, q); } }
+    for (let i = -14; i <= 14; i++) for (let j = -6; j <= 30; j++) { spot_(st, to, [i * .28, 0, j * .28], 0); const { x, z } = to, y = host.groundY(x, z); if (abs(y - b.y) < .4 + .15 * abs(j * .28)) rate(x, y, z, null); }      // far behind the player the ground may rise
+    return { L, list };
+  }
+  // the best place for a view (none: for all of them); not: a view in which it must not be in the way
+  function markFor(st, k, not) {
+    const { L, list } = marks(st), v = L.find(q => q.k === k), was = K.mark, value = q => q.w + (v ? (q.by[k] || -9) * 4 : 0) + (was && hypot(q.x - was.x, q.z - was.z) < .1 ? .5 : 0); list.sort((a, b) => value(b) - value(a)); let n = 0;
+    for (const q of list) { if (v && !q.by[k] || ++n > 90) break; if (q.no[not]) continue; if (!q.on && (!open(q.x, q.z, .17) || taken(q.x, q.z) && !q.by.dog)) continue; const ok = L.filter(v => q.by[v.k]).filter(v => clear(v.from, q.x, q.y + .2, q.z) || (q.by[v.k] = 0) > 0); if (v ? q.by[k] : ok.length) return q; } return null;
+  }
+  function sitAt(st, m, k) {
+    K.mark = m; K.markT = 0; const p = me(), v = views(st).find(q => q.k === (m.by[k] ? k : 'two')), a = atan2((K.base.x + p.x) / 2 - m.x, (K.base.z + p.z) / 2 - m.z), c = v ? atan2(v.from.x - m.x, v.from.z - m.z) : a;
+    K.act = 'sit'; put(m.x, m.z, c + clamp(wrap(a - c), -1.05, 1.05), m.on); show(true); K.play = 'sit'; K.playT = rnd(4, 7); K.who = one(['them', 'you']);      // turned half to them, half to the camera
+  }
+  // a new view, before one sees it (main.js)
+  function cut() {
+    const talk = host.talk(); if (K.mode !== 'mark' || !talk || talk.name === 'insert') return; const st = talk.state, k = st.name; const bad = K.mark && K.mark.no[k]; if (!bad && (K.mark && (K.mark.by[k] || K.markT < 1.2) || !WEIGHT[k])) return;
+    const m = WEIGHT[k] && markFor(st, k) || bad && markFor(st, null, k); if (m) { sitAt(st, m, k); cat.act = 'sit'; cat.v = 0; cat.update(.001, host.time()); } else if (bad) { K.mark = null; show(false); }
+  }
+  function listen(talk, dt, tt) {
+    const st = talk.state, id = talk.id + tall(); if (!st.n) return; if (K.mode !== 'mark' || K.markId !== id) {
+      if (K.mode !== 'mark') { set('mark'); K.mark = null; } K.markId = id; K.base = K.base || new THREE.Vector3(); st.n.root.getWorldPosition(K.base); const m = markFor(st, 'two') || markFor(st); jobs.sort((a, b) => gap(a.s, K.base) - gap(b.s, K.base)); if (m) sitAt(st, m, st.name); else { K.mark = null; show(false); }      // no free place: only then it is not to be seen
+    }
+    for (let i = 0; i < 3 && jobs.length; i++) measure(); K.shot = talk.name; if (!K.mark) return; K.markT += dt; K.v = 0; if ((K.playT -= dt) < 0) { K.play = K.play === 'sit' ? one(['groom', 'look', 'sit']) : 'sit'; K.playT = K.play === 'sit' ? rnd(6, 11) : K.play === 'groom' ? rnd(5, 7) : 3; K.who = one(['them', 'you', 'dog', 'out']); }
+    K.act = K.play; if (K.play === 'groom') K.see = null; else if (K.who === 'you') atYou(); else if (K.who === 'dog') atDog(); else if (K.who === 'out') look(o.x + sin(root.rotation.y + .9) * 9, o.y + 1.4, o.z + cos(root.rotation.y + .9) * 9); else look(K.base.x, K.base.y + (st.set.eye ? 1.9 : 1.5), K.base.z);
+    o.y = under(o.x, o.z); K.soil = null; feed(dt, tt, 0);
+  }
+  // the talk is over: it goes on from where it sat
+  function heard() { const g = ground; set('with'); if (!K.mark) return beside(); K.still = 1; K.seat = g ? null : { x: o.x, z: o.z }; K.play = 'sit'; K.playT = rnd(2, 4); K.yaw = null; K.who = 'you'; }
 
   /* ================= every frame ================= */
   // on a slow device one picture is a long step: the paws get it in short ones, along the way since the last picture
@@ -391,7 +465,9 @@ export function createFriend(host) {
   function live(dt, tt) {
     ENV.cat = null;
     const s = host.active; if (root.parent !== s) { if (K.masks) ashore(); s.add(root); } K.t += dt; if (jobs.length && (K.odd = !K.odd)) measure(); things(dt, tt);
-    if (host.staged()) { if (K.mode !== 'staged') { set('staged'); } show(false); return; } if (K.mode === 'staged') S().met ? beside() : set('gone');      // the picture belongs to the one who speaks; afterwards the cat sits there as if it had listened
+    const talk = host.talk(); if (talk && S().met) return listen(talk, dt, tt);      // a talk with its own pictures: the cat has a place in them, like the dog
+    if (host.filmed() || host.staged() && !S().met) { if (K.mode !== 'staged') set('staged'); show(false); return; }      // a film has the picture
+    if (K.mode === 'staged') S().met ? beside() : set('gone'); if (K.mode === 'mark') heard();
     greet(dt); if (host.swims && !['shore', 'gone', 'jump'].includes(K.mode)) { if (ground) down(o); else set('shore'); }
     if (!climbing(dt)) { if (K.mode === 'with') { if (ground) onWall(dt); else follow(dt); } else if (K.mode === 'roof') onRoof(dt); else if (K.mode === 'jump') jumping(dt); else if (K.mode === 'climb') K.up ? climbUp(dt) : climb(dt); else if (K.mode === 'gone') gone(dt); else if (K.mode === 'shore') shore(dt); else if (K.mode === 'pet') called(dt); else if (K.mode === 'explore') exploring(dt); else if (K.mode === 'gift') giving(dt, tt); else if (K.mode === 'scene') playing(dt); else set('with'); } else if (K.mode === 'jump') jumping(dt); else if (K.mode === 'climb') K.up ? climbUp(dt) : climb(dt);
     if ((K.giftT -= dt) < 0) { K.giftT = 12; if (K.mode === 'with' && !ground && S().met && free() && !host.busy && duo.idle && duo.quiet && K.still > 2 && gap(o, me()) < 8 && gift()) K.giftT = rnd(370, 560); } story(dt);
@@ -412,5 +488,5 @@ export function createFriend(host) {
         k += dt; const a = k % 31; c.act = mode === 'end' ? a < 12 ? 'sit' : 'lie' : petting || a > 21 && a < 27 ? 'groom' : 'sit'; r.getWorldPosition(V); r.position.y += seenY(V.x, V.z) - V.y; group.updateMatrixWorld(true);
         c.lookAt = c.act !== 'sit' ? null : seen || a < 8 || a > 15 && a < 20 ? see.copy(camera.position) : see.set(V.x + (mode === 'end' ? 3 : 5), V.y + (mode === 'end' ? .9 : 1.6), V.z + (mode === 'end' ? 5 : 4)); c.v = 0; c.turnRate = 0; c.air = 0; c.wet = 0; steps(c, dt, tt); } };
   }
-  return { cat, root, box, state: K, update, reset, sitter, pet, explore, gift, scene, at: o, stage(on) { root.visible = !on && !['gone', 'staged'].includes(K.mode); }, get touchable() { return root.visible && !['gone', 'staged', 'boat', 'pet'].includes(K.mode); }, get low() { return root.visible && !ground && root.parent === host.active; }, get mode() { return K.mode; }, get ground() { return ground; }, hold() { if (K.mode === 'with' && !ground) { K.seat = { x: o.x, z: o.z }; K.play = 'sit'; K.playT = max(K.playT, 1); } }, perch, askTop, HIGH, LINES: LINES.map(l => l[0]), SCENES: Object.keys(SCENES), GIFTS: Object.keys(GIFTS) };
+  return { cat, root, box, state: K, cut, update, reset, sitter, pet, explore, gift, scene, at: o, stage(on) { root.visible = !on && !['gone', 'staged'].includes(K.mode); }, get touchable() { return root.visible && !['gone', 'staged', 'mark', 'boat', 'pet'].includes(K.mode); }, get low() { return root.visible && !ground && root.parent === host.active; }, get mode() { return K.mode; }, get ground() { return ground; }, hold(menu) { if (K.mode !== 'with' || ground) return; if (!menu || inView()) { K.seat = { x: o.x, z: o.z }; K.play = 'sit'; K.playT = max(K.playT, 1); } else { K.still = 1; K.seat = seat(feet()); if (K.seat) { K.play = 'come'; K.playT = 5; } } }, get seen() { return inView(); }, perch, askTop, HIGH, LINES: LINES.map(l => l[0]), SCENES: Object.keys(SCENES), GIFTS: Object.keys(GIFTS) };
 }

@@ -454,7 +454,7 @@ export function createDuo(host) {
     const at = best(16, i => { const q = i * PI / 8, o = free(face + q, byFar, .33); if (o) o.w = -Math.abs(wrap(o.a - a0)) * .3 - Math.max(0, Math.cos(q) - .45) * 1.3 + Math.sin(q) * .12; return o; }) || { a: a0, x: c.x + Math.sin(a0) * byFar, z: c.z + Math.cos(a0) * byFar }, yaw = at.a + PI - bySide;
     // the camera goes round to where one sees both faces, where his back does not hide the cat and nothing stands in between
     const mx = (at.x + c.x) / 2, mz = (at.z + c.z) / 2, shut = v => { let n = 0; for (let l = .8; l < 3.3; l += .4) { V.set(mx + Math.sin(v) * l, 0, mz + Math.cos(v) * l); if (host.pushOut(V, .14)) n++; } return n; };
-    const view = best(16, i => { const k = i * PI / 8, v = at.a + k; return { v, w: Math.cos(v - face) * .7 + Math.cos(v - yaw) * .35 - Math.max(0, Math.cos(k) - .2) * 2 - Math.abs(wrap(v - host.cam.yaw)) * .2 - shut(v) * .6 }; }).v;
+    const view = best(16, i => { const k = i * PI / 8, v = at.a + k; return { v, w: (cat.tiny ? Math.cos(Math.abs(wrap(v - face)) - 1.05) * 1.2 : Math.cos(v - face) * .7) + Math.cos(v - yaw) * .35 - Math.max(0, Math.cos(k) - .2) * 2 - Math.abs(wrap(v - host.cam.yaw)) * .2 - shut(v) * .6 }; }).v;
     // the dog sits where he covers nobody and nobody covers him: beside the two, not between them and the camera
     const across = (x, z) => (x - c.x) * Math.cos(view) - (z - c.z) * Math.sin(view), la = across(at.x, at.z), way = (x, z) => { for (let k = .1; k < 1; k += .1) { V.set(mix(d.x, x, k), 0, mix(d.z, z, k)); if (host.pushOut(V, .24)) return false; } return true; };
     const seat = best(32, i => { const o = free(i * PI / 8, i < 16 ? 1.35 : 1.75, .3); if (!o || Math.hypot(o.x - at.x, o.z - at.z) < .95) return null; const l = across(o.x, o.z), by = Math.abs(l - la), near = (o.x - c.x) * Math.sin(view) + (o.z - c.z) * Math.cos(view);
@@ -472,6 +472,10 @@ export function createDuo(host) {
     if (C.t > .8 + 2.4 * 2.5) comeBack(); return sit;
   }
 
+  // {cat} is stroked nearer by than the dog, and from the side: one sees the face, the back and the hand on it. How far the camera has come nearer, and where it looks
+  const nearBy = new THREE.Vector3(); let tiny = 0;
+  const smaller = dt => { const on = C.mode === 'cat' && C.phase === 'do' && C.goal.tiny && !CALM.matches; tiny = mix(tiny, on ? 1 : 0, Math.min(1, dt * 2.6)); if (tiny < .002) tiny = 0; if (on) { const c = C.goal.root.position, p = me(); nearBy.set(mix(c.x, p.x, .34), c.y + .42, mix(c.z, p.z, .34)); } };
+
   const marking = dt => { const d = dog().root, g = C.goal; C.v = 0; d.position.x = g.x; d.position.z = g.z; turn(d, dt, g.yaw, 5); return true; };      // during a talk he sits at his place in the picture
   const led = dt => C.goal && C.goal.step ? C.goal.step(dt) : (comeBack(), false);      // small scenes with the cat: friend.js says what he does
   const DO = { follow, led, mark: marking, cat: catting, pet: petting, search: searching, none: nothing, fetch: fetching, hide: hiding, chase: chasing };
@@ -483,7 +487,7 @@ export function createDuo(host) {
     if (!inCave()) { const s = Math.sin(r.rotation.y) * .3, c = Math.cos(r.rotation.y) * .3, rise = Math.atan2(host.groundY(p.x + s, p.z + c) - host.groundY(p.x - s, p.z - c), .6); C.pitch = mix(C.pitch, clamp(rise, -.5, .5) * (sit || d.pose ? .3 : .9), Math.min(1, dt * 8)); } else C.pitch = 0;
     d.tilt(C.pitch); d.anim(dt, C.v, sit); const near = C.mode === 'pet' || C.mode === 'cat';
     touch = clamp(touch + (C.mode === 'cat' && C.phase === 'do' && C.t > .55 ? dt / .35 : -dt / .25), 0, 1); if (touch > 0) host.player.reach(palm, touch * touch * (3 - 2 * touch));
-    C.zoom = CALM.matches ? 0 : mix(C.zoom, near ? 1 : 0, Math.min(1, dt * 3));
+    C.zoom = CALM.matches ? 0 : mix(C.zoom, near ? 1 : 0, Math.min(1, dt * 3)); smaller(dt);
     paw.classList.toggle('wait', C.mode === 'search' && C.phase === 'wait');
   }
 
@@ -494,15 +498,19 @@ export function createDuo(host) {
   /* ================= paw button ================= */
   const paw = $('#paw'), menu = $('#pawmenu'), items = () => [...menu.querySelectorAll('button')].filter(b => !b.hidden);
   // two pages: what the dog can do and, behind the name of the cat, what the cat can do
-  const page = cat => { for (const b of menu.querySelectorAll('button')) { const k = b.dataset.dog; b.hidden = b.dataset.of === 'cat' ? !cat : cat || k === 'throw' && !F().free || k === 'cat' && !friend; } };
+  const backTo = menu.querySelector('[data-dog="dog"]');
+  const page = cat => { menu.dataset.page = cat ? 'cat' : 'dog'; menu.setAttribute('aria-label', cat ? t('duo.catMenu') : t('duo.paw')); if (cat && friend.hold) friend.hold(true); for (const b of menu.querySelectorAll('button')) { const k = b.dataset.dog; b.hidden = b.dataset.of === 'cat' ? !cat : cat || k === 'throw' && !F().free || k === 'cat' && !friend; } menu.querySelector('.whose').hidden = !cat; };
   function openMenu(on, byKey) {
     on = !!on && ready(); if (on === !menu.hidden) return; menu.hidden = !on; paw.setAttribute('aria-expanded', on); paw.classList.toggle('on', on);
     if (on) { page(false); if (byKey) items()[0].focus(); } else if (menu.contains(document.activeElement)) host.focus();
   }
   const ACT = { pet, search, throw: throwBall, catPet: () => friend.pet(), catGo: () => friend.explore() };
   paw.onclick = e => openMenu(menu.hidden, e.detail === 0);
-  menu.addEventListener('click', e => { const b = e.target.closest('[data-dog]'); if (!b) return; if (b.dataset.dog === 'cat') { page(true); if (e.detail === 0) items()[0].focus(); return; } openMenu(false); ACT[b.dataset.dog](); });
+  menu.addEventListener('click', e => { const b = e.target.closest('[data-dog]'); if (!b) return; if (b === backTo) return turnBack(e.detail === 0); if (b.dataset.dog === 'cat') { page(true); if (e.detail === 0) items()[0].focus(); return; } openMenu(false); ACT[b.dataset.dog](); });
+  // from the page of the cat back to the page of the dog: the entry with his name, arrow to the left or backspace
+  const turnBack = byKey => { page(false); if (byKey) menu.querySelector('[data-dog="cat"]').focus(); };
   menu.addEventListener('keydown', e => {
+    if (menu.dataset.page === 'cat' && (e.key === 'ArrowLeft' || e.key === 'Backspace')) { e.preventDefault(); e.stopPropagation(); return turnBack(true); }
     const L = items(), i = L.indexOf(document.activeElement), k = e.key; if (k === 'Tab') return openMenu(false); if (k !== 'Enter' && k !== ' ') e.stopPropagation();
     if (k === 'ArrowDown' || k === 'ArrowUp') { e.preventDefault(); L[(i + (k === 'ArrowDown' ? 1 : L.length - 1)) % L.length].focus(); } if (k === 'Escape' || k.toLowerCase() === 'f') { e.preventDefault(); openMenu(false); }
   });
@@ -526,7 +534,7 @@ export function createDuo(host) {
 
   /* ================= what main.js uses ================= */
   return {
-    get friend() { return friend; }, set friend(f) { friend = f; $('#catFld').hidden = !f; $('#catFld').parentNode.classList.toggle('three', !!f); }, steerWith, nextGoal, route, turn, pickLine, guest(step) { setMode('led'); C.goal = { step }; }, walk: steer, free: () => C.mode === 'led' && comeBack(), get quiet() { return wLeft <= 0; },      // for friend.js, the cat
+    get tiny() { return tiny; }, nearBy, get friend() { return friend; }, set friend(f) { friend = f; $('#catFld').hidden = !f; $('#catFld').parentNode.classList.toggle('three', !!f); }, steerWith, nextGoal, route, turn, pickLine, guest(step) { setMode('led'); C.goal = { step }; }, walk: steer, free: () => C.mode === 'led' && comeBack(), get quiet() { return wLeft <= 0; },      // for friend.js, the cat
     stage, actor, update, whisper, hush, openMenu, buildMemory, pet, stroke, search, throwBall, unpack, hide, chase,
     get speaker() { return profile.you ? esc(profile.you) : t('duo.youLabel'); }, get gala() { return profile.outfit === 'gala'; }, get glasses() { return profile.glasses === 'on'; },
     reset() { if (host.landed) host.landed(); setMode('follow'); C.side = -1; chest.k = F().free ? 1 : 0; hush(); home(); if (friend) friend.reset(); },

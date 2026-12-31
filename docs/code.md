@@ -163,6 +163,7 @@ A step of less than half a metre is climbed, a higher edge stops the player. Bot
 - **A soft landing** is a place in the list of `gfx/straw.js`. Who leaps from above in that direction is guided into it. Deep water catches every fall as well. A hard landing never hurts for long: nobody can die in this game.
 - **The dog** stays on the ground. `park.below` is the place under the player where he waits, and `park.safe` is the last good place on foot. That one is saved.
 - **The cat** may go up by itself. `friend.js` looks for tops in reach with `perch()`, jumps, and is on the roof before you are. What is too high for a jump it climbs, but only where `side()` finds a wall that is really drawn from the ground to the edge of the roof. Where its way is blocked it comes back somewhere outside the picture.
+- **The cat is where one sees it.** `seen()` in `friend.js` asks the camera: places to walk and to sit are taken from what the screen shows, on upright screens rather ahead or behind than at the side. In a talk `markFor()` looks for a place in the views of `gfx/stage.js`, never between the two who speak and never before a face. If the next view does not show it, the cat sits elsewhere after the cut (`cut()`). What is said about the cat is said when it is in the picture.
 - **The movements** are clips in `assets/hero.gltf.json` with the names used in `parkour.js`. [sources/hero](../sources/hero/README.md) makes them.
 
 ### A sound

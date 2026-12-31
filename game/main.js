@@ -685,10 +685,12 @@ function updateCamera(dt, tt) {
   cam.yaw += ((keys.q ? 1 : 0) - (keys.r ? 1 : 0)) * dt * 1.8;
   if (park.mode === 'hang' || park.mode === 'climb') { if (!ptrs.size) { const a = player.root.rotation.y + Math.PI - cam.yaw; cam.yaw += Math.atan2(Math.sin(a), Math.cos(a)) * Math.min(1, dt * 2.4); } }      // on a wall it stays behind the climber
   const p = player.root.position, th = leanOver(p, dt), near = duo.zoom; let dist = lerp(cam.dist, Math.min(cam.dist, 3.3), near), pitch = lerp(cam.pitch, Math.min(cam.pitch, .2), near);   // closer while petting
+  if (duo.tiny) { dist = lerp(dist, Math.min(cam.dist, 2.1), duo.tiny); pitch = lerp(pitch, .24, duo.tiny); }      // the cat is a third of the dog
   if (lean > .001) { dist = lerp(dist, Math.min(cam.dist, th.far), lean); pitch = lerp(pitch, Math.min(cam.pitch, .3), lean); }
   const drop = park.mode === 'air' ? Math.max(0, Math.min(1, (-park.vy - 6) / 9)) : 0; cam.fall = lerp(cam.fall || 0, drop, Math.min(1, dt * (drop ? 5 : 1.8)));      // in a long fall it keeps up with the player and looks down to where he will land
   if (cam.fall > .001 && !CALM.matches) pitch = lerp(pitch, Math.max(pitch, .72), cam.fall);
   _to.set(p.x, p.y + 1.45 - .75 * near + (park.mode === 'swim' ? .75 : 0) + (drop ? cam.fall * park.vy * .11 : 0), p.z); if (lean > .001) _to.lerp(th.at, lean); cam.target.lerp(_to, Math.min(1, dt * 8));
+  if (duo.tiny) cam.target.lerp(duo.nearBy, Math.min(1, dt * 30) * duo.tiny);
   const maxD = active === cave ? 6.5 : 16; cam.dist = Math.min(cam.dist, maxD);
   const cx = cam.target.x + Math.sin(cam.yaw) * Math.cos(pitch) * dist, cz = cam.target.z + Math.cos(cam.yaw) * Math.cos(pitch) * dist;
   let cy = cam.target.y + Math.sin(pitch) * dist;
@@ -1229,6 +1231,7 @@ const tripHost = () => ({
 // what friend.js may see and use: all that the dog has, and what belongs to a cat
 const friendHost = () => Object.create(host, Object.getOwnPropertyDescriptors({
   duo, AUDIO, buzz, save, lamp: lamps, shown: visibleSpot, sheltered, xp: n => quests.xp(n), S: () => S, F: () => F, staged: () => TALK.on || scenes.on || talk.scene || STATE === 'cine', racing: () => quests.racing, stageOn: () => duo.stage.on, dogSpeed: () => duo.state.v,
+  time: () => clock.elapsedTime, talk: () => TALK.on ? stage : null, filmed: () => STATE === 'cine' || scenes.on,
   folk: () => active === world ? spots.filter(s => /^cat\d$/.test(s.id)).map(s => s.pos) : [], trip: () => trip, climb: () => park
 }));
 // what gfx/scenes.js may see and use
@@ -1308,7 +1311,7 @@ async function boot() {
     figure: id => id === 'tomeu' ? active === cave ? tomeuCave : tomeu : id === 'pepa' ? pepa : id === 'bruno' ? bruno : id === 'keeper' ? keeper : null, rock: () => _rock, bark: () => AUDIO.play('bark', .6), sneeze: () => AUDIO.move('sneeze'),
     aim() { if (STATE !== 'play' || park.busy || duo.mode !== 'follow' || walkSpeed > 3 || !promptSpot || promptSpot.isSea || promptSpot.far) return null; const o = promptSpot.obj, id = personOf(promptSpot); if (!o || !o.getWorldPosition) return null; o.getWorldPosition(_gaze); if (id) _gaze.y += 1.5; return _gaze; }
   });
-  stage = createStage({ camera, player: () => player, dog: () => dog, duo: () => duo, eyes: (id, out) => acting.eyesAt(id, out), groundY, calm: () => CALM.matches, scene: () => active === cave ? 'cave' : 'world', shots: createShots(), cut() { post.cut(); cullTiles(camera.position); renderer.shadowMap.needsUpdate = true; }, near(on) { LIGHT.sun.shadow.normalBias = on ? .02 : .05; }, leave() { resize(); snapCamera(); post.cut(); } });
+  stage = createStage({ camera, player: () => player, dog: () => dog, duo: () => duo, eyes: (id, out) => acting.eyesAt(id, out), groundY, calm: () => CALM.matches, scene: () => active === cave ? 'cave' : 'world', shots: createShots(), cut() { if (duo && duo.friend && duo.friend.cut) duo.friend.cut(); post.cut(); cullTiles(camera.position); renderer.shadowMap.needsUpdate = true; }, near(on) { LIGHT.sun.shadow.normalBias = on ? .02 : .05; }, leave() { resize(); snapCamera(); post.cut(); } });
   plates = createPlates({ before: $('#hud'), small: MOBILE || LITE, calm: () => CALM.matches }); beats.on('line', (c, b) => platesOf(beats.notes(b.key)));
   beats.on('plate', (c, b) => plates.preload(c.name).then(() => { if (beats.cur !== b || c.over || c.to - b.t < 1.2) return; const rect = talk.view.plate(true); if (!rect) return; AUDIO.play('paper', .32, .8); plates.show(c.name, { rect, seconds: c.to - b.t }); }, () => 0));
   beats.on('plateEnd', () => { if (!plates.on) return; talk.view.plate(false); plates.hide(); post.cut(); });

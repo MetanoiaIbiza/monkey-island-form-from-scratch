@@ -1,8 +1,8 @@
-"""Makes gx_bagheera.json: one set of points with bones, hair direction and shade, two lists of triangles (near, far). python cat_make.py <out> [grid step .0014] [near 5400] [far 1400]"""
+"""Makes gx_bagheera.json: one set of points with bones, hair direction and shade, two lists of triangles (near, far). python cat_make.py <out> [grid step .0014] [near 5850] [far 1400]"""
 from cat_shape import *
 from scipy.sparse import csr_matrix
 t0 = time.time(); say = lambda *a: print(f'{time.time() - t0:6.1f}', *a, flush=True)
-OUT = sys.argv[1]; h = float(sys.argv[2]) if len(sys.argv) > 2 else .0014; NEAR = sys.argv[3] if len(sys.argv) > 3 else '5400'; FAR = sys.argv[4] if len(sys.argv) > 4 else '1400'
+OUT = sys.argv[1]; h = float(sys.argv[2]) if len(sys.argv) > 2 else .0014; NEAR = sys.argv[3] if len(sys.argv) > 3 else '5850'; FAR = sys.argv[4] if len(sys.argv) > 4 else '1400'
 key = hashlib.md5(open(HERE.replace('creatures', 'bagheera') + '/cat_shape.py', 'rb').read() + str(h).encode()).hexdigest()[:12]; cf = f'{WORK}/cat_{key}.npz'
 if os.path.exists(cf): z = np.load(cf); f = Field((0, 0, 0), (h, h, h), h); f.lo, f.f = z['lo'], z['f']; f.ax = [(f.lo[i] + h * np.arange(f.f.shape[i])).astype(F) for i in range(3)]
 else: f = build(h); [os.remove(f'{WORK}/{q}') for q in os.listdir(WORK) if q.startswith('cat_') and q.endswith('.npz')]; np.savez(cf, lo=f.lo, f=f.f)
@@ -15,6 +15,9 @@ def earat(P):
 ev, eq, en = earat(P); isear = sstep(.06, .30, ev) * (np.abs(eq) < 1.5)
 head = sstep(-.034, -.014, lz + .45 * np.minimum(ly + .004, 0)) * (z > .14)
 leg = sstep(.150, .125, y) * (z < .15)
+def taild(P):
+    """how far a point is from the middle line of the tail"""
+    T_ = np.array(TAIL); a = T_[:-1]; e = T_[1:] - a; k = np.clip(((P[:, None] - a) * e).sum(2) / (e ** 2).sum(1), 0, 1); return np.linalg.norm(P[:, None] - a - k[..., None] * e, axis=2).min(1)
 # hair direction
 def norm(v): return v / (np.linalg.norm(v, axis=1, keepdims=True) + 1e-9)
 def mix(a, b, k): return a * (1 - k[:, None]) + b * k[:, None]
@@ -22,7 +25,7 @@ D = np.tile(np.array((0, -.30, -1.)), (len(P), 1)); D[:, 1] -= .55 * sstep(.24, 
 front = sstep(.085, .125, z) * sstep(.225, .19, y); D = mix(D, np.array((0, -1., -.25)), front)                       # chest
 hau = sstep(-.02, -.12, z) * sstep(.23, .17, y) * (z > -.19); D = mix(D, np.array((0, -.85, -.65)), hau)                  # haunch
 D = mix(D, np.array((0, -1., -.10)), leg); foot = sstep(.030, .018, y); D = mix(D, np.array((0, -.25, 1.)), foot)            # legs, paws: towards the toes
-tl = sstep(-.172, -.190, z) * (ax < .02); tp = np.array(TAIL); ti = np.clip(np.searchsorted(-tp[:, 2], -z) - 1, 0, 6); D = mix(D, norm(tp[ti + 1] - tp[ti]), tl)
+tl = sstep(-.172, -.190, z) * (taild(P) < .021); tp = np.array(TAIL); ti = np.clip(np.searchsorted(-tp[:, 2], -z) - 1, 0, 6); D = mix(D, norm(tp[ti + 1] - tp[ti]), tl)
 hd = -HD[1][:, 2] * .95 + HD[1][:, 1] * .22; side = np.sign(x)[:, None] * HD[1][:, 0] * (.75 * sstep(.030, .0, lz))[:, None] * sstep(.010, .024, la)[:, None]; hh = hd + side - HD[1][:, 1] * (.7 * sstep(-.004, -.016, ly))[:, None]; D = mix(D, hh, head)
 ea, _, eu = earframe(1); eu = eu * np.sign(eu[0]); up = np.stack([np.sign(x) * ea[0], 0 * x + ea[1], 0 * x + ea[2]], 1) @ HD[1].T; D = mix(D, up, isear)
 A = csr_matrix((np.ones(len(T) * 6), (np.concatenate([T[:, 0], T[:, 1], T[:, 2], T[:, 1], T[:, 2], T[:, 0]]), np.concatenate([T[:, 1], T[:, 2], T[:, 0], T[:, 0], T[:, 1], T[:, 2]]))), shape=(len(P),) * 2); A.data[:] = 1; deg = np.maximum(np.asarray(A.sum(1)).ravel(), 1)      # who is whose neighbour
@@ -65,7 +68,8 @@ def skin(P):
         for q in ('thigh', 'shin'): W[:, c[q + k]] *= sstep(-.020, -.045, z)
         W[:, c['hum' + k]] *= sstep(.135, .150, np.where(ax < .018, y, 1))                        # the breast bone stays with the chest
     trunk = [c[q] for q in ('hips', 'spine1', 'spine2', 'spine3', 'chest', 'neck1', 'neck2')]; low = sstep(.135, .118, y); W[:, trunk] *= (1 - low)[:, None]
-    for i in range(7): W[:, c[f'tail{i + 1}']] *= sstep(-.150, -.176, z)
+    t = sstep(-.150, -.176, z) * sstep(.026, .016, taild(P))      # only the tail itself: the buttock below its root stays where it is when the tail goes up
+    for i in range(7): W[:, c[f'tail{i + 1}']] *= t
     for q in ('neck1', 'neck2', 'chest', 'spine3', 'spine2'): W[:, c[q]] *= (1 - sstep(.5, .95, head))
     for s, k in ((1, 'L'), (-1, 'R')):
         for q in ('scap', 'hum'): W[:, c[q + k]] *= (1 - sstep(.2, .6, head)) * (1 - sstep(.130, .160, z) * sstep(.215, .235, y))
@@ -76,7 +80,7 @@ def skin(P):
     return n, W
 def rope(P, W, nm):
     """the tail bends like a rope: along it the weights change evenly from the middle of one bone to the middle of the next"""
-    T_ = np.array(TAIL); a = T_[:-1]; e = T_[1:] - a; L = (e ** 2).sum(1); k = np.clip(((P[:, None] - a) * e).sum(2) / L, 0, 1); d = np.linalg.norm(P[:, None] - a - k[..., None] * e, axis=2); i = d.argmin(1); u = i + k[np.arange(len(P)), i]; on = sstep(-.172, -.190, P[:, 2]) * (np.abs(P[:, 0]) < .022) * (P[:, 1] > .17)
+    T_ = np.array(TAIL); a = T_[:-1]; e = T_[1:] - a; L = (e ** 2).sum(1); k = np.clip(((P[:, None] - a) * e).sum(2) / L, 0, 1); d = np.linalg.norm(P[:, None] - a - k[..., None] * e, axis=2); i = d.argmin(1); u = i + k[np.arange(len(P)), i]; on = sstep(-.168, -.194, P[:, 2]) * sstep(.0235, .0165, d.min(1))
     R = np.zeros_like(W); n = np.arange(len(P)); q = np.clip(u - .5, 0, 6); j = np.minimum(q.astype(int), 5); f_ = q - j; ti = np.array([nm.index(f'tail{m + 1}') for m in range(7)]); R[n, ti[j]] = 1 - f_; R[n, ti[j + 1]] += f_; return W * (1 - on)[:, None] + R * on[:, None]
 nm, W = skin(P); nm = list(nm)
 soft = (1 - .85 * head)[:, None]
@@ -98,18 +102,18 @@ def bend(P, J, w, rot):
 both = lambda d: {k + s: v for k, v in d.items() for s in 'LR'}
 halves = lambda d: d | {h_ + k: tuple(v / 2 for v in d[b + k]) for h_, (a, b) in HALF.items() for k in 'LR' if b + k in d}
 POSES = [dict(both(dict(thigh=(-45, 0, 0), shin=(70, 0, 0), hock=(-55, 0, 0), toe=(25, 0, 0), scap=(18, 0, 0), hum=(40, 0, 0), fore=(-75, 0, 0), wrist=(35, 0, 0), paw=(-15, 0, 0))), **{f'spine{i}': (12, 0, 0) for i in (1, 2, 3)}, chest=(10, 0, 0), neck1=(-20, 0, 0), neck2=(-20, 0, 0), head=(20, 0, 0), **{f'tail{i}': (0, 24, 0) for i in range(1, 8)}),
-    dict(both(dict(thigh=(40, 0, 0), shin=(-35, 0, 0), hock=(35, 0, 0), toe=(-30, 0, 0), scap=(-20, 0, 0), hum=(-45, 0, 0), fore=(25, 0, 0), wrist=(-20, 0, 0), paw=(30, 0, 0))), **{f'spine{i}': (-9, 0, 0) for i in (1, 2, 3)}, neck1=(25, 0, 0), neck2=(25, 0, 0), head=(-25, 0, 0), jaw=(20, 0, 0), **{f'tail{i}': (28, 0, 0) for i in range(1, 8)}),
+    dict(both(dict(thigh=(40, 0, 0), shin=(-35, 0, 0), hock=(35, 0, 0), toe=(-30, 0, 0), scap=(-20, 0, 0), hum=(-45, 0, 0), fore=(25, 0, 0), wrist=(-20, 0, 0), paw=(30, 0, 0))), **{f'spine{i}': (-9, 0, 0) for i in (1, 2, 3)}, neck1=(25, 0, 0), neck2=(25, 0, 0), head=(-25, 0, 0), jaw=(20, 0, 0), tail1=(70, 0, 0), **{f'tail{i}': (12, 0, 0) for i in range(2, 8)}),
     dict(thighL=(-40, 0, 0), shinL=(40, 0, 0), humR=(35, 0, 0), foreR=(-90, 0, 0), wristR=(70, 0, 0), pawR=(25, 0, 0), **{f'spine{i}': (0, 14, 0) for i in (1, 2, 3)}, neck1=(0, 30, 0), neck2=(0, 30, 0), head=(0, 30, 0), **{f'tail{i}': (-14, -14, 0) for i in range(1, 8)})]
 # ---------------------------------------------------------------- small models: the head counts more, paws a little. Behind the eyes nothing is needed
 hole = (np.linalg.norm(np.stack([la, ly, lz], 1) - np.array(EYE) - gz * .0062, axis=1) < ER * .86) & (N @ HD[1] @ gz * 0 + 1 > 0); T = T[~hole[T].all(1)]
-Q = P + (head * .85)[:, None] * (P - HD[0]); Q = Q + (sstep(.10, .03, y) * .35)[:, None] * np.stack([x - np.sign(x) * .031, 0 * y, z - np.where(z > 0, .095, -.14)], 1)
+Q = P + (head * .60)[:, None] * (P - HD[0]); Q = Q + (sstep(.10, .03, y) * .08)[:, None] * np.stack([x - np.sign(x) * .031, 0 * y, z - np.where(z > 0, .095, -.14)], 1)
 def coil(P, Q, turn=.032):
     """the tail is measured rolled up and thicker, so rings of points stay all along it and it can bend round in both models"""
     T_ = np.array(TAIL); a = T_[:-1]; e = T_[1:] - a; L = np.sqrt((e ** 2).sum(1)); k = np.clip(((P[:, None] - a) * e).sum(2) / L ** 2, 0, 1); c = a + k[..., None] * e; i = np.linalg.norm(P[:, None] - c, axis=2).argmin(1); n = np.arange(len(P)); s = np.concatenate([[0], np.cumsum(L)])[i] + k[n, i] * L[i]; off = P - c[n, i]; t = e[i] / L[i, None]
-    up = np.stack([0 * t[:, 0], -t[:, 2], t[:, 1]], 1); h = (off * up).sum(1); g = (P - a[-1] - e[-1])[:, None] @ t[..., None]; f = s / turn + np.where(s >= L.sum() - 1e-6, np.clip(g[:, 0, 0], 0, .01) / turn, 0); el = np.arctan2(e[0][1], -e[0][2]); w = 1.5; q = np.stack([off[:, 0] * w + s * .10, turn * (1 - np.cos(f)) + h * w * np.cos(f), -turn * np.sin(f) + h * w * np.sin(f)], 1); ce, se = np.cos(el), np.sin(el)
+    up = np.stack([0 * t[:, 0], -t[:, 2], t[:, 1]], 1); h = (off * up).sum(1); g = (P - a[-1] - e[-1])[:, None] @ t[..., None]; f = s / turn + np.where(s >= L.sum() - 1e-6, np.clip(g[:, 0, 0], 0, .01) / turn, 0); el = np.arctan2(e[0][1], -e[0][2]); w = 1.1; q = np.stack([off[:, 0] * w + s * .10, turn * (1 - np.cos(f)) + h * w * np.cos(f), -turn * np.sin(f) + h * w * np.sin(f)], 1); ce, se = np.cos(el), np.sin(el)
     q = np.stack([q[:, 0], q[:, 1] * ce - q[:, 2] * se, q[:, 1] * se + q[:, 2] * ce], 1) + T_[0]; on = (sstep(-.176, -.200, P[:, 2]) * (np.abs(P[:, 0]) < .022) * (P[:, 1] > .17))[:, None]; return Q * (1 - on) + q * on
-Q = coil(P, Q)
-for n, a, t in (('P', Q, np.float32), ('T', T, np.uint32), ('A', np.concatenate([N, C, norm(D) * .5] + [bend(P, J, w, halves(q)) for q in POSES], 1), np.float32)): np.ascontiguousarray(a, t).tofile(f'{WORK}/{n}.bin')
+Q = coil(P, Q); body = (1 - head) * (1 - sstep(-.172, -.190, z) * (taild(P) < .021)) * sstep(.035, .075, y)      # the outline of back, shoulder, elbow and hock must look round: there the direction of the surface counts more
+for n, a, t in (('P', Q, np.float32), ('T', T, np.uint32), ('A', np.concatenate([N * (.55 + 1.6 * body)[:, None], C, norm(D) * .5] + [bend(P, J, w, halves(q)) for q in POSES], 1), np.float32)): np.ascontiguousarray(a, t).tofile(f'{WORK}/{n}.bin')
 print(subprocess.run(['node', os.path.dirname(os.path.abspath(__file__)) + '/lod.mjs', WORK, NEAR, FAR], capture_output=True, text=True, check=True).stdout.strip())
 near, far = (np.fromfile(f'{WORK}/{n}.bin', np.uint32) for n in ('S0', 'S1')); used = np.fromfile(f'{WORK}/order.bin', np.uint32); new = np.full(len(P), -1); new[used] = np.arange(len(used)); near, far = new[near], new[far]
 P, N, C, D, J, w = P[used], N[used], C[used], D[used], J[used], w[used]; lo = P.min(0); step = (P.max(0) - lo).max() / 65535; b64 = lambda a: base64.b64encode(np.ascontiguousarray(a).tobytes()).decode()
