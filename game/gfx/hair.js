@@ -1,7 +1,7 @@
 // Hair: finer strands in shape and shine for hair and beard, and on the short sides and the neck of the player a few thin layers, so that the hair stands up from the skin and its edge gets soft.
 import * as THREE from '../lib/three.js';
 import { METRE, at } from './figures.js';
-import { EDGE, softEdge } from './fur.js';
+import { EDGE, LIFT, UNDER, softEdge } from './fur.js';
 import { GFX } from './core.js';
 
 const has = (s, a, b) => { if (!s.includes(a)) throw new Error('hair.js: ' + a); return s.replace(a, b); };
@@ -29,7 +29,8 @@ export function growHair(model) {
 export function scalp(sh) {
   Object.assign(sh.uniforms, U);
   sh.vertexShader = 'attribute float aLong; uniform float hairMany, hairLong; varying float vLayer;\n' + has(sh.vertexShader, '#include <skinning_vertex>', `#include <skinning_vertex>
-    vLayer = ( float( gl_InstanceID ) + 1. ) / hairMany; transformed += ( normalize( objectNormal ) - vec3( 0., .7 * vLayer, 0. ) ) * aLong * hairLong * vLayer * ${METRE};`);
+    vLayer = ( float( gl_InstanceID ) + 1. ) / hairMany; lift_ = ( normalize( objectNormal ) - vec3( 0., .7 * vLayer, 0. ) ) * aLong * hairLong * vLayer * ${METRE}; transformed += lift_;`);
+  sh.vertexShader = LIFT + has(sh.vertexShader, '#include <worldpos_vertex>', UNDER);
   // dark and hardly red: a hair. The higher the layer, the fewer
   sh.fragmentShader = 'varying float vLayer;\n' + has(sh.fragmentShader, '#include <map_fragment>', `#include <map_fragment>
     { float red_ = diffuseColor.r - diffuseColor.b, dark_ = dot( diffuseColor.rgb, vec3( .33 ) ), hair_ = ( 1. - smoothstep( .02, .11, red_ ) ) * ( 1. - smoothstep( .05, .16, dark_ ) );
