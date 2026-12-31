@@ -1,8 +1,8 @@
-"""Makes gx_bagheera.json: one set of points with bones, hair direction and shade, two lists of triangles (near, far). python cat_make.py <out> [grid step .0014] [near 4300] [far 1400]"""
+"""Makes gx_bagheera.json: one set of points with bones, hair direction and shade, two lists of triangles (near, far). python cat_make.py <out> [grid step .0014] [near 5400] [far 1400]"""
 from cat_shape import *
 from scipy.sparse import csr_matrix
 t0 = time.time(); say = lambda *a: print(f'{time.time() - t0:6.1f}', *a, flush=True)
-OUT = sys.argv[1]; h = float(sys.argv[2]) if len(sys.argv) > 2 else .0014; NEAR = sys.argv[3] if len(sys.argv) > 3 else '4300'; FAR = sys.argv[4] if len(sys.argv) > 4 else '1400'
+OUT = sys.argv[1]; h = float(sys.argv[2]) if len(sys.argv) > 2 else .0014; NEAR = sys.argv[3] if len(sys.argv) > 3 else '5400'; FAR = sys.argv[4] if len(sys.argv) > 4 else '1400'
 key = hashlib.md5(open(HERE.replace('creatures', 'bagheera') + '/cat_shape.py', 'rb').read() + str(h).encode()).hexdigest()[:12]; cf = f'{WORK}/cat_{key}.npz'
 if os.path.exists(cf): z = np.load(cf); f = Field((0, 0, 0), (h, h, h), h); f.lo, f.f = z['lo'], z['f']; f.ax = [(f.lo[i] + h * np.arange(f.f.shape[i])).astype(F) for i in range(3)]
 else: f = build(h); [os.remove(f'{WORK}/{q}') for q in os.listdir(WORK) if q.startswith('cat_') and q.endswith('.npz')]; np.savez(cf, lo=f.lo, f=f.f)
@@ -20,11 +20,13 @@ def norm(v): return v / (np.linalg.norm(v, axis=1, keepdims=True) + 1e-9)
 def mix(a, b, k): return a * (1 - k[:, None]) + b * k[:, None]
 D = np.tile(np.array((0, -.30, -1.)), (len(P), 1)); D[:, 1] -= .55 * sstep(.24, .18, y)
 front = sstep(.085, .125, z) * sstep(.225, .19, y); D = mix(D, np.array((0, -1., -.25)), front)                       # chest
-hau = sstep(-.05, -.10, z) * sstep(.23, .17, y) * (z > -.19); D = mix(D, np.array((0, -.85, -.65)), hau)                  # haunch
+hau = sstep(-.02, -.12, z) * sstep(.23, .17, y) * (z > -.19); D = mix(D, np.array((0, -.85, -.65)), hau)                  # haunch
 D = mix(D, np.array((0, -1., -.10)), leg); foot = sstep(.030, .018, y); D = mix(D, np.array((0, -.25, 1.)), foot)            # legs, paws: towards the toes
 tl = sstep(-.172, -.190, z) * (ax < .02); tp = np.array(TAIL); ti = np.clip(np.searchsorted(-tp[:, 2], -z) - 1, 0, 6); D = mix(D, norm(tp[ti + 1] - tp[ti]), tl)
 hd = -HD[1][:, 2] * .95 + HD[1][:, 1] * .22; side = np.sign(x)[:, None] * HD[1][:, 0] * (.75 * sstep(.030, .0, lz))[:, None] * sstep(.010, .024, la)[:, None]; hh = hd + side - HD[1][:, 1] * (.7 * sstep(-.004, -.016, ly))[:, None]; D = mix(D, hh, head)
 ea, _, eu = earframe(1); eu = eu * np.sign(eu[0]); up = np.stack([np.sign(x) * ea[0], 0 * x + ea[1], 0 * x + ea[2]], 1) @ HD[1].T; D = mix(D, up, isear)
+A = csr_matrix((np.ones(len(T) * 6), (np.concatenate([T[:, 0], T[:, 1], T[:, 2], T[:, 1], T[:, 2], T[:, 0]]), np.concatenate([T[:, 1], T[:, 2], T[:, 0], T[:, 0], T[:, 1], T[:, 2]]))), shape=(len(P),) * 2); A.data[:] = 1; deg = np.maximum(np.asarray(A.sum(1)).ravel(), 1)      # who is whose neighbour
+for _ in range(160): k = (.6 * (1 - head) * (1 - tl) * (1 - foot))[:, None]; D = D * (1 - k) + (A @ D / deg[:, None]) * k      # the coat turns softly from the flank to the thigh, or a hard line stands there in the sun
 D = norm(D - N * (D * N).sum(1, keepdims=True))
 # shade: how open the sky and the ground are from here
 ao = np.ones(len(P))
@@ -72,9 +74,14 @@ def skin(P):
     jw = head * sstep(.0012, -.0012, ly - lipz(lz + la * .55)) * sstep(.004, .024, lz) * sstep(.024, .018, la); W[:, -3] = W[:, i] * jw; W[:, i] *= 1 - jw
     for q, s in ((-2, 1), (-1, -1)): k = sstep(-.02, .22, ev) * (np.abs(eq) < 1.6) * (x * s > 0) * (lz < .02); W[:, q] = W[:, i] * k; W[:, i] *= 1 - k
     return n, W
-nm, W = skin(P); nm = list(nm); A = csr_matrix((np.ones(len(T) * 6), (np.concatenate([T[:, 0], T[:, 1], T[:, 2], T[:, 1], T[:, 2], T[:, 0]]), np.concatenate([T[:, 1], T[:, 2], T[:, 0], T[:, 0], T[:, 1], T[:, 2]]))), shape=(len(P),) * 2); A.data[:] = 1; deg = np.maximum(np.asarray(A.sum(1)).ravel(), 1)
+def rope(P, W, nm):
+    """the tail bends like a rope: along it the weights change evenly from the middle of one bone to the middle of the next"""
+    T_ = np.array(TAIL); a = T_[:-1]; e = T_[1:] - a; L = (e ** 2).sum(1); k = np.clip(((P[:, None] - a) * e).sum(2) / L, 0, 1); d = np.linalg.norm(P[:, None] - a - k[..., None] * e, axis=2); i = d.argmin(1); u = i + k[np.arange(len(P)), i]; on = sstep(-.172, -.190, P[:, 2]) * (np.abs(P[:, 0]) < .022) * (P[:, 1] > .17)
+    R = np.zeros_like(W); n = np.arange(len(P)); q = np.clip(u - .5, 0, 6); j = np.minimum(q.astype(int), 5); f_ = q - j; ti = np.array([nm.index(f'tail{m + 1}') for m in range(7)]); R[n, ti[j]] = 1 - f_; R[n, ti[j + 1]] += f_; return W * (1 - on)[:, None] + R * on[:, None]
+nm, W = skin(P); nm = list(nm)
 soft = (1 - .85 * head)[:, None]
 for _ in range(14): W = W * (1 - .6 * soft) + (A @ W / deg[:, None]) * .6 * soft      # soft joints without folds
+W = rope(P, W, nm)
 for k in 'LR':
     for h_, (a, b) in HALF.items(): i, j = nm.index(a if a == 'hips' else a + k), nm.index(b + k); q = np.minimum(W[:, i], W[:, j]); W[:, i] -= q; W[:, j] -= q; W = np.concatenate([W, 2 * q[:, None]], 1); nm.append(h_ + k)
 J, w = top4(W, [ix(a) for a in nm]); say('bones')
@@ -95,7 +102,13 @@ POSES = [dict(both(dict(thigh=(-45, 0, 0), shin=(70, 0, 0), hock=(-55, 0, 0), to
     dict(thighL=(-40, 0, 0), shinL=(40, 0, 0), humR=(35, 0, 0), foreR=(-90, 0, 0), wristR=(70, 0, 0), pawR=(25, 0, 0), **{f'spine{i}': (0, 14, 0) for i in (1, 2, 3)}, neck1=(0, 30, 0), neck2=(0, 30, 0), head=(0, 30, 0), **{f'tail{i}': (-14, -14, 0) for i in range(1, 8)})]
 # ---------------------------------------------------------------- small models: the head counts more, paws a little. Behind the eyes nothing is needed
 hole = (np.linalg.norm(np.stack([la, ly, lz], 1) - np.array(EYE) - gz * .0062, axis=1) < ER * .86) & (N @ HD[1] @ gz * 0 + 1 > 0); T = T[~hole[T].all(1)]
-Q = P + (head * 1.0)[:, None] * (P - HD[0]); Q = Q + (sstep(.10, .03, y) * .35)[:, None] * np.stack([x - np.sign(x) * .031, 0 * y, z - np.where(z > 0, .095, -.14)], 1)
+Q = P + (head * .85)[:, None] * (P - HD[0]); Q = Q + (sstep(.10, .03, y) * .35)[:, None] * np.stack([x - np.sign(x) * .031, 0 * y, z - np.where(z > 0, .095, -.14)], 1)
+def coil(P, Q, turn=.032):
+    """the tail is measured rolled up and thicker, so rings of points stay all along it and it can bend round in both models"""
+    T_ = np.array(TAIL); a = T_[:-1]; e = T_[1:] - a; L = np.sqrt((e ** 2).sum(1)); k = np.clip(((P[:, None] - a) * e).sum(2) / L ** 2, 0, 1); c = a + k[..., None] * e; i = np.linalg.norm(P[:, None] - c, axis=2).argmin(1); n = np.arange(len(P)); s = np.concatenate([[0], np.cumsum(L)])[i] + k[n, i] * L[i]; off = P - c[n, i]; t = e[i] / L[i, None]
+    up = np.stack([0 * t[:, 0], -t[:, 2], t[:, 1]], 1); h = (off * up).sum(1); g = (P - a[-1] - e[-1])[:, None] @ t[..., None]; f = s / turn + np.where(s >= L.sum() - 1e-6, np.clip(g[:, 0, 0], 0, .01) / turn, 0); el = np.arctan2(e[0][1], -e[0][2]); w = 1.5; q = np.stack([off[:, 0] * w + s * .10, turn * (1 - np.cos(f)) + h * w * np.cos(f), -turn * np.sin(f) + h * w * np.sin(f)], 1); ce, se = np.cos(el), np.sin(el)
+    q = np.stack([q[:, 0], q[:, 1] * ce - q[:, 2] * se, q[:, 1] * se + q[:, 2] * ce], 1) + T_[0]; on = (sstep(-.176, -.200, P[:, 2]) * (np.abs(P[:, 0]) < .022) * (P[:, 1] > .17))[:, None]; return Q * (1 - on) + q * on
+Q = coil(P, Q)
 for n, a, t in (('P', Q, np.float32), ('T', T, np.uint32), ('A', np.concatenate([N, C, norm(D) * .5] + [bend(P, J, w, halves(q)) for q in POSES], 1), np.float32)): np.ascontiguousarray(a, t).tofile(f'{WORK}/{n}.bin')
 print(subprocess.run(['node', os.path.dirname(os.path.abspath(__file__)) + '/lod.mjs', WORK, NEAR, FAR], capture_output=True, text=True, check=True).stdout.strip())
 near, far = (np.fromfile(f'{WORK}/{n}.bin', np.uint32) for n in ('S0', 'S1')); used = np.fromfile(f'{WORK}/order.bin', np.uint32); new = np.full(len(P), -1); new[used] = np.arange(len(used)); near, far = new[near], new[far]

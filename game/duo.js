@@ -308,7 +308,8 @@ export function createDuo(host) {
     while (round.way.length && to(round.way[0]) < .4) round.way.shift();
     const next = round.way[0]; let dx = (next ? next.x : tx) - d.x, dz = (next ? next.z : tz) - d.z, all = 0; const leg = Math.hypot(dx, dz); if (next) { all = leg; round.way.forEach((q, i, w) => { if (i) all += gapTo(q, w[i - 1]); }); } all = Math.max(all, dist);
     const want = all > stop ? Math.min(max, .45 + (all - stop * .5) * 2.3) : 0;
-    C.v = want > C.v ? Math.min(want, C.v + 14 * dt) : Math.max(want, C.v - 14 * dt);
+    const top = w.push && Math.abs(wrap(Math.atan2(dx, dz) - w.root.rotation.y)) > .9 ? Math.min(want, 1) : want;      // the cat turns first and runs then
+    C.v = top > C.v ? Math.min(top, C.v + (w.push || 14) * dt) : Math.max(top, C.v - 14 * dt);
     if (C.v > .02 && leg > .015) {
       for (const [p, close, by] of w.around()) {
         const k = clamp(((p.x - d.x) * dx + (p.z - d.z) * dz) / (leg * leg), 0, 1), ox = d.x + dx * k - p.x, oz = d.z + dz * k - p.z, near = Math.hypot(ox, oz);

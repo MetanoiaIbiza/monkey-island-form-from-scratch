@@ -8,6 +8,7 @@ import * as THREE from './lib/three.js';
 import { ENV, GROUND, every } from './gfx/core.js';
 import { SOLIDS, inSolid, sideOf, within } from './gfx/solid.js';
 import { H } from './gfx/terrain.js';
+import { seenY } from './gfx/land.js';
 
 const { sin, cos, abs, hypot, atan2, max, min, PI } = Math, RAD = PI / 180;
 const clamp = (x, a, b) => max(a, min(b, x)), mix = (a, b, k) => a + (b - a) * k, wrap = a => atan2(sin(a), cos(a)), rnd = (a, b) => a + Math.random() * (b - a), chance = p => Math.random() < p;
@@ -26,7 +27,8 @@ const LOW = .2, HOP = 1.45, SEAT = { at: [0, 1.782, 3.17], turn: .35, tilt: 0 };
 export function createFriend(host) {
   const { world, cave, camera, duo, t } = host, V = new THREE.Vector3(), W = new THREE.Vector3();
   let ground = null;      // the wall under the paws, or null: the ground
-  const under = (x, z) => ground ? topY(ground, x, z) : host.groundY(x, z);
+  // the paws stand on the ground as it is drawn, not on the height the way is computed with. On planks and floors both are the same
+  const soil = (x, z) => { const y = host.groundY(x, z); return host.active === cave || y > max(H(x, z), -.25) + .002 ? y : max(seenY(x, z), -.25); }, under = (x, z) => ground ? topY(ground, x, z) : soil(x, z);
   let cat = null; try { cat = make && make({ camera, lamp: host.lamp, ground: under }); } catch (e) { console.warn('the game goes on without the cat:', e); } if (!cat) return null;
   const root = cat.root, o = root.position; root.rotation.order = 'YXZ'; world.add(root);
   const box = new THREE.Mesh(new THREE.BoxGeometry(.34, .5, .72).translate(0, .22, 0), new THREE.MeshBasicMaterial({ visible: false })); root.add(box);      // easier to hit with a finger than the slim model
@@ -39,7 +41,7 @@ export function createFriend(host) {
   /* ================= where one may stand ================= */
   const dry = (x, z) => host.walkable(x, z) && (inCave() || host.groundY(x, z) > .1);
   const wading = () => !inCave() && host.groundY(me().x, me().z) < .08;      // you have wet feet: the cat goes along on the dry sand
-  const walker = { root, C: K, round: { way: [], x: 0, z: 0, wait: 0 }, wide: .16, can: (x, z) => dry(x, z) || host.walkable(x, z) && host.groundY(x, z) > host.groundY(o.x, o.z), around: () => [[me(), .5, .72], [dog().position, .4, .62]] };
+  const walker = { root, C: K, round: { way: [], x: 0, z: 0, wait: 0 }, wide: .16, push: 8, can: (x, z) => dry(x, z) || host.walkable(x, z) && host.groundY(x, z) > host.groundY(o.x, o.z), around: () => [[me(), .5, .72], [dog().position, .4, .62]] };
   const go = (dt, x, z, top, stop = .1) => duo.steerWith(walker, dt, x, z, top, stop);
   const stop = dt => { K.v = max(0, K.v - 12 * dt); }, turnTo = (yaw, dt, rate = 4) => duo.turn(root, dt, yaw, rate), face = (p, dt, rate) => turnTo(atan2(p.x - o.x, p.z - o.z), dt, rate);
   const open = (x, z, r = .2) => { if (!dry(x, z)) return false; if (inCave()) return true; V.set(x, 0, z); return !host.pushOut(V, r); };
@@ -89,7 +91,7 @@ export function createFriend(host) {
     if (k < 1) return; ground = L.on; cat.air = 0; o.copy(L.to); K.mode = L.back; K.phase = L.phase; K.seat = L.seat; K.t = 0; K.v = 0; K.stuck = K.lag = 0; if (L.then) L.then();
   }
   // from a wall down to the ground, towards a place
-  function down(q, then) { const p = ground, back = atan2(q.x - o.x, q.z - o.z); for (const l of [.75, 1, 1.35, 1.8]) for (const d of [0, .5, -.5, 1, -1, 1.7, -1.7, 2.5, -2.5, PI]) { const x = o.x + sin(back + d) * l, z = o.z + cos(back + d) * l; if (p.s && within(p.s, x, z, .1) || !open(x, z, .15) || o.y - host.groundY(x, z) > 2.4 || o.y - host.groundY(x, z) < -.4) continue; leap(x, host.groundY(x, z), z, null, then); return true; } set('gone'); return false; }
+  function down(q, then) { const p = ground, back = atan2(q.x - o.x, q.z - o.z); for (const l of [.75, 1, 1.35, 1.8]) for (const d of [0, .5, -.5, 1, -1, 1.7, -1.7, 2.5, -2.5, PI]) { const x = o.x + sin(back + d) * l, z = o.z + cos(back + d) * l; if (p.s && within(p.s, x, z, .1) || !open(x, z, .15) || o.y - host.groundY(x, z) > 2.4 || o.y - host.groundY(x, z) < -.4) continue; leap(x, soil(x, z), z, null, then); return true; } set('gone'); return false; }
 
   /* ================= coming along ================= */
   // where the cat wants to be while you walk: in front, to the side or behind, never on the heels of the dog. [angle to your way, distance]
@@ -146,7 +148,7 @@ export function createFriend(host) {
     if (K.wall && K.play === '' && !up) { const w = K.wall; K.wall = null; if (gap(o, { x: w.fx, z: w.fz }) < .5) return void upTo(w); }
     if ((K.playT -= dt) < 0) {
       const was = K.play, wet = !covered(o), sun = ENV.sunVis > .5 && ENV.night < .3; K.play = !TIME[was] ? 'sit' : wet ? one(['sit', 'look', 'sit']) : was === 'lie' ? 'stretch' : was === 'stretch' ? one(['sit', 'groom']) : K.still > 11 && chance(sun ? .5 : .3) ? 'lie' : one(['groom', 'look', 'sit', 'groom', 'look'].filter(k => k !== was)); K.playT = rnd(...TIME[K.play]);
-      if (was === 'groom' && K.play === 'groom') K.play = 'sit'; K.yaw = up ? root.rotation.y + rnd(-.5, .5) : chance(.4) ? atan2(me().x - o.x, me().z - o.z) + rnd(-.7, .7) : root.rotation.y + rnd(-1.1, 1.1); K.who = one(['you', 'dog', 'sky', 'out', 'you', 'low']); const a = root.rotation.y + rnd(-1, 1); K.gaze = [sin(a), cos(a)];
+      if (was === 'groom' && K.play === 'groom') K.play = 'sit'; K.who = one(['you', 'dog', 'sky', 'out', 'you', 'low']); const him = K.who === 'you' ? me() : K.who === 'dog' ? dog().position : null; K.yaw = him ? atan2(him.x - o.x, him.z - o.z) + rnd(-.8, .8) : root.rotation.y + (up ? rnd(-.5, .5) : rnd(-1.1, 1.1)); const a = root.rotation.y + rnd(-1, 1); K.gaze = [sin(a), cos(a)];
       if (chance(.05) && free()) voice(chance(.5) ? 'chirp' : 'say', .6);
     }
     if (K.yaw !== null && K.play !== 'lie') { turnTo(K.yaw, dt, 1.8); } K.act = K.play || 'sit';
@@ -278,13 +280,13 @@ export function createFriend(host) {
       K.act = 'free'; K.see = null; const l = go(dt, b.x, b.z, clamp(host.speed + 1.6, 1.8, 5), .1); if (l < .2 && !moving() && !host.sheetOpen()) { K.phase = 'lay'; K.t = 0; } return;
     }
     stop(dt); face(p, dt, 5); if (K.t < .7) { look(o.x + sin(root.rotation.y) * .3, o.y, o.z + cos(root.rotation.y) * .3); K.act = 'look'; return; }
-    if (thing && thing.phase === 'mouth') { const y = root.rotation.y, x = o.x + sin(y) * .34, z = o.z + cos(y) * .34; thing.phase = 'ground'; thing.t = 0; thing.o.position.set(x, host.groundY(x, z), z); thing.o.rotation.set(0, y + rnd(-.8, .8), 0); thing.way = y + PI + (chance(.5) ? 1 : -1) * rnd(.8, 1.4); const s = S(); s.gifts++; host.save(); const L = [].concat(t('duo.catGift.' + K.gift)); duo.whisper(L[(s.gifts >> 2) % L.length]); voice('chirp', .8); }
+    if (thing && thing.phase === 'mouth') { const y = root.rotation.y, x = o.x + sin(y) * .34, z = o.z + cos(y) * .34; thing.phase = 'ground'; thing.t = 0; thing.o.position.set(x, soil(x, z), z); thing.o.rotation.set(0, y + rnd(-.8, .8), 0); thing.way = y + PI + (chance(.5) ? 1 : -1) * rnd(.8, 1.4); const s = S(); s.gifts++; host.save(); const L = [].concat(t('duo.catGift.' + K.gift)); duo.whisper(L[(s.gifts >> 2) % L.length]); voice('chirp', .8); }
     if (K.gift === 'lizard' && K.t < 3) { if (thing) look(thing.o.position.x, thing.o.position.y, thing.o.position.z); K.act = K.t > 1.3 && K.t < 2.2 ? 'pounce' : 'look'; } else { atYou(); K.act = 'sit'; } if (K.t > 6 || moving() && K.t > 1.5) { set('with'); K.still = 2; }
   }
   function things(dt, tt) {
     if (!thing) return; const g = thing.o, f = kept[thing.kind]; thing.t += dt; if (g.parent !== (inCave() ? cave : world)) { g.visible = false; thing = null; return; }
     if (thing.phase === 'mouth') { cat.head(V); const y = root.rotation.y; g.position.set(V.x + sin(y) * .055, V.y - .045, V.z + cos(y) * .055); g.rotation.set(0, y + (thing.kind === 'lizard' ? PI / 2 : .9), 0); if (f.userData.run) f.userData.run(tt, .5); return; }
-    if (thing.kind === 'lizard') { const T = thing.t, on = T > 1.15; if (f.userData.run) f.userData.run(tt, on ? 1 : .12); if (on) { const a = thing.way + sin(T * 5) * .7, x = g.position.x + sin(a) * 2.1 * dt, z = g.position.z + cos(a) * 2.1 * dt; if (open(x, z, .02)) { g.position.set(x, host.groundY(x, z), z); g.rotation.y = a; } else thing.way += 1.3; if (T > 5.5) { g.visible = false; thing = null; } } return; }
+    if (thing.kind === 'lizard') { const T = thing.t, on = T > 1.15; if (f.userData.run) f.userData.run(tt, on ? 1 : .12); if (on) { const a = thing.way + sin(T * 5) * .7, x = g.position.x + sin(a) * 2.1 * dt, z = g.position.z + cos(a) * 2.1 * dt; if (open(x, z, .02)) { g.position.set(x, soil(x, z), z); g.rotation.y = a; } else thing.way += 1.3; if (T > 5.5) { g.visible = false; thing = null; } } return; }
     if (thing.t > 20 && (gap(me(), g.position) > 14 || hidden(g.position.x, g.position.y, g.position.z) && thing.t > 60)) { g.visible = false; thing = null; }
   }
 
@@ -305,7 +307,7 @@ export function createFriend(host) {
     // his warm place in the sand is taken before he has quite left it
     place: { dog(dt) { const g = act.move; if (K.phase === 'go') { atHim(); return true; } if (!g) return true; const l = duo.walk(dt, g.x, g.z, 1.6, .1); if (l < .2) { atHim(); return true; } return false; }, run(dt, d) { const s = act.spot = act.spot || { x: d.position.x, z: d.position.z }; if (K.phase === 'go') { K.act = 'free'; atDog(); const l = go(dt, s.x, s.z, 1.7, .62); if (l < .75 || K.t > 6) { const a = atan2(s.x - o.x, s.z - o.z); for (const e of [1.2, -1.2, .4, -.4, 2]) { const x = s.x + sin(a + e) * .95, z = s.z + cos(a + e) * .95; if (open(x, z, .28)) { act.move = { x, z }; break; } } K.phase = 'take'; K.t = 0; } return; } if (K.phase === 'take') { K.act = K.t < .7 ? 'look' : 'free'; if (K.t < .7) { stop(dt); return; } const l = go(dt, s.x, s.z, 1, .05); if (l < .1 || K.t > 5) { K.phase = 'do'; K.t = 0; K.yaw = root.rotation.y + 1; line('place'); } return; } stop(dt); turnTo(K.yaw, dt, 3); K.see = null; K.act = K.t < 1.4 ? 'sit' : 'lie'; if (K.t > 9) set('with'); } },
     // he brings the ball. It is looked at the way one looks at a bill
-    ball: { when: () => host.F().free, dog(dt) { const b = duo.ball, d = dog(); if (K.phase === 'go') { if (!b.parent) world.add(b); b.visible = true; const a = atan2(d.position.x - o.x, d.position.z - o.z), l = duo.walk(dt, o.x + sin(a) * .85, o.z + cos(a) * .85, 1.8, .1); host.dog.mouth(b.position); if (l < .25 || K.t > 7) { K.phase = 'drop'; K.t = 0; act.y = b.position.y; } return false; } const g = host.groundY(b.position.x, b.position.z) + .058; act.vy = (act.vy || 0) - 9.8 * dt; b.position.y += act.vy * dt; if (b.position.y < g) { b.position.y = g; act.vy *= -.35; } atHim(); return true; }, run(dt) { stop(dt); const b = duo.ball.position; if (K.phase === 'go') { K.act = 'sit'; atDog(); face(dog().position, dt, 3); return; } if (K.t < 3) { look(b.x, b.y, b.z); K.act = 'sit'; if (K.t > .8) line('ball'); return; } if (K.yaw === null) K.yaw = root.rotation.y + PI; turnTo(K.yaw, dt, 3.4); K.see = null; K.act = K.t < 4.2 ? 'free' : K.t < 8 ? 'groom' : 'lie'; if (K.t > 10) set('with'); } },
+    ball: { when: () => host.F().free, dog(dt) { const b = duo.ball, d = dog(); if (K.phase === 'go') { if (!b.parent) world.add(b); b.visible = true; const a = atan2(d.position.x - o.x, d.position.z - o.z), l = duo.walk(dt, o.x + sin(a) * .85, o.z + cos(a) * .85, 1.8, .1); host.dog.mouth(b.position); if (l < .25 || K.t > 7) { K.phase = 'drop'; K.t = 0; act.y = b.position.y; } return false; } const g = soil(b.position.x, b.position.z) + .058; act.vy = (act.vy || 0) - 9.8 * dt; b.position.y += act.vy * dt; if (b.position.y < g) { b.position.y = g; act.vy *= -.35; } atHim(); return true; }, run(dt) { stop(dt); const b = duo.ball.position; if (K.phase === 'go') { K.act = 'sit'; atDog(); face(dog().position, dt, 3); return; } if (K.t < 3) { look(b.x, b.y, b.z); K.act = 'sit'; if (K.t > .8) line('ball'); return; } if (K.yaw === null) K.yaw = root.rotation.y + PI; turnTo(K.yaw, dt, 3.4); K.see = null; K.act = K.t < 4.2 ? 'free' : K.t < 8 ? 'groom' : 'lie'; if (K.t > 10) set('with'); } },
     // close against his side, and only because he is so warm
     sleep: { still: 26, dog: () => true, run(dt, d) { const y = d.rotation.y; if (!act.side) { const p = me(); act.side = (p.x - d.position.x) * cos(y) - (p.z - d.position.z) * sin(y) > 0 ? -1 : 1; } const x = d.position.x + cos(y) * .27 * act.side - sin(y) * .12, z = d.position.z - sin(y) * .27 * act.side - cos(y) * .12; if (K.phase === 'go') { K.act = 'free'; const l = go(dt, x, z, 1.2, .05); if (l < .12 || K.t > 7) { K.phase = 'do'; K.t = 0; } return; } stop(dt); K.see = null; o.x = mix(o.x, x, min(1, dt * 3)); o.z = mix(o.z, z, min(1, dt * 3)); turnTo(y + PI + .25 * act.side, dt, 2.4); K.act = K.t < 1.2 ? 'sit' : 'lie'; if (K.t > 2.5) line('sleep'); if (K.t > 40) set('with'); } },
     // his tail lives a life of its own. Somebody has to keep an eye on it
@@ -352,6 +354,7 @@ export function createFriend(host) {
   }
   function feed(dt, tt, v = K.v) {
     K.wet = clamp(K.wet + dt * (ENV.rain > .1 && !inCave() && !host.sheltered(o.x, o.z) && (ENV.rain <= .25 || !covered(o)) ? ENV.rain / 14 : -1 / 25), 0, 1);
+    const far = K.at ? hypot(o.x - K.at.x, o.z - K.at.z) : 0; if (dt > 0) v = K.at && far < .5 && K.mode !== 'climb' ? min(far / dt, 11) : v; (K.at = K.at || o.clone()).copy(o);      // the legs get the speed the cat really has, or they run on the spot when it arrives
     cat.act = K.act; cat.v = v; cat.turnRate = dt > 0 ? wrap(root.rotation.y - (K.was ?? root.rotation.y)) / dt : 0; K.was = root.rotation.y; cat.lookAt = K.see; cat.wet = K.wet; steps(cat, dt, tt, K);
   }
   function update(dt, tt) { if (K.broken) return; try { live(dt, tt); } catch (e) { if (++K.faults > 3) { K.broken = true; root.visible = false; } console.error('the cat stays at home:', e); } }      // whatever goes wrong with the cat, the game goes on
@@ -364,7 +367,7 @@ export function createFriend(host) {
     if (!climbing(dt)) { if (K.mode === 'with') { if (ground) onWall(dt); else follow(dt); } else if (K.mode === 'roof') onRoof(dt); else if (K.mode === 'jump') jumping(dt); else if (K.mode === 'climb') K.up ? climbUp(dt) : climb(dt); else if (K.mode === 'gone') gone(dt); else if (K.mode === 'shore') shore(dt); else if (K.mode === 'pet') called(dt); else if (K.mode === 'explore') exploring(dt); else if (K.mode === 'gift') giving(dt, tt); else if (K.mode === 'scene') playing(dt); else set('with'); } else if (K.mode === 'jump') jumping(dt); else if (K.mode === 'climb') K.up ? climbUp(dt) : climb(dt);
     if ((K.giftT -= dt) < 0) { K.giftT = 12; if (K.mode === 'with' && !ground && S().met && free() && !host.busy && duo.idle && duo.quiet && K.still > 2 && gap(o, me()) < 8 && gift()) K.giftT = rnd(370, 560); } story(dt);
     if (root.visible && !inCave()) { seenAt[0] = o.x; seenAt[1] = o.y; seenAt[2] = o.z; ENV.cat = seenAt; }      // whoever sits in the village sees it
-    if (!root.visible) return; const soft = K.mode !== 'jump' && K.mode !== 'climb'; if (soft) { const y = under(o.x, o.z); o.y = abs(y - o.y) > 1.5 ? y : mix(o.y, y, 1 - Math.exp(-dt * (abs(y - o.y) > .15 ? 18 : 40))); o.y = clamp(o.y, y - .1, y + .3); }      // up a steep slope at a gallop the paws stay on the ground
+    if (!root.visible) return; const soft = K.mode !== 'jump' && K.mode !== 'climb'; if (soft) { const y = under(o.x, o.z), l = K.soil ? hypot(o.x - K.soil.x, o.z - K.soil.z) * 1.3 + .004 : 0, up = K.soil && K.soil.g === ground ? clamp(y - K.soil.y, -l, l) : 0, d = o.y + up - y; o.y = y + (abs(d) > 1.5 ? 0 : clamp(d * Math.exp(-dt * 16), -.07, .3)); K.soil = { x: o.x, y, z: o.z, g: ground }; } else K.soil = null;      // it goes along with a slope exactly; only steps and edges are smoothed
     feed(dt, tt);
   }
   every((dt, tt) => { try { sea(dt, tt); } catch (e) { /* the crossing goes on without the cat */ } });
@@ -377,7 +380,7 @@ export function createFriend(host) {
     let c = null; try { c = make({ camera, lamp: host.lamp }); } catch (e) { c = null; } if (!c) return null; const r = c.root; group.add(r); let mode = '', k = 0; const see = new THREE.Vector3();
     return { cat: c, set(m) { mode = m; k = 0; if (!m) return; const [x, z, yaw] = m === 'end' ? [.14, .88, .25] : [.44, .30, -.30]; r.position.set(x - pivot.x, 0, z - pivot.z); r.rotation.y = yaw; r.visible = true; },
       update(dt, tt, { petting, seen }) {
-        k += dt; const a = k % 31; c.act = mode === 'end' ? a < 12 ? 'sit' : 'lie' : petting || a > 21 && a < 27 ? 'groom' : 'sit'; r.getWorldPosition(V); r.position.y += H(V.x, V.z) - V.y; group.updateMatrixWorld(true);
+        k += dt; const a = k % 31; c.act = mode === 'end' ? a < 12 ? 'sit' : 'lie' : petting || a > 21 && a < 27 ? 'groom' : 'sit'; r.getWorldPosition(V); r.position.y += seenY(V.x, V.z) - V.y; group.updateMatrixWorld(true);
         c.lookAt = c.act !== 'sit' ? null : seen || a > 13 && a < 19 ? see.copy(camera.position) : see.set(V.x + (mode === 'end' ? 3 : 5), V.y + (mode === 'end' ? .9 : 1.6), V.z + (mode === 'end' ? 5 : 4)); c.v = 0; c.turnRate = 0; c.air = 0; c.wet = 0; steps(c, dt, tt); } };
   }
   return { cat, root, box, state: K, update, reset, sitter, pet, explore, gift, scene, at: o, stage(on) { root.visible = !on && !['gone', 'staged'].includes(K.mode); }, get touchable() { return root.visible && !['gone', 'staged', 'boat', 'pet'].includes(K.mode); }, get low() { return root.visible && !ground && root.parent === host.active; }, get mode() { return K.mode; }, get ground() { return ground; }, hold() { if (K.mode === 'with' && !ground) { K.seat = { x: o.x, z: o.z }; K.play = 'sit'; K.playT = max(K.playT, 1); } }, perch, askTop, HIGH, LINES: LINES.map(l => l[0]), SCENES: Object.keys(SCENES), GIFTS: Object.keys(GIFTS) };

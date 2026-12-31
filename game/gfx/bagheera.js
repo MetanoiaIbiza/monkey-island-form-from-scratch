@@ -62,15 +62,15 @@ const FACE = VARY + `
 uniform vec4 uEye;       // where the pupils look (x, y) | how far the lids are closed | how wide the pupils are
 uniform vec3 uIris;      // amber
 uniform float uGlow;     // light that comes back from the eyes at night
-float gHair;             // 1 fur .. 0 bare
+float gHair, gFine = .5;      // 1 fur .. 0 bare | fine streaks of the hair
 vec3 gDir;
 vec4 catGrain( vec3 p, vec3 n, vec3 d ) {
   vec3 w = abs( n ); vec2 uv = w.x > max( w.y, w.z ) ? p.zy : w.z > w.y ? p.xy : p.xz; float down = w.y > max( w.x, w.z ) ? 0. : abs( d.y );      // hair is long along its direction and thin across
   return mix( texture2D( uNoise, uv * vec2( 1.7, 6.5 ) + .13 ), texture2D( uNoise, uv * vec2( 6.5, 1.7 ) + .41 ), smoothstep( .45, .75, down ) );
 }
 vec3 catEye( vec2 e, float left, vec3 coat, out float open, out float pupil ) {
-  float x = e.x * left, corner = pow( max( 1. - x * x / .80, 0. ), .52 ), lean = x * .17;      // x: outwards. The outer corner sits higher
-  float top = mix( .60, -.22, uEye.z ) * corner + lean, low = mix( -.64, -.30, uEye.z ) * corner + lean;
+  float x = e.x * left, corner = pow( max( 1. - x * x / .80, 0. ), .52 ), lean = x * .22;      // x: outwards. The outer corner sits higher
+  float top = mix( .47, -.22, uEye.z ) * corner + lean, low = mix( -.56, -.30, uEye.z ) * corner + lean;
   open = smoothstep( -.045, .045, top - e.y ) * smoothstep( -.045, .045, e.y - low );
   vec2 q = e - uEye.xy; float r = length( q ), a = atan( q.y, q.x ), wide = uEye.w;
   float ray = .5 + .5 * sin( a * 37. + sin( a * 11. ) * 2. ), fleck = texture2D( uNoise, q * .35 + .5 ).g;
@@ -91,7 +91,7 @@ void RE_Direct_Bag( const in IncidentLight L, const in vec3 P, const in vec3 N, 
   float nl = dot( N, L.direction ), edge = 1. - saturate( dot( N, V ) ), back = saturate( - dot( V, L.direction ) ), lit = saturate( nl * .82 + .18 );
   R.directDiffuse += L.color * M.diffuseColor * RECIPROCAL_PI * saturate( ( nl + .35 ) / 1.35 );
   vec3 H = normalize( L.direction + V ); float a = dot( normalize( gDir + N * .10 ), H ), b = dot( normalize( gDir - N * .16 ), H ), wet = uFur.z;
-  R.directSpecular += L.color * lit * gHair * ( vec3( .0062, .0060, .0062 ) * ( 1. + 3.6 * wet ) * pow( max( 1. - a * a, 0. ), 30. ) + vec3( .0040, .0031, .0026 ) * ( .34 + .66 * pow( max( 1. - b * b, 0. ), 5. ) ) );
+  R.directSpecular += L.color * lit * gHair * ( vec3( .0042, .0046, .0052 ) * ( .35 + 1.3 * gFine ) * ( 1. + 3.6 * wet ) * pow( max( 1. - a * a, 0. ), 20. ) + vec3( .0026, .0023, .0022 ) * ( .34 + .66 * pow( max( 1. - b * b, 0. ), 5. ) ) );
   R.directSpecular += L.color * gHair * vec3( .040, .031, .024 ) * edge * edge * edge * ( .10 + 1.5 * back * back ) * smoothstep( -.6, .3, nl );
   R.directDiffuse += L.color * vec3( .046, .017, .010 ) * RECIPROCAL_PI * saturate( - nl ) * vCoat.z;                 // the sun shines through the ears
 }
@@ -133,8 +133,8 @@ function coat(u, soft) {
       }`],
     ['fragmentShader', '#include <common>', '#include <common>' + FACE], ['fragmentShader', '#include <lights_physical_pars_fragment>', LIGHT_F], ['fragmentShader', '#include <lights_fragment_end>', LIGHT_END],
     ['fragmentShader', '#include <color_fragment>', `
-      vec4 grain = catGrain( vRest, vRn, normalize( vDir + 1e-5 ) ); float seen = 0., pupil = 0., strand = grain.b * .55 + grain.a * .45; gHair = 1. - vCoat.y;
-      gDir = normalize( vDir + normalize( vNormal ) * ( strand - .5 ) * .38 );
+      vec4 grain = catGrain( vRest, vRn, normalize( vDir + 1e-5 ) ); float seen = 0., pupil = 0., strand = catGrain( vRest * 5. + .37, vRn, normalize( vDir + 1e-5 ) ).b * .7 + grain.b * .15 + grain.a * .15; gHair = 1. - vCoat.y; gFine = strand;
+      gDir = normalize( vDir + normalize( vNormal ) * ( strand - .5 ) * .30 );
       vec3 black = mix( vec3( .0068, .0058, .0054 ), vec3( .0118, .0084, .0064 ), strand * .8 ) * ( .55 + .45 * vCoat.x );      // warm black: in the sun one sees that it is a very dark brown
       vec3 coat = mix( black, vec3( .021, .013, .011 ), vCoat.y * .8 ); coat = mix( coat, vec3( .034, .022, .019 ) * ( .45 + .55 * grain.b ), vCoat.z * .8 );
       #ifdef BAG_SOFT
@@ -170,19 +170,19 @@ function coat(u, soft) {
 // Heights in metres of the model, angles in degrees. hipY, chestY: height of both ends of the back | hipZ: hips forward | arch: back up like a bridge, below 0 hollow | chest: breast lifts (-) by itself
 // neck, head: down is +, 0 as in the model | roll: hips on their side | te tc tq: how high the tail points at its root, change per piece, bend | ta tb: the same sideways
 // fz hz: front and hind paws forward, fx hx: how wide they stand | heel: hind foot flat on the ground | lay: forearms on the ground | ear: 0 up .. 1 flat | shut: eyes
-const STAND = { hipY: .234, hipZ: 0, chestY: .233, arch: 5, chest: 0, neck: -1, head: 3, roll: 0, te: -34, tc: -13, tq: 3.6, ta: 0, tb: 0, fz: 0, hz: .008, fx: .92, hx: .9, heel: 0, lay: 0, ear: 0, shut: 0, out: 0 };
+const STAND = { hipY: .234, hipZ: 0, chestY: .233, arch: 5, chest: 0, neck: -1, head: 3, roll: 0, te: -16, tc: -22, tq: 4.2, ta: 0, tb: 0, fz: 0, hz: .008, fx: .92, hx: .9, heel: 0, lay: 0, ear: 0, shut: 0, out: 0 };
 const POSES = {
   stand: STAND,
-  walk: { ...STAND, hipY: .228, chestY: .224, arch: 3, neck: 9, head: 2, te: -22, tc: -12, tq: 3.1, fx: .55, hx: .5, hz: 0 },
+  walk: { ...STAND, hipY: .228, chestY: .224, arch: 3, neck: 9, head: 2, te: -8, tc: -19, tq: 3.7, fx: .55, hx: .5, hz: 0 },
   trot: { ...STAND, hipY: .224, chestY: .222, arch: 3, neck: 6, head: 2, te: -8, tc: -6, tq: 1.3, fx: .6, hx: .55, hz: 0, ear: .1 },
   run: { ...STAND, hipY: .206, chestY: .200, arch: 4, neck: 17, head: 2, te: 4, tc: -3, tq: .4, fx: .7, hx: .85, hz: 0, ear: .45 },
   sit: { ...STAND, hipY: .076, hipZ: .030, chestY: .206, arch: 54, chest: 2, neck: -22, head: 6, te: -14, tc: 2, tq: 0, ta: 62, tb: 24, fz: -.040, hz: .112, fx: .72, hx: 1.25, heel: 1 },
   lie: { ...STAND, hipY: .090, hipZ: .020, chestY: .092, arch: 14, neck: -20, head: 8, te: -62, tc: 12, tq: 0, ta: 40, tb: 27, fz: .132, hz: .078, fx: .80, hx: 1.55, heel: 1, lay: 1, shut: .25, out: .1 },
   lounge: { ...STAND, hipY: .066, hipZ: .010, chestY: .088, arch: 10, neck: -12, head: 10, roll: 58, te: -50, tc: 12, tq: 0, ta: 14, tb: -13, fz: .138, hz: .050, fx: .95, hx: 1, heel: .7, lay: 1, shut: .5, out: .1 },
-  low: { ...STAND, hipY: .156, chestY: .138, arch: 8, neck: 22, head: -10, te: -26, tc: 6, tq: 0, fz: .014, hz: .030, fx: 1, hx: 1.05, ear: .12 },
+  low: { ...STAND, hipY: .156, chestY: .138, arch: 8, neck: 22, head: -10, te: -16, tc: 3, tq: 0, fz: .014, hz: .030, fx: 1, hx: 1.05, ear: .12 },
   pet: { ...STAND, hipY: .250, chestY: .221, arch: 44, neck: -20, head: -4, te: 74, tc: 5, tq: -1.4, fz: -.012, hz: .016, fx: .8, hx: .75, shut: .82, ear: .12 },
-  look: { ...STAND, hipY: .234, chestY: .243, arch: 0, neck: -26, head: 9, te: -30, tc: -12, tq: 3.4, fz: -.006, fx: .8 },
-  drink: { ...STAND, hipY: .186, chestY: .158, arch: 12, neck: 90, head: 46, te: -28, tc: 5, tq: 0, fz: .012, hz: .034, fx: 1.05, hx: 1.05, ear: .2, shut: .3 },
+  look: { ...STAND, hipY: .234, chestY: .243, arch: 0, neck: -26, head: 9, te: -14, tc: -20, tq: 4, fz: -.006, fx: .8 },
+  drink: { ...STAND, hipY: .186, chestY: .158, arch: 12, neck: 90, head: 46, te: -18, tc: 3, tq: 0, fz: .012, hz: .034, fx: 1.05, hx: 1.05, ear: .2, shut: .3 },
   bow: { ...STAND, hipY: .240, chestY: .112, arch: -20, neck: -40, head: -12, te: 58, tc: 9, tq: -.8, fz: .150, hz: .004, fx: 1, hx: 1, lay: .72, ear: .5, shut: .7 },
   long: { ...STAND, hipY: .222, hipZ: .034, chestY: .240, arch: -14, neck: -24, head: -8, te: -4, tc: 5, tq: 0, fz: .010, hz: -.075, fx: .9, hx: .8, ear: .3, shut: .5 },
   air: { ...STAND, hipY: .220, chestY: .220, arch: 0, neck: 4, head: 2, te: -4, tc: 4, tq: 0, ear: .3 },
@@ -225,7 +225,7 @@ export function makeBagheera({ camera, lamp = () => 0, ground = null }) {
   const bones = B.rest.map((_, i) => Object.assign(new THREE.Bone(), { name: 'bag_' + kit.j.bones[i][0] })), sk = new THREE.Skeleton(bones, B.inverse); bones.forEach((b, i) => { b.position.copy(off[i]); (B.up[i] < 0 ? fig : bones[B.up[i]]).add(b); });
   const mesh = (g, m) => { const o = new THREE.SkinnedMesh(g, m); o.bind(sk, new THREE.Matrix4()); o.boundingSphere = new THREE.Sphere(V3(0, .2, 0), .75); o.receiveShadow = true; fig.add(o); return o; }, skin = mesh(kit.body, coat(u, false)), soft = mesh(kit.fur, coat(u, true)); soft.raycast = () => {}; soft.renderOrder = 2;
   const range = (g, r) => g.setDrawRange(r[0], r[1]); let far = 9; skin.onBeforeRender = () => range(kit.body, far < 9 ? kit.NEAR : kit.FAR); skin.onBeforeShadow = () => range(kit.body, kit.CAST);
-  soft.onBeforeRender = () => { const f = GFX.level > 0 && far < 8; kit.fur.instanceCount = f ? pickQ(1, 2, 6) : 1; range(kit.fur, f ? kit.FUR : kit.SOFT); };
+  soft.onBeforeRender = () => { const f = GFX.level > 0 && far < 8; kit.fur.instanceCount = f ? pickQ(1, 1, 6) : 1; range(kit.fur, f ? kit.FUR : kit.SOFT); };
   // a tap finds the cat by three balls, that costs nothing and is easier to hit
   const hitS = new THREE.Sphere(), hitV = V3(); skin.raycast = (r, list) => { for (const [b, R] of [[at.head, .10], [at.chest, .12], [at.hips, .12]]) { hitS.center.copy(P[b]).multiplyScalar(SIZE); root.localToWorld(hitS.center); hitS.radius = R; if (r.ray.intersectSphere(hitS, hitV)) { list.push({ distance: r.ray.origin.distanceTo(hitV), point: hitV.clone(), object: skin }); return; } } };
 
@@ -261,6 +261,7 @@ export function makeBagheera({ camera, lamp = () => 0, ground = null }) {
       if (x.k >= 1) {      // it stands
         let late = false; if (go > .05 && st.run < .5) { homeOf(x, home); late = (home.x - x.plan.x) * sin(root.rotation.y) + (home.z - x.plan.z) * cos(root.rotation.y) > stand * v * .5 + .055 && feet[x.i ^ 1].k >= 1 && lifted < 3; }      // setting off: a leg that is left behind does not wait for its turn
         if (x.over > -.003 && go > .05 && (p > duty * .6 && p < duty || st.off > .15) && (st.run > .5 || feet[x.i ^ 1].k >= 1)) late = true;      // the leg is at its end
+        if (x.over > .012 && go > .05) late = true;      // and never dragged along: when it speeds up or turns, the paw comes up at once
         if (late || go > .3 && p >= duty && p < duty + (1 - duty) * .6) { x.k = 0; x.from.copy(x.plan); x.T = late && st.run < .5 ? .13 : max(.07, (1 - p) / f); lifted++; x.h = (x.hind ? .020 : .026) * st.walk + (x.hind ? .040 : .046) * st.trot + (x.hind ? .055 : .062) * st.run; if (!x.hind) x.print.copy(x.plan); }
         else if (go <= .3) { place(x, home); const d = hypot(home.x - x.plan.x, home.z - x.plan.z), lim = still && abs(st.w) < .3 ? .030 : abs(st.w) > .3 ? .022 : .012; if (d > lim && d > most) { most = d; worst = x; } if (d < .15) x.plan.y = near(x.plan.y, floorAt(x.plan.x, x.plan.z), 14, dt); }
       }
@@ -289,7 +290,7 @@ export function makeBagheera({ camera, lamp = () => 0, ground = null }) {
   function advance(dt, last) {
     const p = root.position, act = W[cat.act] === undefined ? 'free' : cat.act; if (act !== st.act) { st.was = st.act; if (st.act === 'jump' || st.act === 'climb') { st.land = 0; for (const f of feet) down(f); } st.act = act; st.old = st.t; st.t = 0; } st.t += dt; st.clock += dt; st.land += dt; const t = st.t, T = st.clock, still = CALM ? .4 : 1;
     // speed: what the owner says; if the figure is moved, also the real one, for the places where the paws land
-    v1.subVectors(p, lastP).divideScalar(dt); const real = hypot(v1.x, v1.z), said = abs(cat.v || 0), mill = said > .15 && real < said * .12; vel.x = near(vel.x, v1.x, 22, dt); vel.z = near(vel.z, v1.z, 22, dt); st.vy = near(st.vy, v1.y, 14, dt); st.v = near(st.v, said, 9, dt); const spin = wrap(root.rotation.y - lastYaw) / dt; st.w = near(st.w, abs(spin) > .001 ? spin : 0, 10, dt); lastP.copy(p); lastYaw = root.rotation.y;
+    v1.subVectors(p, lastP).divideScalar(dt); const real = hypot(v1.x, v1.z), said = abs(cat.v || 0), mill = said > .15 && real < said * .12; vel.x = near(vel.x, v1.x, 22, dt); vel.z = near(vel.z, v1.z, 22, dt); st.vy = near(st.vy, v1.y, 14, dt); st.v = near(st.v, said, 20, dt); const spin = wrap(root.rotation.y - lastYaw) / dt; st.w = near(st.w, abs(spin) > .001 ? spin : 0, 10, dt); lastP.copy(p); lastYaw = root.rotation.y;
     if (mill) { const a = root.rotation.y; vel.set(0, 0, 0); for (const f of feet) if (f.k >= 1) { f.plan.x -= sin(a) * said * dt; f.plan.z -= cos(a) * said * dt; f.print.copy(f.plan); } else { f.from.x -= sin(a) * said * dt; f.from.z -= cos(a) * said * dt; } vel.x = sin(a) * said * .001; }      // on the spot, as on a mill
     const fr = act === 'free' ? 1 : 0, v = st.v; st.go = near(st.go, fr && said > .05 ? 1 : 0, 12, dt); const w3 = sst(2.9, 3.6, v), w2 = sst(1.05, 1.4, v) * (1 - w3), w1 = 1 - w2 - w3; st.walk = near(st.walk, w1, 7, dt); st.trot = near(st.trot, w2, 7, dt); st.run = near(st.run, w3, 7, dt);
     for (const a of ACTS) W[a] = near(W[a], a === act ? 1 : 0, a === 'jump' ? 16 : 9, dt);
@@ -391,7 +392,8 @@ export function makeBagheera({ camera, lamp = () => 0, ground = null }) {
   };
   // flight: long at the take-off, drawn together in the middle, front paws first to the ground
   function flight(k, a, hop, hold = true) {
-    const aim_ = abs(st.vy) > .25 || hypot(vel.x, vel.z) > .4 ? clamp(atan2(st.vy, max(.7, hypot(vel.x, vel.z))) / RAD, -58, 62) * .78 : mix(34, -38, sst(.05, .95, a)), up = st.fp; if (hold) st.fw = k * aim_; if (hop) { const y = hop * 4 * a * (1 - a); o.hip += k * y; o.chest += k * y; }
+    const aim_ = abs(st.vy) > .25 || hypot(vel.x, vel.z) > .4 ? clamp(atan2(st.vy, max(.7, hypot(vel.x, vel.z))) / RAD, -58, 62) * .78 : mix(34, -38, sst(.05, .95, a)), up = st.fp; if (hold) st.fw = k * aim_ * (aim_ > 0 ? 1 - sst(.45, .85, a) : 1);      // up on a wall it comes down level, off a wall front paws first
+    if (hop) { const y = hop * 4 * a * (1 - a); o.hip += k * y; o.chest += k * y; }
     const long = sst(.34, .0, a), tuck = sst(.12, .42, a) * sst(.95, .60, a), down = sst(.55, .92, a); o.arch += k * (-16 * long + 26 * tuck + 4 * down); o.neck += k * (8 * long - 14 * down); o.head += k * (10 * down - 4 * long); o.tipE += k * (-14 * long + 26 * down);
     if (hold) for (const f of feet) {
       f.want = 1; f.flex = f.hind ? 0 : 74 * (1 - down) * (1 - .5 * long);
@@ -451,7 +453,7 @@ export function makeBagheera({ camera, lamp = () => 0, ground = null }) {
   function shine(tt) {
     const close = far < 8, T = st.clock; skin.castShadow = far < 22; soft.visible = close; if (T > st.blink + 1) st.blink = T + 1.4 + 5 * hash(floor(T * 11), 1); const b = clamp((T - st.blink) / (W.pet > .5 || W.lie > .5 || W.sit > .5 ? .9 : .24), 0, 1), blink = b > 0 && b < 1 ? sst(0, .35, b) * sst(1, .6, b) : 0;
     st.wet = clamp(cat.wet || 0, 0, 1); const keen = max(W.pounce, W.look * .4), wide = clamp(.10 + .30 * (1 - ENV.sunVis) + .75 * ENV.night + .45 * keen, 0, 1); st.wide += (wide - st.wide) * .08;
-    u.uEye.value.set(clamp(st.gx, -.3, .3) * .55, clamp(st.gy, -.25, .25) * .5, max(clamp(now.shut + (o.shut || 0), 0, 1), blink), st.wide); o.shut = 0; u.uFur.value.set(1 - .55 * st.wet, pickQ(1, 2, 6), .85 * st.wet, far); u.uTongue.value = clamp(o.tongue || 0, 0, 1); u.uBreath.value = sin(T % 60 * (W.pet > .3 ? 2.7 : st.v > 3 ? 7 : 1.9)) * (1 + .8 * clamp(st.v / 6, 0, 1));
+    u.uEye.value.set(clamp(st.gx, -.3, .3) * .55, clamp(st.gy, -.25, .25) * .5, max(clamp(now.shut + (o.shut || 0), 0, 1), blink), st.wide); o.shut = 0; u.uFur.value.set(1 - .55 * st.wet, pickQ(1, 1, 6), .85 * st.wet, far); u.uTongue.value = clamp(o.tongue || 0, 0, 1); u.uBreath.value = sin(T % 60 * (W.pet > .3 ? 2.7 : st.v > 3 ? 7 : 1.9)) * (1 + .8 * clamp(st.v / 6, 0, 1));
     for (const f of feet) { v1.copy(f.now); toLocal(v1); const h = v1.y - (f.k < 1 ? mix(f.from.y, f.to.y, f.k) - root.position.y : f.free > .5 ? 0 : v1.y); u.uPaw.value[f.i].set(v1.x, v1.z + .004, sst(.10, 0, h), .024 + .10 * max(0, h)); }
     const hy = P[at.hips], cy = P[at.chest], drop = max(st.dropF, 0); u.uLow.value.set(hy.x, hy.z - .02, cy.x, cy.z + .05); u.uSoil.value.set((st.hg + st.fg) / 2, 0, clamp((st.fg - st.hg) / .23, -.8, .8), clamp(.62 * sst(.30, .07, min(hy.y, cy.y) - (st.hg + st.fg) / 2) + .16, 0, .75) * (1 - max(W.climb, W.jump * .8)) * (1 - drop * 0));
     v1.set(0, 0, 1).applyQuaternion(Q[at.head]); const a = root.rotation.y, x = v1.x * cos(a) + v1.z * sin(a), z = v1.z * cos(a) - v1.x * sin(a), moon = ENV.moon * max(0, x * ENV.moonDir[0] + z * ENV.moonDir[2] + .5); u.uGlow.value = ENV.night * min(1, lamp() * .8 + moon * .7) * .9;
