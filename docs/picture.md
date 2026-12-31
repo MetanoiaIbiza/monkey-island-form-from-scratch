@@ -92,7 +92,7 @@ It follows the story (`storyTime()` in `main.js`): .05 at the start, .34 once To
 
 ## From the scene to the screen
 
-1. **Shadows.** One shadow map. It covers a field 60 m wide in front of the camera (88 m at "Max") and moves in whole shadow pixels, otherwise the edges would swim. What lies further away still stands in the shade of its trees and houses: `gfx/farshade.js` draws once, from above, how high every crown and roof is, and `gfx/land.js` works out from it where the sun is covered, together with the shade of the hills, whenever the sun has moved. That costs nothing per picture.
+1. **Shadows.** One shadow map. It covers a field 60 m wide in front of the camera (at "Max" 88 m, on phones 68 m) and moves in whole shadow pixels, otherwise the edges would swim. What lies further away still stands in the shade of its trees and houses: `gfx/farshade.js` draws once, from above, how high every crown and roof is, and `gfx/land.js` works out from it where the sun is covered, together with the shade of the hills, whenever the sun has moved. That costs nothing per picture.
 2. **Mirror of the sea.** The world is drawn once more, seen from below, but only the things that are marked for it. Left out at low quality, and when no sea is in the picture.
 3. **The world**, with its real brightness (half float) and its depth. Solid things come first, then the sky, only where nothing covers it.
 4. **Up to five small passes** (`gfx/post.js`):

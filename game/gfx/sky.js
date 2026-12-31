@@ -165,7 +165,7 @@ export function buildSky({ renderer, world }) {
   sh.camera.left = sh.camera.bottom = -SIDE; sh.camera.right = sh.camera.top = SIDE; sh.camera.near = 1; sh.camera.far = 320; sh.bias = -.0003; sh.normalBias = .05;
   const hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, 1), fill = new THREE.DirectionalLight(0xffffff, 1); fill.position.set(80, 60, 120);
   world.add(sun, sun.target, hemi, fill); Object.assign(LIGHT, { sun, hemi, fill });
-  GFX.on(() => { SIDE = GFX.max ? 44 : 30; sh.bias = GFX.max ? -.00012 : -.0003; });      // Max: shadows reach further, and with four times the points they are still finer
+  GFX.on(() => { SIDE = GFX.max ? LITE ? 34 : 44 : 30; sh.bias = GFX.max ? -.00012 : -.0003; });      // Max: shadows reach further, and with four times the points they are still finer
   let UP = 15; const L = new THREE.Vector3(), R = new THREE.Vector3(), V = new THREE.Vector3(), F = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
   return {
     sky, bake,

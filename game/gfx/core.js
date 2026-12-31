@@ -124,17 +124,17 @@ vec3 CustomToneMapping( vec3 color ) { if ( ! ( color.r + color.g + color.b < 1e
     shadow = mix( mix( texture2DCompare( shadowMap, b_, shadowCoord.z ), texture2DCompare( shadowMap, b_ + vec2( texelSize.x, 0. ), shadowCoord.z ), f_.x ),
       mix( texture2DCompare( shadowMap, b_ + vec2( 0., texelSize.y ), shadowCoord.z ), texture2DCompare( shadowMap, b_ + texelSize, shadowCoord.z ), f_.x ), f_.y );`);
     if (before === C.shadowmap_pars_fragment) console.warn('gfx: shadow filter not replaced'); }
-  // Max: a shadow is sharp where a thing touches the ground and soft where it is thrown from far above, like in real sunlight. shadowRadius: how much of the map one metre is (sky.js)
-  swap('shadowmap_pars_fragment', 'float getShadow( sampler2D shadowMap,', `float sunDisc( sampler2D shadowMap, float metre, vec3 c, vec2 g ) {
+  // Max: a shadow is sharp where a thing touches the ground and soft where it is thrown from far above, like in real sunlight. shadowRadius: how much of the map one metre is (sky.js). Never narrower than one point of the map, or its steps are seen
+  swap('shadowmap_pars_fragment', 'float getShadow( sampler2D shadowMap,', `float sunDisc( sampler2D shadowMap, float metre, float least, vec3 c, vec2 g ) {
     float turn = 6.2831853 * fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) + E_TURN ), deep = 0., n = 0.; vec2 d = vec2( cos( turn ), sin( turn ) ), o;
     for ( int i = 0; i < 7; i ++ ) { o = d * metre * .3 * sqrt( ( float( i ) + .4 ) / 7. ); float z = unpackRGBAToDepth( texture2D( shadowMap, c.xy + o ) ), r = c.z + dot( o, g ); if ( z < r ) { deep += r - z; n += 1.; } d = mat2( -.73737, .67549, -.67549, -.73737 ) * d; }
-    if ( n < .5 ) return 1.; float wide = metre * clamp( deep / n * 319. * .0085, .014, .3 ), sum = 0.;      // nothing in the way: most points end here
+    if ( n < .5 ) return 1.; float wide = max( metre * min( deep / n * 319. * .0085, .3 ), least ), sum = 0.;      // nothing in the way: most points end here
     for ( int i = 0; i < 14; i ++ ) { o = d * wide * sqrt( ( float( i ) + .5 ) / 14. ); sum += texture2DCompare( shadowMap, c.xy + o, c.z + dot( o, g ) ); d = mat2( -.73737, .67549, -.67549, -.73737 ) * d; }
     return sum / 14.;
   }
   float getShadow( sampler2D shadowMap,`);
   swap('shadowmap_pars_fragment', 'if ( frustumTest ) {', `vec3 sx_ = dFdx( shadowCoord.xyz ), sy_ = dFdy( shadowCoord.xyz ); float sd_ = sx_.x * sy_.y - sx_.y * sy_.x;
-    if ( frustumTest && E_LEVEL > 2.5 ) shadow = sunDisc( shadowMap, shadowRadius, shadowCoord.xyz, abs( sd_ ) < 1e-12 ? vec2( 0. ) : clamp( vec2( sy_.y * sx_.z - sx_.y * sy_.z, sx_.x * sy_.z - sy_.x * sx_.z ) / sd_, -3., 3. ) );
+    if ( frustumTest && E_LEVEL > 2.5 ) shadow = sunDisc( shadowMap, shadowRadius, 1.1 / shadowMapSize.x, shadowCoord.xyz, abs( sd_ ) < 1e-12 ? vec2( 0. ) : clamp( vec2( sy_.y * sx_.z - sx_.y * sy_.z, sx_.x * sy_.z - sy_.x * sx_.z ) / sd_, -3., 3. ) );
     else if ( frustumTest ) {`);
 }
 
