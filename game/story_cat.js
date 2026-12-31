@@ -78,7 +78,7 @@ deep(TXT.en, {
       sail: 'Tomeu counts: you, {dog}, {cat}. “Whiskers on board bring luck,” he says, and clears the bow. {cat} has never doubted it.',
       chart: 'The chart is finished. {cat} has slept on it once. That counts as a seal.',
       two: {
-        noses: '{dog} and {cat} touch noses. Both of them will deny it.',
+        noses: '{dog} and {cat} greet each other, noses first. Both of them will deny it.',
         place: '{cat} lies down exactly where {dog} was a moment ago. The place is warm. {dog} suspects nothing.',
         ball: '{dog} brings his ball to {cat}. {cat} looks at it the way one looks at a bill.',
         sleep: '{cat} lies down against {dog}, purely for the warmth. He does not dare to move a single paw now.',
@@ -161,7 +161,7 @@ deep(TXT.es, {
       sail: 'Tomeu cuenta: tú, {dog}, {cat}. «Unos bigotes a bordo traen suerte», dice, y despeja la proa. {cat} nunca lo ha dudado.',
       chart: 'La carta está terminada. {cat} ya ha dormido encima. Eso vale como sello.',
       two: {
-        noses: '{dog} y {cat} se tocan la nariz. Los dos piensan negarlo.',
+        noses: '{dog} y {cat} se saludan con la nariz por delante. Los dos piensan negarlo.',
         place: '{cat} se tumba justo donde estaba {dog} hace un momento. El sitio está calentito. {dog} no sospecha nada.',
         ball: '{dog} le lleva su pelota a {cat}. {cat} la mira como quien mira una factura.',
         sleep: '{cat} se tumba contra {dog}, solo por el calor. Él ya no se atreve a mover ni una pata.',
