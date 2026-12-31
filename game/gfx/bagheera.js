@@ -91,7 +91,7 @@ void RE_Direct_Bag( const in IncidentLight L, const in vec3 P, const in vec3 N, 
   float nl = dot( N, L.direction ), edge = 1. - saturate( dot( N, V ) ), back = saturate( - dot( V, L.direction ) ), lit = saturate( nl * .82 + .18 );
   R.directDiffuse += L.color * M.diffuseColor * RECIPROCAL_PI * saturate( ( nl + .35 ) / 1.35 );
   vec3 H = normalize( L.direction + V ); float a = dot( normalize( gDir + N * .10 ), H ), b = dot( normalize( gDir - N * .16 ), H ), wet = uFur.z;
-  R.directSpecular += L.color * lit * gHair * ( vec3( .0070, .0070, .0074 ) * ( 1. + 3.6 * wet ) * pow( max( 1. - a * a, 0. ), 30. ) + vec3( .0072, .0050, .0036 ) * ( .46 + .54 * pow( max( 1. - b * b, 0. ), 5. ) ) );
+  R.directSpecular += L.color * lit * gHair * ( vec3( .0062, .0060, .0062 ) * ( 1. + 3.6 * wet ) * pow( max( 1. - a * a, 0. ), 30. ) + vec3( .0040, .0031, .0026 ) * ( .34 + .66 * pow( max( 1. - b * b, 0. ), 5. ) ) );
   R.directSpecular += L.color * gHair * vec3( .040, .031, .024 ) * edge * edge * edge * ( .10 + 1.5 * back * back ) * smoothstep( -.6, .3, nl );
   R.directDiffuse += L.color * vec3( .046, .017, .010 ) * RECIPROCAL_PI * saturate( - nl ) * vCoat.z;                 // the sun shines through the ears
 }
@@ -135,7 +135,7 @@ function coat(u, soft) {
     ['fragmentShader', '#include <color_fragment>', `
       vec4 grain = catGrain( vRest, vRn, normalize( vDir + 1e-5 ) ); float seen = 0., pupil = 0., strand = grain.b * .55 + grain.a * .45; gHair = 1. - vCoat.y;
       gDir = normalize( vDir + normalize( vNormal ) * ( strand - .5 ) * .38 );
-      vec3 black = mix( vec3( .0085, .0068, .0060 ), vec3( .0190, .0120, .0078 ), strand * .8 ) * ( .55 + .45 * vCoat.x );      // warm black: in the sun one sees that it is a very dark brown
+      vec3 black = mix( vec3( .0068, .0058, .0054 ), vec3( .0118, .0084, .0064 ), strand * .8 ) * ( .55 + .45 * vCoat.x );      // warm black: in the sun one sees that it is a very dark brown
       vec3 coat = mix( black, vec3( .021, .013, .011 ), vCoat.y * .8 ); coat = mix( coat, vec3( .034, .022, .019 ) * ( .45 + .55 * grain.b ), vCoat.z * .8 );
       #ifdef BAG_SOFT
         if ( vKind.x < .5 ) {
@@ -157,6 +157,7 @@ function coat(u, soft) {
       #ifdef BAG_SOFT
         if ( vKind.x > 2.5 ) outgoingLight = vec3( 0. );
       #else
+        if ( ! gl_FrontFacing ) outgoingLight *= .12;      // the inside: folds of a bent leg, the gap round the eyes
         if ( vKind.x > .5 && vKind.x < 1.5 ) { float face_ = saturate( dot( normal, normalize( vViewPosition ) ) ); outgoingLight += ( uIris * vec3( .5, .55, .6 ) + vec3( .16, .34, .13 ) ) * uGlow * seen * ( .22 + pupil ) * face_ * face_ * face_; }
       #endif
       #include <opaque_fragment>`]
