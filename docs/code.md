@@ -37,6 +37,7 @@ Start it in the main folder with `node tools/serve.js` and open http://localhost
 | `gfx/land.js`, `sea.js`, `pools.js`, `flora.js`, `cave.js`, `fx.js`, `fire.js`, `signs.js` | Ground, water, plants, cave, dust and sparks, fire, the signs of light |
 | `gfx/trail.js` | The golden line on the ground that a hint draws to the next goal |
 | `gfx/props.js`, `houses.js`, `village.js`, `boats.js`, `finds.js`, `cove.js` | Things and buildings |
+| `gfx/ruins.js`, `gfx/mosaic.js`, `places/ruins.js` | Ses Païsses: the stones, the picture of its floor (the same code lays it in the world and on the card), and what one finds and does there |
 | `gfx/people.js`, `creatures.js`, `cats.js` | Skin and cloth, the goat and the Keeper, the cats |
 | `gfx/orchard.js`, `donkey.js` | The orchard with the water wheel, the donkey that turns it |
 | `gfx/crossing.js`, `gfx/map.js` | The boat trip, the map |

@@ -14,6 +14,7 @@ const COMBO = [2, 0, 1], MARK_NUM = [2, 3, 1];      // star, anchor, fish: the n
 const RANKS = [0, 200, 500, 900, 1400, 2000], CATCOL = { main: '#f2c46d', villager: '#ff8a65', explore: '#7fd3c4', mystery: '#b89cff', challenge: '#a6dd6a' }, CATINK = { main: '#7a4a12', villager: '#93291a', explore: '#1d5c57', mystery: '#553788', challenge: '#466416' };      // light for the picture; inks for the chart, the same as in the log
 const REWARD = { hierbas: 'hierbas', colours: 'chart', charm: 'spyglass', fire: 'treasure', fishing: 'hook', cowries: 'necklace' };
 REWARD.wheel = 'oranges';
+REWARD.mosaic = 'bes';
 const HERBS = ['herb_thyme', 'herb_fennel', 'herb_sabina', 'herb_chamomile'], MEDALS = [22, 29, 38], TOO_LONG = 55;
 
 export function initQuests(G) {
