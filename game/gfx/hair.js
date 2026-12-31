@@ -1,7 +1,7 @@
 // Hair: finer strands in shape and shine for hair and beard, and on the short sides and the neck of the player a few thin layers, so that the hair stands up from the skin and its edge gets soft.
 import * as THREE from '../lib/three.js';
 import { METRE, at } from './figures.js';
-import { EDGE, LIFT, UNDER, softEdge } from './fur.js';
+import { EDGE, LIFT, UNDER } from './fur.js';
 import { GFX } from './core.js';
 
 const has = (s, a, b) => { if (!s.includes(a)) throw new Error('hair.js: ' + a); return s.replace(a, b); };
@@ -32,14 +32,14 @@ export function scalp(sh) {
     vLayer = ( float( gl_InstanceID ) + 1. ) / hairMany; lift_ = ( normalize( objectNormal ) - vec3( 0., .7 * vLayer, 0. ) ) * aLong * hairLong * vLayer * ${METRE}; transformed += lift_;`);
   sh.vertexShader = LIFT + has(sh.vertexShader, '#include <worldpos_vertex>', UNDER);
   // dark and hardly red: a hair. The higher the layer, the fewer
-  sh.fragmentShader = 'varying float vLayer;\n' + has(sh.fragmentShader, '#include <map_fragment>', `#include <map_fragment>
+  sh.fragmentShader = 'uniform float hairLong; varying float vLayer;\n' + has(sh.fragmentShader, '#include <map_fragment>', `#include <map_fragment>
     { float red_ = diffuseColor.r - diffuseColor.b, dark_ = dot( diffuseColor.rgb, vec3( .33 ) ), hair_ = ( 1. - smoothstep( .02, .11, red_ ) ) * ( 1. - smoothstep( .05, .16, dark_ ) );
-      float tip_ = hair_ * ( .55 + 9. * dark_ ) - vLayer * .8;
+      float tip_ = hair_ * ( .55 + 9. * dark_ ) - vLayer * .8 - 1.5 * ( 1. - smoothstep( 0., .36, hairLong ) );      // far away the layers thin out before they lie flat on the skin
       ${EDGE}
-      diffuseColor.rgb *= .8 + .55 * vLayer; diffuseColor.a = tip_; }`);
+      diffuseColor.rgb *= .8 + .55 * vLayer; }`);
 }
 export function layers(F, dressed) {
-  if (!F) return; const mt = F.skin.material.clone(), at = new THREE.Vector3(); mt.name = 'hero_scalp'; mt.userData = {}; softEdge(mt); dressed(mt);
+  if (!F) return; const mt = F.skin.material.clone(), at = new THREE.Vector3(); mt.name = 'hero_scalp'; mt.userData = {}; dressed(mt);
   const m = F.mesh = new THREE.SkinnedMesh(F.geo, mt), head = F.skin.skeleton.bones.find(b => b.name === 'head') || F.skin.skeleton.bones[0]; m.bind(F.skin.skeleton, F.skin.bindMatrix); m.frustumCulled = m.castShadow = false; m.receiveShadow = true; m.renderOrder = 1; m.name = 'short hair'; F.skin.parent.add(m); m.position.copy(F.skin.position); m.quaternion.copy(F.skin.quaternion); m.scale.copy(F.skin.scale);
   F.skin.onBeforeRender = (r, s, camera) => { const q = GFX.level, k = Math.max(0, Math.min(1, (NEAR[q] - at.setFromMatrixPosition(head.matrixWorld).distanceTo(camera.position)) / (NEAR[q] * .35 || 1))); F.geo.instanceCount = k > 0 ? MANY[q] : 0; U.hairMany.value = MANY[q] || 1; U.hairLong.value = k; };
 }

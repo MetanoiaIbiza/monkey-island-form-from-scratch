@@ -23,32 +23,28 @@ function hairs() {
 }
 
 const has = (s, a, b) => { if (!s.includes(a)) throw new Error('fur.js: ' + a); return s.replace(a, b); };
-// a thin thing ends softly. tip_ above 0: it is there. In a multisampled picture (high) by coverage, else by a pattern that changes with every picture, the pictures are averaged
-export const EDGE = `#ifdef ALPHA_TO_COVERAGE
-    tip_ = clamp( tip_ / max( fwidth( tip_ ) * 1.2, .02 ) + .5, 0., 1. ); if ( tip_ < .04 ) discard;
-    #else
-    if ( tip_ + ( fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) + float( int( E_TIME * 60. ) % 8 ) * .618 ) ) - .5 ) * .22 * max( 0., 1. - E_RAIN * 1.5 ) < 0. ) discard; tip_ = 1.;      // in the rain they are not averaged
-    #endif`;
+// a thin thing ends softly. tip_ above 0: it is there. The edge is a pattern that changes with every picture, and post.js averages the pictures. Not by coverage (alphaToCoverage):
+// post.js reads in the alpha channel how much ambient shadow belongs to a point, and every edge would get a dark line
+export const EDGE = `if ( tip_ + ( fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) + float( int( E_TIME * 60. ) % 8 ) * .618 ) ) - .5 ) * .22 * max( 0., 1. - E_RAIN * 1.5 ) < 0. ) discard;      // in the rain they are not averaged`;
 // a layer stands in the sun or in the shadow like the skin under it. A few millimetres further out it would look out of the shadow of a thin leg, and light patches would stand between dark ones
 export const LIFT = 'vec3 lift_ = vec3( 0. );\n', UNDER = 'transformed -= lift_;\n#include <worldpos_vertex>';
-export const softEdge = mt => { mt.alphaToCoverage = GFX.level === 2; GFX.on(level => { if (mt.alphaToCoverage !== (level === 2)) { mt.alphaToCoverage = level === 2; mt.needsUpdate = true; } }); };
 const SHELLS = [0, 3, 6], NEAR = [0, 4.5, 8];       // how many, and how near the camera has to be (metres), for each quality
 export const COAT = { furTex: { value: null }, furLong: { value: 1 }, furMany: { value: 6 }, furBlow: { value: new THREE.Vector3() } };
 // inside onBeforeCompile of the coat; shell: the same coat once more, thin layers over it
 export function coat(sh, shell) {
   COAT.furTex.value = hairs(); Object.assign(sh.uniforms, COAT);
-  sh.vertexShader = 'attribute vec4 aComb; uniform float furLong, furMany; uniform vec3 furBlow; varying vec3 vComb;' + (shell ? 'varying float vShell;' : '') + '\n' + has(sh.vertexShader, '#include <skinning_vertex>', `#include <skinning_vertex>
+  sh.vertexShader = 'attribute vec4 aComb; uniform float furLong, furMany; uniform vec3 furBlow; varying vec3 vComb;' + (shell ? 'varying vec2 vShell;' : '') + '\n' + has(sh.vertexShader, '#include <skinning_vertex>', `#include <skinning_vertex>
     { vec3 c_ = normalize( ( skinMatrix * vec4( aComb.xyz, 0. ) ).xyz + furBlow * .5 ); vComb = normalMatrix * c_;
-    ${shell ? 'vShell = ( float( gl_InstanceID ) + 1. ) / furMany; lift_ = ( normalize( objectNormal ) * ( 1. - .42 * vShell ) + ( c_ + furBlow ) * vShell * .75 ) * ( .0085 * furLong * aComb.w * vShell ) * ' + METRE + '; transformed += lift_;' : ''} }`);
+    ${shell ? 'vShell = vec2( ( float( gl_InstanceID ) + 1. ) / furMany, furLong * aComb.w ); lift_ = ( normalize( objectNormal ) * ( 1. - .42 * vShell.x ) + ( c_ + furBlow ) * vShell.x * .75 ) * ( .0085 * vShell.y * vShell.x ) * ' + METRE + '; transformed += lift_;' : ''} }`);
   if (shell) sh.vertexShader = LIFT + has(sh.vertexShader, '#include <worldpos_vertex>', UNDER);
-  let f = 'uniform sampler2D furTex; uniform float furLong; varying vec3 vComb; vec3 comb_ = vec3( 0., 0., 1. );' + (shell ? 'varying float vShell;' : '') + '\n' + sh.fragmentShader;
+  let f = 'uniform sampler2D furTex; uniform float furLong; varying vec3 vComb; vec3 comb_ = vec3( 0., 0., 1. );' + (shell ? 'varying vec2 vShell;' : '') + '\n' + sh.fragmentShader;
   f = has(f, '#include <map_fragment>', `vec4 hair_ = texture2D( furTex, vMapUv * 15. );
-    ${shell ? `// a layer is there where the strands are high enough: the same strands as in the directions, their tips broken up a little
-    float tip_ = ( texture2D( normalMap, vNormalMapUv ).b - .3 ) * 1.25 + ( hair_.r - .4 ) * .3 - vShell;
+    ${shell ? `// a layer is there where the strands are high enough: the same strands as in the directions, their tips broken up a little. Where the hair gets short (vShell.y) they thin out: a layer flat on the skin would only make dots
+    float tip_ = ( texture2D( normalMap, vNormalMapUv ).b - .3 ) * 1.25 + ( hair_.r - .4 ) * .3 - vShell.x - 1.4 * ( 1. - smoothstep( 0., .36, vShell.y ) );
     ${EDGE}` : ''}
-    #include <map_fragment>${shell ? '\n    diffuseColor.a = tip_;' : ''}`);
+    #include <map_fragment>`);
   f = has(f, '#include <normal_fragment_maps>', `vec4 lie_ = texture2D( normalMap, vNormalMapUv ); vec2 dir_ = ( lie_.xy * 2. - 1. ) * normalScale; normal = normalize( tbn * vec3( dir_, sqrt( max( .08, 1. - dot( dir_, dir_ ) ) ) ) );
-    float deep_ = ${shell ? 'min( 1., lie_.b * .7 + .2 + .25 * vShell )' : 'lie_.b'}; deep_ = mix( deep_, .76 + .2 * deep_, smoothstep( .08, .35, diffuseColor.g ) );      // light shines through white hair: tufts are hardly darker inside, else a white coat looks spotted
+    float deep_ = ${shell ? 'min( 1., lie_.b * .7 + .2 + .25 * vShell.x )' : 'lie_.b'}; deep_ = mix( deep_, .76 + .2 * deep_, smoothstep( .08, .35, diffuseColor.g ) );      // light shines through white hair: tufts are hardly darker inside, else a white coat looks spotted
     diffuseColor.rgb *= ( .5 + .62 * deep_ ) * ( .88 + .24 * hair_.g ); comb_ = normalize( vComb + tbn * vec3( dir_ * .45, 0. ) + ( hair_.g - .5 ) * .18 * normal );`);
   f = has(f, '#include <aomap_fragment>', `#include <aomap_fragment>
     reflectedLight.indirectDiffuse *= .35 + .65 * deep_; reflectedLight.indirectSpecular *= .45 + .55 * deep_; reflectedLight.directSpecular *= deep_;
@@ -79,7 +75,7 @@ export function growFur(model) {
 }
 // the layers themselves: made from the finished material of the coat, so they get the same light. How many are drawn is decided right before the coat is drawn
 export function shells(F, dressed) {
-  if (!F) return; const mt = F.skin.material.clone(), at = new THREE.Vector3(); mt.name = 'dog_coat_shell'; mt.userData = {}; softEdge(mt); dressed(mt);
+  if (!F) return; const mt = F.skin.material.clone(), at = new THREE.Vector3(); mt.name = 'dog_coat_shell'; mt.userData = {}; dressed(mt);
   const m = F.mesh = new THREE.SkinnedMesh(F.geo, mt); m.bind(F.skin.skeleton, F.skin.bindMatrix); m.frustumCulled = false; m.castShadow = false; m.receiveShadow = true; m.renderOrder = 1; m.name = 'fur'; F.skin.parent.add(m); m.position.copy(F.skin.position); m.quaternion.copy(F.skin.quaternion); m.scale.copy(F.skin.scale); m.layers.mask = F.skin.layers.mask;
   F.skin.onBeforeRender = (r, s, camera) => { const q = GFX.level, k = Math.max(0, Math.min(1, (NEAR[q] - at.setFromMatrixPosition(F.skin.skeleton.bones[0].matrixWorld).distanceTo(camera.position)) / (NEAR[q] * .35 || 1))); F.geo.instanceCount = F.ready && k > 0 ? SHELLS[q] : 0; COAT.furMany.value = SHELLS[q] || 1; COAT.furLong.value = k; };
 }
