@@ -315,7 +315,7 @@ export function createDuo(host) {
         if (near < close && k > .02 && k < .98) { const s = near > .01 ? 1 / near : 0, qx = s ? ox * s : dz / leg, qz = s ? oz * s : -dx / leg; dx = p.x + qx * by - d.x; dz = p.z + qz * by - d.z; break; }
       }
       const l = Math.hypot(dx, dz) || 1, step = Math.min(l, C.v * dt), nx = d.x + dx / l * step, nz = d.z + dz / l * step;
-      const ax = d.x, az = d.z, high = p.y > d.y - 1.5, go = (x, z) => host.walkable(x, z) && !(high && host.overEdge(d.x, d.z, x, z));      // he stays on top of a cliff as long as the player does
+      const ax = d.x, az = d.z, high = p.y > d.y - 1.5, go = (x, z) => (w.can || host.walkable)(x, z) && !(high && host.overEdge(d.x, d.z, x, z));      // he stays on top of a cliff as long as the player does
       if (go(nx, nz)) { d.x = nx; d.z = nz; } else if (go(nx, d.z)) d.x = nx; else if (go(d.x, nz)) d.z = nz; else C.v = 0;
       if (host.pushOut(d, w.wide) && !host.walkable(d.x, d.z)) { d.x = ax; d.z = az; }
       C.stuck = Math.hypot(d.x - ax, d.z - az) < step * .3 ? C.stuck + dt : 0;      // pushes against a wall and gets no further: then he looks for the way around it

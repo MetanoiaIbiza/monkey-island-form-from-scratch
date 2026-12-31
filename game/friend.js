@@ -38,7 +38,8 @@ export function createFriend(host) {
 
   /* ================= where one may stand ================= */
   const dry = (x, z) => host.walkable(x, z) && (inCave() || host.groundY(x, z) > .1);
-  const walker = { root, C: K, round: { way: [], x: 0, z: 0, wait: 0 }, wide: .16, sure: true, can: dry, around: () => [[me(), .5, .72], [dog().position, .4, .62]] };
+  const wading = () => !inCave() && host.groundY(me().x, me().z) < .08;      // you have wet feet: the cat goes along on the dry sand
+  const walker = { root, C: K, round: { way: [], x: 0, z: 0, wait: 0 }, wide: .16, can: (x, z) => dry(x, z) || host.walkable(x, z) && host.groundY(x, z) > host.groundY(o.x, o.z), around: () => [[me(), .5, .72], [dog().position, .4, .62]] };
   const go = (dt, x, z, top, stop = .1) => duo.steerWith(walker, dt, x, z, top, stop);
   const stop = dt => { K.v = max(0, K.v - 12 * dt); }, turnTo = (yaw, dt, rate = 4) => duo.turn(root, dt, yaw, rate), face = (p, dt, rate) => turnTo(atan2(p.x - o.x, p.z - o.z), dt, rate);
   const open = (x, z, r = .2) => { if (!dry(x, z)) return false; if (inCave()) return true; V.set(x, 0, z); return !host.pushOut(V, r); };
@@ -100,7 +101,7 @@ export function createFriend(host) {
     const p = feet(), d = gap(p, o), speed = host.speed, dy = p.y - o.y;
     if (moving()) {
       K.still = 0; K.seat = null; if (!K.off || (K.offT -= dt) < 0) wish(speed > 4); const yaw = host.player.root.rotation.y + K.off[0] * RAD, l = K.off[1]; let x = p.x + sin(yaw) * l + sin(host.player.root.rotation.y) * speed * .3, z = p.z + cos(yaw) * l + cos(host.player.root.rotation.y) * speed * .3;
-      if (!open(x, z, .25) || abs(host.groundY(x, z) - p.y) > 1.6 || !inCave() && host.overEdge(p.x, p.z, x, z)) { K.offT -= dt * 6; const b = host.player.root.rotation.y + PI - Math.sign(K.off[0]) * .5; x = p.x + sin(b) * 1.6; z = p.z + cos(b) * 1.6; if (!open(x, z)) { x = p.x; z = p.z; } }
+      if (!open(x, z, .25) || abs(host.groundY(x, z) - p.y) > 1.6 || !inCave() && host.overEdge(p.x, p.z, x, z)) { K.offT -= dt * 6; if (wading()) { x = o.x; z = o.z; for (let l = 1.4; l < 9; l += .8) if (open(p.x, p.z + l)) { x = p.x; z = p.z + l; break; } } else { const b = host.player.root.rotation.y + PI - Math.sign(K.off[0]) * .5; x = p.x + sin(b) * 1.6; z = p.z + cos(b) * 1.6; if (!open(x, z)) { x = p.x; z = p.z; } } }
       // now and then something is more interesting than you are. A moment later the cat trots after you as if that had been the plan
       if (speed < 4 && d < 3.6 && K.pause === undefined && chance(dt / 16)) { K.pause = rnd(1.1, 2.4); const a = rnd(0, 7); look(o.x + sin(a) * 6, o.y + rnd(0, 2.5), o.z + cos(a) * 6); }
       if (K.pause > 0) { K.pause -= dt; stop(dt); K.act = 'look'; if (d > 5.5 || K.pause <= 0) { K.pause = undefined; K.see = null; } return; } K.pause = undefined;
@@ -345,13 +346,16 @@ export function createFriend(host) {
     cat.act = K.act; cat.v = v; cat.turnRate = dt > 0 ? wrap(root.rotation.y - (K.was ?? root.rotation.y)) / dt : 0; K.was = root.rotation.y; cat.lookAt = K.see; cat.wet = K.wet; steps(cat, dt, tt, K);
   }
   function update(dt, tt) { if (K.broken) return; try { live(dt, tt); } catch (e) { if (++K.faults > 3) { K.broken = true; root.visible = false; } console.error('the cat stays at home:', e); } }      // whatever goes wrong with the cat, the game goes on
+  const seenAt = [0, 0, 0];
   function live(dt, tt) {
+    ENV.cat = null;
     const s = host.active; if (root.parent !== s) { if (K.masks) ashore(); s.add(root); } K.t += dt; if (jobs.length && (K.odd = !K.odd)) measure(); things(dt, tt);
     if (host.staged()) { if (K.mode !== 'staged') { set('staged'); } show(false); return; } if (K.mode === 'staged') S().met ? beside() : set('gone');      // the picture belongs to the one who speaks; afterwards the cat sits there as if it had listened
     greet(dt); if (host.swims && !['shore', 'gone', 'jump'].includes(K.mode)) { if (ground) down(o); else set('shore'); }
     if (!climbing(dt)) { if (K.mode === 'with') { if (ground) onWall(dt); else follow(dt); } else if (K.mode === 'roof') onRoof(dt); else if (K.mode === 'jump') jumping(dt); else if (K.mode === 'climb') K.up ? climbUp(dt) : climb(dt); else if (K.mode === 'gone') gone(dt); else if (K.mode === 'shore') shore(dt); else if (K.mode === 'pet') called(dt); else if (K.mode === 'explore') exploring(dt); else if (K.mode === 'gift') giving(dt, tt); else if (K.mode === 'scene') playing(dt); else set('with'); } else if (K.mode === 'jump') jumping(dt); else if (K.mode === 'climb') K.up ? climbUp(dt) : climb(dt);
     if ((K.giftT -= dt) < 0) { K.giftT = 12; if (K.mode === 'with' && !ground && S().met && free() && !host.busy && duo.idle && duo.quiet && K.still > 2 && gap(o, me()) < 8 && gift()) K.giftT = rnd(370, 560); } story(dt);
-    if (!root.visible) return; const soft = K.mode !== 'jump' && K.mode !== 'climb'; if (soft) { const y = under(o.x, o.z); o.y = abs(y - o.y) > 1.5 ? y : mix(o.y, y, 1 - Math.exp(-dt * (abs(y - o.y) > .15 ? 18 : 40))); }
+    if (root.visible && !inCave()) { seenAt[0] = o.x; seenAt[1] = o.y; seenAt[2] = o.z; ENV.cat = seenAt; }      // whoever sits in the village sees it
+    if (!root.visible) return; const soft = K.mode !== 'jump' && K.mode !== 'climb'; if (soft) { const y = under(o.x, o.z); o.y = abs(y - o.y) > 1.5 ? y : mix(o.y, y, 1 - Math.exp(-dt * (abs(y - o.y) > .15 ? 18 : 40))); o.y = clamp(o.y, y - .1, y + .3); }      // up a steep slope at a gallop the paws stay on the ground
     feed(dt, tt);
   }
   every((dt, tt) => { try { sea(dt, tt); } catch (e) { /* the crossing goes on without the cat */ } });

@@ -25,6 +25,7 @@ Start it in the main folder with `node tools/serve.js` and open http://localhost
 | `story.js`, `story_quests.js` | All words of the game itself, in English and Spanish |
 | `quests.js` | The quests: what there is to do, the things that belong to them, marks over heads, the race, the quest log |
 | `duo.js` | The player and the dog: figures, clothes, movements, names, the paw menu, the two on the title and in the ending |
+| `friend.js`, `story_cat.js` | Bagheera as a companion: following, sitting on walls, the roof in the rain, the shore, the bow of the boat, petting, exploring, small gifts and the scenes with the dog, and all words about it in both languages. The first lines of `friend.js` name every state |
 | `moods.js` | What people say about the weather, wet clothes, the wet dog |
 | `way.js` | The way round a house to a place that was tapped |
 | `lib/three.js`, `lib/three/` | Where three.js comes from, and its four helper files (figures, joining shapes) with their licences |
