@@ -9,6 +9,7 @@ import { ENV, GROUND, every } from './gfx/core.js';
 import { SOLIDS, inSolid, sideOf, within } from './gfx/solid.js';
 import { H } from './gfx/terrain.js';
 import { seenY } from './gfx/land.js';
+import { MAP } from './gfx/flora.js';
 
 const { sin, cos, abs, hypot, atan2, max, min, PI } = Math, RAD = PI / 180;
 const clamp = (x, a, b) => max(a, min(b, x)), mix = (a, b, k) => a + (b - a) * k, wrap = a => atan2(sin(a), cos(a)), rnd = (a, b) => a + Math.random() * (b - a), chance = p => Math.random() < p;
@@ -73,7 +74,7 @@ export function createFriend(host) {
   function measure() {
     const j = jobs[0]; if (!j) return; collect();
     if (!j.near) { const r = hypot(j.s.hw || j.s.r, j.s.hd || 0) + .3; j.near = solidOnes.filter(m => { if (m.isInstancedMesh) return true; const b = m.geometry.boundingSphere; W.copy(b.center).applyMatrix4(m.matrixWorld); return hypot(W.x - j.s.x, W.z - j.s.z) < b.radius * m.matrixWorld.getMaxScaleOnAxis() + r; }); return; }
-    const [x, z] = j.pts[j.ys.length], y0 = max(j.s.y, j.g + .3) + .7; ray.set(V.set(x, y0, z), DOWN); ray.far = y0 - j.g + .5; let best = null;
+    const [x, z] = j.pts[j.ys.length], y0 = max(j.s.y, j.g + .3) + .7; ray.set(V.set(x, y0, z), DOWN); ray.far = y0 - j.g + .5; let best = null; for (const { geometry: g } of j.near) if (g.userData.shade) g.setDrawRange(0, g.userData.core);      // not the simple shape that only throws the shadow: over Pepa's counter it is a hand higher
     try { best = ray.intersectObjects(j.near, false).find(h => h.face); } catch (e) { /* a thing without corners */ }
     const flat = best && W.copy(best.face.normal).transformDirection(best.object.matrixWorld).y > .8; j.ys.push(flat ? best.point.y : NaN); if (j.ys.length < j.pts.length) return;
     jobs.shift(); const s = j.s, out = []; let from = 0; const fits = (a, b) => abs(j.ys[a] - j.ys[b]) < .085, high = i => { const h = j.ys[i] - host.groundY(j.pts[i][0], j.pts[i][1]); return h > LOW && h < HOP; };
@@ -117,13 +118,13 @@ export function createFriend(host) {
     const p = feet(), yaw = host.player.root.rotation.y, d = dog().position, his = (d.x - p.x) * cos(yaw) - (d.z - p.z) * sin(yaw) > 0 ? 1 : -1; K.offT = rnd(6, 14); K.blind = 0;
     for (let i = 0; i < 9; i++) {
       const side = chance(.8) ? -his : his, k = Math.random(); K.off = tall() ? k < .72 ? [side * rnd(8, 34), run ? rnd(1.9, 3.2) : rnd(2, 3.6)] : [side * rnd(150, 172), rnd(1.2, 2.1)] : run ? k < .3 ? [side * rnd(25, 50), rnd(2.2, 3.4)] : [side * rnd(80, 150), rnd(1.7, 3)] : k < .48 ? [side * rnd(14, 42), rnd(2.5, 4)] : k < .76 ? [side * rnd(60, 105), rnd(1.7, 2.8)] : [side * rnd(135, 170), rnd(1.9, 3.3)];
-      const a = yaw + K.off[0] * RAD; if (seen(p.x + sin(a) * K.off[1], p.y, p.z + cos(a) * K.off[1], .8)) return;
+      const a = yaw + K.off[0] * RAD, x = p.x + sin(a) * K.off[1], z = p.z + cos(a) * K.off[1]; if (seen(x, host.groundY(x, z), z, .8)) return;      // uphill the ground behind you lies below the picture
     }
   }
   function follow(dt) {
     const p = feet(), d = gap(p, o), speed = host.speed, dy = p.y - o.y;
     if (moving()) {
-      K.still = K.again = 0; K.seat = null; K.blind = inView() ? 0 : (K.blind || 0) + dt; if (!K.off || (K.offT -= dt) < 0 || K.blind > 2.2) wish(speed > 4); const yaw = host.player.root.rotation.y + K.off[0] * RAD, l = K.off[1]; let x = p.x + sin(yaw) * l + sin(host.player.root.rotation.y) * speed * .3, z = p.z + cos(yaw) * l + cos(host.player.root.rotation.y) * speed * .3;
+      K.still = K.again = 0; K.seat = null; K.blind = inView() ? 0 : (K.blind || 0) + dt; if (!K.off || (K.offT -= dt) < 0 || K.blind > (tall() ? 1.3 : 2.2)) wish(speed > 4); const yaw = host.player.root.rotation.y + K.off[0] * RAD, l = K.off[1]; let x = p.x + sin(yaw) * l + sin(host.player.root.rotation.y) * speed * .3, z = p.z + cos(yaw) * l + cos(host.player.root.rotation.y) * speed * .3;
       if (!open(x, z, .25) || abs(host.groundY(x, z) - p.y) > 1.6 || !inCave() && host.overEdge(p.x, p.z, x, z)) { K.offT -= dt * 6; if (wading()) { x = o.x; z = o.z; for (let l = 1.4; l < 9; l += .8) if (open(p.x, p.z + l)) { x = p.x; z = p.z + l; break; } } else { const b = host.player.root.rotation.y + PI - Math.sign(K.off[0]) * .5; x = p.x + sin(b) * 1.6; z = p.z + cos(b) * 1.6; if (!open(x, z)) { x = p.x; z = p.z; } } }
       // now and then something is more interesting than you are. A moment later the cat trots after you as if that had been the plan
       if (speed < 4 && d < 3.6 && K.pause === undefined && chance(dt / 16)) { K.pause = rnd(1.1, 2.4); const a = rnd(0, 7); look(o.x + sin(a) * 6, o.y + rnd(0, 2.5), o.z + cos(a) * 6); }
@@ -154,11 +155,16 @@ export function createFriend(host) {
 
   /* ================= when you stand still ================= */
   const covered = q => inCave() || ENV.rain <= .25 || host.sheltered(q.x, q.z) || ROOFS.some(r => hypot(r[0] - q.x, r[1] - q.z) < .9);
+  // The camera looks past you and the dog: who sits behind one of you is not seen. And a black cat before a dark bush is not seen either
+  const behind = (q, x, z, r) => inWay(camera.position, x, z, q, r);
+  const bushesNear = p => MAP.plants ? MAP.plants.bushes.filter(b => b.size > .7 && abs(b.x - p.x) < 7 && abs(b.z - p.z) < 7) : [];
+  const leafy = (x, z, plants) => plants.some(b => inWay(camera.position, x, z, b, b.size * .5, host.groundY(x, z) + .25, host.groundY(b.x, b.z) + b.size * .8));
+  const dim = (x, z, plants) => { const c = camera.position, l = hypot(x - c.x, z - c.z) || 1, X = x + (x - c.x) / l * 1.6, Z = z + (z - c.z) / l * 1.6; return plants.some(b => hypot(b.x - x, b.z - z) < b.size * .6 + .2 || inWay({ x, z }, X, Z, b, b.size * .55)) || leafy(x, z, plants) ? 1 : 0; };
   function seat(p) {
-    const e = errand(p); if (e) return e; const c = atan2(camera.position.x - p.x, camera.position.z - p.z), d = dog().position; let best = null, bw = 1e9;
+    const e = errand(p); if (e) return e; const c = atan2(camera.position.x - p.x, camera.position.z - p.z), d = dog().position; let best = null, bw = 1e9; const plants = inCave() ? [] : bushesNear(p);
     if (!covered(p)) for (const [x, z] of ROOFS) { const l = hypot(x - p.x, z - p.z); if (l < 13 && l < bw && open(x, z)) { bw = l; best = { x, z, roof: true }; } } if (best) return best;
     for (let i = 0; i < 40; i++) { const near = i === 0, a = near ? 0 : rnd(0, PI * 2), l = rnd(1.35, 3.3), x = near ? o.x : p.x + sin(a) * l, z = near ? o.z : p.z + cos(a) * l, far = hypot(x - p.x, z - p.z); if (far < 1.2 || far > 4 || !open(x, z, .24) || taken(x, z) || abs(host.groundY(x, z) - p.y) > .9 || !inCave() && host.overEdge(p.x, p.z, x, z)) continue;
-      const side = abs(wrap(atan2(x - p.x, z - p.z) - c)), w = hypot(x - o.x, z - o.z) * .55 + max(0, .9 - side) * 3 + max(0, side - 2.5) * .4 + max(0, 1 - hypot(x - d.x, z - d.z)) * 3 + (inCave() ? 0 : abs(host.groundY(x + .3, z) - host.groundY(x - .3, z)) + abs(host.groundY(x, z + .3) - host.groundY(x, z - .3))) * 2.4 + (seen(x, host.groundY(x, z), z) ? 0 : 4); if (w < bw) { bw = w; best = { x, z }; } } return best;
+      const side = abs(wrap(atan2(x - p.x, z - p.z) - c)), w = hypot(x - o.x, z - o.z) * .55 + max(0, .9 - side) * 3 + max(0, side - 2.5) * .4 + max(0, 1 - hypot(x - d.x, z - d.z)) * 3 + (inCave() ? 0 : abs(host.groundY(x + .3, z) - host.groundY(x - .3, z)) + abs(host.groundY(x, z + .3) - host.groundY(x, z - .3))) * 2.4 + (seen(x, host.groundY(x, z), z) ? 0 : 4) + (behind(p, x, z, .34) ? 3 : 0) + (behind(d, x, z, .32) ? 2.4 : 0) + (inCave() ? 0 : dim(x, z, plants) * 1.5); if (w < bw) { bw = w; best = { x, z }; } } return best;
   }
   // small duties: in a storm it goes to the side of the dog, the goat it has to look at from in front. What is said about it is said when it sits there
   function errand(p) {
@@ -172,8 +178,9 @@ export function createFriend(host) {
     if (K.seat && !K.seat.face && (K.askT = (K.askT || 0) - dt) < 0) { K.askT = 2; if (errand(p)) K.seat = null; }      // the storm begins while it sits somewhere else
     if (!K.seat) { K.seat = seat(p) || { x: o.x, z: o.z, any: true }; K.seat.wet = !covered(o); K.play = 'come'; K.playT = 6; K.off = null; K.blind = 0; }
     if (K.play === 'come') { K.act = 'free'; const l = go(dt, K.seat.x, K.seat.z, K.seat.roof ? 6 : clamp(gap(o, K.seat) * .9 + .5, .9, 5), .1); if (l < .16 || (K.playT -= dt) < 0 || K.stuck > .5) { K.v = 0; K.play = ''; K.playT = 0; K.seat.x = o.x; K.seat.z = o.z; } return; }
-    // you have turned round, or words cover the place: it gets up and sits down where one sees it. In a storm it stays with the dog
-    K.blind = K.seat.roof || inView() ? 0 : (K.blind || 0) + dt; if (K.blind > (host.sheetOpen() || duo.menuOpen ? .4 : 3) && K.still > (K.again || 0)) { K.blind = 0; K.again = K.still + 5; K.seat = null; return; } if (K.seat.pal && gap(dog().position, o) > 1.1 && duo.idle) { K.seat = null; return; }
+    // you have turned round, one of you two, a bush or words cover the place: it gets up and sits down where one sees it. In a storm it stays with the dog
+    if ((K.leafT = (K.leafT || 0) - dt) < 0) { K.leafT = 1; K.leafy = !inCave() && leafy(o.x, o.z, bushesNear(p)); }
+    K.blind = K.seat.roof || inView() && !K.leafy && !behind(p, o.x, o.z, .28) && !behind(dog().position, o.x, o.z, .26) ? 0 : (K.blind || 0) + dt; if (K.blind > (host.sheetOpen() || duo.menuOpen ? .4 : 3) && K.still > (K.again || 0)) { K.blind = 0; K.again = K.still + 5; K.seat = null; return; } if (K.seat.pal && gap(dog().position, o) > 1.1 && duo.idle) { K.seat = null; return; }
     if (K.seat.face && K.play === '' && !K.seat.sat) { K.seat.sat = true; K.play = 'sit'; K.playT = 7; K.who = K.seat.pal ? 'dog' : 'it'; K.it = K.seat.face; K.yaw = K.seat.pal ? dog().rotation.y + rnd(-.3, .3) : atan2(K.it.x - o.x, K.it.z - o.z); }
     // somebody comes too close: a cat steps aside before one has to ask
     const q = dog().position; if (host.dogSpeed() > .6 && gap(q, o) < .5 && K.mode === 'with') { const a = atan2(o.x - q.x, o.z - q.z) + (chance(.5) ? .8 : -.8); K.seat = { x: o.x + sin(a) * 1.1, z: o.z + cos(a) * 1.1 }; if (open(K.seat.x, K.seat.z)) { K.play = 'come'; K.playT = 1.5; return; } }
@@ -227,8 +234,8 @@ export function createFriend(host) {
 
   /* ================= out of sight, and back again ================= */
   function back(now) {      // a place near the player that is not in the picture; now: anywhere beside the player
-    const p = feet(), c = host.player.root.rotation.y; let best = null, bw = 1e9;
-    for (let i = 0; i < 40; i++) { const a = rnd(0, PI * 2), l = now ? rnd(1.5, 2.6) : rnd(2.2, 7), x = p.x + sin(a) * l, z = p.z + cos(a) * l; if (!open(x, z, .24)) continue; const y = host.groundY(x, z), h = abs(y - p.y); if (h > .5 + l * .3 || !inCave() && host.overEdge(p.x, p.z, x, z) || taken(x, z)) continue; const w = (now ? abs(wrap(a - atan2(camera.position.x - p.x, camera.position.z - p.z))) < .7 ? 5 : 0 : hidden(x, y, z) ? 0 : 20) + h * 2 + l * .15 + (gap({ x, z }, dog().position) < .9 ? 4 : 0) + Math.random(); if (w < bw) { bw = w; best = { x, z, ok: now || w < 18 }; } }
+    const p = feet(), plants = now && !inCave() ? bushesNear(p) : []; let best = null, bw = 1e9;
+    for (let i = 0; i < 40; i++) { const a = rnd(0, PI * 2), l = now ? rnd(1.5, 2.6) : rnd(2.2, 7), x = p.x + sin(a) * l, z = p.z + cos(a) * l; if (!open(x, z, .24)) continue; const y = host.groundY(x, z), h = abs(y - p.y); if (h > .5 + l * .3 || !inCave() && host.overEdge(p.x, p.z, x, z) || taken(x, z)) continue; const w = (now ? abs(wrap(a - atan2(camera.position.x - p.x, camera.position.z - p.z))) < .7 ? 5 : 0 : hidden(x, y, z) ? 0 : 20) + h * 2 + l * .15 + (gap({ x, z }, dog().position) < .9 ? 4 : 0) + (now && (hidden(x, y, z) || behind(p, x, z, .34) || behind(dog().position, x, z, .32)) ? 3 : 0) + (plants.length ? dim(x, z, plants) * 2 : 0) + Math.random(); if (w < bw) { bw = w; best = { x, z, ok: now || w < 18 }; } }
     return best;
   }
   function gone(dt) { show(false); ground = null; if (K.t < .35 || host.swims) return; const b = back(false); if (!b || !b.ok && K.t < 5) return; put(b.x, b.z, atan2(feet().x - b.x, feet().z - b.z)); show(true); set('with'); wish(host.speed > 4); if (K.enter) { K.enter = false; K.greet = 1.6; } }
@@ -427,7 +434,7 @@ export function createFriend(host) {
   // the best place for a view (none: for all of them); not: a view in which it must not be in the way
   function markFor(st, k, not) {
     const { L, list } = marks(st), v = L.find(q => q.k === k), was = K.mark, value = q => q.w + (v ? (q.by[k] || -9) * 4 : 0) + (was && hypot(q.x - was.x, q.z - was.z) < .1 ? .5 : 0); list.sort((a, b) => value(b) - value(a)); let n = 0;
-    for (const q of list) { if (v && !q.by[k] || ++n > 90) break; if (q.no[not]) continue; if (!q.on && (!open(q.x, q.z, .17) || taken(q.x, q.z) && !q.by.dog)) continue; const ok = L.filter(v => q.by[v.k]).filter(v => clear(v.from, q.x, q.y + .2, q.z) || (q.by[v.k] = 0) > 0); if (v ? q.by[k] : ok.length) return q; } return null;
+    for (const q of list) { if (v && !q.by[k] || ++n > 90) break; if (q.no[not]) continue; if (!q.on && (!open(q.x, q.z, .17) || taken(q.x, q.z) && !q.by.dog)) continue; if (v && !q.on && !clear(v.from, q.x, q.y + .04, q.z)) continue; const ok = L.filter(v => q.by[v.k]).filter(v => clear(v.from, q.x, q.y + .2, q.z) || (q.by[v.k] = 0) > 0); if (v ? q.by[k] : ok.length) return q; } return null;
   }
   function sitAt(st, m, k) {
     K.mark = m; K.markT = 0; const p = me(), v = views(st).find(q => q.k === (m.by[k] ? k : 'two')), a = atan2((K.base.x + p.x) / 2 - m.x, (K.base.z + p.z) / 2 - m.z), c = v ? atan2(v.from.x - m.x, v.from.z - m.z) : a;
@@ -436,11 +443,13 @@ export function createFriend(host) {
   // a new view, before one sees it (main.js)
   function cut() {
     const talk = host.talk(); if (K.mode !== 'mark' || !talk || talk.name === 'insert') return; const st = talk.state, k = st.name; const bad = K.mark && K.mark.no[k]; if (!bad && (K.mark && (K.mark.by[k] || K.markT < 1.2) || !WEIGHT[k])) return;
-    const m = WEIGHT[k] && markFor(st, k) || bad && markFor(st, null, k); if (m) { sitAt(st, m, k); cat.act = 'sit'; cat.v = 0; cat.update(.001, host.time()); } else if (bad) { K.mark = null; show(false); }
+    const m = WEIGHT[k] && markFor(st, k) || bad && markFor(st, null, k);
+    if (m) { sitAt(st, m, k); cat.act = 'sit'; cat.v = 0; cat.update(.001, host.time()); } else if (bad) { K.mark = null; show(false); }
   }
   function listen(talk, dt, tt) {
     const st = talk.state, id = talk.id + tall(); if (!st.n) return; if (K.mode !== 'mark' || K.markId !== id) {
-      if (K.mode !== 'mark') { set('mark'); K.mark = null; } K.markId = id; K.base = K.base || new THREE.Vector3(); st.n.root.getWorldPosition(K.base); const m = markFor(st, 'two') || markFor(st); jobs.sort((a, b) => gap(a.s, K.base) - gap(b.s, K.base)); if (m) sitAt(st, m, st.name); else { K.mark = null; show(false); }      // no free place: only then it is not to be seen
+      if (K.mode !== 'mark') { set('mark'); K.mark = null; } K.markId = id; K.base = K.base || new THREE.Vector3(); st.n.root.getWorldPosition(K.base); const byHim = (a, b) => gap(a.s, K.base) - gap(b.s, K.base); jobs.sort(byHim); for (let i = 0; i < 40 && jobs.length && gap(jobs[0].s, K.base) < 1.5; i++) measure();      // what is left of prepare(), mostly nothing
+      const m = markFor(st, 'two') || markFor(st); jobs.sort(byHim); if (m) sitAt(st, m, st.name); else { K.mark = null; show(false); }      // no free place: only then it is not to be seen
     }
     for (let i = 0; i < 3 && jobs.length; i++) measure(); K.shot = talk.name; if (!K.mark) return; K.markT += dt; K.v = 0; if ((K.playT -= dt) < 0) { K.play = K.play === 'sit' ? one(['groom', 'look', 'sit']) : 'sit'; K.playT = K.play === 'sit' ? rnd(6, 11) : K.play === 'groom' ? rnd(5, 7) : 3; K.who = one(['them', 'you', 'dog', 'out']); }
     K.act = K.play; if (K.play === 'groom') K.see = null; else if (K.who === 'you') atYou(); else if (K.who === 'dog') atDog(); else if (K.who === 'out') look(o.x + sin(root.rotation.y + .9) * 9, o.y + 1.4, o.z + cos(root.rotation.y + .9) * 9); else look(K.base.x, K.base.y + (st.set.eye ? 1.9 : 1.5), K.base.z);
@@ -462,9 +471,11 @@ export function createFriend(host) {
   }
   function update(dt, tt) { if (K.broken) return; try { live(dt, tt); } catch (e) { if (++K.faults > 3) { K.broken = true; root.visible = false; } console.error('the cat stays at home:', e); } }      // whatever goes wrong with the cat, the game goes on
   const seenAt = [0, 0, 0];
+  // near somebody one can talk to: what stands around him is measured before the talk begins, so the cat has its place on Pepa's counter from the first picture on
+  function prepare() { K.meets = false; if (!inCave()) for (const q of host.spots) if (['tomeu', 'pepa', 'bruno'].includes(q.id) && gap(q.pos, me()) < 10) { K.meets = true; for (const s of SOLIDS) if (gap(s, q.pos) < 2.5) askTop(s); } }
   function live(dt, tt) {
     ENV.cat = null;
-    const s = host.active; if (root.parent !== s) { if (K.masks) ashore(); s.add(root); } K.t += dt; if (jobs.length && (K.odd = !K.odd)) measure(); things(dt, tt);
+    const s = host.active; if (root.parent !== s) { if (K.masks) ashore(); s.add(root); } K.t += dt; if (jobs.length && ((K.odd = !K.odd) || K.meets)) measure(); things(dt, tt); if ((K.nearT = (K.nearT || 0) - dt) < 0) { K.nearT = .7; prepare(); }
     const talk = host.talk(); if (talk && S().met) return listen(talk, dt, tt);      // a talk with its own pictures: the cat has a place in them, like the dog
     if (host.filmed() || host.staged() && !S().met) { if (K.mode !== 'staged') set('staged'); show(false); return; }      // a film has the picture
     if (K.mode === 'staged') S().met ? beside() : set('gone'); if (K.mode === 'mark') heard();
@@ -483,7 +494,8 @@ export function createFriend(host) {
   // the pictures on the beach have a cat of their own, as they have their own pair. group: the pair; pivot: the middle it turns around
   function sitter(group, pivot) {
     let c = null; try { c = make({ camera, lamp: host.lamp }); } catch (e) { c = null; } if (!c) return null; const r = c.root; group.add(r); let mode = '', k = 0; const see = new THREE.Vector3();
-    return { cat: c, set(m) { mode = m; k = 0; if (!m) return; const [x, z, yaw] = m === 'end' ? [.14, .88, .25] : [.44, .30, -.30]; r.position.set(x - pivot.x, 0, z - pivot.z); r.rotation.y = yaw; r.visible = true; },
+    return { cat: c, set(m) { mode = m; k = 0; if (!m) return; const [x, z, yaw] = m === 'end' ? [-.85, .6, .5] : [.44, .30, -.30];      // at the fire on the free side of the dog: before the hearth stones a black cat is one stone more
+      r.position.set(x - pivot.x, 0, z - pivot.z); r.rotation.y = yaw; r.visible = true; },
       update(dt, tt, { petting, seen }) {
         k += dt; const a = k % 31; c.act = mode === 'end' ? a < 12 ? 'sit' : 'lie' : petting || a > 21 && a < 27 ? 'groom' : 'sit'; r.getWorldPosition(V); r.position.y += seenY(V.x, V.z) - V.y; group.updateMatrixWorld(true);
         c.lookAt = c.act !== 'sit' ? null : seen || a < 8 || a > 15 && a < 20 ? see.copy(camera.position) : see.set(V.x + (mode === 'end' ? 3 : 5), V.y + (mode === 'end' ? .9 : 1.6), V.z + (mode === 'end' ? 5 : 4)); c.v = 0; c.turnRate = 0; c.air = 0; c.wet = 0; steps(c, dt, tt); } };

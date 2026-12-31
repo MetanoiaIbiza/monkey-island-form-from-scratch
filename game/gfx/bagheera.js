@@ -123,7 +123,7 @@ const LIGHT_END = `#include <lights_fragment_end>
     #endif
     reflectedLight.indirectSpecular *= mix( ( 1. - .95 * edge_ ) * open_, .35 * open_, gHair ); reflectedLight.directSpecular *= mix( 1. - .9 * edge_, 1., gHair ); reflectedLight.indirectDiffuse *= .35 + .65 * open_;
     float up_ = saturate( .4 + .6 * inverseTransformDirection( normal, viewMatrix ).y );                             // back and shoulders catch more sky than the belly: that shows the form in the shade
-    reflectedLight.indirectSpecular += sky_ * open_ * gHair * ( 1. + .9 * uNight ) * ( .027 + .078 * up_ * up_ * ( .4 + 1.2 * gFine ) + .230 * edge_ * edge_ * edge_ + .05 * uFur.z * edge_ ); }`;
+    reflectedLight.indirectSpecular += sky_ * open_ * gHair * ( 1. + .9 * uNight ) * ( .034 + .078 * up_ * up_ * ( .4 + 1.2 * gFine ) + .360 * edge_ * edge_ * edge_ + .05 * uFur.z * edge_ ); }`;
 function coat(u, soft) {
   const m = new THREE.MeshStandardMaterial({ roughness: .62, metalness: 0, envMapIntensity: .8, transparent: soft, depthWrite: !soft, side: soft ? THREE.FrontSide : THREE.DoubleSide, shadowSide: THREE.BackSide });      // two-sided: through the fine gap between eye and lid one looks at the dark inside of the head, not at the sky behind it. Only the far side casts shadow, or the coat gets spots of its own shadow
   m.defines = { ...m.defines, ENV_SOAK: '0.', ENV_NOOCC: '', ...(soft ? { BAG_SOFT: '' } : {}) };
