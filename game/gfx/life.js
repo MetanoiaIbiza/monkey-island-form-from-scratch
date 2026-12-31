@@ -96,6 +96,9 @@ export function buildLife({ world, camera, groundY: walkY, spot, say, t, audio, 
   }
   const flat = (s, a, y) => { stand(s, a.x, y, a.z, a.yaw); const e = .25, nx = (groundY(a.x - e, a.z) - groundY(a.x + e, a.z)) / (2 * e), nz = (groundY(a.x, a.z - e) - groundY(a.x, a.z + e)) / (2 * e); if (abs(nx) + abs(nz) < 1.2) lean(s, nx * (a.tilt ?? 1), 1, nz * (a.tilt ?? 1)); };
 
+  // Animals of one flock are no walls for each other, but they keep some room between them: who comes nearer than gap gives way, both a little, never faster than v
+  const apart = (list, gap, v, dt) => { for (let i = 0; i < list.length; i++) for (let j = 0; j < i; j++) { const a = list[i], b = list[j]; if (!a.s.on || !b.s.on) continue; let dx = a.x - b.x, dz = a.z - b.z, l = hypot(dx, dz); if (l >= gap) continue; if (l < .01) { dx = cos(i * 2.4) * .01; dz = sin(i * 2.4) * .01; l = .01; } const k = min((gap - l) / 2, v * dt) / l; for (const [o, m] of [[a, k], [b, -k]]) { _p.x = o.x + dx * m; _p.z = o.z + dz * m; pushOut(_p, o.r || .15, groundY(_p.x, _p.z)); o.x = _p.x; o.z = _p.z; } } };
+
   // a group that belongs to a place goes to another one: it fades away, moves, and comes again
   const move = (g, to, dt, then) => { if (g.at !== to) { g.k -= dt * 1.4; if (g.k <= 0 || !g.at) { g.at = to; g.k = 0; if (to && then) then(to); } } else g.k = min(1, g.k + dt); return g.at; };
 
@@ -107,12 +110,12 @@ export function buildLife({ world, camera, groundY: walkY, spot, say, t, audio, 
     const round = b => { for (const [ax, az, bx, bz] of LOW) { const X = bx - ax, Z = bz - az, k = clamp(((b.x - ax) * X + (b.z - az) * Z) / (X * X + Z * Z), 0, 1), dx = b.x - ax - X * k, dz = b.z - az - Z * k, l = hypot(dx, dz); if (l < .42 && l > 1e-4) { b.x += dx / l * (.42 - l); b.z += dz / l * (.42 - l); } } };
     const inYard = (x, z, k = 1) => { const d = hypot(x - cx, z - cz); return d > R * k ? [cx + (x - cx) / d * R * k, cz + (z - cz) / d * R * k] : [x, z]; };
     herds.push(dt => {
-      const D = far(cx, 8, cz), go = D < 70; if (!go) { for (const b of birds) hide(b.s); return; }
+      const D = far(cx, 8, cz), go = D < 70; if (!go) { for (const b of birds) hide(b.s); return; } apart(birds, .36, 1.6, dt);
       for (const b of birds) {
         const s = b.s, d = far(b.x, 8, b.z); if (!show(s, d, b.size)) continue; const f = fear(b.x, b.z), bed = dark > .55 || wet > .35; b.left -= dt;
         if (f < (b.cock ? 1.15 : 1.5) && b.do !== 'run') { b.do = 'run'; b.left = rnd(.9, 1.7); b.side = Math.random() < .5 ? -1 : 1; snd(b.cock ? 'cock' : 'hen', s, 1); notice(s); }
         if (b.do === 'run') {      // away from it, and where the yard ends round the side
-          let ax = b.x - F.x, az = b.z - F.z; const l = hypot(ax, az) || 1; ax /= l; az /= l; const w = F.by, sp = hypot(w.vx, w.vz), aside = sst(1, 2.6, sp) * (1 - sst(1.6, 3, l)); if (aside > 0) { const c = (-ax * w.vx - az * w.vz) / sp, o = (ax * w.vz - az * w.vx) / sp; if (abs(o) > .12) b.side = o < 0 ? -1 : 1; if (c < .3) { ax += (w.vz / sp * b.side - ax) * aside; az += (-w.vx / sp * b.side - az) * aside; } }      // who comes fast is not outrun but dodged
+          let ax = b.x - F.x, az = b.z - F.z; const l = hypot(ax, az) || 1, own = (birds.indexOf(b) - 2.5) * .3, c0 = cos(own), s0 = sin(own); [ax, az] = [(ax * c0 - az * s0) / l, (ax * s0 + az * c0) / l]; const w = F.by, sp = hypot(w.vx, w.vz), aside = sst(1, 2.6, sp) * (1 - sst(1.6, 3, l)); if (aside > 0) { const c = (-ax * w.vx - az * w.vz) / sp, o = (ax * w.vz - az * w.vx) / sp; if (abs(o) > .12) b.side = o < 0 ? -1 : 1; if (c < .3) { ax += (w.vz / sp * b.side - ax) * aside; az += (-w.vx / sp * b.side - az) * aside; } }      // who comes fast is not outrun but dodged
           let [tx, tz] = inYard(b.x + ax * 2.4, b.z + az * 2.4); if (hypot(tx - b.x, tz - b.z) < .8) [tx, tz] = inYard(b.x - az * b.side * 2.4 + ax * .4, b.z + ax * b.side * 2.4 + az * .4); step(b, dt, tx, tz, calm ? .9 : 2.7 + 1.1 * aside, 12 + 10 * aside); if (b.left < 0 && f > 1.9) { b.do = 'look'; b.left = rnd(.8, 2.4); }
         } else if (bed) { if (step(b, dt, b.bed[0], b.bed[1], .75) < .12) { b.v = 0; b.sit = near(b.sit, 1, 1.6, dt); } else b.sit = near(b.sit, 0, 4, dt); b.do = 'bed'; b.wy = b.hy; b.wp = .1; }
         else {
@@ -245,6 +248,7 @@ export function buildLife({ world, camera, groundY: walkY, spot, say, t, audio, 
     const own = []; for (let i = 0; i < 3; i++) { const s = zoo.take('sheep'); if (s) own.push(s.me = { s, r: .4, x: 0, z: 0, yaw: i * 2, v: 0, ph: i, do: 'graze', left: rnd(1, 5), down: 1, hy: 0, wy: 0, chew: i, size: i ? .97 - .05 * i : 1.05, tx: 0, tz: 0, i, tilt: .7, ear: 0 }); } let M = null, look = 0;
     herds.push(dt => {
       if ((look -= dt) < 0) { look = 2; let best = 230, to = null; for (const m of MEADOWS) { const d = far(m[0], H(m[0], m[1]), m[1]) * (m === M ? .8 : 1); if (d < best) { best = d; to = m; } } if (to !== M) { M = to; if (M) for (const o of own) { const a = o.i * 2.1 + 1; o.x = o.tx = M[0] + cos(a) * M[2] * .5; o.z = o.tz = M[1] + sin(a) * M[2] * .5; } } }
+      if (M) apart(own, .95, .8, dt);
       for (const o of own) { const s = o.s; if (!M) { hide(s); continue; } const y = groundY(o.x, o.z), d = far(o.x, y + .5, o.z); if (!show(s, d, o.size)) continue; o.left -= dt; const f = fear(o.x, o.z, .7);
         if (f < 3.4 && o.do !== 'run') { o.do = 'run'; o.left = rnd(1.2, 2.2); if (Math.random() < .6) snd('sheep', s, 1); notice(s); }
         if (o.do === 'run') { let ax = o.x - F.x, az = o.z - F.z; const l = hypot(ax, az) || 1, out = hypot(o.x - M[0], o.z - M[1]) > M[2]; if (out) { ax = ax / l * .5 + (M[0] - o.x) / M[2]; az = az / l * .5 + (M[1] - o.z) / M[2]; } else { ax /= l; az /= l; } step(o, dt, o.x + ax * 3, o.z + az * 3, calm ? .8 : 2.5, 4); if (o.left < 0 && f > 4) { o.do = 'look'; o.left = rnd(2, 4); } }
