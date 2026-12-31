@@ -25,7 +25,7 @@ const LOOK = {
     reflectedLight.directDiffuse += directLight.color * ( saturate( ( nl_ + .18 ) / 1.18 ) * BRDF_Lambert( material.diffuseColor ) + edge_ * edge_ * edge_ * saturate( nl_ * .6 + .4 ) * ( material.diffuseColor * .5 + .02 ) * RECIPROCAL_PI );`,
   // short fur whose hairs have a direction (comb_, gfx/fur.js): a sharp white highlight and a wide one in the colour of the coat run across the hairs, light comes a little way round the body
   COAT: `vec3 h_ = normalize( directLight.direction + geometryViewDir ); float a_ = dot( normalize( comb_ + geometryNormal * .16 ), h_ ), b_ = dot( normalize( comb_ - geometryNormal * .12 ), h_ ), lit_ = saturate( nl_ * .85 + .15 );
-    reflectedLight.directSpecular += directLight.color * lit_ * ( .011 * pow( max( 1. - a_ * a_, 1e-4 ), 36. ) + ( .009 + .16 * material.diffuseColor ) * pow( max( 1. - b_ * b_, 1e-4 ), 9. ) );
+    reflectedLight.directSpecular += directLight.color * lit_ * ( .008 * pow( max( 1. - a_ * a_, 1e-4 ), 26. ) + ( .009 + .16 * material.diffuseColor ) * pow( max( 1. - b_ * b_, 1e-4 ), 9. ) );
     reflectedLight.directDiffuse += directLight.color * ( saturate( ( nl_ + .2 ) / 1.2 ) * BRDF_Lambert( material.diffuseColor ) + edge_ * edge_ * edge_ * saturate( nl_ * .6 + .4 + back_ * .6 ) * ( material.diffuseColor * .5 + .025 ) * RECIPROCAL_PI );`,
   // woven cloth: a little fuzz at the outline, softer shadow edge
   CLOTH: `reflectedLight.directSpecular += irradiance * BRDF_GGX( directLight.direction, geometryViewDir, geometryNormal, material );

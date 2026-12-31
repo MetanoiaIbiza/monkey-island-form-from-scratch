@@ -51,9 +51,9 @@ export function coat(sh, shell) {
     float deep_ = ${shell ? 'min( 1., lie_.b * .7 + .2 + .25 * vShell )' : 'lie_.b'}; deep_ = mix( deep_, .76 + .2 * deep_, smoothstep( .08, .35, diffuseColor.g ) );      // light shines through white hair: tufts are hardly darker inside, else a white coat looks spotted
     diffuseColor.rgb *= ( .5 + .62 * deep_ ) * ( .88 + .24 * hair_.g ); comb_ = normalize( vComb + tbn * vec3( dir_ * .45, 0. ) + ( hair_.g - .5 ) * .18 * normal );`);
   f = has(f, '#include <aomap_fragment>', `#include <aomap_fragment>
-    reflectedLight.indirectDiffuse *= .35 + .65 * deep_; reflectedLight.indirectSpecular *= deep_ * .8; reflectedLight.directSpecular *= deep_;
+    reflectedLight.indirectDiffuse *= .35 + .65 * deep_; reflectedLight.indirectSpecular *= .45 + .55 * deep_; reflectedLight.directSpecular *= deep_;
     // the bright sky lies on the back as a soft band across the hairs, also in the shade
-    { vec3 h_ = normalize( normalize( ( viewMatrix * vec4( 0., 1., 0., 0. ) ).xyz ) + geometryViewDir ); float t_ = dot( comb_, h_ ), up_ = saturate( dot( geometryNormal, h_ ) ); reflectedLight.indirectSpecular += reflectedLight.indirectDiffuse / max( diffuseColor.rgb, vec3( .006 ) ) * .06 * pow( max( 0., 1. - t_ * t_ ), 10. ) * up_; }`);
+    { vec3 h_ = normalize( normalize( ( viewMatrix * vec4( 0., 1., 0., 0. ) ).xyz ) + geometryViewDir ); float t_ = dot( comb_, h_ ), up_ = saturate( dot( geometryNormal, h_ ) ); reflectedLight.indirectSpecular += reflectedLight.indirectDiffuse / max( diffuseColor.rgb, vec3( .006 ) ) * .085 * pow( max( 0., 1. - t_ * t_ ), 10. ) * up_; }`);
   sh.fragmentShader = f;
 }
 

@@ -55,7 +55,7 @@ The pine wood round the spring is planned in `gfx/woodplan.js`, in plain numbers
 `gfx/people.js` says how skin, hair, coat and cloth take the light. Three files add what one sees from near:
 
 - `gfx/figures.js`: the list `CUT` says for each garment whether its picture holds folds, how fine it is woven and where it hangs loose. On the trousers two sets of folds lie in two pictures that were read anyway; hip and knee decide between them.
-- `gfx/fur.js`: near the camera the dog gets thin layers of fur, all in one draw call. How many and up to what distance stands in `SHELLS` and `NEAR` (low, medium, high). Its shadow is drawn from a fifth of the triangles, which pays for the layers.
+- `gfx/fur.js`: near the camera the dog gets thin layers of fur, all in one draw call. How many and up to what distance stands in `SHELLS` and `NEAR` (low, medium, high). Its shadow is drawn from a seventh of the triangles, which pays for the layers. The layers have a light shape of their own (`assets/dog_fur.json`) that lies closer to the body than the hair is long: a coarser one cuts through the coat and leaves grey patches. Paws, ears and face get no layers.
 - `gfx/hair.js`: the same for the short hair of the player.
 
 The models of the figures keep their points as whole numbers, the node of each mesh holds the scale. `transformed` in a shader and `getVertexPosition` therefore are not metres. Use `METRE` and `at()` from `gfx/figures.js`, or a movement of some centimetres is invisible.

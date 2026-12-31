@@ -68,8 +68,8 @@ def trousers():
     yarn = blur(rng.standard_normal((S, S)), .1); yarn = cv2.resize(rng.standard_normal((S // 40, S)).astype(np.float32), (S, S), interpolation=cv2.INTER_CUBIC) * .6 + cv2.resize(rng.standard_normal((S, S // 40)).astype(np.float32), (S, S), interpolation=cv2.INTER_CUBIC) * .4
     knee = front * np.exp(-((y - .55) / .1) ** 2); thigh = front * np.exp(-((y - .76) / .14) ** 2) * .55; seat = (1 - front) * np.exp(-((y - .87) / .075) ** 2) * .8; heel = (1 - front) * ss(.16, .07, y) * .6; mid = np.exp(-((Xp - np.where(Xp < 411, 268, 555)) / 95) ** 2)
     rub = np.clip((knee + thigh + seat) * mid * (.75 + .25 * noise(20, 11)) + heel * .5, 0, 1); high = np.clip(-hollow * 1.2 + (blur(-crease * live, 1.5) + .5) * .25, 0, 1)
-    wear = np.clip(rub * (.5 + .5 * high) + .2 * high * live + .5 * edge * (.5 + .5 * ss(-.5, 1, noise(60, 12))), 0, 1)
-    base = np.array([63, 68, 84], np.float32); pale = np.array([122, 126, 138], np.float32); col = base * (1 + .055 * noise(9, 13) + .035 * noise(30, 14))[..., None] * (1 + .05 * yarn)[..., None]; col = col * (1 - .6 * wear[..., None]) + pale * (.6 * wear[..., None]); col *= (1 + .05 * rng.standard_normal((S, S)).astype(np.float32))[..., None]
+    wear = np.clip(rub * (.24 + .76 * high) + .2 * high * live + .5 * edge * (.5 + .5 * ss(-.5, 1, noise(60, 12))), 0, 1)
+    base = np.array([49, 56, 82], np.float32); pale = np.array([106, 114, 138], np.float32); col = base * (1 + .028 * noise(9, 13) + .035 * noise(30, 14))[..., None] * (1 + .05 * yarn)[..., None]; col = col * (1 - .6 * wear[..., None]) + pale * (.6 * wear[..., None]); col *= (1 + .05 * rng.standard_normal((S, S)).astype(np.float32))[..., None]
     col *= (1 - .16 * np.clip(hollow, 0, 1) - .3 * np.clip(groove, 0, 1))[..., None]; col = col * (1 - .55 * thread[..., None]) + np.array([126, 132, 148]) * .55 * thread[..., None]
     sand = np.clip(ss(.27, .06, y) * (.62 + .1 * noise(24, 15) + .1 * noise(70, 16)), 0, .8) * .42; col = col * (1 - sand[..., None]) + np.array([168, 150, 122]) * sand[..., None]
     rough = np.clip(.86 - .1 * rub + .06 * sand - .03 * yarn, .5, 1)
@@ -94,7 +94,8 @@ def shirt():
 def islander(n_file, q, qm):
     n0, h0 = big('rest_n', 3), big('rest_h', 1); im = Image.open(os.path.join(src, 'old_' + n_file + '.webp')).convert('RGB'); old = np.asarray(im.resize((S, S), Image.BICUBIC)).astype(np.float32) / 127.5 - 1; m = np.clip(mask, 0, 1)
     c1 = noise(34, 7); crease = 1 - np.abs(np.tanh(c1 * 1.2)); live = np.clip(blur(np.abs(n0[..., 0]) + np.abs(n0[..., 1]), 10) * 4, 0, 1); fine = normal(blur(live * .7 * crease, .9))
-    n = np.stack([old[..., c] + (n0[..., c] * .42 + fine[..., c] * .7) for c in (0, 1)], -1); n /= np.maximum(1, np.hypot(n[..., 0], n[..., 1]) / .88)[..., None]
-    mm = h0 * 1000; hollow = np.clip((blur(mm, 9) - mm) * .13 + (blur(mm, 4) - mm) * .3, 0, 1); steep = np.clip(np.hypot(old[..., 0], old[..., 1]) - .15, 0, 1); shade = np.clip(1 - hollow * .26 - blur(steep, 1.5) * .3, .3, 1)
+    y = spread(place[..., 1], mask); soft = 1 - .85 * ss(.98, 1.02, y) * ss(1.26, 1.2, y) if what == 'pepa_clothes' else np.ones_like(m)      # bodice and bib are laced tight: cross folds would look like dirt there
+    n = np.stack([old[..., c] + (n0[..., c] * .42 + fine[..., c] * .7) * soft for c in (0, 1)], -1); n /= np.maximum(1, np.hypot(n[..., 0], n[..., 1]) / .88)[..., None]
+    mm = h0 * 1000; hollow = np.clip((blur(mm, 9) - mm) * .13 + (blur(mm, 4) - mm) * .3, 0, 1); steep = np.clip(np.hypot(old[..., 0], old[..., 1]) - .15, 0, 1); shade = np.clip(1 - (hollow * .26 + blur(steep, 1.5) * .3) * (.35 + .65 * soft), .3, 1)
     put(n_file, np.dstack([code(spread(n, m)), spread(shade, m) * 255]), q, (512, qm))
 {'hero_trousers': trousers, 'hero_shirt': shirt, 'tomeu_clothes': lambda: islander('tomeu_6', 84, 84), 'pepa_clothes': lambda: islander('pepa_7', 84, 84), 'bruno_clothes': lambda: islander('bruno_5', 84, 84)}[what]()

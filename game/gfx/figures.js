@@ -64,12 +64,12 @@ export function patch(sh, name, U) {
       transformed += ( s_ + o_ * figWave.y * ( .5 + .5 * sin( figWave.x + p_ ) ) ) * w_ * m_; }`);
   let f = 'uniform sampler2D figWeave; varying float vFold;\n' + sh.fragmentShader;
   if (c.low) f = has(f, '#include <aomap_fragment>', '#include <aomap_fragment>\n      { float low_ = .55 + .45 * vFold; reflectedLight.indirectDiffuse *= low_; reflectedLight.indirectSpecular *= low_; }');
-  if (c.folds) {
+  if (c.folds) {      // in light cloth the light goes from fold to fold: the deeper ones stay lighter than in dark cloth
     f = has(f, '#include <normal_fragment_maps>', `vec4 fold_ = texture2D( normalMap, vNormalMapUv ), yarn_ = texture2D( figWeave, vNormalMapUv * ${c.weave[0].toFixed(1)} / 16. ); vec2 dir_ = fold_.xy * 2. - 1.;
       ${c.leg ? `bool cloth_ = vNormalMapUv.x < .652 || vNormalMapUv.y < .766; if ( cloth_ ) dir_ = mix( dir_, texelRoughness.rb * 2. - 1., vFold );` : ''}
       dir_ = dir_ * normalScale + ( yarn_.xy * 2. - 1. ) * ${c.weave[1].toFixed(2)}${c.leg ? '' : ' * vFold; yarn_ = mix( vec4( 1., 1., 1., .5 ), yarn_, vFold )'};
       normal = normalize( tbn * vec3( dir_, sqrt( max( .06, 1. - dot( dir_, dir_ ) ) ) ) );
-      float shade_ = fold_.b * mix( 1., yarn_.b, .45 ), up_ = dot( normal - normalize( vNormal ), ( viewMatrix * vec4( 0., 1., 0., 0. ) ).xyz ); diffuseColor.rgb *= ( .55 + .45 * shade_ ) * ( .86 + .28 * yarn_.a );`);
+      float shade_ = pow( fold_.b, 1. - .6 * smoothstep( .15, .6, diffuseColor.g ) ) * mix( 1., yarn_.b, .45 ), up_ = dot( normal - normalize( vNormal ), ( viewMatrix * vec4( 0., 1., 0., 0. ) ).xyz ); diffuseColor.rgb *= ( .55 + .45 * shade_ ) * ( .86 + .28 * yarn_.a );`);
     f = has(f, '#include <aomap_fragment>', `#include <aomap_fragment>
       { // in the shade light still comes more from above and from the side of the sun: a fold is seen there too. Cloth with loose threads is a little lighter at its outline
         float side_ = 0., rim_ = 1. - saturate( dot( normal, normalize( vViewPosition ) ) );
