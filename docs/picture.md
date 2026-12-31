@@ -60,6 +60,8 @@ The same file holds `BLOOMS`, the three spring meadows, where poppies, daisies a
 - `gfx/fur.js`: near the camera the dog gets thin layers of fur, all in one draw call. How many and up to what distance stands in `SHELLS` and `NEAR` (low, medium, high). Its shadow is drawn from a seventh of the triangles, which pays for the layers. The layers have a light shape of their own (`assets/dog_fur.json`) that lies closer to the body than the hair is long: a coarser one cuts through the coat and leaves grey patches. Paws, ears and face get no layers. The soft edge (`EDGE`) is a pattern that changes with every picture, not `alphaToCoverage`: `gfx/post.js` reads the alpha channel of solid things, and edges by coverage get dark lines in the shade.
 - `gfx/hair.js`: the same for the short hair of the player.
 
+A picture of a figure can get lost on the way, for example when a phone changes from one mast to the next. `gfx/mend.js` asks for it a second time, and if it still does not come, a plain one of one point takes its place: the trousers are then plain blue instead of invisible.
+
 The models of the figures keep their points as whole numbers, the node of each mesh holds the scale. `transformed` in a shader and `getVertexPosition` therefore are not metres. Use `METRE` and `at()` from `gfx/figures.js`, or a movement of some centimetres is invisible.
 
 `gfx/living.js` moves what the clips leave stiff. It takes its turns out again before the clips run, so nothing adds up. With reduced motion only breath and the feet on the ground stay.
@@ -128,10 +130,8 @@ It follows the story (`storyTime()` in `main.js`): .05 at the start, .34 once To
 
 ## From the scene to the screen
 
-1. **Shadows.** One shadow map. It covers a field 60 m wide in front of the camera and moves in whole shadow pixels, otherwise the edges would swim.
-2. **Mirror of the sea.** The world is drawn once more, seen from below, but only the things that are marked for it. Left out at low quality, and when no sea is in the picture. More than 45 m inland every second picture is enough.
 1. **Shadows.** One shadow map. It covers a field 60 m wide in front of the camera (at "Max" 88 m, on phones 68 m) and moves in whole shadow pixels, otherwise the edges would swim. What lies further away still stands in the shade of its trees and houses: `gfx/farshade.js` draws once, from above, how high every crown and roof is, and `gfx/land.js` works out from it where the sun is covered, together with the shade of the hills, whenever the sun has moved. That costs nothing per picture.
-2. **Mirror of the sea.** The world is drawn once more, seen from below, but only the things that are marked for it. Left out at low quality, and when no sea is in the picture.
+2. **Mirror of the sea.** The world is drawn once more, seen from below, but only the things that are marked for it. Left out at low quality, and when no sea is in the picture. More than 45 m inland every second picture is enough.
 3. **The world**, with its real brightness (half float) and its depth. Solid things come first, then the sky, only where nothing covers it.
 4. **Up to five small passes** (`gfx/post.js`):
 
@@ -153,16 +153,6 @@ Behind a menu only every third picture is drawn.
 
 The player can choose four levels. A phone starts with medium, a computer with high. `GFX.level` is 0, 1 or 2. "Max" is for strong devices, and nobody gets it without choosing it: it is level 2 with `GFX.max`, so whatever knows only three levels treats it like high. Shaders ask `E_LEVEL > 2.5`.
 
-| | Low | Medium | High |
-|---|---|---|---|
-| Points per CSS pixel, at most | 1 | 1.6 | 2 |
-| Shadow map | 1024 | 1024 | 2048, on phones 1024 |
-| Sea mirrors | only the sky | also the land | also the land, sharper |
-| Passes of step 4 | none | yes | yes, with more samples |
-| Drops of rain | 2400 | 4600 | 5800 |
-| Tufts of grass near the player, per square | 40 | 74 | 96 |
-| Bushes and pines become pictures from | 22 and 34 m | 34 and 46 m | 60 and 90 m |
-| Pines of the wood and wild plants | 24 and 16 m | 36 and 24 m | 70 and 40 m |
 | | Low | Medium | High | Max |
 |---|---|---|---|---|
 | Points per CSS pixel, at most | 1 | 1.6 | 2 | 1.5 to 2.5, up to 8.3 million in all |
@@ -171,8 +161,8 @@ The player can choose four levels. A phone starts with medium, a computer with h
 | Passes of step 4 | none | yes | yes, with more samples | as high, corner shadows, shafts and blur in full size |
 | Drops of rain | 2400 | 4600 | 5800 | 5800 |
 | Tufts of grass near the player, per square | 40 | 74 | 96 | 130, and all rings reach a third further |
-| Bushes and pines become simple shapes from | 30 and 45 m | 45 and 70 m | 70 and 110 m | 95 and 150 m |
-| Pines of the wood and wild plants | 26 and 16 m | 38 and 24 m | 70 and 40 m | 100 and 58 m |
+| Bushes and single trees become pictures from | 22 and 34 m | 34 and 46 m | 60 and 90 m | 90 and 140 m |
+| Pines of the wood become pictures, wild plants simple shapes from | 24 and 16 m | 36 and 24 m | 70 and 40 m | 110 and 58 m |
 
 Underneath works an automatic control (`speedControl()` in `gfx/post.js`). It measures the real time per frame and moves along this ladder:
 
@@ -200,7 +190,7 @@ A device counts as a phone if a finger is its main pointer or if the window is n
 - the land and the rocks are built from fewer triangles
 - islanders are drawn up to 75 m away instead of 160 m
 
-A phone that tells the page it has 6 GB of memory or more, and whose player has chosen "Max", gets the full pictures from the next start on (`RICH` in `gfx/core.js`). The lighter shapes stay.
+A phone that tells the page it has 6 GB of memory or more, and whose player has chosen "Max", gets the full pictures from the next start on (`RICH` in `gfx/core.js`). The lighter shapes stay. In the app the full pictures are not there, so `android/build.py` turns `FULL` in the same file off and nobody asks for them.
 
 What a whole picture costs, with shadow, mirror and all passes, on a phone at medium and on a computer at high quality:
 
