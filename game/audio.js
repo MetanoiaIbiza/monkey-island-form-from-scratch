@@ -221,5 +221,14 @@ export function createAudio(opts = {}) {
     s.connect(a); a.connect(b); b.connect(am); am.connect(g); g.connect(out); out.connect(sfxBus); s.start(t, Math.random() * .5); o.start(t); s.stop(t + sec + .05); o.stop(t + sec + .05);
     return () => { const n = ctx.currentTime; if (n > t + sec - .4) return; out.gain.setValueAtTime(1, n); out.gain.linearRampToValueAtTime(0, n + .35); s.stop(n + .4); o.stop(n + .4); };
   }
-  return { voiceTo, duck, hush, sail, purr, get ctx() { return ctx; }, unlock, play, step, move, rumble, setFire, setPlace, thunder, apply, get started() { return started; }, settings: set };
+  // the voice of the cat: a throat (saw tooth) behind a mouth that opens and closes (two formants that glide). say: a short meow with a questioning end · chirp: the rolled little trill with which cats greet · call: longer, "over here"
+  const MEW = { say: { T: .46, f: [[0, 470], [.10, 690], [.26, 640], [.46, 560]], open: [[0, .1], [.16, 1], [.46, .25]], v: .11, roll: 0 }, chirp: { T: .34, f: [[0, 430], [.20, 560], [.34, 830]], open: [[0, .1], [.34, .55]], v: .09, roll: 27 }, call: { T: .82, f: [[0, 520], [.16, 760], [.46, 730], [.82, 480]], open: [[0, .1], [.24, 1], [.60, .9], [.82, .1]], v: .14, roll: 0 } };
+  function meow(kind = 'say', vol = 1, pan = 0) {
+    const m = MEW[kind]; if (!m || !ctx || !set.sound || ctx.state !== 'running') return; const t = ctx.currentTime + .02, r = .95 + Math.random() * .1, o = ctx.createOscillator(), wob = ctx.createOscillator(), wd = ctx.createGain(), a = ctx.createBiquadFilter(), b = ctx.createBiquadFilter(), low = ctx.createBiquadFilter(), g = ctx.createGain(), am = ctx.createGain(), mid = ctx.createGain(), side = ctx.createStereoPanner ? ctx.createStereoPanner() : ctx.createGain();
+    o.type = 'sawtooth'; m.f.forEach(([x, f], i) => i ? o.frequency.linearRampToValueAtTime(f * r, t + x) : o.frequency.setValueAtTime(f * r, t)); wob.frequency.value = m.roll || 6.5; wd.gain.value = m.roll ? .5 : 9; wob.connect(wd); am.gain.value = m.roll ? .5 : 1; wd.connect(m.roll ? am.gain : o.detune);
+    a.type = b.type = 'bandpass'; a.Q.value = 3.2; b.Q.value = 5; m.open.forEach(([x, k], i) => { for (const [f, from, to] of [[a.frequency, 620, 1250], [b.frequency, 2050, 2700]]) i ? f.linearRampToValueAtTime(from + (to - from) * k, t + x) : f.setValueAtTime(from + (to - from) * k, t); });
+    low.type = 'lowpass'; low.frequency.value = 3600; mid.gain.value = .5; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(m.v * vol, t + .05); g.gain.linearRampToValueAtTime(m.v * vol * .8, t + m.T * .6); g.gain.linearRampToValueAtTime(0, t + m.T); if (side.pan) side.pan.value = Math.max(-.8, Math.min(.8, pan));
+    o.connect(a); o.connect(b); b.connect(mid); a.connect(low); mid.connect(low); low.connect(am); am.connect(g); g.connect(side); side.connect(sfxBus); o.start(t); wob.start(t); o.stop(t + m.T + .05); wob.stop(t + m.T + .05);
+  }
+  return { voiceTo, duck, hush, sail, purr, meow, get ctx() { return ctx; }, unlock, play, step, move, rumble, setFire, setPlace, thunder, apply, get started() { return started; }, settings: set };
 }
