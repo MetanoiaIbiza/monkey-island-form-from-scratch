@@ -188,7 +188,9 @@ A device counts as a phone if a finger is its main pointer or if the window is n
 - the land and the rocks are built from fewer triangles
 - islanders are drawn up to 75 m away instead of 160 m
 
-A phone that tells the page it has 6 GB of memory or more, and whose player has chosen "Max", gets the full pictures of figures, trees, sky and rock from the next start on (`RICH` in `gfx/core.js`). The lighter shapes and the smaller pictures of the ground stay, and so do half-size passes. There are two samples per point instead of four: the memory of a phone is small, and the browser closes a page that takes too much of it. Medium takes about 290 MB on the graphics chip.
+A phone that tells the page it has 6 GB of memory or more, and whose player has chosen "Max", gets the full pictures from the next start on (`RICH` in `gfx/core.js`). The lighter shapes stay. In the app the full pictures are not there, so `android/build.py` turns `FULL` in the same file off and nobody asks for them.
+
+The memory of a phone is small, and the browser closes a page that takes too much of it. Medium takes about 290 MB on the graphics chip. So at "Max" a phone gets the full pictures of figures, trees, sky and rock, but keeps the smaller pictures of the ground and the half-size passes, and it has two samples per point instead of four. The passes alone are measured by `tests/game/n_safe.js memory`.
 
 What a whole picture costs, with shadow, mirror and all passes, on a phone at medium and on a computer at high quality:
 

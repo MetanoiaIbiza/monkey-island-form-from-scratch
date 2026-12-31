@@ -18,7 +18,7 @@ cd ..
 From the main folder:
 
 ```
-tests/run.sh                         # everything: 124 jobs, about 40 minutes on 4 cores without a graphics chip
+tests/run.sh                         # everything: 206 jobs, an hour or more on 4 cores without a graphics chip
 tests/run.sh story-en parts          # single lanes
 tests/run.sh job p:en:1 t:names      # single jobs
 ```
