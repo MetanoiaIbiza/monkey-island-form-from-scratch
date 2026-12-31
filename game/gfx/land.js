@@ -6,6 +6,7 @@ import { buildFaraway } from './faraway.js';
 import { AREA, COAST, CLIFF, PATH, POOLS, TIDE, QPOS, TRACKS, WAYS, FIELDS, H, tab, fbm, noise2, sstep, lerp, seeded, distPath, onTrack, onWay, onOldLand, cleared, slopeAt, nearKey, nearBuild, scatter, inlet } from './terrain.js';
 import { SCANS, dropScan } from './scans.js';
 import { GROUND, LAND, LIGHT, LITE, ENV, GFX, GLSL_LAND, SCREEN_V, addTile, envUniforms, every, mirrored, noiseTex, screenPass } from './core.js';
+import { GLSL_WOODS } from './woodplan.js';
 
 /* ================= ground textures, put together by the graphics chip when the game starts ================= */
 // Layers: dry sand, trodden sand, dry soil with small stones, stony path, limestone, dry seaweed, a cliff seen from the front, stones and gravel between bare rock, the humps of the ground.
@@ -243,6 +244,7 @@ function bakePlaces(renderer) {
 const GROUND_PARS = `
 uniform sampler2DArray uRelief, uPaint; uniform sampler2D uPlaces, uSunMap; uniform float uSkyLight; varying vec3 vWN;
 ${GLSL_LAND}
+${GLSL_WOODS}
 vec3 gN = vec3( 0., 1., 0. ); float gSun = 0., gSeen = 0.;      // normal in the world | light of the sun on this point with all small shadows | 1 sun .. 0 shadow
 vec2 cellRnd( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * vec3( .1031, .1030, .0973 ) ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.xx + q.yz ) * q.zy ); }
 // one layer at the place q (metres), rx and ry: how far q moves from one point of the picture to the next
@@ -353,6 +355,9 @@ const GROUND_PAINT = `
   { float g = land.y * ( 1. - r3 ) * ( 1. - rk ) * ( 1. - trod ) * ( 1. - .85 * acre ), veg = g * smoothstep( 14., 46., far_ ); col = mix( col, col * vec3( .88, .92, .72 ), g * .5 ); col = mix( col, mix( vec3( .125, .135, .062 ), vec3( .34, .295, .155 ), clamp( .5 + hp.x * .7 + hp.z * .5, 0., 1. ) ) * ( .55 + .9 * rl.z ), veg * .7 );
     // the low scrub of these hills, mastic, rosemary and heath, too small and too many to be drawn: from some way off it lies over the slopes as dark green spots
     float s_ = smoothstep( 45., 130., far_ ) * ( 1. - sand ) * ( 1. - trod ) * ( 1. - acre ) * ( 1. - walk ); if ( s_ > .01 ) { vec4 n_ = texture2D( uNoise, xz * .037 + hp.xy * .06 ); col = mix( col, mix( vec3( .066, .080, .038 ), vec3( .150, .150, .078 ), n_.b ) * ( .7 + .6 * rl.z ), s_ * smoothstep( .40, .62, n_.g * .6 + n_.r * .4 + hp.z * .14 - .05 * rk ) * mix( .85, .5, rk ) ); } }   // far away the plants are no longer drawn: the ground takes on their colour
+  { float w = woods( xz, hp.y * 4. + hp.z * 3. ) * ( 1. - .85 * rk ) * ( 1. - .55 * trod ) * ( 1. - r3 ) * ( 1. - sand );      // under the pines (woodplan.js): the needles of many years, rusty, in fine threads that lie across each other, with dark earth between them
+    if ( w > .01 ) { vec2 q = mat2( .8, .6, -.6, .8 ) * xz; float a = texture2D( uNoise, q * vec2( 3.1, .62 ) ).b, b = texture2D( uNoise, q.yx * vec2( 2.7, .54 ) + .4 ).b, k = clamp( .5 + ( max( a, b ) - .58 ) * 2.4 + hp.z * .5 + ( rl.z - .5 ) * .5, 0., 1. );
+      col = mix( col, mix( vec3( .145, .092, .058 ), vec3( .36, .235, .145 ), k ), .88 * w * smoothstep( .1, .5, w + hp.x * .4 + .1 ) ); place.z *= 1. - .3 * w; } }
   float water = 0., film = 0., damp = E_WET, up = ( rl.z - .4 ) * .05, deep_ = 0.;
   if ( land.z > .05 && y < 1.2 ) { vec2 w = shoreWet( xz, y, hp.x * .05 + up * .8 ); film = w.x * smoothstep( .3, .7, land.z ); damp = max( damp, w.y * smoothstep( .2, .6, land.z ) ); }
   if ( E_PUDDLE > .01 && y > .3 && far_ < 34. ) { float level_ = land.w * 1.15 + ( .45 - hr.z ) * .9 - 1.42 + .72 * E_PUDDLE - rs * .12 + rutd * .55, dep = level_ * .16 - up * ( 1. - .75 * rs ) - 9. * max( .975 - N0.y, 0. ); water = smoothstep( -.003, .015, dep ) * smoothstep( 34., 17., far_ ); deep_ = smoothstep( .0, .05, dep ) * smoothstep( 34., 17., far_ ); float rim = smoothstep( -.030, .0, dep ) * smoothstep( .012, .0, dep ); damp = max( damp, smoothstep( -.045, .0, dep ) * E_PUDDLE ); col *= 1. - ( .38 - .2 * rs ) * rim; }
