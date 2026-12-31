@@ -116,8 +116,8 @@ deep(TXT.en, {
     ruLoad: 'Fine square stones on a sledge, ready to leave. Half the walls down in the village have made the same journey.', ruLoadTake: 'You pull once on the rope. The stones have seen Carthage fall. You do not impress them.'
   },
   DQ: {
-    brunoMosaic: 'What would you like to draw next?', brunoMosaicR: 'The floor in the ruins of Ses Païsses, on the hill behind the beach. Two thousand years old, and under the sand somebody sticks his tongue out at me! But <b>three handfuls of the little stones</b> are missing. A gull took some, a goat took some and the children took the rest. Look around up there, then lay them back where they belong.',
-    brunoMosaicGive: 'The floor is whole again. Look what was lying there.', brunoMosaicGiveR: 'That’s Bes! The first people who settled here brought him along, because he chases away snakes and makes children laugh. They called the whole island after him: <i>Iboshim</i>, the island of Bes. Say that for two thousand years with your mouth full and it comes out as Ibiza. Keep the coin. I’m off to draw him before the goat comes back.',
+    brunoMosaic: 'What would you like to draw next?', brunoMosaicR: 'The floor in the ruins of Ses Païsses, on the hill behind the beach. Two thousand years old, and under the sand somebody is sticking his tongue out at me! But <b>three handfuls of the little stones</b> are missing. A gull took some, a goat took some and the children took the rest. Look around up there, then lay them back where they belong.',
+    brunoMosaicGive: 'The floor is whole again. Look what was lying there.', brunoMosaicGiveR: 'That’s Bes! The first people who settled here brought him along, because he chases away snakes and makes children laugh. They named the whole island after him: <i>Iboshim</i>, the island of Bes. Say that for two thousand years with your mouth full and it comes out as Ibiza. Keep the coin. I’m off to draw him before the goat comes back.',
     brunoMosaicAgain: 'Hold on to him. An island that is named after a dancer can’t be all bad.'
   }
 });
@@ -146,7 +146,7 @@ deep(TXT.es, {
     ruLoad: 'Unos buenos sillares sobre una rastra, listos para el viaje. Medio pueblo tiene paredes que bajaron por el mismo camino.', ruLoadTake: 'Das un tirón a la cuerda. Estas piedras vieron caer Cartago. Tú no las impresionas.'
   },
   DQ: {
-    brunoMosaic: '¿Qué te gustaría dibujar ahora?', brunoMosaicR: 'El suelo de las ruinas de Ses Païsses, en la loma de detrás de la playa. Tiene dos mil años y, bajo la arena, ¡hay alguien que me saca la lengua! Pero faltan <b>tres puñados de piedrecitas</b>. Unas se las llevó una gaviota, otras una cabra y el resto los niños. Busca por allí arriba y luego vuelve a ponerlas en su sitio.',
+    brunoMosaic: '¿Qué te gustaría dibujar ahora?', brunoMosaicR: 'El suelo de las ruinas de Ses Païsses, en la loma de detrás de la playa. Tiene dos mil años y, bajo la arena, ¡hay alguien que me saca la lengua! Pero faltan <b>tres puñados de piedrecitas</b>. Unas se las llevó una gaviota; otras, una cabra, y el resto, los niños. Busca por allí arriba y luego vuelve a ponerlas en su sitio.',
     brunoMosaicGive: 'El suelo vuelve a estar entero. Mira lo que había allí.', brunoMosaicGiveR: '¡Pero si es Bes! Lo trajeron los primeros que se instalaron aquí, porque espanta a las serpientes y hace reír a los niños. Y le pusieron su nombre a la isla entera: <i>Iboshim</i>, la isla de Bes. Repite eso dos mil años con la boca llena y te sale Ibiza. Quédate la moneda. Yo me voy a dibujarlo antes de que vuelva la cabra.',
     brunoMosaicAgain: 'Guárdalo bien. Una isla que lleva el nombre de un bailarín no puede ser mala del todo.'
   }

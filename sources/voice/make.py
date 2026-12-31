@@ -12,8 +12,9 @@ CAST = {
  'en_keeper': ({'am_onyx': .7, 'bm_lewis': .3}, -4.5, 1.1, 'en-us', -22.3), 'es_keeper': ({'em_alex': .6, 'am_onyx': .4}, -5.0, 1.15, 'es', -22.2) }
 # how the words of the island are said, in phonetic letters. The English reading rules would spoil them
 SAY = { 'en': {'Es Vedrà': 'ɛs vɛdɾˈɑː', 'Tomeu': 'tomˈɛu', 'Pepa': 'pˈɛpa', 'chiringuito': 'tʃiɾiŋɡˈitoʊ', 'llaüt': 'ʎaˈut', 'Cala d’Hort': 'kˈala dˈɔɾt', 'Sa Pedrera': 'sa pɛdɾˈɛɾa', 'Savinar': 'savinˈɑːɹ', 'sabina': 'sabˈina', 'Bon dia': 'bˈɔn dˈia', 'sargantana': 'saɾɡantˈana', 'hierbas': 'jˈɛɾbas',
-   'cariño': 'kaɾˈiɲo', 'Cariño': 'kaɾˈiɲo', 'guapo': 'ɡwˈapo', 'Bullit de peix': 'buʎˈit də pˈɛʃ', 'bullit': 'buʎˈit', 'Hola': 'ˈola', 'Ferrer': 'fɛɹˈɛɹ', 'Ferrer’s': 'fɛɹˈɛɹz', 'Pepa’s': 'pˈɛpaz', 'Tomeu’s': 'tomˈɛuz', 'Es Vedrà’s': 'ɛs vɛdɾˈɑːz', 'Ay': 'ˈaɪ', 'Ahh': 'ˈɑː', 'Shh': 'ʃː'},
-  'es': {'Happy': 'xˈapi', 'Bullit de peix': 'buʎˈit de pˈeʃ', 'bullit': 'buʎˈit', 'Es Vedrà': 'es beðɾˈa', 'Ahh': 'ˈaː', 'Bon dia': 'bˈon dˈia', 'Cala d’Hort': 'kˈala dˈoɾt'} }
+   'cariño': 'kaɾˈiɲo', 'Cariño': 'kaɾˈiɲo', 'guapo': 'ɡwˈapo', 'Bullit de peix': 'buʎˈit də pˈɛʃ', 'bullit': 'buʎˈit', 'Hola': 'ˈola', 'Ferrer': 'fɛɹˈɛɹ', 'Ferrer’s': 'fɛɹˈɛɹz', 'Pepa’s': 'pˈɛpaz', 'Tomeu’s': 'tomˈɛuz', 'Es Vedrà’s': 'ɛs vɛdɾˈɑːz', 'Ay': 'ˈaɪ', 'Ahh': 'ˈɑː', 'Shh': 'ʃː',
+   'Ses Païsses': 'sɛs paˈisəs', 'hort': 'ˈɔɾt', 'Paciència': 'pasiˈɛnsja', 'Iboshim': 'iboʃˈiːm', 'Ibiza': 'ɪbˈiːθə'},
+  'es': {'Happy': 'xˈapi', 'Bullit de peix': 'buʎˈit de pˈeʃ', 'bullit': 'buʎˈit', 'Es Vedrà': 'es beðɾˈa', 'Ahh': 'ˈaː', 'Bon dia': 'bˈon dˈia', 'Cala d’Hort': 'kˈala dˈoɾt', 'Ses Païsses': 'ses paˈises', 'Iboshim': 'iboʃˈim'} }
 def phon(k, text, L, lang):
     w = sorted(SAY[L], key=len, reverse=True); out = []
     for p in re.split('(' + '|'.join(r'(?<!\w)' + re.escape(x) + r'(?!\w)' for x in w) + ')', text):

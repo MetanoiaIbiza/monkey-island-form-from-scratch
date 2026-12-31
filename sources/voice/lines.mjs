@@ -1,9 +1,9 @@
 // lines.mjs : what the people of the island say, and how. Reads the texts of the game and writes lines.json for make.py. "node lines.mjs list" also prints every line.
 // One entry = one text on the screen: { L: language, w: person, key, tpl: text as it stands in story.js, quoted: only the quotations in it are spoken, say: [spoken forms], have: [recording in the game or null, for each form] }.
 // A spoken form is a list of parts; a number between them is a pause in seconds. A text with the dog's name has two forms: one for a dog called Happy, one for every other name.
-import fs from 'node:fs'; import { pathToFileURL } from 'node:url';
+import fs from 'node:fs'; import { words } from '../../tools/words.mjs';
 export const V = process.env.VOICE_DIR || '/tmp/vedra/voice', GAME = process.env.GAME || '/tmp/vedra/game', DIR = (process.env.VOICE_FILES || GAME + '/assets/voice').replace(/\/*$/, '/');
-export async function texts(game = GAME) { const { TXT } = await import(pathToFileURL(game + '/story.js')); await import(pathToFileURL(game + '/story_quests.js')); return TXT; }
+export const texts = async (game = GAME) => (await words(game)).TXT;
 const at = (TXT, L, p) => p.split('.').reduce((o, k) => o && o[k], TXT[L]);
 // these two have to be the same as in game/voice.js
 export const tidy = s => s.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').replace(/\s+([,.!?…])/g, '$1').trim();
@@ -17,9 +17,9 @@ const quotes = s => [...s.matchAll(/[“«]([^”»]+)[”»]/g)].map(m => m[1].
 
 // Who says which text. A new spoken text has to be added here; check.mjs finds the ones that were forgotten
 export const WHO = {
-  tomeu: 'S.tomeuBiscuit S.tomeuDrift S.galaTomeu S.rainTomeu S.stormTomeu S.mistTomeu S.nightTomeu S.caveTomeuLit S.caveTomeuDark S.depart S.enterCave D.tHi D.t1r D.t2r D.t3r D.t5r D.t4r D.tOarGiven D.tLampGiven D.tBoth T.go T.gust T.gust2 T.rocks T.hit T.hit2 T.dolphins T.half T.close DQ.tomeuCharmR DQ.tomeuCharmGiveR DQ.tomeuFireR DQ.tomeuRaceR DQ.tomeuHierbasR QS.raceFail',
-  pepa: 'S.pepaMussel S.pepaBiscuit S.pepaDrift S.galaPepa S.rainPepa S.stormPepa S.nightPepa S.jarTake S.lampTake S.keyTakeEarly S.keyTake D.pHi D.p1r D.p2r D.p2have D.p3r D.p5r D.p5free D.p4r D.pRose D.pFish D.pBoth DQ.pepaHelpR DQ.pepaHerbsR DQ.pepaCowrieR DQ.pepaCowrieGiveR',
-  bruno: 'S.brunoShell S.brunoBiscuit S.brunoFish S.galaBruno S.rainBruno S.stormBruno S.mistBruno S.easelTake D.bHi D.b1r D.b2r D.b2have D.b3r D.b4r DQ.brunoPaintR DQ.brunoGiveR DQ.brunoFishR DQ.brunoFishDoneR',
+  tomeu: 'S.tomeuBiscuit S.tomeuDrift S.galaTomeu S.rainTomeu S.stormTomeu S.mistTomeu S.nightTomeu S.caveTomeuLit S.caveTomeuDark S.depart S.enterCave D.tHi D.t1r D.t2r D.t3r D.t5r D.t4r D.tOarGiven D.tLampGiven D.tBoth T.go T.gust T.gust2 T.rocks T.hit T.hit2 T.dolphins T.half T.close DQ.tomeuCharmR DQ.tomeuCharmGiveR DQ.tomeuFireR DQ.tomeuRaceR DQ.tomeuHierbasR DQ.tomeuWheelR DQ.tomeuWheelLateR DQ.tomeuSlateR DQ.tomeuOrangesR DQ.tomeuOrangesMore DQ.tomeuOrangesEarly QS.raceFail',
+  pepa: 'S.pepaMussel S.pepaBiscuit S.pepaDrift S.galaPepa S.rainPepa S.stormPepa S.nightPepa S.jarTake S.lampTake S.keyTakeEarly S.keyTake D.pHi D.p1r D.p2r D.p2have D.p3r D.p5r D.p5free D.p4r D.pRose D.pFish D.pBoth DQ.pepaHelpR DQ.pepaHerbsR DQ.pepaCowrieR DQ.pepaCowrieGiveR DQ.pepaSpringR DQ.pepaSpringSoonR DQ.pepaSpringGiveR DQ.pepaSpringDone',
+  bruno: 'S.brunoShell S.brunoBiscuit S.brunoFish S.galaBruno S.rainBruno S.stormBruno S.mistBruno S.easelTake D.bHi D.b1r D.b2r D.b2have D.b3r D.b4r DQ.brunoPaintR DQ.brunoGiveR DQ.brunoFishR DQ.brunoFishDoneR DQ.brunoMosaicR DQ.brunoMosaicGiveR DQ.brunoMosaicAgain',
   keeper: 'S.keeperTalk S.keeperGlasses S.riddleQ S.riddleR1 S.riddleR2 S.riddleR3'
 };
 // texts with somebody else's words around the quotation: speak the quotation only
