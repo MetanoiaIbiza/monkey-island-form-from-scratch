@@ -58,7 +58,7 @@ Everything is kept in the browser of the player (`localStorage`), nothing is sen
 |---|---|
 | `esvedra-3d-v1` | The game, `S` in the code |
 | `esvedra-settings` | The settings, `SET` in the code |
-| `esvedra-max` | There only while a phone plays at the quality "Max", see picture.md |
+| `esvedra-max` | There only while a phone plays at the quality "Max" or high, see picture.md |
 | `esvedra-duo` | Names and clothes of the player and the dog, the name of the cat |
 
 The fields of the game:

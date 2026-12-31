@@ -184,9 +184,9 @@ Underneath works an automatic control (`speedControl()` in `gfx/post.js`). It me
 
 More than 23 ms per frame is too slow: one step down, or two if it is much too slow. Less than 18.4 ms for about ten seconds: one step up. If a step up turns out too heavy it is taken back, and the next try waits longer. If going down does not help at all, the display itself is slow, for example because the phone saves power, and the full picture comes back.
 
-If "Max" has to stay on the lower half of the ladder for 45 seconds, the game says once, in a friendly line, that high may run more smoothly. It never changes the setting by itself.
+If "Max" has to stay on the lower half of the ladder for 45 seconds, or if the control has given up although fewer than 25 pictures a second come, the game says once, in a friendly line, that high may run more smoothly. It never changes the setting by itself.
 
-With one exception: a phone that runs out of memory closes the page, and would do it again at every start. So a mark is set while a phone runs at "Max" (`maxMark` in `gfx/core.js`) and taken away when the page is left in good order. If the mark is still there at the next start, or if the phone takes the graphics chip away from the page, the game goes back to high and says so once.
+With one exception: a phone that runs out of memory closes the page, and would do it again at every start. So a mark is set while a phone runs at "Max" or high (`maxMark` in `gfx/core.js`) and taken away when the page is left in good order. If the mark is still there at the next start, the game goes back and says so once: from "Max" to the level that was set before it, from high to medium (`stepDown`). The same happens if the phone takes the graphics chip away from the page at "Max". `tests/run.sh job n:n_safe:crash n:n_safe:control` plays all of this through.
 
 ## Phones
 
