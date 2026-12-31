@@ -48,7 +48,7 @@ The leaves (`gx_flora_cards`, with the direction of every leaf in `gx_flora_reli
 
 The wild plants (`gx_flora_wild`: cane, oleander, asphodel, fennel, lavender, thistle, fern, rockrose, ivy, the boughs of the pines and the needles on the ground) were grown by a script, see `sources/scenery/flora_wild/`. All of them are drawn by one list of cards in `gfx/wood.js`, so the whole kingdom costs four draw calls. Which kind likes which ground stands in `plantWild()`; groups placed by hand stand in `GROUPS`.
 
-The pine wood round the spring is planned in `gfx/woodplan.js`, in plain numbers without three.js. The trunks and their walls, the needles on the ground, the thin meadow under the crowns and the gap towards Es Vedrà all ask the same functions `woods()` and `outlook()`. Savins, wild olives and tamarisks (`WILDTREES`) stand in the same file.
+The pine wood round the spring is planned in `gfx/woodplan.js`, in plain numbers without three.js. The trunks and their walls, the needles on the ground, the thin meadow under the crowns and the gap towards Es Vedrà all ask the same functions `woods()` and `outlook()`. Savins, wild olives and tamarisks (`WILDTREES`) stand in the same file. Measured at six places, the wood and the wild plants cost 1 to 8 % more triangles at medium quality and 3 to 14 % at high, the most in the wood itself.
 
 ## Es Vedrà
 

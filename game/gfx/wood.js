@@ -6,7 +6,7 @@ import { SOLIDS, DECKS, solid } from './solid.js';
 import { LITE, GFX } from './core.js';
 import { Batch, FINE, CORE, limb, piece, apart, tone } from './props.js';
 import { M, tile } from './finds.js';
-import { plantWood, woods, outlook, LOG, STUMPS } from './woodplan.js';
+import { plantWood, woods, outlook, LOG, STUMPS, GLSL_WOODS } from './woodplan.js';
 
 const { sin, cos, abs, min, max, hypot, PI, sqrt } = Math;
 /* ================= the picture ================= */
@@ -19,7 +19,7 @@ export function wildLeaves(set) {
   if (wild) return wild; const picture = n => { const t = new THREE.TextureLoader().load(`assets/${n}.webp`); t.anisotropy = LITE ? 2 : 4; return t; }, tex = picture(LITE ? 'gx_flora_wild_m' : 'gx_flora_wild'); tex.colorSpace = THREE.SRGBColorSpace;
   return wild = { ...set, uLeaf: { value: tex }, uRelief: { value: picture('gx_flora_wild_r') }, uFull: { value: .05 } };
 }
-export const wildFragment = LEAF_F => LEAF_F.replace('vec2( 2048., 1024. )', 'vec2( 1024. )').replace('mix( s.rgb * mix( vec3( 1.15 ), vTint * 1.4, leaf ), vBloom, flower )', 'mix( s.rgb, vec3( dot( s.rgb, vec3( .3, .55, .15 ) ) ), .22 * leaf ) * mix( mix( vBloom, vTint * 1.4, leaf ), vBloom * 1.25, flower )').replace('c * vec3( 2.6, 2.5, .6 )', 'c * vec3( 1.75, 1.5, .62 )');
+export const wildFragment = LEAF_F => LEAF_F.replace('vec2( 2048., 1024. )', 'vec2( 1024. )').replace('mix( s.rgb * mix( vec3( 1.15 ), vTint * 1.4, leaf ), vBloom, flower )', 'mix( s.rgb, vec3( dot( s.rgb, vec3( .3, .55, .15 ) ) ), .22 * leaf ) * mix( mix( vBloom, vTint * 1.4, leaf ), vBloom * 1.25, flower )').replace('c * vec3( 2.6, 2.5, .6 )', 'c * vec3( 1.5, 1.24, .56 )');
 
 /* ================= the pines of the wood ================= */
 // A tree of height 1 like pineGeo in flora.js, but grown among others: a bare trunk with a few dead snags, and the crown high up where the light is. Young ones are the same tree, their crown pulled down to the ground by the shader
@@ -50,7 +50,7 @@ const WILD_V = (LEAF, LEAF_V) => /* glsl */`#include <common>
 ${LEAF} ${LEAF_V}
 attribute vec4 place;   // where it stands (x, y, z), turn
 attribute vec4 look;    // height, kind, tint, chance
-uniform vec4 uCut[ ${K} ], uWay[ ${K} ]; uniform vec3 uLight[ ${K} ]; uniform float uGlow[ ${K} ]; uniform vec2 uSwap; uniform float uEnd;      // place in the picture | cards, wide, open, soft. From uSwap on it gets simpler, at uEnd it has shrunk to nothing
+uniform vec4 uCut[ ${K} ], uWay[ ${K} ]; uniform vec3 uLight[ ${K} ]; uniform float uGlow[ ${K} ]; uniform vec2 uSwap; uniform float uEnd; ${GLSL_WOODS}      // place in the picture | cards, wide, open, soft. From uSwap on it gets simpler, at uEnd it has shrunk to nothing
 void main() {
   int kind = int( look.y + .5 ); vec4 way_ = uWay[ kind ], cut = uCut[ kind ]; float i = position.z, size = look.x, chance = fract( look.w * 17. + i * .618 ), other = fract( look.w * 5.3 + i * .381 ), k = smoothstep( uSwap.x, uSwap.y, distance( place.xz, uEye.xz ) ), a = i * 2.4 + place.w, out_ = sqrt( ( i + .4 ) / way_.x ), t = position.y;
   vec2 d = vec2( cos( a ), sin( a ) ), foot = place.xz + d * out_ * way_.y * size; vec3 wind = windAt( place.xz, look.w ), mid = place.xyz + vec3( 0., size * .5, 0. );
@@ -63,7 +63,8 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * vec4( at, 1. );
   #ifndef SHADOW
     float sun = sunAt( at + uSunD * size * .16 + vec3( 0., .12, 0. ) ) * mix( .42, 1., smoothstep( 0., .45, t ) ); vec3 tint = uLight[ kind ] * mix( vec3( .82, .9, .94 ), vec3( 1.2, 1.08, .8 ), look.z ) * ( .84 + .3 * other );
-    shade( at, side * sign( wide ), way, f, n, sun, mix( .4, 1.05, t ), tint, vec3( uGlow[ kind ] ) );
+    float roof = woods( place.xz, 0. );      // under the pines there is less sky
+    shade( at, side * sign( wide ), way, f, n, sun, mix( .4, 1.05, t ) * ( 1. - .4 * roof ), tint, vec3( uGlow[ kind ] ) );
   #endif
 }`;
 
