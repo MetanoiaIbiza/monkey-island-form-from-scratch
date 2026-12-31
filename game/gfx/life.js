@@ -25,7 +25,7 @@ const KINDS = {
   gull: { n: 3, near: 8, see: 85, cast: true, blob: [.11, .22, .40] }, gullF: { n: 3, near: 14, see: 140 },
   hoopoe: { n: 1, near: 5, see: 40, cast: true, blob: [.05, .11, .40] }, hoopoeF: { n: 1, near: 8, see: 60 },
   shag: { n: 2, near: 11, see: 150, blob: [.11, .15, .40] }, shagW: { n: 1, near: 11, see: 150, blob: [.11, .15, .40] },
-  falcon: { n: 3, near: 18, see: 280 }, bat: { n: 5, near: 7, see: 42 }, sheep: { n: 3, near: 12, see: 190, cast: true, blob: [.24, .42, .40], coats: [0, 4, 0] }, fish: { n: 14, near: 3.5, see: 24, blob: [.16, .46, .95, 0, .5] }, bee: { n: 10, near: 3, see: 8 }
+  falcon: { n: 3, near: 18, see: 280 }, bat: { n: 5, near: 7, see: 42 }, sheep: { n: 3, near: 12, see: 190, cast: true, blob: [.24, .42, .40], coats: [0, 4, 0] }, fish: { n: 14, near: 3.5, see: 24, blob: [.12, .34, .42, 0, .5] }, bee: { n: 10, near: 3, see: 8 }
 };
 
 /* ================= where they live ================= */
@@ -85,8 +85,8 @@ function trueGround(walkY) {
   return (x, z) => { const y = walkY(x, z); for (const m of maps) { const u = (x - m.x0) / STEP, v = (z - m.z0) / STEP, i = floor(u), j = floor(v); if (i < 0 || j < 0 || i > m.w - 2 || j > m.h - 2) continue; if (y - H(x, z) > .02) return y;      // a floor, a step, a terrace
     const q = j * m.w + i, a = m.a, f = u - i, g = v - j, d = (a[q] * (1 - f) + a[q + 1] * f) * (1 - g) + (a[q + m.w] * (1 - f) + a[q + m.w + 1] * f) * g; return abs(d - y) < .25 ? d : y; } return y; };
 }
-// level: how much of the voices may be heard at this moment, atSea: the boat is on its way
-export function buildLife({ world, camera, groundY: walkY, spot, say, t, audio, still = () => false, hour = () => .2, level = () => 1, atSea = () => false }) {
+// cat: where a cat is that walks with the player, if there is one; level: how much of the voices may be heard at this moment, atSea: the boat is on its way
+export function buildLife({ world, camera, groundY: walkY, spot, say, t, audio, still = () => false, hour = () => .2, level = () => 1, cat = () => null, atSea = () => false }) {
   const groundY = trueGround(walkY);
   if (!files || TEST.has('nolife')) return null;
   const zoo = createZoo(files, picture, KINDS), herds = [], _p = { x: 0, z: 0 }; world.add(zoo.mesh); let now = 0, calm = false, dark = 0, wet = 0, fast = 0, lx = 0, lz = 0, told = 0;
@@ -94,7 +94,7 @@ export function buildLife({ world, camera, groundY: walkY, spot, say, t, audio, 
   const you = ENV.you, dog = ENV.dog, eye = camera.position, snd = (n, s, k = 1) => { if (sound) sound(n, s.pos[0], s.pos[1], s.pos[2], k); };
   const far = (x, y, z) => hypot(eye.x - x, eye.y - y, eye.z - z), show = (s, d, size = 1) => { const e = s.k.see * (GFX.level ? 1 : .8); s.size = size * sst(e, e * .86, d); s.on = s.size > .02; return s.on; }, hide = s => { if (s) s.on = false; };
   // the nearest one to be afraid of: distance as it feels (a dog feels nearer, a runner too), and where it stands
-  const F = { d: 99, x: 0, z: 0, dog: false }; const fear = (x, z, dogK = .55) => { const a = hypot(you[0] - x, you[2] - z) / (1 + fast * .5), b = hypot(dog[0] - x, dog[2] - z) * dogK; F.dog = b < a; F.d = min(a, b); F.x = F.dog ? dog[0] : you[0]; F.z = F.dog ? dog[2] : you[2]; return F.d; };
+  const puss = [1e4, 0, 1e4], F = { d: 99, x: 0, z: 0, dog: false, by: null }, movers = [you, dog, puss].map(p => ({ p, x: p[0], z: p[2], vx: 0, vz: 0 })); const fear = (x, z, dogK = .55) => { const a = hypot(you[0] - x, you[2] - z) / (1 + fast * .5), b = hypot(dog[0] - x, dog[2] - z) * dogK, c = hypot(puss[0] - x, puss[2] - z) * dogK; F.dog = b < a; F.d = min(a, b, c); const w = c < min(a, b) ? puss : F.dog ? dog : you; F.x = w[0]; F.z = w[2]; F.by = movers[w === you ? 0 : w === dog ? 1 : 2]; return F.d; };
   // the dog looks at what moves close to it, not more often than every few seconds
   const notice = s => { if (now - told < 5 || hypot(dog[0] - s.pos[0], dog[2] - s.pos[2]) > 8) return; told = now; NOTICE.at.set(s.pos[0], s.pos[1] + .1, s.pos[2]); NOTICE.t = 1.5; };
   // one step on the ground: turns towards the goal, walks, keeps out of walls. Returns the metres that are left
@@ -120,13 +120,15 @@ export function buildLife({ world, camera, groundY: walkY, spot, say, t, audio, 
         const s = b.s, d = far(b.x, 8, b.z); if (!show(s, d, b.size)) continue; const f = fear(b.x, b.z), bed = dark > .55 || wet > .35; b.left -= dt;
         if (f < (b.cock ? 1.15 : 1.5) && b.do !== 'run') { b.do = 'run'; b.left = rnd(.9, 1.7); b.side = Math.random() < .5 ? -1 : 1; snd(b.cock ? 'cock' : 'hen', s, 1); notice(s); }
         if (b.do === 'run') {      // away from it, and where the yard ends round the side
-          let ax = b.x - F.x, az = b.z - F.z; const l = hypot(ax, az) || 1; ax /= l; az /= l; let [tx, tz] = inYard(b.x + ax * 2.4, b.z + az * 2.4); if (hypot(tx - b.x, tz - b.z) < .8) [tx, tz] = inYard(b.x - az * b.side * 2.4 + ax * .4, b.z + ax * b.side * 2.4 + az * .4); step(b, dt, tx, tz, calm ? .9 : 2.7, 12); if (b.left < 0 && f > 1.9) { b.do = 'look'; b.left = rnd(.8, 2.4); }
+          let ax = b.x - F.x, az = b.z - F.z; const l = hypot(ax, az) || 1; ax /= l; az /= l; const w = F.by, sp = hypot(w.vx, w.vz), aside = sst(1, 2.6, sp) * (1 - sst(1.6, 3, l)); if (aside > 0) { const c = (-ax * w.vx - az * w.vz) / sp, o = (ax * w.vz - az * w.vx) / sp; if (abs(o) > .12) b.side = o < 0 ? -1 : 1; if (c < .3) { ax += (w.vz / sp * b.side - ax) * aside; az += (-w.vx / sp * b.side - az) * aside; } }      // who comes fast is not outrun but dodged
+          let [tx, tz] = inYard(b.x + ax * 2.4, b.z + az * 2.4); if (hypot(tx - b.x, tz - b.z) < .8) [tx, tz] = inYard(b.x - az * b.side * 2.4 + ax * .4, b.z + ax * b.side * 2.4 + az * .4); step(b, dt, tx, tz, calm ? .9 : 2.7 + 1.1 * aside, 12 + 10 * aside); if (b.left < 0 && f > 1.9) { b.do = 'look'; b.left = rnd(.8, 2.4); }
         } else if (bed) { if (step(b, dt, b.bed[0], b.bed[1], .75) < .12) { b.v = 0; b.sit = near(b.sit, 1, 1.6, dt); } else b.sit = near(b.sit, 0, 4, dt); b.do = 'bed'; b.wy = b.hy; b.wp = .1; }
         else {
           b.sit = near(b.sit, 0, 3, dt); if (b.do === 'walk') { if (step(b, dt, b.tx, b.tz, b.cock ? .42 : .5, 4) < .1) b.left = -1; } else b.v = near(b.v, 0, 9, dt);
           if (b.left < 0) { const q = Math.random(); if (q < .42) { const a = rnd(0, TAU), l = rnd(.5, 2.2);[b.tx, b.tz] = inYard(b.x + cos(a) * l, b.z + sin(a) * l, .95); b.do = 'walk'; b.left = 6; } else if (q < (b.cock ? .6 : .86)) { b.do = 'peck'; b.left = rnd(1.2, 3.6); } else { b.do = 'look'; b.left = rnd(.8, 3); if (Math.random() < .16) snd(b.cock && hour() < .5 ? 'crow' : 'hen', s, .6); } b.wy = rnd(-.9, .9); b.wp = rnd(-.15, .2); }
           if (b.do === 'look' && Math.random() < dt * 1.3) { b.wy = rnd(-1, 1); b.wp = rnd(-.2, .25); }
         }
+        if (b.do === 'run') { const dx = b.x - F.x, dz = b.z - F.z, l = hypot(dx, dz); if (l < .42 && l > 1e-4) { const k = min(.42 - l, 4 * dt) / l; b.x += dx * k; b.z += dz * k; } }      // nobody treads on one
         round(b);
         // the head of a hen moves in short jerks. While it pecks: down, tap, up a little, tap
         const k = calm ? 6 : 20; b.hy = near(b.hy, b.do === 'look' ? b.wy : 0, k, dt); b.hp = near(b.hp, b.do === 'look' ? b.wp : 0, k, dt); b.down = near(b.down, b.do === 'peck' ? 1 : 0, 6, dt); b.beat += dt; const tap = b.do === 'peck' ? max(0, sin(b.beat * 9)) ** 3 * (sin(b.beat * 1.7) > -.3 ? 1 : 0) : 0, rake = b.do === 'peck' && sin(b.beat * .9 + b.ph) > .82 ? sin(b.beat * 16) : 0;
@@ -146,7 +148,7 @@ export function buildLife({ world, camera, groundY: walkY, spot, say, t, audio, 
       if ((look -= dt) < 0) { look = .5; const list = WALLS.map((W, i) => ({ W, d: far(...W.p[W.p.length >> 1]) })).filter(e => e.d < KINDS.lizard.see + 3).sort((a, b) => a.d - b.d).slice(0, own.length); for (const l of own) if (l.home && !list.some(e => e.W === l.home)) { l.home.by = null; l.home = null; } for (const e of list) if (!e.W.by) { const l = own.find(o => !o.home); if (l) { l.home = e.W; e.W.by = l; l.u = l.to = pick(e.W.rest); l.over = l.gone = 0; l.run = l.v = 0; l.left = rnd(1, 5); l.dir = l.side; } } }
       const cold = dark > .35 || wet > .12 || ENV.sunVis < .02 && ENV.cover > .9;
       for (const l of own) {
-        const s = l.s, W = l.home; if (!W) { hide(s); continue; } at(W, l.u, q); const d = far(q.x, q.y, q.z), L = long(W), f = min(hypot(you[0] - q.x, (you[1] + .9 - q.y) * .5, you[2] - q.z) / (1 + fast * .45), hypot(dog[0] - q.x, (dog[1] + .4 - q.y) * .5, dog[2] - q.z) * .8); l.left -= dt;
+        const s = l.s, W = l.home; if (!W) { hide(s); continue; } at(W, l.u, q); const d = far(q.x, q.y, q.z), L = long(W), f = min(hypot(you[0] - q.x, (you[1] + .9 - q.y) * .5, you[2] - q.z) / (1 + fast * .45), hypot(dog[0] - q.x, (dog[1] + .4 - q.y) * .5, dog[2] - q.z) * .8, hypot(puss[0] - q.x, (puss[1] + .3 - q.y) * .5, puss[2] - q.z) * .8); l.left -= dt;
         // off: over the edge and into a gap between the stones; it comes back when it has been quiet for a while
         if (l.gone > 0) { l.gone -= dt; if (l.gone <= 0) { if (f < 3.6 || cold) l.gone = 1.5; else { l.to = pick(W.rest); l.dir = l.to > l.u ? 1 : -1; l.back = 1; } } if (l.gone > 0) { hide(s); continue; } }
         if ((f < 1.75 || cold) && !l.flee && !calm) { l.flee = true; l.back = 0; { const b = hypot(dog[0] - q.x, dog[2] - q.z) < hypot(you[0] - q.x, you[2] - q.z) ? dog : you; l.over2 = (q.x - b[0]) * W.side[0] + (q.z - b[2]) * W.side[1] < 0 ? -1 : 1; } l.to = l.u < .5 ? 0 : 1; if (abs(l.to - l.u) * L > .9) l.to = l.u + sign(l.to - l.u) * .9 / L; notice(s); if (f < 1.75 && d < 5) snd('lizard', s); }
@@ -284,7 +286,7 @@ export function buildLife({ world, camera, groundY: walkY, spot, say, t, audio, 
       if ((look -= dt) < 0) { look = 1; let best = 30; to = null; for (const b of BAYS) { const d = far(b[0], 0, b[1]) * (b === S.at ? .75 : 1); if (d < best) { best = d; to = b; } } } const B = move(S, to, dt, b => { for (const o of own) { o.x = b[0] + rnd(-1, 1) * b[3] * .6; o.z = rnd(b[2], b[1]); o.y = 0; } }); if (!B) { for (const o of own) hide(o.s); return; }
       const cx = B[0] + wave(now, .10, B[0]) * B[3] * .75, wide = B[1] - B[2], cz = B[1] - wide * (.5 + .3 * wave(now, .13, 2)), inYou = you[1] < .12, inDog = dog[1] < .12, many = GFX.level ? own.length : own.length * .6;
       own.forEach((o, i) => { const s = o.s; if (i > many) return hide(s); const gx = cx + sin(o.off * 2.3) * 1.25 + wave(now, .31, o.off) * .4, gz = cz + cos(o.off * 1.9) * .34 + wave(now, .27, o.off * 2) * .16; let ax = (gx - o.x) * .55, az = (gz - o.z) * .8; const flee = (px, pz, R) => { const dx = o.x - px, dz = o.z - pz, l = hypot(dx, dz) || .01; if (l < R) { const k = (1 - l / R) * (calm ? 1.2 : 4.6); ax += dx / l * k * 1.4; az += dz / l * k * .7; o.dart = max(o.dart, 1 - l / R); } }; if (inYou) flee(you[0], you[2], 1.7 + fast * .3); if (inDog) flee(dog[0], dog[2], 1.9);
-        const deep = (B[1] - o.z) / wide; if (deep < 0) az -= 2.4; else if (deep > 1) az += 1.6; const wantYaw = atan2(ax, az), v = clamp(hypot(ax, az) * .55, .05, calm ? .35 : 1.7), dh = clamp(ang(wantYaw - o.yaw), -(3 + 7 * o.dart) * dt, (3 + 7 * o.dart) * dt); o.yaw += dh; o.sp = near(o.sp, v, 3 + 5 * o.dart, dt); o.dart = max(0, o.dart - dt * .9); o.x += sin(o.yaw) * o.sp * dt; o.z += cos(o.yaw) * o.sp * dt; o.b = near(o.b, dh / max(dt, .001) * .06, 8, dt); const bed = -.38 - .42 * clamp((B[1] - o.z) / wide, -.4, 1.4), y = bed * (.40 + .30 * ((o.off * .37) % 1)) + .012 * sin(now * .7 + o.off); o.y = near(o.y || y, y, 3, dt); s.lift = (o.y - bed) / (o.size * S.k);
+        const deep = (B[1] - o.z) / wide; if (deep < 0) az -= 2.4; else if (deep > 1) az += 1.6; const wantYaw = atan2(ax, az), v = clamp(hypot(ax, az) * .55, .05, calm ? .35 : 1.7), dh = clamp(ang(wantYaw - o.yaw), -(3 + 7 * o.dart) * dt, (3 + 7 * o.dart) * dt); o.yaw += dh; o.sp = near(o.sp, v, 3 + 5 * o.dart, dt); o.dart = max(0, o.dart - dt * .9); o.x += sin(o.yaw) * o.sp * dt; o.z += cos(o.yaw) * o.sp * dt; o.b = near(o.b, dh / max(dt, .001) * .06, 8, dt); const bed = -.38 - .42 * clamp((B[1] - o.z) / wide, -.4, 1.4), y = bed * (.40 + .30 * ((o.off * .37) % 1)) + .012 * sin(now * .7 + o.off); o.y = near(o.y || y, y, 3, dt); s.lift = (o.y - bed) / (o.size * S.k); s.fall = .42 / wide;
         const d = far(o.x, o.y, o.z); if (!show(s, d, o.size * S.k)) return hide(s); o.ph = (o.ph + dt * (3.2 + 15 * o.sp)) % (TAU * 8); const k = .10 + .22 * min(1, o.sp * 1.4); soar(s, o.x, o.y, o.z, o.yaw, 0, .06 * sin(now * .9 + o.off)); turn(s, 'body', 0, -.35 * k * sin(o.ph)); turn(s, 'mid', 0, k * sin(o.ph - .7) + o.b * -.6); turn(s, 'tail', 0, 1.5 * k * sin(o.ph - 1.7) + o.b * -.8); }); });
   }
 
@@ -313,10 +315,13 @@ export function buildLife({ world, camera, groundY: walkY, spot, say, t, audio, 
     const b = boxes[turnTo = (turnTo + 1) % max(1, boxes.length)]; if (!b) return; let best = b.n === 'shag' || b.n === 'sheep' ? 22 : 9, s = null; for (const q of b.list) if (q.on) { const d = far(q.pos[0], q.pos[1], q.pos[2]); if (d < best) { best = d; s = q; } } b.s = s; b.on = !!s;
   }
 
-  every((dt, tt) => {
+  let faults = 0; const live = (dt, tt) => {
+    { const p = cat(); if (p) { puss[0] = p.x; puss[1] = p.y; puss[2] = p.z; } }
     dt = min(dt, .1); now = tt % 3600; calm = still(); dark = max(ENV.night, sst(.80, .90, hour())); wet = ENV.rain; const v = hypot(you[0] - lx, you[2] - lz) / max(dt, .01); lx = you[0]; lz = you[2]; if (v < 30) fast = near(fast, sst(2.4, 5, v), 5, dt); if (NOTICE.t > 0) NOTICE.t -= dt;
+    for (const m of movers) { const k = min(1, dt * 12), dx = m.p[0] - m.x, dz = m.p[2] - m.z, on = hypot(dx, dz) < 1.5; m.vx += ((on ? dx / max(dt, .001) : 0) - m.vx) * k; m.vz += ((on ? dz / max(dt, .001) : 0) - m.vz) * k; m.x = m.p[0]; m.z = m.p[2]; }
     for (const f of herds) f(dt); taps(); for (const b of boxes) if (b.on && b.s) { b.pos.set(b.s.pos[0], b.s.pos[1], b.s.pos[2]); b.m.position.copy(b.pos).y += SIZE[b.n][1] * .45; }
     zoo.flush(camera); if (voices) voices.tick(dt, { t: 8 + hour() * 14, dark, rain: wet, wind: ENV.wind, x: you[0], z: you[2] });
-  });
+  };
+  every((dt, tt) => { if (faults > 3) return; try { live(dt, tt); } catch (e) { if (++faults > 3) zoo.mesh.visible = false; console.error('the small animals stay at home:', e); } });      // whatever goes wrong here, the game goes on
   return { zoo, herds, boxes, voices, get dark() { return dark; } };
 }
