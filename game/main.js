@@ -27,7 +27,7 @@ import { createParkour } from './parkour.js';
 import { findTops } from './gfx/tops.js';
 import { buildCrag } from './gfx/crag.js';
 import { strawHeap, HEAPS } from './gfx/straw.js';
-import { MOBILE, LITE, RICH, maxMark, ENV, GFX, TEST, LIGHT, GROUND, SEA, setOwner, every, tickAll, mirrored, sortLayers, cullTiles, seeThrough } from './gfx/core.js';
+import { MOBILE, LITE, RICH, FULL, maxMark, ENV, GFX, TEST, LIGHT, GROUND, SEA, setOwner, every, tickAll, mirrored, sortLayers, cullTiles, seeThrough } from './gfx/core.js';
 import * as SkyFile from './gfx/sky.js';
 import * as WeatherFile from './gfx/weather.js';
 import * as LandFile from './gfx/land.js';
@@ -39,6 +39,7 @@ import * as CaveFile from './gfx/cave.js';
 import * as PostFile from './gfx/post.js';
 import { buildProps } from './gfx/props.js';
 import { makeGoat, makeKeeper } from './gfx/creatures.js';
+import { RISKY, stepDown } from './gfx/core.js';
 import { loadCats, buildCats } from './gfx/cats.js';
 import { lifeReady, buildLife } from './gfx/life.js';
 import { loadScans } from './gfx/scans.js';
@@ -215,7 +216,7 @@ async function loadAssets(onp) {
   const names = ['hero', 'dog', 'tomeu', 'pepa', 'bruno', 'goat', 'keeper'], lost = []; let done = 0;
   const file = n => LITE && ['tomeu', 'pepa', 'bruno', 'hero'].includes(n) ? n + '_m' : n;   // phones get lighter models
   if (RICH && LITE) gltfLoader.manager.setURLModifier(u => u.replace(/_m\.webp$/, '.webp'));      // "Max" on a strong phone: the light shapes, but all pictures in full size. The loaders of the graphics files share this manager
-  else if (LITE) gltfLoader.manager.setURLModifier(u => u.replace(/(hero_A_24|hero_A_35|dog_[23])\.webp$/, '$1_m.webp'));      // and smaller pictures: slim() would shrink these after loading anyway
+  else if (LITE) gltfLoader.manager.setURLModifier(u => u.replace(/(hero_A_24|hero_A_35|dog_2|dog_3)\.webp$/, '$1_m.webp'));      // and smaller pictures: slim() would shrink these after loading anyway
   await Promise.all(names.map(async n => {
     for (let k = 0; k < 3 && !GLB[n]; k++) try { if (k) await new Promise(r => setTimeout(r, 500 * k * k)); const g = await openModel(`assets/${file(n)}.gltf.json`, k > 0); await slim(g); GLB[n] = g; } catch (e) { console.warn('asset', n, String(e && e.message || e).slice(0, 200)); }
     if (!GLB[n]) lost.push(n); onp(++done / names.length);
@@ -538,7 +539,7 @@ if (!['auto', 'day', 'gold', 'dusk', 'night'].includes(SET.mood)) SET.mood = 'au
 for (const [k, d] of [['music', .55], ['sfx', .85], ['amb', .4], ['sens', 1]]) { const [a, b] = k === 'sens' ? [.4, 2] : [0, 1]; SET[k] = Number.isFinite(SET[k]) ? Math.min(b, Math.max(a, SET[k])) : d; }
 if (!['low', 'med', 'high', 'max'].includes(SET.q)) SET.q = MOBILE ? 'med' : 'high'; if (!['auto', 'clear', 'windy', 'mist', 'rain', 'storm', 'after'].includes(SET.wx)) SET.wx = 'auto';
 for (const n of ['pagehide', 'visibilitychange']) addEventListener(n, () => { if (STATE !== 'title' && (n === 'pagehide' || document.hidden)) { SET.played = Date.now(); saveSet(); } }, true);
-if (LITE) for (const n of ['pagehide', 'visibilitychange']) addEventListener(n, () => maxMark(SET.q === 'max' && n !== 'pagehide' && !document.hidden), true);
+if (LITE) for (const n of ['pagehide', 'visibilitychange']) addEventListener(n, () => maxMark(RISKY[SET.q] && n !== 'pagehide' && !document.hidden), true);
 const saveSet = () => { try { localStorage.setItem(SKEY, JSON.stringify(SET)); } catch (e) {} };
 let STATE = 'title';
 const AUDIO = createAudio({ settings: { sound: SET.sound, music: SET.music, sfx: SET.sfx, amb: SET.amb } }), VOICE = createVoices({ audio: AUDIO, lang: () => LANG, settings: SET }), buzz = p => { try { if (SET.haptics && navigator.vibrate) navigator.vibrate(p); } catch (e) {} };
@@ -1054,7 +1055,8 @@ function updateHUD(tt) {
     if (off) { let dx = v.x, dy = -v.y; if (behind) { dx = -dx; dy = -dy; } const a = Math.atan2(dy, dx); const r = Math.min((W / 2 - m) / Math.abs(Math.cos(a) || 1e-3), (Hh / 2 - m - 70) / Math.abs(Math.sin(a) || 1e-3)); x = W / 2 + Math.cos(a) * r; y = Hh / 2 + Math.sin(a) * r;
       const { up, low } = boxes(); for (const r of up) if (x > r.left - 26 && x < r.right + 26 && y > r.top - 20 && y < r.bottom + 26) y = r.bottom + 34;      // not on top of what stands at the top, nor on the stick, the rings of the thumb and the bag
       for (const r of low) if (x > r.left - 26 && x < r.right + 26 && y > r.top - 50 && y < r.bottom + 26) y = r.top - 52;
-      if (y + 50 < cardTop) { wpBox = { left: x - 28, right: x + 28, top: y - 26, bottom: y + 48 }; arrow = [x, y, a + Math.PI / 2, `${Math.round(dist)} ${t('U.m')}`]; } }      // not behind an open card
+      const free = !$('#whisper p') || !up.some(r => x + 24 > r.left && x - 24 < r.right && y - 24 < r.bottom && y + 40 > r.top);      // a small screen and a long sentence: no room between the two, then it waits until the sentence is over
+      if (free && y + 50 < cardTop) { wpBox = { left: x - 28, right: x + 28, top: y - 26, bottom: y + 48 }; arrow = [x, y, a + Math.PI / 2, `${Math.round(dist)} ${t('U.m')}`]; } }      // not behind an open card
   }
   display.point(...arrow || [0, 0, 0, '']);
   // interaction prompt for the nearest thing within reach
@@ -1134,7 +1136,7 @@ function renderSettings() {
   mark('#sQ', 'q', SET.q); mark('#sWx', 'w', SET.wx); mark('#sMood', 'm', SET.mood); mark('#sVoi', 'v', SET.voices ? 1 : 0); mark('#sInv', 'v', SET.inv ? 1 : 0); mark('#sWp', 'v', SET.wp ? 1 : 0); $('#sSens').value = SET.sens;
   mark('#sSnd', 'v', SET.sound ? 1 : 0); mark('#sHap', 'v', SET.haptics ? 1 : 0); $('#sMus').value = SET.music; $('#sFx').value = SET.sfx; $('#sAmb').value = SET.amb; $('#rowHap').hidden = !navigator.vibrate; for (const i of document.querySelectorAll('.sea input')) spoken(i); leaves.again();
 }
-document.querySelectorAll('#sQ button').forEach(b => b.onclick = () => { SET.q = b.dataset.q; delete SET.heavy; delete SET.fell; saveSet(); maxMark(LITE && SET.q === 'max'); applyQuality(); renderSettings(); if (SET.q === 'max' && LITE && !RICH && navigator.deviceMemory >= 6) toast(t('U.maxNextT'), t('U.maxNext')); });
+document.querySelectorAll('#sQ button').forEach(b => b.onclick = () => { if (b.dataset.q === 'max' && SET.q !== 'max') SET.was = SET.q; SET.q = b.dataset.q; delete SET.heavy; delete SET.fell; saveSet(); maxMark(LITE && RISKY[SET.q]); applyQuality(); renderSettings(); if (SET.q === 'max' && LITE && !RICH && FULL && navigator.deviceMemory >= 6) toast(t('U.maxNextT'), t('U.maxNext')); });
 document.querySelectorAll('#sWx button').forEach(b => b.onclick = () => { SET.wx = b.dataset.w; saveSet(); wx.choose(SET.wx, 5); renderSettings(); });   // quick change, so that the choice can be seen behind the panel
 document.querySelectorAll('#sMood button').forEach(b => b.onclick = () => { SET.mood = b.dataset.m; saveSet(); daylight(4); renderSettings(); });
 document.querySelectorAll('#sVoi button').forEach(b => b.onclick = () => { SET.voices = b.dataset.v === '1'; saveSet(); if (!SET.voices) VOICE.stop(); renderSettings(); });
@@ -1163,6 +1165,7 @@ function applyLang() {
   document.querySelectorAll('[data-t]').forEach(el => { const v = tRaw(el.dataset.t); if (typeof v === 'string') el.textContent = v; });
   document.querySelectorAll('[data-t-aria]').forEach(el => el.setAttribute('aria-label', tRaw(el.dataset.tAria)));
   document.querySelectorAll('[data-t-ph]').forEach(el => { el.placeholder = tRaw(el.dataset.tPh); });
+  { const v = $('#ver'); v.textContent = v.textContent.replace(/^\S+/, tRaw('U.version')); }      // the number behind the word is set when the game is published
   if (document.querySelector('.logo img')) FILM.logo(LANG); nameLet();
   document.querySelectorAll('[data-lang]').forEach(b => { const on = b.dataset.lang === LANG; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   if (player) { renderInv(); lastWhere = ''; refreshWhere(); if (!$('#how').hidden) renderHow(); if (quests) quests.relabel(); if (!$('#mapscreen').hidden) { renderBigMap(); markBigMap(); } }
@@ -1233,7 +1236,7 @@ function loop() {
   if (!TEST.blind && !plates.full && (STATE !== 'paused' || onStage || frames % 3 === 0)) { if (STATE === 'paused') post.rest(); renderer.info.reset(); post.render(scene, camera, dt); }      // behind a menu a third of the pictures is enough: less heat, longer battery
   if (++frames % 3 === 0 && player) { updateLabels(); if (STATE === 'play') { refreshWhere(); updateHUD(tt); } }
   if (frames % 10 === 0 && mapBase && STATE === 'play') { const p = player.root.position, k = p.x.toFixed(1) + p.z.toFixed(1) + player.root.rotation.y.toFixed(1); if (k !== mapKey || frames % 120 === 0) { mapKey = k; drawMarks(mapC, mg, mapBase, 1); } }      // who stands still needs no new chart
-  if (STATE === 'play' && tt - lastSave > 4) { lastSave = tt; save(); if (SET.fell) { delete SET.fell; saveSet(); toast(t('U.maxFellT'), t('U.maxFell')); } if (GFX.max && post && post.state && post.state.low > 45 && !SET.heavy) { SET.heavy = 1; saveSet(); toast(t('U.maxHeavyT'), t('U.maxHeavy')); } }      // the automatic control had to take back a lot for long: said once, until Max is chosen again
+  if (STATE === 'play' && tt - lastSave > 4) { lastSave = tt; save(); if (SET.fell) { const from = tRaw('U.' + (RISKY[SET.fell] ? SET.fell : 'max')); delete SET.fell; saveSet(); toast(t('U.maxFellT', { q: tRaw('U.' + SET.q) }), t('U.maxFell', { q: from })); } if (GFX.max && post && post.state && post.state.low > 45 && !SET.heavy) { SET.heavy = 1; saveSet(); toast(t('U.maxHeavyT'), t('U.maxHeavy')); } }      // the automatic control had to take back a lot for long: said once, until Max is chosen again
 }
 
 /* ================= boot ================= */
@@ -1257,7 +1260,7 @@ const sceneHost = () => ({
 // what duo.js may see and use
 const host = {
   GLB, TX, world, cave, camera, cam, spots, npcs, canvasTex, t, tRaw, H, distPath, walkable, groundY, overEdge, objective, sideQuest, hideSheet, resize, snapCamera, has, pages: pageObjs, place: placeKey,
-  standIn: { hero: () => makeHuman(HERO), dog: makeDog }, sun: () => LIGHT.sun, pair: () => { const p = duo && duo.stage.on && duo.stage.pair; return p ? [p.you, p.pal] : [player, dog]; }, sheetOpen: () => !sheetEl.hidden, focus: () => canvas.focus(),
+  standIn: { hero: () => makeHuman(HERO), dog: makeDog }, sun: () => LIGHT.sun, pair: () => { const p = duo && duo.stage.on && duo.stage.pair; return p ? [p.you, p.pal] : [player, dog]; }, sheetOpen: () => !sheetEl.hidden, news: () => !!$('#toasts').children.length || !$('#qbanner').hidden, focus: () => canvas.focus(),
   stop() { moveTarget = pendingSpot = null; marker.visible = false; }, go(x, z) { moveTarget = new THREE.Vector3(x, 0, z); }, get going() { return moveTarget; }, renamed() { hideSheet(); applyLang(); },
   scent: p => quests && quests.scent(p), goal: () => quests ? quests.goal() : objective(), onFetch: () => quests.onFetch(), onWood: (x, z) => { const d = onDeck(x, z); return !!d && d.sound !== 'stone'; }, pushOut: (p, r) => active === world && pushOut(p, r), way: (a, b, near) => { if (active !== world) return null; const from = new THREE.Vector3(a.x, 0, a.z); pushOut(from, .37); return findWay(from, b, near, standAt, slope); },      // for the dog, who comes closer to walls than the player
   get F() { return F; }, get player() { return player; }, get dog() { return dog; }, get active() { return active; }, get state() { return STATE; }, get busy() { return busy || !!park && park.busy; }, get swims() { return !!park && park.mode === 'swim'; }, get speed() { return walkSpeed; },
@@ -1300,7 +1303,7 @@ function warmUp(scene, wait, guests = []) {      // guests: things that will sta
   })());
   return warm.get(scene);
 }
-canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); if (GFX.max && LITE) { SET.q = 'high'; SET.fell = 1; saveSet(); maxMark(false); } if (trip && trip.active) { trip.stop(); STATE = 'play'; } if (STATE !== 'title') { S.back = Date.now(); save(); } });
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); if (GFX.max && LITE) { const low = stepDown(SET); delete SET.was; delete SET.heavy; Object.assign(SET, low); saveSet(); maxMark(false); } if (trip && trip.active) { trip.stop(); STATE = 'play'; } if (STATE !== 'title') { S.back = Date.now(); save(); } });
 canvas.addEventListener('webglcontextrestored', () => setTimeout(() => location.reload(), 50));
 // textures go to the graphics chip one after the other while the film runs; all at once, with the first picture, they would stop it for a moment
 async function upload() {

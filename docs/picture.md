@@ -128,10 +128,8 @@ It follows the story (`storyTime()` in `main.js`): .05 at the start, .34 once To
 
 ## From the scene to the screen
 
-1. **Shadows.** One shadow map. It covers a field 60 m wide in front of the camera and moves in whole shadow pixels, otherwise the edges would swim.
-2. **Mirror of the sea.** The world is drawn once more, seen from below, but only the things that are marked for it. Left out at low quality, and when no sea is in the picture. More than 45 m inland every second picture is enough.
 1. **Shadows.** One shadow map. It covers a field 60 m wide in front of the camera (at "Max" 88 m, on phones 68 m) and moves in whole shadow pixels, otherwise the edges would swim. What lies further away still stands in the shade of its trees and houses: `gfx/farshade.js` draws once, from above, how high every crown and roof is, and `gfx/land.js` works out from it where the sun is covered, together with the shade of the hills, whenever the sun has moved. That costs nothing per picture.
-2. **Mirror of the sea.** The world is drawn once more, seen from below, but only the things that are marked for it. Left out at low quality, and when no sea is in the picture.
+2. **Mirror of the sea.** The world is drawn once more, seen from below, but only the things that are marked for it. Left out at low quality, and when no sea is in the picture. More than 45 m inland every second picture is enough.
 3. **The world**, with its real brightness (half float) and its depth. Solid things come first, then the sky, only where nothing covers it.
 4. **Up to five small passes** (`gfx/post.js`):
 
@@ -153,26 +151,16 @@ Behind a menu only every third picture is drawn.
 
 The player can choose four levels. A phone starts with medium, a computer with high. `GFX.level` is 0, 1 or 2. "Max" is for strong devices, and nobody gets it without choosing it: it is level 2 with `GFX.max`, so whatever knows only three levels treats it like high. Shaders ask `E_LEVEL > 2.5`.
 
-| | Low | Medium | High |
-|---|---|---|---|
-| Points per CSS pixel, at most | 1 | 1.6 | 2 |
-| Shadow map | 1024 | 1024 | 2048, on phones 1024 |
-| Sea mirrors | only the sky | also the land | also the land, sharper |
-| Passes of step 4 | none | yes | yes, with more samples |
-| Drops of rain | 2400 | 4600 | 5800 |
-| Tufts of grass near the player, per square | 40 | 74 | 96 |
-| Bushes and pines become pictures from | 22 and 34 m | 34 and 46 m | 60 and 90 m |
-| Pines of the wood and wild plants | 24 and 16 m | 36 and 24 m | 70 and 40 m |
 | | Low | Medium | High | Max |
 |---|---|---|---|---|
 | Points per CSS pixel, at most | 1 | 1.6 | 2 | 1.5 to 2.5, up to 8.3 million in all |
 | Shadow map | 1024 | 1024 | 2048, on phones 1024 | 4096, on phones 2048, drawn for every picture; sharp near the thing, soft far from it |
 | Sea mirrors | only the sky | also the land | also the land, sharper | sharper still, new in every picture on phones too |
-| Passes of step 4 | none | yes | yes, with more samples | as high, corner shadows, shafts and blur in full size |
+| Passes of step 4 | none | yes | yes, with more samples | as high, on computers corner shadows, shafts and blur in full size |
 | Drops of rain | 2400 | 4600 | 5800 | 5800 |
 | Tufts of grass near the player, per square | 40 | 74 | 96 | 130, and all rings reach a third further |
-| Bushes and pines become simple shapes from | 30 and 45 m | 45 and 70 m | 70 and 110 m | 95 and 150 m |
-| Pines of the wood and wild plants | 26 and 16 m | 38 and 24 m | 70 and 40 m | 100 and 58 m |
+| Bushes and single trees become pictures from | 22 and 34 m | 34 and 46 m | 60 and 90 m | 90 and 140 m |
+| Pines of the wood become pictures, wild plants simple shapes from | 24 and 16 m | 36 and 24 m | 70 and 40 m | 110 and 58 m |
 
 Underneath works an automatic control (`speedControl()` in `gfx/post.js`). It measures the real time per frame and moves along this ladder:
 
@@ -184,9 +172,9 @@ Underneath works an automatic control (`speedControl()` in `gfx/post.js`). It me
 
 More than 23 ms per frame is too slow: one step down, or two if it is much too slow. Less than 18.4 ms for about ten seconds: one step up. If a step up turns out too heavy it is taken back, and the next try waits longer. If going down does not help at all, the display itself is slow, for example because the phone saves power, and the full picture comes back.
 
-If "Max" has to stay on the lower half of the ladder for 45 seconds, the game says once, in a friendly line, that high may run more smoothly. It never changes the setting by itself.
+If "Max" has to stay on the lower half of the ladder for 45 seconds, or if the control has given up although fewer than 25 pictures a second come, the game says once, in a friendly line, that high may run more smoothly. It never changes the setting by itself.
 
-With one exception: a phone that runs out of memory closes the page, and would do it again at every start. So a mark is set while a phone runs at "Max" (`maxMark` in `gfx/core.js`) and taken away when the page is left in good order. If the mark is still there at the next start, or if the phone takes the graphics chip away from the page, the game goes back to high and says so once.
+With one exception: a phone that runs out of memory closes the page, and would do it again at every start. So a mark is set while a phone runs at "Max" or high (`maxMark` in `gfx/core.js`) and taken away when the page is left in good order. If the mark is still there at the next start, the game goes back and says so once: from "Max" to the level that was set before it, from high to medium (`stepDown`). The same happens if the phone takes the graphics chip away from the page at "Max". `tests/run.sh job n:n_safe:crash n:n_safe:control` plays all of this through.
 
 ## Phones
 
@@ -200,7 +188,7 @@ A device counts as a phone if a finger is its main pointer or if the window is n
 - the land and the rocks are built from fewer triangles
 - islanders are drawn up to 75 m away instead of 160 m
 
-A phone that tells the page it has 6 GB of memory or more, and whose player has chosen "Max", gets the full pictures from the next start on (`RICH` in `gfx/core.js`). The lighter shapes stay.
+A phone that tells the page it has 6 GB of memory or more, and whose player has chosen "Max", gets the full pictures from the next start on (`RICH` in `gfx/core.js`). The lighter shapes stay. In the app the full pictures are not there, so `android/build.py` turns `FULL` in the same file off and nobody asks for them.
 
 What a whole picture costs, with shadow, mirror and all passes, on a phone at medium and on a computer at high quality:
 
@@ -214,6 +202,8 @@ What a whole picture costs, with shadow, mirror and all passes, on a phone at me
 | Watchtower | 87 | 316,000 | 120 | 613,000 |
 | Quarry | 80 | 252,000 | 102 | 448,000 |
 | Cove | 95 | 299,000 | 119 | 455,000 |
+
+The memory of a phone is small, and the browser closes a page that takes too much of it. Medium takes about 290 MB on the graphics chip. So at "Max" a phone gets the full pictures of figures, trees, sky and rock, but keeps the smaller pictures of the ground and the half-size passes, and it has two samples per point instead of four. The passes alone are measured by `tests/game/n_safe.js memory`.
 
 The places inland, measured one after the other in the same way, as an average over several pictures because the shadow and the mirror take turns. The two known places are there to compare with:
 
@@ -244,7 +234,7 @@ Whoever adds something can compare with these numbers. In the tests `__g.rendere
 - **Large transparent surfaces cost most** on a phone, more than triangles.
 - **Time is wrapped before it goes into `sin`:** `sin( fract( E_WINDT * .21 ) * 6.2831853 + phase )`. Phones calculate with less precision, and the movement would start to jitter after some minutes.
 - **No undefined numbers.** Write numbers with a point, no `pow` of something negative, no division by zero, no `normalize` of a vector without length, no `isnan`. One such point spreads into a black or white patch, because later passes make smaller copies of the picture.
-- **Transparent things have a fixed order** (`renderOrder`): sea 1, foam 2, boat trip 2 – 5, small water and glass 6, curtains of rain, wind and lightning 7 – 9, marks over heads 10, flames, finds, mist and leaves 11 – 14, sparks 20, dust in the air 30, halos of the lamps 32, goal sign 52, splashes and rain 940 – 950. Solid things need no number, only the sky has 900: it is the last of them.
+- **Transparent things have a fixed order** (`renderOrder`): sea 1, foam 2, boat trip 2 – 5, small water and glass 6, curtains of rain, wind and lightning 7 – 9, marks over heads 10, flames, finds, mist and leaves 11 – 14, sparks 20, dust in the air 30, halos of the lamps 32, goal sign 52, splashes and rain 940 – 950. Solid things need no number, only the sky has 900: it is the last of them. The plants of `crowd()` have −2 (near) and −1.9 (far): they come first and the nearest of them first, so what lies behind a crown is not worked out for nothing. In the pine wood that took 10 to 15 % off a picture; the leaves are cut out, not blended, so nothing looks different.
 
 ## Adding something to the picture
 

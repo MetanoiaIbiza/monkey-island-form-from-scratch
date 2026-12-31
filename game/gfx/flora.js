@@ -590,9 +590,10 @@ function crowd(world, layers, camera, view) {
     const cells = new Map(); for (const p of plants) { const k = Math.floor(p.x / SIZE) + ',' + Math.floor(p.z / SIZE); if (!cells.has(k)) cells.set(k, { list: [], x: (Math.floor(p.x / SIZE) + .5) * SIZE, z: (Math.floor(p.z / SIZE) + .5) * SIZE, y: 0, r: SIZE * .75 }); const c = cells.get(k); c.list.push(p); c.y += p.y; }
     all = [...cells.values()]; for (const c of all) { c.y /= c.list.length; for (const p of c.list) c.r = Math.max(c.r, Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z) + p.r); }
   };
+  // drawn before everything else, the near ones first: the ground, the meadow and the things behind them are not worked out for nothing. Leaves are cut out and not blended, so the picture stays the same; only the soft shadow on the ground (foot, .1) now also lies on the lowest hand of a trunk
   for (const l of layers) {
     for (const k of ['place', 'look']) { l[k] = new THREE.InstancedBufferAttribute(new Float32Array(l.most * 4), 4); l[k].setUsage(THREE.DynamicDrawUsage); l[k].range = { start: 0, count: 0 }; l.geo.setAttribute(k, l[k]); }
-    l.mesh.frustumCulled = false; l.mesh.renderOrder ||= .2; l.n = 0; l.geo.instanceCount = 0; world.add(l.mesh);
+    l.mesh.frustumCulled = false; l.mesh.renderOrder ||= l.shadow ? .2 : l.from ? -1.9 : -2; l.n = 0; l.geo.instanceCount = 0; world.add(l.mesh);
     if (l.shadow) { l.mesh.castShadow = true; l.mesh.onBeforeShadow = () => { l.geo.instanceCount = l.n; }; l.mesh.onAfterShadow = () => { l.geo.instanceCount = 0; }; }   // drawn in the shadow pass only
     else l.mesh.onBeforeRender = bindShadow;
   }
@@ -600,8 +601,10 @@ function crowd(world, layers, camera, view) {
   const inShadow = (x, y, z, r) => { for (let k = 0; k < 2; k++) { const s = sh[k] * x + sh[4 + k] * y + sh[8 + k] * z + sh[12 + k], m = r * Math.hypot(sh[k], sh[4 + k], sh[8 + k]); if (s < -m || s > 1 + m) return false; } return true; };
   every(() => {
     if (!all.length) return; for (const l of layers) l.n = 0; const cx = camera.position.x, cz = camera.position.z;
+    for (const c of all) c.d = Math.hypot(c.x - cx, c.z - cz); all.sort((a, b) => a.d - b.d);      // the nearest first: when a list is full, only the farthest plants are left out. From frame to frame the order hardly changes, so this costs next to nothing
     for (const c of all) {
       const see = inView(c.x, c.y, c.z, c.r), dark = inShadow(c.x, c.y, c.z, c.r); if (!see && !dark) continue;
+      if (see && c.d < 60) { for (const p of c.list) p.d = Math.hypot(p.x - cx, p.z - cz); c.list.sort((a, b) => a.d - b.d); }      // and near by one by one: what stands in front hides the boughs behind it before they are worked out
       for (const p of c.list) {
         const d = Math.hypot(p.x - cx, p.z - cz), y = p.y + p.r * .6, s = see && inView(p.x, y, p.z, p.r), k = dark && inShadow(p.x, y, p.z, p.r);
         for (const l of layers) { if (!(l.shadow ? k : s) || d < l.from || d >= l.to || l.n >= l.room || l.only && !l.only(p)) continue; const o = l.n++ * 4, a = l.place.array, b = l.look.array; a[o] = p.x; a[o + 1] = p.y; a[o + 2] = p.z; a[o + 3] = p.turn; b[o] = p.size; b[o + 1] = p.b; b[o + 2] = p.tint; b[o + 3] = p.chance; }

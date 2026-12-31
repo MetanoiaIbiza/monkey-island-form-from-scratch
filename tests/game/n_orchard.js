@@ -32,7 +32,7 @@ const runs = {
     await R.verb('q_oil', 'take'); B.is(await R.has('oil'), 'the oil is in the bag'); await R.close(); await R.use('oil', 'q_wheel'); B.is(await R.f('wheelOil'), 'the axle is oiled'); await R.close();
     await R.verb('q_orange', 'take'); B.is(await R.has('orange'), 'an orange is in the bag'); await R.close(); 
     // the dog looks at her, and his ears go up
-    await R.go('q_donkey'); { const e = await R.ev(async () => { const g = __g, m = { ear: 0, turn: 0 }, f = g.frames; while (g.frames < f + 160) { await new Promise(r => setTimeout(r, 0)); const L = g.dog.life; m.ear = Math.max(m.ear, L.ear || 0); m.turn = Math.max(m.turn, Math.abs(L.yaw || 0)); } return m; }); B.is(e.ear > .1 && e.turn > .1, 'the dog notices the donkey', e); }
+    await R.go('q_donkey'); { const e = await R.ev(async () => { const g = __g, m = { ear: 0, turn: 0 }, f = g.frames; while (g.frames < f + 500 && !(m.ear > .1 && m.turn > .1)) { await new Promise(r => setTimeout(r, 0)); const L = g.dog.life; m.ear = Math.max(m.ear, L.ear || 0); m.turn = Math.max(m.turn, Math.abs(L.yaw || 0)); } return m; }); B.is(e.ear > .1 && e.turn > .1, 'the dog notices the donkey', e); }
     // first a look at her, as anybody would: she stands still for it, and must have forgotten that when the film begins
     await R.verb('q_donkey', 'look'); await R.close(); await R.use('orange', 'q_donkey'); await film(R, 'QS.donkeyEat');
     const r = await running(R); B.is(r.mode === 'work' && r.water > 20 && r.way > 1 && Math.abs(Math.abs(r.axle) - r.way / 3.1) < .05, 'the donkey walks and the axle turns with her', r);

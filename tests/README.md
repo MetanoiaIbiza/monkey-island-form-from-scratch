@@ -18,7 +18,7 @@ cd ..
 From the main folder:
 
 ```
-tests/run.sh                         # everything: 124 jobs, about 40 minutes on 4 cores without a graphics chip
+tests/run.sh                         # everything: 206 jobs, an hour or more on 4 cores without a graphics chip
 tests/run.sh story-en parts          # single lanes
 tests/run.sh job p:en:1 t:names      # single jobs
 ```
@@ -51,6 +51,9 @@ With `APK=/path/to/es-vedra.apk` the lanes (except the two of the film) play the
 - `game/audit.js`: measures a screen the way a picky player looks at it, used by `n_screens.js`, `n_display.js` and `n_break.js`
 - `game/g_shot.js`, `game/n_look.js`: take pictures of a scene or of given places, see below
 - `game/saves/`: saved games from an earlier version, they must keep loading
+- `game/n_company.js [en|es] [lines|lost|wheel|animals|drink|wall]`: cat, dog, animals and small talk together: how often somebody speaks without being asked, nobody lies in the way of the donkey, the cat and the hens, both drink at the spring, walks along walls
+- `game/n_safe.js [crash|control|memory]`: a phone that closes the page at "Max" or "High" comes down step by step; the hint that "Max" is too much; what the passes behind the picture take on the graphics chip
+- `game/n_app.js`: `android/build.py --check`, does the Android app still fit the game?
 - `page/t_*.js`: the tests of the film, one subject each. The first line of each file says which
 - `page/lib.js`, `page/server.js`: the game behind a line of a chosen speed, with the security rules of the page it is played on
 - `page/stub.js`: a quick stand-in for the island, so the film can be tested without loading the 3D world. `page/pictures/` are its backgrounds, `page/mktexts.mjs` gives it the texts of the game

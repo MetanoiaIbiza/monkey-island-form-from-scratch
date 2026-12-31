@@ -1,6 +1,6 @@
 // The last step of every picture. The world is drawn with its real brightness (half float) and with its depth. A few small passes then add what gives a picture depth:
-//   soft   half size ("Max": full size): ambient shadow in corners and under things (red), light shafts (green), nearness (blue), fine shadows of the sun where things touch (alpha; at medium quality with half the steps)
-//   lens   half size ("Max": full size), only while something is out of focus: the picture as a lens would blur it
+//   soft   half size ("Max" on computers: full size): ambient shadow in corners and under things (red), light shafts (green), nearness (blue), fine shadows of the sun where things touch (alpha; at medium quality with half the steps)
+//   lens   half size ("Max" on computers: full size), only while something is out of focus: the picture as a lens would blur it
 //   join   puts these on the picture and joins it with the pictures before. Every frame is drawn shifted by a part of a point, so after some frames each point is the average of many
 //          places inside it: grass, leaves and edges become smooth and do not sparkle in motion
 //   glow   quarter size: the bright places. The graphics chip makes smaller and smaller copies of them
@@ -8,7 +8,7 @@
 //   last   sharpens, adds the glow, develops the film (grade.js) and adds a little grain
 // At low quality nothing of this happens: the materials draw straight to the screen and do the grading themselves.
 import * as THREE from '../lib/three.js';
-import { ENV, GFX, TEST, GLSL_GRADE, SCREEN_V, envUniforms, screenPass, tileScale } from './core.js';
+import { ENV, GFX, LITE, TEST, GLSL_GRADE, SCREEN_V, envUniforms, screenPass, tileScale } from './core.js';
 
 const CALM = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -197,10 +197,11 @@ export const LADDER = [
 ];
 // Looks at real frame times in pieces of about a second and moves one step at a time. It cannot swing between two steps: a step up that turns out too heavy is taken back
 // at once, and each time this happens it waits longer before it tries that step again. feed(ms) once per frame, change(step) is called when something has to change
+// low: for how many seconds it has had to stay on the lower half, or has given up although fewer than 25 pictures a second come: then going down brought nothing, the points are not the load. (30 a second may just be a display that saves power)
 export function speedControl(last, change) {
-  const SLOW = 23, FINE = 18.4, TRY = 10, LONG = 900;                        // ms per frame: above 23 (43 pictures a second) is too slow, below 18.4 there may be room. Then after 10 good seconds one step up
+  const SLOW = 23, FINE = 18.4, TRY = 10, LONG = 900, TIRED = 40;            // ms per frame: above 23 (43 pictures a second) is too slow, below 18.4 there may be room. Then after 10 good seconds one step up
   const times = new Float32Array(160), sorted = new Float32Array(160), wait = new Float32Array(last + 1).fill(TRY);
-  const C = { step: 0, ms: 0, base: 0, good: 0, bad: 0, trial: 0, from: -1, fromMs: 0, moves: 0, long: 0 }; let n = 0, sum = 0, rest = 2500;
+  const C = { step: 0, ms: 0, base: 0, good: 0, bad: 0, trial: 0, from: -1, fromMs: 0, moves: 0, long: 0, low: 0 }; let n = 0, sum = 0, rest = 2500;
   const clear = ms => { n = 0; sum = 0; rest = ms; };
   const go = step => { C.step = step; C.good = C.bad = 0; C.moves++; clear(700); change(step); };      // the frames right after a change say nothing
   function judge(ms) {
@@ -222,13 +223,13 @@ export function speedControl(last, change) {
     }
   }
   C.feed = ms => {
-    if (!(ms > 0)) return; if (ms <= 250) C.long = 0; else if (++C.long < 4) { clear(0); return; }              // a break: another tab, loading, a phone call. Several in a row are no break but a very slow phone
+    if (!(ms > 0)) return; C.low = C.step > 2 || C.base > TIRED ? C.low + Math.min(250, ms) / 1000 : 0; if (ms <= 250) C.long = 0; else if (++C.long < 4) { clear(0); return; }              // a break: another tab, loading, a phone call. Several in a row are no break but a very slow phone
     if (rest > 0) { rest -= ms; return; }
     times[n++] = ms; sum += ms; if (sum < 950 && n < times.length) return;
     // the middle of all times: single hiccups do not count, but many do
     sorted.fill(1e9); sorted.set(times.subarray(0, n)); sorted.sort(); const a = Math.floor(n * .1), b = Math.max(a + 1, Math.ceil(n * .9)); let m = 0; for (let i = a; i < b; i++) m += sorted[i]; clear(0); judge(m / (b - a));
   };
-  C.reset = () => { wait.fill(TRY); C.step = C.good = C.bad = C.trial = C.base = 0; C.from = -1; clear(2500); };
+  C.reset = () => { wait.fill(TRY); C.step = C.good = C.bad = C.trial = C.base = C.low = 0; C.from = -1; clear(2500); };
   return C;
 }
 
@@ -240,10 +241,13 @@ export function buildPost({ renderer }) {
   let T = null, w = 1, h = 1, count = 0, calm = 1, shown = null; const s = new THREE.Vector2(), sun = new THREE.Vector3();
   const multi = renderer.getContext().getContextAttributes().antialias, plain = pass('uniform sampler2D tPlain; varying vec2 vUv; void main() { gl_FragColor = texture2D( tPlain, vUv ); }'); let raw = null;
   const drop = () => { if (raw) { raw.dispose(); raw = null; } if (T) { for (const t of Object.values(T)) t.dispose(); if (T.main.depthTexture) T.main.depthTexture.dispose(); } T = null; };
+  // at "Max" a computer works out corner shadows, shafts and blur for every point. A phone has the points for it too (up to 2.5 per CSS pixel), but not the memory: there as at high, and two samples per point instead of four. The eight places inside a point (SHIFT) make up for it
+  const full = () => GFX.max && !LITE ? 1 : 2;
   function make() {
+    const most = GFX.max;
     const half = (k, o) => new THREE.WebGLRenderTarget(Math.ceil(w / k), Math.ceil(h / k), { type: THREE.HalfFloatType, depthBuffer: false, ...o });
-    T = { main: new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: GFX.level === 2 ? 4 : 0, depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType) }),
-      soft: half(GFX.max ? 1 : 2), glow: half(4, { generateMipmaps: true, minFilter: THREE.LinearMipmapNearestFilter }), wide: half(4), lens: half(GFX.max ? 1 : 2), now: half(1), past: half(1) };
+    T = { main: new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: GFX.level === 2 ? most && LITE ? 2 : 4 : 0, depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType) }),
+      soft: half(full()), glow: half(4, { generateMipmaps: true, minFilter: THREE.LinearMipmapNearestFilter }), wide: half(4), lens: half(full()), now: half(1), past: half(1) };
     U.tScene.value = T.main.texture; U.tDepth.value = T.main.depthTexture; U.tSoft.value = T.soft.texture; U.tGlow.value = T.glow.texture; U.tWide.value = T.wide.texture; U.tLens.value = T.lens.texture; count = 0;
     U.uPx.value.set(1 / w, 1 / h); U.uHalf.value.set(1 / T.soft.width, 1 / T.soft.height); U.uWide.value = THREE.MathUtils.clamp(Math.log2(Math.sqrt(w * h) / 574), -1, 3);
   }
@@ -281,9 +285,8 @@ export function buildPost({ renderer }) {
     renderer.state.bindTexture(gl.TEXTURE_2D, renderer.properties.get(t.texture).__webglTexture); gl.generateMipmap(gl.TEXTURE_2D); const ok = whole && !gl.getError(); renderer.state.unbindTexture();
     t.dispose(); t.depthTexture.dispose(); return ok;
   };
-  // low: for how many seconds the control has had to stay at half of the effects or less
-  const state = { half: able(), step: 0, scale: 1, detail: 2, ms: 0, low: 0, auto: TEST.get('adapt') !== '0' };
-  const samples = () => { const k = [0, 1, 2][state.detail], hi = GFX.level === 2; U.uCorners.value = k ? (hi ? 18 : 8) >> (2 - k) : 0; U.uTouch.value = k > 1 ? hi ? 10 : 5 : 0; U.uRays.value = k ? (hi ? 18 : 10) >> (2 - k) : 0; U.uFine.value = GFX.max ? 1 : .5; U.uBlades.value = GFX.max ? 40 : 18; U.uAround.value = k > 1 ? 9 : 5; };
+  const state = { half: able(), step: 0, scale: 1, detail: 2, ms: 0, get low() { return speed.low; }, auto: TEST.get('adapt') !== '0' };
+  const samples = () => { const k = [0, 1, 2][state.detail], hi = GFX.level === 2; U.uCorners.value = k ? (hi ? 18 : 8) >> (2 - k) : 0; U.uTouch.value = k > 1 ? hi ? 10 : 5 : 0; U.uRays.value = k ? (hi ? 18 : 10) >> (2 - k) : 0; U.uFine.value = 1 / full(); U.uBlades.value = GFX.max ? 40 : 18; U.uAround.value = k > 1 ? 9 : 5; };
   const take = step => {
     const s = LADDER[step]; Object.assign(state, { step, scale: s.scale, detail: s.detail }); tileScale.k = s.tiles * (GFX.max ? 1.4 : GFX.level ? 1 : .75); samples();
     if (GFX.scale !== s.scale) { GFX.scale = s.scale; renderer.setPixelRatio(GFX.dpr * s.scale); P.size(); }
@@ -296,7 +299,7 @@ export function buildPost({ renderer }) {
     cut() { count = 0; },      // the picture has jumped to another place: the ones before are worth nothing
     rest() { before = 0; },      // the picture before this one is not a measure: menus are drawn less often
     render(scene, camera) {
-      const now = performance.now(); if (state.auto && before) { speed.feed(now - before); state.ms = speed.ms; state.low = state.step > 2 ? state.low + Math.min(250, now - before) / 1000 : 0; } before = now;
+      const now = performance.now(); if (state.auto && before) { speed.feed(now - before); state.ms = speed.ms; } before = now;
       renderer.info.render.frame++;      // three marks who casts a shadow with the number of the next picture and then leaves out their bones there: without passes in between the skin stood one picture behind its own teeth
       if (GFX.level === 0 || !state.half) { if (multi) { renderer.setRenderTarget(null); renderer.render(scene, camera); return; }
         if (!raw) { raw = new THREE.WebGLRenderTarget(w, h, { samples: 4, colorSpace: THREE.SRGBColorSpace, internalFormat: 'RGBA8' }); raw.isXRRenderTarget = true; U.tPlain.value = raw.texture; }
@@ -314,7 +317,7 @@ export function buildPost({ renderer }) {
     }
   };
   // another quality: start again at the top of the ladder. main.js sets the new resolution right after this
-  GFX.on(() => { ENV.turn = 0; speed.reset(); Object.assign(state, { step: 0, scale: 1, detail: 2, low: 0 }); GFX.scale = 1; tileScale.k = GFX.max ? 1.4 : GFX.level ? 1 : .75; samples(); drop(); });
+  GFX.on(() => { ENV.turn = 0; speed.reset(); Object.assign(state, { step: 0, scale: 1, detail: 2 }); GFX.scale = 1; tileScale.k = GFX.max ? 1.4 : GFX.level ? 1 : .75; samples(); drop(); });
   // the graphics context was lost (phone calls, too many tabs) and is back. three.js builds its own things anew, the targets here have to follow. The old ones are gone already
   renderer.domElement.addEventListener('webglcontextrestored', () => { T = null; });
   return P;

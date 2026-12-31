@@ -255,7 +255,7 @@ export function makeBagheera({ camera, lamp = () => 0, ground = null }) {
   const W = {}, D = {}, ACTS = ['sit', 'lie', 'groom', 'stretch', 'pounce', 'pet', 'jump', 'climb', 'look', 'drink']; for (const a of ACTS) W[a] = 0;
   const feet = [0, 1, 2, 3].map(i => ({ i, s: i % 2 ? -1 : 1, hind: i > 1, now: V3(), plan: V3(), from: V3(), to: V3(), was: V3(1e9, 0, 0), k: 1, T: .2, h: .02, p: 0, free: 0, spot: V3(), roll: 0, toe: 0, over: 0, print: V3(1e9, 0, 0) }));      // left front, right front, left hind, right hind
   const tail = B.tail.map((_, i) => ({ e: STAND.te + STAND.tc * i + STAND.tq * i * i, a: 0, ve: 0, va: 0 }));
-  const st = { act: 'free', t: 0, clock: 0, phi: 0, first: true, walk: 0, trot: 0, run: 0, go: 0, v: 0, w: 0, yaw: 0, pitch: 0, tilt: 0, gx: 0, gy: 0, wy: 0, wp: 0, next: 1, blink: 2, shut: 0, wide: .2, hg: 0, fg: 0, dropF: 0, dropH: 0, land: 9, air: 0, py: 0, pz: 0, tilt2: 0, neckY: .231, mood: 1, moodAt: 0, shake: 0, wet: 0, vy: 0, fp: 0, fw: 0, ended: 0, old: 9, off: 0 };
+  const st = { act: 'free', t: 0, clock: 0, phi: 0, first: true, walk: 0, trot: 0, run: 0, go: 0, v: 0, w: 0, yaw: 0, pitch: 0, tilt: 0, gx: 0, gy: 0, wy: 0, wp: 0, next: 1, blink: 2, shut: 0, wide: .2, hg: 0, fg: 0, dropF: 0, dropH: 0, land: 9, air: 0, py: 0, pz: 0, tilt2: 0, neckY: .231, mood: 1, moodAt: 0, shake: 0, wet: 0, vy: 0, fp: 0, fw: 0, ended: 0, old: 9, off: 0, low: 0 };
   const lastP = V3(), vel = V3(), inv = new THREE.Matrix4(), home = V3(), toLocal = v => { v.applyMatrix4(inv); return v.divideScalar(SIZE); }, toWorld = v => v.multiplyScalar(SIZE).applyMatrix4(root.matrix); let lastYaw = 0;
   const v1 = V3(), v2 = V3(), v3 = V3(), v4 = V3(), pA = V3(), pB = V3(), n1 = V3(), ax = V3(), q1 = Q4(), q2 = Q4(), base = Q4(), foreHead = V3();
   // height of the ground under a paw. What lies far below or above belongs to something else: the cat stands at the edge of a wall
@@ -302,7 +302,7 @@ export function makeBagheera({ camera, lamp = () => 0, ground = null }) {
   function update(dt, time) {
     far = camera ? camera.position.distanceTo(root.getWorldPosition(v1)) : 3; cat.far = far; root.updateMatrix(); if (!(dt > 0)) dt = 1e-4; const gone = lastP.distanceTo(root.position);
     if (st.first || gone > max(.6, (abs(cat.v || 0) + 3) * dt * 3)) { inv.copy(root.matrix).invert(); lastP.copy(root.position); lastYaw = root.rotation.y; vel.set(0, 0, 0); plant(); if (st.first) { st.first = false; st.sharp = true; Object.assign(now, POSES[cat.act] || STAND); plant(); } }
-    root.visible = far < 60 && !cat.hidden; if (!root.visible) { lastP.copy(root.position); lastYaw = root.rotation.y; st.first = true; return; }
+    fig.visible = far < 60; if (!fig.visible) { lastP.copy(root.position); lastYaw = root.rotation.y; st.first = true; return; }      // too far to be seen. root.visible belongs to the one who leads the cat: whoever hides it here never gets it back
     dt = min(dt, .25); const n = Math.ceil(dt / (cat.far < 8 ? .021 : .034)), h = dt / n; st.whole = dt; const p1 = pB.copy(root.position), y1 = root.rotation.y, p0 = pA.copy(lastP), y0 = lastYaw, dy = wrap(y1 - y0);
     for (let i = 1; i <= n; i++) { if (n > 1) { root.position.lerpVectors(p0, p1, i / n); root.rotation.y = y0 + dy * i / n; root.updateMatrix(); } inv.copy(root.matrix).invert(); advance(h, i === n); }
     if (n > 1) { root.position.copy(p1); root.rotation.y = y1; root.updateMatrix(); } shine(time);
@@ -324,14 +324,14 @@ export function makeBagheera({ camera, lamp = () => 0, ground = null }) {
     else if (act === 'stretch') { const c = t % 4.6; A = c < 1.9 || c > 4.1 ? POSES.bow : POSES.long; }
     else if (act === 'pounce') { const leap = cat.air > 0 ? clamp(cat.air, 0, 1) : clamp((t - 1.15) / .46, 0, 1); A = leap > 0 && leap < 1 ? POSES.air : leap >= 1 && t < 2.1 ? POSES.stand : POSES.low; st.air = leap; }
     else if (act === 'pet') A = POSES.pet; else if (act === 'look') A = POSES.look; else if (act === 'drink') A = POSES.drink; else if (act === 'jump') { A = POSES.air; st.air = clamp(cat.air || 0, 0, 1); } else if (act === 'climb') A = POSES.climb;
-    const g = st.go, sum = max(.001, st.walk + st.trot + st.run);
+    const g = st.go, sum = max(.001, st.walk + st.trot + st.run); st.low = near(st.low, act === 'free' && cat.low || 0, 6, dt);      // cat.low: it creeps
     for (const k of KEYS) {
-      let x = A[k]; if (B2) x = mix(x, B2[k], w); if (act === 'free' && g > .01) x = mix(x, (POSES.walk[k] * st.walk + POSES.trot[k] * st.trot + POSES.run[k] * st.run) / sum, g);
+      let x = A[k]; if (B2) x = mix(x, B2[k], w); if (act === 'free' && g > .01) x = mix(x, (POSES.walk[k] * st.walk + POSES.trot[k] * st.trot + POSES.run[k] * st.run) / sum, g); if (st.low > .01) x = mix(x, POSES.low[k], st.low * .75);
       // a spring that does not swing over: soft start, soft end
       const s = act === 'jump' || act === 'pounce' && st.air > 0 ? 22 : k === 'hipY' || k === 'chestY' || k === 'arch' ? 13 : 15, d = now[k] - x, m = (speed[k] + s * d) * dt, e = exp(-s * dt); speed[k] = (speed[k] - s * m) * e; now[k] = x + (d + m) * e;
     }
-    // how the tail is carried: a cat among friends often walks with the tail straight up
-    if (T > st.moodAt) { st.moodAt = T + 5 + 9 * hash(floor(T), 3); st.mood = hash(floor(T), 9) < .62 ? 1 : 0; } const up = (cat.tailUp === undefined ? st.mood : cat.tailUp) * g * (st.walk + .5 * st.trot) / sum;
+    // how the tail is carried: a cat among friends often walks with the tail straight up, but never when she creeps
+    if (T > st.moodAt) { st.moodAt = T + 5 + 9 * hash(floor(T), 3); st.mood = hash(floor(T), 9) < .62 ? 1 : 0; } const up = (cat.tailUp === undefined ? st.mood : cat.tailUp) * g * (st.walk + .5 * st.trot) / sum * (1 - st.low);
     let te = mix(now.te, 60, up), tc = mix(now.tc, 17, up), tq = mix(now.tq, -3.5, up);
     /* gait on top */
     if (W.pet > .01) { const q = W.pet * sst(.30, .78, cat.palm || 0); te -= 46 * q; tc += 9 * q; o.tipA += 0; st.aside = -(cat.palmSide || 1) * 46 * q; } else st.aside = 0;      // the tail makes way for the hand and bends to the other side

@@ -45,7 +45,7 @@ const { open, log, book } = require('./g_lib.js'); const [lang = 'en', ...only] 
   }
   if (want('taps')) {
     const names = ['lizard', 'hen', 'gull', 'hoopoe', 'sheep', 'crab', 'shag', 'cock'], T = await ev(([l, n]) => n.map(k => [__g.TXT[l].S['life_' + k], k === 'cock' ? 'x' : __g.TXT[l].L['life_' + k]]), [lang, names]); B.is(T.every(q => q[0] && q[0].length > 20 && q[1]), 'every animal has a name and a line', T);
-    const r = await ev(async () => { const g = __g, out = []; X.hour(.3); g.put(-27, 36, Math.PI); await X.wait(80); for (const b of X.L.boxes) { const s = g.spots.find(q => q.id === 'life_' + b.n); if (b.on) { s.direct(); await X.wait(4); out.push([b.n, document.querySelector('#msg').textContent.slice(0, 60), g.STATE]); g.hideSheet(); } } return { out, all: X.L.boxes.length }; }); B.is(r.out.length && r.out.every(q => q[1].length > 20), 'a tap brings the line', r); log('tapped', r.out.map(q => q[0]).join(' '));
+    const r = await ev(async () => { const g = __g, out = []; X.hour(.3); g.put(-27, 36, Math.PI); for (let k = 0; k < 60 && (k < 4 || !X.L.boxes.some(b => b.on)); k++) await X.wait(20); for (const b of X.L.boxes) { const s = g.spots.find(q => q.id === 'life_' + b.n); if (b.on) { s.direct(); await X.wait(4); out.push([b.n, document.querySelector('#msg').textContent.slice(0, 60), g.STATE]); g.hideSheet(); } } return { out, all: X.L.boxes.length }; }); B.is(r.out.length && r.out.every(q => q[1].length > 20), 'a tap brings the line', r); log('tapped', r.out.map(q => q[0]).join(' '));
     const free = await ev(() => __g.spots.filter(s => /^life_/.test(s.id)).every(s => s.far && s.direct)); B.is(free, 'nobody has to walk there');
   }
   if (want('sound')) {

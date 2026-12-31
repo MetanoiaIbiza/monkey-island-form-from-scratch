@@ -4,6 +4,7 @@
   python3 android/build.py                 android/out/es-vedra-trial.apk, or es-vedra.apk when it is signed with the real key
   python3 android/build.py --test          a second app beside the real one that lets a computer look into the page (android/out/es-vedra-test.apk)
   python3 android/build.py --web           only the files of the page (android/out/assets/game), to look at them in a browser
+  python3 android/build.py --check         only looks whether the game still fits the app: nothing is fetched, nothing stays behind. tests/game/n_app.js runs it
 
 Needs Java 11 or newer and the tools aapt2, zipalign and apksigner (Ubuntu: apt install aapt zipalign apksigner, or the build tools of the Android SDK in the PATH).
 Everything else is fetched once, checked against the checksums below and kept in android/out/downloads.
@@ -11,7 +12,7 @@ Everything else is fetched once, checked against the checksums below and kept in
 The key. Android only installs a new version over the old one if both are signed with the same key, and only then the saved games stay. It is not part of this repository.
   ESVEDRA_KEY=/path/to/key.p12 ESVEDRA_KEY_PASSWORD_FILE=/path/to/password.txt python3 android/build.py
 Without them the app is signed with a throw-away key made for this folder: good for trying things out, but phones refuse it as an update of the real one."""
-import json, argparse, glob, hashlib, os, re, secrets, shutil, subprocess, sys, tarfile, urllib.request, zipfile
+import json, argparse, glob, hashlib, os, re, secrets, shutil, subprocess, sys, tarfile, tempfile, urllib.request, zipfile
 
 VERSION, CODE = '2026.12.30.1', 2026123001      # both have to grow with every app that is given to somebody: year, month, day, and which one of that day
 
@@ -88,7 +89,7 @@ def swap(name, pairs):
 
 
 def phone():
-    """The files in assets/ that only computers load, by the names in main.js: figures with a lighter one beside them (_m) and the big ones of pictures that come in two sizes."""
+    """The files in assets/ that only computers load, by the names in main.js: figures with a lighter one beside them (_m) and the big ones of pictures that come in two sizes. Whole names only: it reads them out of the brackets."""
     s = read(os.path.join(GAME, 'main.js')); a = re.findall(r"LITE && \[([\w', ]+)\]\.includes\(n\) \? n \+ '_m' : n", s); b = re.findall(r"if \(LITE\) gltfLoader\.manager\.setURLModifier\(u => u\.replace\(/\(([\w|]+)\)\\\.webp\$/, '\$1_m\.webp'\)\)", s)
     if len(a) != 1 or len(b) != 1: sys.exit('main.js has changed: the lighter files for phones were not found')
     figures, pictures = re.findall(r"'(\w+)'", a[0]), b[0].split('|'); there = set(os.listdir(os.path.join(GAME, 'assets'))); gone = [f'{n}.gltf.json' for n in figures + OLD] + [f'{n}.webp' for n in pictures] + ['happy_0.webp']
@@ -125,17 +126,29 @@ def voices():
     shutil.rmtree(old); shutil.copytree(mine, old, ignore=lambda d, names: [n for n in names if not n.endswith(('.webm', '.json'))]); swap('voice.js', [("fetch(base + k + '.mp3', { cache })", "fetch(base + k + '.webm', { cache })")])
 
 
-def web():
-    """The game as it lies in game/, with everything it loads from other places put beside it."""
+def web(three=None):
+    """The game as it lies in game/, with everything it loads from other places put beside it. three: the main file of three.js, fetched if it is not given."""
     shutil.rmtree(ASSETS, ignore_errors=True); gone = phone()
     shutil.copytree(GAME, WEB, ignore=lambda d, names: [n for n in names if n.startswith('.') or n in gone or re.fullmatch(r'intro_[pol](_\d)?\.(mp4|webm)|intro_o\.webp', n)]); film(); voices()
     swap('intro.js', [("const phone = matchMedia('(pointer:coarse)').matches || innerWidth < 700;", 'const phone = true;')])      # the figure that is asked for early has to be the one that lies in the app
-    swap('gfx/core.js', [("export const MOBILE = matchMedia('(pointer:coarse)').matches || innerWidth < 700;", 'export const MOBILE = true;')])      # also on a tablet with a mouse: only the lighter files lie in the app
+    swap('gfx/core.js', [("export const MOBILE = matchMedia('(pointer:coarse)').matches || innerWidth < 700;", 'export const MOBILE = true;'), ('export const FULL = true;', 'export const FULL = false;')])      # also on a tablet with a mouse: only the lighter files lie in the app, so "Max" must not ask for the full-size pictures
     page = read(os.path.join(WEB, 'index.html')); version = re.findall(r'Version \d{4}-\d\d-\d\d / \d+', page)
     if len(version) != 1: sys.exit('index.html: the line with the version was not found')
     swap('index.html', PAGE + [(version[0], f'{version[0]}, Android app {VERSION}')]); shutil.copy(os.path.join(APP, 'web', 'app.js'), WEB)
-    write(os.path.join(WEB, 'lib/three/three.module.js'), package('three.tgz')['build/three.module.js'].decode()); swap('lib/three.js', [(CDN, './three/three.module.js')])      # its helper files and licences lie there already
+    write(os.path.join(WEB, 'lib/three/three.module.js'), three or package('three.tgz')['build/three.module.js'].decode()); swap('lib/three.js', [(CDN, './three/three.module.js')])      # its helper files and licences lie there already
     check_web()
+
+
+def check():
+    """Every place in the game that the app changes has to be there still, and every lighter picture has to lie in the app. Done in a folder that is thrown away."""
+    global OUT, ASSETS, WEB
+    with tempfile.TemporaryDirectory() as t:
+        OUT, ASSETS, WEB = t, os.path.join(t, 'assets'), os.path.join(t, 'assets', 'game'); web('export {};'); there = files(WEB); asked = set()
+        for f in there:
+            if f.endswith('.js') and not f.startswith('lib/'): asked |= set(re.findall(r"LITE \? '(\w+_m)' : '\w+'", read(os.path.join(WEB, f))))      # load(LITE ? 'gx_crowns_m' : 'gx_crowns')
+        miss = [n for n in sorted(asked) if f'assets/{n}.webp' not in there]
+        if miss: sys.exit(f'the app has no picture for {miss}')
+        print(f'the game fits the app: {len(there)} files, {len(phone())} of game/assets stay at home, {len(asked)} lighter pictures looked for')
 
 
 def files(top):
@@ -208,6 +221,7 @@ def build(test):
 
 
 if __name__ == '__main__':
-    a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); a.add_argument('--test', action='store_true'); a.add_argument('--web', action='store_true'); a = a.parse_args(); web()
-    if a.web: print(f'{len(files(WEB))} files, {sum(os.path.getsize(os.path.join(WEB, f)) for f in files(WEB)) / 1e6:.1f} MB in {os.path.relpath(WEB)}')
+    a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); a.add_argument('--test', action='store_true'); a.add_argument('--web', action='store_true'); a.add_argument('--check', action='store_true'); a = a.parse_args(); check() if a.check else web()
+    if a.check: pass
+    elif a.web: print(f'{len(files(WEB))} files, {sum(os.path.getsize(os.path.join(WEB, f)) for f in files(WEB)) / 1e6:.1f} MB in {os.path.relpath(WEB)}')
     else: build(a.test)

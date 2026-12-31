@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs the tests of the game. Lanes can run at the same time, each one starts its own small web server.
-#   tests/run.sh <lane> [<lane> ...]      story-en  story-es  parts  screens  display  ground  spring  ruins  orchard  life  film  film-sizes      (no lane: all of them, one after the other)
+#   tests/run.sh <lane> [<lane> ...]      story-en  story-es  parts  screens  display  ground  spring  ruins  orchard  life  company  phone  film  film-sizes      (no lane: all of them, one after the other)
 #   tests/run.sh job <job> [<job> ...]    single jobs, for example: tests/run.sh job p:en:1 t:names n:n_cats:es f:t_ways:skip
 # Kinds of jobs:  p:<en|es>:<1..5>  a chapter of the story      q:<part>:<en|es>  a side quest      t:<part>  a part of the game      n:<file>:<arguments>  another script in game/      f:<file>:<arguments>  a script in page/
 #   APK=/path/to/es-vedra.apk tests/run.sh <lane>      the game inside the finished Android app (first android/test/run.sh, not for the film lanes)
@@ -17,16 +17,19 @@ jobs() { case $1 in
   ruins) for l in en es; do for k in quest order walk; do echo n:n_ruins:$l,$k; done; done;;
   orchard) for l in en es; do echo n:n_orchard:$l,quest n:n_orchard:$l,late,walk,words; done;;
   life) for k in en,places es,flee,taps en,night,sound en,calm en,places,phone; do echo n:n_life:$k; done;;
+  company) echo n:n_company:en,lines n:n_company:es,lines,lost n:n_company:en,wheel n:n_company:en,animals,drink,wall;;
+  phone) echo n:n_app n:n_safe:crash n:n_safe:control n:n_safe:memory;;
   film) echo f:t_ways:skip,tap f:t_ways:keys,seen f:t_ways:first,slow f:t_ways:norange f:t_ways:nomse f:t_ways:refused,broken f:t_ways:storage,calm,quick,fail f:t_ways:lost,turn f:t_sound:tap f:t_sound:early f:t_sound:off f:t_sound:allowed f:t_sound:game f:t_pieces:webm f:t_pieces:mp4 f:t_seam:stream f:t_replay:en f:t_replay:es f:t_ways:never,late,away f:t_old:en f:t_old:es f:t_old:words;;
   film-sizes) for l in en es; do for i in 0 1 2 3 4 5 6 7 8; do echo f:t_sizes:$i,$i,$l; done; done;;
   *) return 1;; esac; }
 lane() { local name=$1; shift; local L=out/$name.log ok=0 all=0; : > "$L"
-  local port=$((8110 + RANDOM % 800)); if [ -n "$APK" ]; then java -cp ../android/out/test io.github.metanoiaibiza.esvedra.Serve "$APK" $port > /dev/null 2>&1 & else node ../tools/serve.js ../game $port > /dev/null & fi; local srv=$!; trap "kill $srv 2>/dev/null" EXIT; export GAME=http://localhost:$port
+  local port=$((8110 + RANDOM % 800)); while (exec 3<> /dev/tcp/127.0.0.1/$port) 2> /dev/null; do port=$((8110 + RANDOM % 800)); done      # never the server of somebody else: it would test another state of the game
+  if [ -n "$APK" ]; then java -cp ../android/out/test io.github.metanoiaibiza.esvedra.Serve "$APK" $port > /dev/null 2>&1 & else node ../tools/serve.js ../game $port > /dev/null & fi; local srv=$!; trap "kill $srv 2>/dev/null" EXIT; export GAME=http://localhost:$port
   for t in "$@"; do IFS=: read -r k a b c <<< "$t"; local f x
     case $k in p) f=game/g_play.js; x="$a $b";; q) f=game/g_quests.js; x="$a $b";; t) f=game/g_tests.js; x="$a $b";; n) f=game/$a.js; x="${b//,/ }";; f) f=page/$a.js; [ "$a" = t_ways ] && x="$b" || x="${b//,/ }";; *) echo "unknown job $t"; all=$((all + 1)); continue;; esac
     local o="out/jobs/${t//[:,]/_}.txt"; ./slot timeout -k 5 $((LIMIT + 5)) node $f $x > "$o" 2>&1; local e=$?; all=$((all + 1))
     if [ $e = 0 ] && grep -q PASSED "$o" && ! grep -q FAILED "$o"; then ok=$((ok + 1)); else echo "FAILED $t (exit $e)" >> "$L"; fi; { echo "--- $t"; grep -E "FAIL|PASSED|BROWSER|NOT RUN|Error" "$o" | cut -c1-900; } >> "$L"
   done; kill $srv 2>/dev/null; echo "$name: $ok of $all jobs passed" | tee -a "$L"; [ $ok = $all ]; }
 if [ "$1" = job ]; then shift; lane single "$@"; exit $?; fi
-[ $# = 0 ] && set -- story-en story-es parts screens display ground spring ruins orchard life film film-sizes; r=0
+[ $# = 0 ] && set -- story-en story-es parts screens display ground spring ruins orchard life company phone film film-sizes; r=0
 for l in "$@"; do list=$(jobs "$l") || { echo "unknown lane: $l"; r=1; continue; }; lane "$l" $list || r=1; done; exit $r

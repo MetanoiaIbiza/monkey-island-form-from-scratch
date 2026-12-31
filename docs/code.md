@@ -38,7 +38,6 @@ Start it in the main folder with `node tools/serve.js` and open http://localhost
 | `gfx/farland.js`, `faraway.js` | The hills, islands and sails far away: their shape, and how they are drawn |
 | `gfx/wood.js`, `woodplan.js` | The pine wood round the spring and the wild plants of the island; where each trunk stands |
 | `gfx/crownplan.js`, `crowns.js` | How the pines, savins and bushes grow (pure maths), and how they are drawn near by and far away |
-| `gfx/land.js`, `sea.js`, `pools.js`, `flora.js`, `cave.js`, `fx.js`, `fire.js`, `signs.js` | Ground, water, plants, cave, dust and sparks, fire, the signs of light |
 | `gfx/land.js`, `farshade.js`, `sea.js`, `pools.js`, `flora.js`, `cave.js`, `fx.js`, `fire.js`, `signs.js` | Ground, water, plants, cave, dust and sparks, fire, the signs of light |
 | `gfx/trail.js` | The golden line on the ground that a hint draws to the next goal |
 | `gfx/props.js`, `houses.js`, `village.js`, `boats.js`, `finds.js`, `cove.js` | Things and buildings |
@@ -173,6 +172,8 @@ A step of less than half a metre is climbed, a higher edge stops the player. Bot
 - **Rock** needs no list. Every slope that is steep enough can be climbed, except in the quarry and the cove.
 - **A soft landing** is a place in the list of `gfx/straw.js`. Who leaps from above in that direction is guided into it. Deep water catches every fall as well. A hard landing never hurts for long: nobody can die in this game.
 - **The dog** stays on the ground. `park.below` is the place under the player where he waits, and `park.safe` is the last good place on foot. That one is saved.
+- **Who speaks when nobody was asked.** The cat, the moods of the dog, small gifts and the lines about weather and places share one clock in `duo.js`: `mayChat()` says whether it is time, `chat()` says it. There are at least `PAUSE` seconds between two of them, and `BREATH` seconds after a message, a banner or a card. A new line that comes by itself has to go through it.
+- **What the cat knows of the others.** `ENV.cat` is where it is, `ENV.beasts` are the small animals of `gfx/life.js` (it looks at them and creeps up, see `PREY`), and `ENV.round` is the way of the donkey at the water wheel while she works: nobody rests there. A wall that is solid in pieces (`fence()` in `gfx/houses.js`) names the whole one in `row`, so the cat walks on over the joints.
 - **The cat** may go up by itself. `friend.js` looks for tops in reach with `perch()`, jumps, and is on the roof before you are. What is too high for a jump it climbs, but only where `side()` finds a wall that is really drawn from the ground to the edge of the roof. Where its way is blocked it comes back somewhere outside the picture.
 - **The cat is where one sees it.** `seen()` in `friend.js` asks the camera: places to walk and to sit are taken from what the screen shows, on upright screens rather ahead or behind than at the side. In a talk `markFor()` looks for a place in the views of `gfx/stage.js`, never between the two who speak and never before a face. If the next view does not show it, the cat sits elsewhere after the cut (`cut()`). What is said about the cat is said when it is in the picture.
 - **The movements** are clips in `assets/hero.gltf.json` with the names used in `parkour.js`. [sources/hero](../sources/hero/README.md) makes them.

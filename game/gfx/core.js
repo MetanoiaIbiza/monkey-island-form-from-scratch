@@ -9,15 +9,18 @@ import { GLSL_FILM } from './grade.js';
 const query = new URLSearchParams(location.search);
 export const MOBILE = matchMedia('(pointer:coarse)').matches || innerWidth < 700;
 export const LITE = MOBILE && query.get('full') !== '1';      // phones: light models, fewer plants, cheaper shadow filter
-// A phone that runs out of memory at "Max" closes the page, and would do so again at every start. So a mark is set while a phone runs at Max and taken away when the page is left in good order.
-// Found at the start, it means that the last time ended badly: the game is back at High and says so once (SET.fell in main.js)
+// A phone that runs out of memory at "Max" closes the page, and would do so again at every start. So a mark is set while a phone runs at Max or High and taken away when the page is left in good order.
+// Found at the start, it means that the last time ended badly: the game goes back and says so once (SET.fell in main.js: from where). From Max to what was set before it (SET.was), from High to Medium. So nobody is caught in a circle of crashes
+export const RISKY = { max: 1, high: 1 }, stepDown = s => { const { was, heavy, ...rest } = s; return { ...rest, q: s.q === 'max' ? was === 'low' || was === 'med' ? was : 'high' : 'med', fell: s.q }; };
 export const maxMark = on => { try { if (on) localStorage.setItem('esvedra-max', '1'); else localStorage.removeItem('esvedra-max'); } catch (e) { } };
 if (LITE) try {
   const k = 'esvedra-settings', s = JSON.parse(localStorage.getItem(k)), bad = localStorage.getItem('esvedra-max'); maxMark(false);
-  if (s && s.q === 'max') { if (bad) localStorage.setItem(k, JSON.stringify({ ...s, q: 'high', fell: 1 })); else maxMark(true); }
+  if (s && RISKY[s.q]) { const now = bad ? stepDown(s) : s; if (bad) localStorage.setItem(k, JSON.stringify(now)); if (RISKY[now.q]) maxMark(true); }
 } catch (e) { }
+// the full-size pictures are there. In the Android app they are not (android/build.py turns this into false): "Max" shows the smaller ones there
+export const FULL = true;
 // a phone whose player has chosen "Max" and that has the memory for it (browsers that do not tell how much they have count as too small): full-size pictures and the good shadow filter. Read once, at the start
-export const RICH = !LITE || (query.get('q') || (() => { try { return (JSON.parse(localStorage.getItem('esvedra-settings')) || {}).q; } catch (e) { return ''; } })()) === 'max' && (navigator.deviceMemory || 0) >= 6;
+export const RICH = !LITE || FULL && (query.get('q') || (() => { try { return (JSON.parse(localStorage.getItem('esvedra-settings')) || {}).q; } catch (e) { return ''; } })()) === 'max' && (navigator.deviceMemory || 0) >= 6;
 export const TEST = { get: k => query.get(k), has: k => query.has(k) };   // switches for test pictures only, e.g. ?wx=rain&q=high
 
 /* ================= things the files share ================= */

@@ -98,16 +98,16 @@ deep(TXT.en, {
   L: { waterWheel: 'Water wheel', wheelPot: 'Clay pot', wheelOil: 'Jar of oil', orangeTree: 'Orange tree', orangeBasket: 'Basket', slate: 'Slate', dryStone: 'Dry basin', donkey: 'Paciència' },
   items: {
     pot: ['Clay pot', 'It belongs in the chain of the water wheel. For twenty years it belonged to a lizard.'], oil: ['Jar of oil', 'Olive oil, last pressing, too old for a salad and just right for an axle.'],
-    orange: ['Orange', 'Warm from the sun. You are holding a bribe.'], oranges: ['Basket of oranges', 'From the orchard that gave Cala d’Hort its name. Watered by a donkey, on terms.']
+    orange: ['Orange', 'Warm from the sun. You are holding a bribe.'], oranges: ['Basket of oranges', 'From the orchard that gave Cala d’Hort its name. Watered by a donkey, on her terms.']
   },
   Q: { wheel: { t: 'The wheel of Cala d’Hort', g: 'Tomeu', d: 'Behind the old quarry lies an orchard with a water wheel that Tomeu and your grandfather built when both still had good backs. Since your grandfather sailed off, nobody has turned it, and Tomeu carries the water by the bucket.',
-    s: { look: 'Have a look at the water wheel in the orchard', pot: 'Hang the lost pot back into the chain. It fell into the quarry', oil: 'Oil the axle. There is a jar in the shed', feed: 'Talk Paciència into it with an orange', slate: 'Read what the water has uncovered at the platform', pick: 'Fill the basket under the vines', give: 'Bring Tomeu his share of the oranges' },
+    s: { look: 'Have a look at the water wheel in the orchard', pot: 'Hang the lost pot back into the chain. It fell into the quarry', oil: 'Oil the axle. There is a jar in the shed', feed: 'Win Paciència over with an orange', slate: 'Read what the water has uncovered at the platform', pick: 'Fill the basket under the vines', give: 'Bring Tomeu his share of the oranges' },
     end: 'The wheel turns, the tank is full, and Tomeu has given both buckets a holiday.' } },
   QS: {
     wheelLook: 'A big toothed wheel lying flat, a small one standing in the well, and a long beam for somebody with four legs. Your grandfather’s kind of drawing, only in wood.', wheelNeeds: 'It does not move.', wheelReady: 'Everything is in its place.',
     needPot: 'One pot is missing from the chain.', needOil: 'The axle is so dry that it screeches when you look at it.', needFood: 'And the engine stands over there, chewing.', havePot: 'The pot from the quarry would fit into the gap.', haveOil: 'The axle is waiting for that oil.',
-    potDo: 'Tie the pot into the chain', oilDo: 'Oil the axle', potUse: 'Two loops, one knot, the way it is done on boats. The chain has all its teeth again.', oilUse: 'The axle drinks the whole jar and then sighs, or that was {dog}.',
-    wheelTake: 'It took two young men a summer to carry it here. You are one person with a dog.', wheelRuns: 'Pot after pot comes up, bows, empties itself and goes down again for more. You could watch this until supper. {dog} already is.', wheelTakeRuns: 'It has work to do.', wheelOrange: 'The wheel does not run on fruit. The donkey does.',
+    potDo: 'Tie the pot into the chain', oilDo: 'Oil the axle', potUse: 'Two loops, one knot, the way it is done on boats. The chain has all its teeth again.', oilUse: 'The axle drinks the whole jar, and the screeching stops in the middle of a word.',
+    wheelTake: 'It took two young men a summer to carry it here. You are one person with a dog.', wheelRuns: 'Pot after pot comes up, bows, empties itself and goes down again for more. You could watch this until supper. {dog} has already started.', wheelTakeRuns: 'It has work to do.', wheelOrange: 'The wheel does not run on fruit. The donkey does.',
     potLook: 'A small clay pot with a groove for a rope. It must have rolled all the way down from the orchard.', potTake: 'You shake out the pot. A lizard leaves without paying the rent. {dog} sees him to the door.',
     oilLook: 'A little green jar with a wooden stopper. On it, in chalk: “AXLE. Not for salad. I mean you, Tomeu.”', oilTake: 'You take the jar. The handwriting is your grandfather’s.',
     orangeLook: 'An orange tree, so full that it has begun to let go. This is the “hort” in Cala d’Hort.', orangeTake: 'You pick the one that comes off by itself. Those are the good ones.', orangeEnough: 'You already have one in your bag. Donkeys can count to one.', orangeEat: 'You eat one on the spot. It runs down to your elbows. {dog} takes care of the elbows.',
@@ -125,6 +125,7 @@ deep(TXT.en, {
     tomeuOrangesMore: 'You’ll have me round as an orange. Keep them, they’re yours.', tomeuOrangesEarly: 'Oranges? From up there? So somebody has turned the wheel. Sit down and tell me.'
   }
 });
+// the donkey is Paciència in English, like all names of the island. In Spanish she is Paciencia: there her name is a word, and Tomeu says it aloud (sources/voice/lines.mjs)
 deep(TXT.es, {
   places: { orchard: 'El huerto escondido' },
   L: { waterWheel: 'la noria', wheelPot: 'el cangilón', wheelOil: 'la aceitera', orangeTree: 'el naranjo', orangeBasket: 'la cesta', slate: 'la pizarra', dryStone: 'la pila seca', donkey: 'Paciencia' },
@@ -138,7 +139,7 @@ deep(TXT.es, {
   QS: {
     wheelLook: 'Una rueda dentada grande, tumbada; otra pequeña, de pie en el pozo; y un palo largo para alguien con cuatro patas. Parece un dibujo de tu abuelo, pero en madera.', wheelNeeds: 'No se mueve.', wheelReady: 'Ya está todo en su sitio.',
     needPot: 'En la cadena falta un cangilón.', needOil: 'El eje está tan seco que chirría solo con mirarlo.', needFood: 'Y el motor está ahí al lado, masticando.', havePot: 'El cangilón de la cantera encajaría en el hueco.', haveOil: 'El eje está esperando ese aceite.',
-    potDo: 'Atar el cangilón a la cadena', oilDo: 'Engrasar el eje', potUse: 'Dos vueltas y un nudo, como se hace en las barcas. A la cadena ya no le falta ni un diente.', oilUse: 'El eje se bebe la aceitera entera y suspira. O ha sido {dog}.',
+    potDo: 'Atar el cangilón a la cadena', oilDo: 'Engrasar el eje', potUse: 'Dos vueltas y un nudo, como se hace en las barcas. A la cadena ya no le falta ni un diente.', oilUse: 'El eje se bebe la aceitera entera y el chirrido se calla a media palabra.',
     wheelTake: 'A dos mozos les costó un verano subirla hasta aquí. Tú tienes dos brazos y un perro.', wheelRuns: 'Los cangilones suben uno tras otro, hacen una reverencia, se vacían y bajan a por más. Podrías mirarlo hasta la hora de cenar. {dog} ya ha empezado.', wheelTakeRuns: 'Está trabajando. No molestes.', wheelOrange: 'La noria no funciona con fruta. La burra, sí.',
     potLook: 'Un cangilón de barro con una ranura para la cuerda. Habrá bajado rodando desde el huerto.', potTake: 'Sacudes el cangilón. Una lagartija se marcha sin pagar el alquiler. {dog} la acompaña a la puerta.',
     oilLook: 'Una aceitera verde con tapón de madera. Alguien ha escrito con tiza: «EJE. Para ensalada, no. Va por ti, Tomeu».', oilTake: 'Coges la aceitera. La letra es de tu abuelo.',

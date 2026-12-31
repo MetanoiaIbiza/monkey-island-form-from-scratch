@@ -418,7 +418,7 @@ export function makeSpring(world) {
   }
   // k: metres of water, f: how full the basin. Without numbers: everything runs, or nothing
   function set(k, f) { u.uRun.value = k; u.uFill.value = f; water.visible = k > .001 || f > 0; }
-  const total = WAY.brook + C.L + 1.2, first = pools[0], dp = C.at(lerp(first.s, first.e, .6)), side = first.w + .62;
+  const total = WAY.brook + C.L + 1.2, first = pools[0], at6 = lerp(first.s, first.e, .6), dp = C.at(at6), cp = C.at(max(first.s, at6 - 1.2)), side = first.w + .62, near = first.w + .34;
   // what a finger finds: shapes that nobody sees, for the things that are part of the masonry
   const feel = (g, x, y_, z, ry = 0) => { const m = new THREE.Mesh(g, M.solid); m.position.set(x, y_, z); m.rotation.y = ry; m.visible = false; root.add(m); return m; };
   const touch = { basin: feel(new THREE.CylinderGeometry(OUT, OUT, RIM, 14), 0, RIM / 2, CZ), niche: feel(new THREE.BoxGeometry(.46, .66, .4), 1, 1.3, -.1), bench: feel(new THREE.BoxGeometry(1.64, .5, .46), BENCH[0], P.seen(BENCH[0], BENCH[1]) + .24, BENCH[1], BENCH[2]) };
@@ -427,5 +427,5 @@ export function makeSpring(world) {
     // how near is the water? For the sound: distance to the basin and to the brook
     away(x, z) { const [a, b_] = local(x, z); let m = 1e9; for (let i = 0; i <= 12; i++) { const p = C.at(C.L * i / 12); m = min(m, hypot(a - p[0], b_ - p[1])); } return [hypot(a, b_ - .5), m]; },
     wake() { FR.forEach((f, i) => { f.state = 'under'; f.t = 0; f.wait = .4 + i * .7; }); },
-    drink: { from: out(dp[0] + dp[3] * side * -1, dp[1] + dp[2] * side), to: out(dp[0], dp[1]) } };
+    drink: { from: out(dp[0] + dp[3] * side * -1, dp[1] + dp[2] * side), to: out(dp[0], dp[1]), beside: [out(cp[0] - cp[3] * near, cp[1] + cp[2] * near), out(cp[0], cp[1])] } };      // beside: the moss towards the basin, for whoever is small and black and would not be seen among the ferns
 }

@@ -8,21 +8,21 @@ const how = (L, title, text) => L.U.how.map((h, i) => i === 4 ? [title, text] : 
 deep(TXT.en, {
   L: { bagheera: '{cat}' },
   U: { tagline: 'A sun-baked adventure on ten legs. Ibiza, 1712',
-    how: how(TXT.en, 'Your friends', 'Tap the paw button to pet {dog} or to let him search for what you are missing. Once you have found a ball, you can throw it for him. Behind the name of {cat} there is more: stroking and exploring. {cat} also knows the high places where no dog can go. To stroke {cat}, a tap on the fur is enough. On a keyboard, press <b>F</b>.') },
+    how: how(TXT.en, 'Your friends', 'Tap the paw button to pet {dog} or to let him search for what you are missing. Once you have found a ball, you can throw it for him. Tap the name of {cat} in the same menu for more: stroking and exploring. {cat} also knows the high places where no dog can go. To stroke {cat}, a tap on the fur is enough. On a keyboard, press <b>F</b>.') },
   endCat: '{cat} sits in the bow and looks ahead. Somebody has to know the way.', endAllCat: 'And right at the top there is a third one, small and black, looking the other way.',
   duo: {
-    title: 'You and your friends', menu: 'You and your friends', paw: 'Your friends', cat: 'Your cat’s name', catPh: 'Which name is ignored?',
+    title: 'You and your friends', menu: 'You and your friends', paw: 'Your friends', cat: 'Your cat’s name', catPh: 'A name your cat can ignore',
     view: '{you}, {dog} and {cat}, live on the beach', endAlt: '{you} crouching beside {dog} on the beach, {cat} close by, Es Vedrà behind them',
     catMenu: '{cat}', dogMenu: '{dog}', catPet: 'Stroke', catExplore: 'Explore',
     catFirst: 'Something black steps out of the grass, sits down and looks past you. {cat} has decided to come along.',
-    catBack: '{cat} steps out of the grass as if never away. Questions about that are not answered.',
+    catBack: '{cat} steps out of the grass as if no time at all had passed. Questions about that are not answered.',
     catLines: [
       '{cat} allows it. For now.',
       '{cat} lifts the chin by one finger. That is where you may continue.',
       'A purr as deep as a mill. {cat} looks away, so that nobody connects the two.',
       '{cat} leans into your hand and then checks whether anyone saw it.',
       'You stop. {cat} gives you the look of a customs officer. You carry on.',
-      '{cat} closes both eyes. Among cats that is a signed contract.',
+      '{cat} closes both eyes. The sea, the rock and the treasure can wait.',
       'Warm from the sun and smooth as a wet pebble. {cat} is aware of it.',
       '{cat} turns round once, so that you can do the other side as well.',
       'The tail of {cat} says that is enough. The purring says five more minutes.',
@@ -48,7 +48,7 @@ deep(TXT.en, {
     },
     catGift: {
       feather: ['{cat} lays a gull’s feather at your feet. The gull does not know about it yet.', 'Another feather. {cat} thinks you could do with wings.'],
-      shell: ['A shell. {cat} has carried it all the way and not bitten it once. That is affection.', 'Another shell. {cat} seems to be paying in instalments.'],
+      shell: ['A shell. {cat} has carried it all the way and not bitten it once. That is affection.', 'Another shell. {cat} seems to be moving the beach, one piece at a time.'],
       cork: ['A cork. {cat} has looked into the matter: the bottle was empty.', 'Another cork. Somewhere on this island somebody is having a better day.'],
       lizard: ['A lizard, alive and very surprised. {cat} had planned this part differently.']
     },
@@ -76,7 +76,7 @@ deep(TXT.en, {
       rain: 'Rain. {cat} looks at every single drop as if it had come without knocking.',
       night: 'Night falls, and the eyes of {cat} light up. Somebody has to work the night shift.',
       sail: 'Tomeu counts: you, {dog}, {cat}. “Whiskers on board bring luck,” he says, and clears the bow. {cat} has never doubted it.',
-      chart: 'The chart is finished. {cat} has slept on it once. That counts as a seal.',
+      chart: 'The chart is finished. {cat} has slept on it once, right on top of Es Vedrà. The rock is still warm.',
       two: {
         noses: '{dog} and {cat} greet each other, noses first. Both of them will deny it.',
         place: '{cat} lies down exactly where {dog} was a moment ago. The place is warm. {dog} suspects nothing.',
@@ -91,10 +91,10 @@ deep(TXT.en, {
 deep(TXT.es, {
   L: { bagheera: '{cat}' },
   U: { tagline: 'Sol, salitre y diez patas. Ibiza, 1712',
-    how: how(TXT.es, 'Tus amigos', 'Toca el botón de la huella para acariciar a {dog} o para que busque lo que te falta. Cuando encuentres una pelota, podrás lanzársela. Detrás del nombre de {cat} hay más: acariciar y explorar. {cat} conoce además los sitios altos adonde no llega ningún perro. Para acariciar a {cat} basta con tocar su pelaje. Con teclado, pulsa <b>F</b>.') },
+    how: how(TXT.es, 'Tus amigos', 'Toca el botón de la huella para acariciar a {dog} o para que busque lo que te falta. Cuando encuentres una pelota, podrás lanzársela. Toca el nombre de {cat} en ese mismo menú y tendrás más: acariciar y explorar. {cat} conoce además los sitios altos adonde no llega ningún perro. Para acariciar a {cat} basta con tocar su pelaje. Con teclado, pulsa <b>F</b>.') },
   endCat: '{cat} va en la proa y mira hacia delante. Alguien tiene que saberse el camino.', endAllCat: 'Y arriba del todo hay una tercera, pequeña y negra, que mira hacia otro lado.',
   duo: {
-    title: 'Tú y tus amigos', menu: 'Tú y tus amigos', paw: 'Tus amigos', cat: 'El nombre de quien maúlla', catPh: '¿A qué nombre no responde?',
+    title: 'Tú y tus amigos', menu: 'Tú y tus amigos', paw: 'Tus amigos', cat: 'El nombre de tu felino', catPh: '¿A qué nombre no responde?',
     view: '{you}, {dog} y {cat}, en directo en la playa', endAlt: '{you} y {dog} en la playa, muy juntos, con {cat} al lado y Es Vedrà al fondo',
     catMenu: '{cat}', dogMenu: '{dog}', catPet: 'Acariciar', catExplore: 'Explorar',
     catFirst: 'Una sombra negra sale de entre la hierba, se sienta y mira hacia otra parte, como si no estuvieras. {cat} ha decidido acompañarte.',
@@ -105,7 +105,7 @@ deep(TXT.es, {
       'Un ronroneo hondo, como de molino. {cat} mira hacia otro lado para que nadie ate cabos.',
       '{cat} se apoya en tu mano y luego comprueba si lo ha visto alguien.',
       'Paras. {cat} te mira como un agente de aduanas. Sigues.',
-      '{cat} cierra los dos ojos. Entre felinos, eso es un contrato firmado.',
+      '{cat} cierra los dos ojos. El mar, el peñón y el tesoro pueden esperar.',
       'Un pelaje tibio de sol y liso como un canto mojado. {cat} lo sabe de sobra.',
       '{cat} da media vuelta para que puedas hacer también el otro lado.',
       'La cola de {cat} dice que ya basta. El ronroneo pide cinco minutos más.',
@@ -131,7 +131,7 @@ deep(TXT.es, {
     },
     catGift: {
       feather: ['{cat} te deja a los pies una pluma de gaviota. La gaviota aún no lo sabe.', 'Otra pluma. A {cat} le parece que te vendrían bien unas alas.'],
-      shell: ['Una concha. {cat} la ha traído todo el camino sin morderla ni una vez. Eso es cariño.', 'Otra concha. Se ve que {cat} paga a plazos.'],
+      shell: ['Una concha. {cat} la ha traído todo el camino sin morderla ni una vez. Eso es cariño.', 'Otra concha. Se ve que {cat} se está llevando la playa pieza a pieza.'],
       cork: ['Un corcho. {cat} ha investigado el asunto: la botella estaba vacía.', 'Otro corcho. En algún lugar de esta isla alguien está teniendo un día mejor.'],
       lizard: ['Una lagartija, viva y muy sorprendida. {cat} tenía pensada esta parte de otra manera.']
     },
@@ -150,7 +150,7 @@ deep(TXT.es, {
       village: '{cat} va por el centro de la calle. En este pueblo es la gente quien se aparta.',
       tower: 'La torre se construyó para ver venir a los piratas. {cat} se asoma, ve a {dog} y lo considera bastante alarmante.',
       path: 'Por aquí hay una buena caída. {cat} camina por el borde. Alguien tiene que enseñarle a {dog} dónde está.',
-      quarry: 'Cuántos bloques de piedra. {cat} los prueba uno por uno. Resulta que todos son sillas.',
+      quarry: '¡Cuántos bloques de piedra! {cat} los prueba uno por uno. Resulta que todos son sillas.',
       cove: 'Cuerdas, barriles, un cofre. {cat} inspecciona la cala de los contrabandistas y le parece correctamente amueblada.',
       swim: '{cat} te ha esperado en la orilla y no se ha mojado ni un pelo. Tú sí. No hay comentarios.',
       roof: 'Has trepado hasta aquí arriba. {cat} ya estaba, lavándose una pata. Mejor no preguntar.',
@@ -159,7 +159,7 @@ deep(TXT.es, {
       rain: 'Lluvia. {cat} mira cada gota como si hubiera entrado sin llamar.',
       night: 'Cae la noche y a {cat} se le encienden los ojos. Alguien tiene que hacer el turno de noche.',
       sail: 'Tomeu cuenta: tú, {dog}, {cat}. «Unos bigotes a bordo traen suerte», dice, y despeja la proa. {cat} nunca lo ha dudado.',
-      chart: 'La carta está terminada. {cat} ya ha dormido encima. Eso vale como sello.',
+      chart: 'La carta está terminada. {cat} ya ha dormido encima, justo sobre Es Vedrà. El peñón sigue tibio.',
       two: {
         noses: '{dog} y {cat} se saludan con la nariz por delante. Los dos piensan negarlo.',
         place: '{cat} se tumba justo donde estaba {dog} hace un momento. El sitio está calentito. {dog} no sospecha nada.',
