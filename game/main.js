@@ -215,7 +215,7 @@ async function loadAssets(onp) {
   const names = ['hero', 'dog', 'tomeu', 'pepa', 'bruno', 'goat', 'keeper'], lost = []; let done = 0;
   const file = n => LITE && ['tomeu', 'pepa', 'bruno', 'hero'].includes(n) ? n + '_m' : n;   // phones get lighter models
   if (RICH && LITE) gltfLoader.manager.setURLModifier(u => u.replace(/_m\.webp$/, '.webp'));      // "Max" on a strong phone: the light shapes, but all pictures in full size. The loaders of the graphics files share this manager
-  else if (LITE) gltfLoader.manager.setURLModifier(u => u.replace(/(hero_A_24|hero_A_35|dog_[23])\.webp$/, '$1_m.webp'));      // and smaller pictures: slim() would shrink these after loading anyway
+  else if (LITE) gltfLoader.manager.setURLModifier(u => u.replace(/(hero_A_24|hero_A_35|dog_2|dog_3)\.webp$/, '$1_m.webp'));      // and smaller pictures: slim() would shrink these after loading anyway. android/build.py reads this line: whole names only
   await Promise.all(names.map(async n => {
     for (let k = 0; k < 3 && !GLB[n]; k++) try { if (k) await new Promise(r => setTimeout(r, 500 * k * k)); const g = await openModel(`assets/${file(n)}.gltf.json`, k > 0); await slim(g); GLB[n] = g; } catch (e) { console.warn('asset', n, String(e && e.message || e).slice(0, 200)); }
     if (!GLB[n]) lost.push(n); onp(++done / names.length);
