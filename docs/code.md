@@ -43,6 +43,7 @@ Start it in the main folder with `node tools/serve.js` and open http://localhost
 | `gfx/people.js`, `creatures.js`, `cats.js` | Skin and cloth, the goat and the Keeper, the cats |
 | `gfx/orchard.js`, `donkey.js` | The orchard with the water wheel, the donkey that turns it |
 | `gfx/crossing.js`, `gfx/map.js` | The boat trip, the map |
+| `gfx/spray.js` | Water that flies up at cliffs and rocks when the sea is rough |
 | `gfx/spring.js`, `places/spring.js` | The pine spring: house, basin, brook and frogs, and the quest of the blocked water |
 | `gfx/scenes.js` | The directed moments: the first look into the cave, the wall that sinks, the way home and the fire at the end |
 | `gfx/life.js`, `gfx/zoo.js`, `lifesound.js`, `places/lifetext.js` | The small animals: who lives where and what they do, how all of them are drawn in one call, their voices with the owl and the church bell, their names and lines |

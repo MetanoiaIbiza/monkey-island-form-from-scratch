@@ -243,7 +243,7 @@ function makeStreamers() {
       a *= smoothstep( .3, 1.3, min( distance( at, E_YOU.xz ), distance( at, E_DOG.xz ) + .3 ) );      // the pair breaks the wind: around their feet the sand is thin, or they would seem to stand without shoes
       vec3 p = vec3( at.x, max( landAt( at ).x, sea * ( .05 + .5 * E_WAVES * E_WAVES ) ) + .05 + .1 * seed.w * y, at.y ), d = normalize( p - cameraPosition ); p -= d * .1; float s = max( dot( d, E_SUNDIR ), 0. );
       vC = vec4( envAir( mix( vec3( .92, .74, .5 ), vec3( .95 ), sea ) * ( uSky * 1.25 + uSun * ( .22 + .53 * smoothstep( .1, .5, E_SUNDIR.y ) ) ) + E_SUNCOL * E_SUNVIS * s * s * .3, p ), a * mix( .36, .7, smoothstep( 3., 9., far ) ) );
-      vQ = vec2( position.x, y ); vT = seed.z * 9.; gl_Position = projectionMatrix * viewMatrix * vec4( p, 1. );
+      vQ = vec2( position.x, y ); vT = seed.z * 9.; gl_Position = projectionMatrix * viewMatrix * vec4( p, 1. ); vec4 q = projectionMatrix * viewMatrix * vec4( p - d * min( .5, far * .1 ), 1. ); gl_Position.z = q.z / max( q.w, .01 ) * gl_Position.w;      // it lies on uneven ground: no teeth where the two cut each other
     }`, `#include <common>
     varying vec2 vQ; varying vec4 vC; varying float vT;
     void main() {
