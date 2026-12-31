@@ -80,7 +80,7 @@ x grows to the east, z grows inland, y is up, all in metres. The beach is at x 8
 
 ### A text
 
-All words of the game itself are in `story.js` and `story_quests.js`, once under `en` and once under `es`, with the same key. The words of the film and of the loading picture are in `intro.js`, `media/title.js` and the last script of `index.html`.
+All words of the game itself are in `story.js`, `story_quests.js` and, for the places inland, at the end of the files in `places/`, once under `en` and once under `es`, with the same key. The words of the film and of the loading picture are in `intro.js`, `media/title.js` and the last script of `index.html`.
 
 ```js
 t('S.postLook')                  // for innerHTML: may contain <b>
@@ -92,7 +92,7 @@ t('S.pageTitle', { n: 3 })       // fills in {n}
 - If a Spanish text is missing, the English one is shown.
 - Texts of the page itself have no code: `<h2 data-t="U.settings">`, `data-t-aria` for the name read out by screen readers, `data-t-ph` for the grey text in an empty field.
 - Neither language ever gives the player a gender. The dog is always he / él.
-- Many lines of the four people of the island are spoken. A changed line stays silent until it is spoken again, see [sources/voice](../sources/voice/README.md). Its notes in `cues.js` have to be found in the new text too: `node tests/game/check_cues.mjs` names those that got lost.
+- Many lines of the four people of the island are spoken. A changed line stays silent until it is spoken again, see [sources/voice](../sources/voice/README.md). Its notes in `cues.js` (Pepa's lines about the spring: in `places/spring.js`) have to be found in the new text too: `node tests/game/check_cues.mjs` names those that got lost.
 
 ### Something to look at or to take: a spot
 

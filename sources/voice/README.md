@@ -2,11 +2,12 @@
 
 The four people of the island speak English and Spanish: Tomeu, Pepa, Bruno and the Keeper. The voices are made by a computer from the texts of the game, with Kokoro-82M. No actor was recorded and no voice was copied.
 
-322 texts are spoken, in 330 recordings (a text with the dog's name has two). They lie in `game/assets/voice/`: one mp3 for each language and person, with all sentences one after the other, `index.json` and `timing.json`. The index says for every text at which byte its sound begins, how many bytes it has and how many seconds it takes. A text is found by a hash of the words on the screen, so **a text that is changed in the game goes silent until it is spoken again**. `timing.json` says when every single word is spoken and what the mouth does meanwhile. `game/voice.js` plays the recordings and gives the words and the mouth to the conversation.
+348 texts are spoken, in 358 recordings (a text with the dog's name has two). They lie in `game/assets/voice/`: one mp3 for each language and person, with all sentences one after the other, `index.json` and `timing.json`. The index says for every text at which byte its sound begins, how many bytes it has and how many seconds it takes. A text is found by a hash of the words on the screen, so **a text that is changed in the game goes silent until it is spoken again**. `timing.json` says when every single word is spoken and what the mouth does meanwhile. `game/voice.js` plays the recordings and gives the words and the mouth to the conversation.
 
 ## What you need
 
-- Node.js 22, Python 3.13, ffmpeg with libmp3lame
+- Node.js 22 (22.15 or newer), Python 3.13, ffmpeg with libmp3lame
+- three.js for reading the words of the places inland, they stand in `game/places/*.js`: once `npm install` in the folder `tests`
 - the speech model, 354 MB, loaded by `fetch.sh`. A graphics chip is not needed
 
 ```
@@ -18,7 +19,7 @@ python3.13 -m venv venv && venv/bin/pip install -r requirements.txt
 
 ## Speaking new or changed lines
 
-1. Change the text in `game/story.js` or `game/story_quests.js`, in both languages.
+1. Change the text in `game/story.js`, `game/story_quests.js` or a file in `game/places/`, in both languages.
 2. If the text is new, add its key to the person in `WHO` in `lines.mjs`. If the text also tells what happens and only the part in quotation marks is spoken, add it to `QUOTED` too.
 3. Speak it, pack it, listen, check:
 
@@ -47,7 +48,7 @@ Two more things hang on the words: `game/cues.js`, the shot list of the conversa
 At the top of `make.py`:
 
 - `CAST`: for every person and language the mix of Kokoro's voices, half tones up or down, speed, reading rules and loudness
-- `SAY`: words of the island in phonetic letters, because the English reading rules would spoil them
+- `SAY`: words of the island in phonetic letters, because the reading rules would spoil them (English makes “eye-bizza” of Ibiza). What the rules make of a new name is worth a look before you record it: `make.phon()`
 
 A recording that is already in the game is only spoken again when it is asked for: `venv/bin/python make.py es_pepa --all` speaks all of Pepa's Spanish lines, `make.py en_tomeu_D.t1r --all` a single one. Then go on with `pack.mjs`.
 
@@ -82,7 +83,8 @@ The results of the dog race are put together from three recordings: "Time: 47", 
 | `make.py` | Speaks what is missing. Can be stopped and started again |
 | `lib.py` | Loads the model, also so that it tells the length of every sound (`timed`). Measures loudness (ITU-R BS.1770), pitch and spectrum |
 | `pack.mjs` | Cuts the existing recordings out of the game's files, adds the new ones as mp3, writes all files, the index and the times known so far. `--part` packs although recordings are missing |
-| `timing.py` | Finds out when which word is spoken and what the mouth does, writes `timing.json`. Can be stopped and started again. `--again` listens to all lines once more (about 25 minutes), `--check` compares the result with the loudness of the recordings |
+| `timing.py` | Finds out when which word is spoken and what the mouth does, writes `timing.json`. Can be stopped and started again. `--again` listens to all lines once more (about 30 minutes), `--check` compares the result with the loudness of the recordings |
+| `../../tools/words.mjs` | All words of the game and the shot list, for tools without a browser |
 | `check.mjs` | Looks up every spoken text the way the game does, with six pairs of names, and decodes the files. Ends with an error if one is missing |
 | `quality.py` | Measures all recordings and prints those that fall out of the row: loudness, peak, silence, pitch, speed. Needs a `pack.mjs` run before |
 | `asr.py en`, `asr.py es` | Listening test: a small speech recogniser learns from the old recordings and has to recognise the new ones. A line "TAKEN FOR" means: listen to this one. A few minutes |
@@ -92,8 +94,8 @@ The results of the dog race are put together from three recordings: "Time: 47", 
 
 - `dl/`, the model: too large, and `fetch.sh` loads the same files again (it checks their SHA-256).
 - `venv/`, `tmp/`: made by the steps above.
-- The uncompressed recordings (22.6 minutes). `make.py --all` makes them again in about 20 to 25 minutes on four processor cores. With the same versions they come out the same to the last sample; that was tested with six recordings, on the kind of computer they were made on. Another processor may give small differences.
-- **57 of the 330 recordings come from an earlier version of these scripts.** They exist only inside the mp3 files of the game, and `pack.mjs` takes them from there. So do not delete the files in `game/assets/voice/` before packing: `make.py --all` would speak those lines too, but they would sound slightly different.
+- The uncompressed recordings (28 minutes). `make.py --all` makes them again in about 25 to 30 minutes on four processor cores. With the same versions they come out the same to the last sample; that was tested with six recordings, on the kind of computer they were made on. Another processor may give small differences.
+- **57 of the 358 recordings come from an earlier version of these scripts.** They exist only inside the mp3 files of the game, and `pack.mjs` takes them from there. So do not delete the files in `game/assets/voice/` before packing: `make.py --all` would speak those lines too, but they would sound slightly different.
 
 ## Licences
 
