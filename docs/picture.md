@@ -128,10 +128,8 @@ It follows the story (`storyTime()` in `main.js`): .05 at the start, .34 once To
 
 ## From the scene to the screen
 
-1. **Shadows.** One shadow map. It covers a field 60 m wide in front of the camera and moves in whole shadow pixels, otherwise the edges would swim.
-2. **Mirror of the sea.** The world is drawn once more, seen from below, but only the things that are marked for it. Left out at low quality, and when no sea is in the picture. More than 45 m inland every second picture is enough.
 1. **Shadows.** One shadow map. It covers a field 60 m wide in front of the camera (at "Max" 88 m, on phones 68 m) and moves in whole shadow pixels, otherwise the edges would swim. What lies further away still stands in the shade of its trees and houses: `gfx/farshade.js` draws once, from above, how high every crown and roof is, and `gfx/land.js` works out from it where the sun is covered, together with the shade of the hills, whenever the sun has moved. That costs nothing per picture.
-2. **Mirror of the sea.** The world is drawn once more, seen from below, but only the things that are marked for it. Left out at low quality, and when no sea is in the picture.
+2. **Mirror of the sea.** The world is drawn once more, seen from below, but only the things that are marked for it. Left out at low quality, and when no sea is in the picture. More than 45 m inland every second picture is enough.
 3. **The world**, with its real brightness (half float) and its depth. Solid things come first, then the sky, only where nothing covers it.
 4. **Up to five small passes** (`gfx/post.js`):
 
@@ -153,26 +151,16 @@ Behind a menu only every third picture is drawn.
 
 The player can choose four levels. A phone starts with medium, a computer with high. `GFX.level` is 0, 1 or 2. "Max" is for strong devices, and nobody gets it without choosing it: it is level 2 with `GFX.max`, so whatever knows only three levels treats it like high. Shaders ask `E_LEVEL > 2.5`.
 
-| | Low | Medium | High |
-|---|---|---|---|
-| Points per CSS pixel, at most | 1 | 1.6 | 2 |
-| Shadow map | 1024 | 1024 | 2048, on phones 1024 |
-| Sea mirrors | only the sky | also the land | also the land, sharper |
-| Passes of step 4 | none | yes | yes, with more samples |
-| Drops of rain | 2400 | 4600 | 5800 |
-| Tufts of grass near the player, per square | 40 | 74 | 96 |
-| Bushes and pines become pictures from | 22 and 34 m | 34 and 46 m | 60 and 90 m |
-| Pines of the wood and wild plants | 24 and 16 m | 36 and 24 m | 70 and 40 m |
 | | Low | Medium | High | Max |
 |---|---|---|---|---|
 | Points per CSS pixel, at most | 1 | 1.6 | 2 | 1.5 to 2.5, up to 8.3 million in all |
 | Shadow map | 1024 | 1024 | 2048, on phones 1024 | 4096, on phones 2048, drawn for every picture; sharp near the thing, soft far from it |
 | Sea mirrors | only the sky | also the land | also the land, sharper | sharper still, new in every picture on phones too |
-| Passes of step 4 | none | yes | yes, with more samples | as high, corner shadows, shafts and blur in full size |
+| Passes of step 4 | none | yes | yes, with more samples | as high, on computers corner shadows, shafts and blur in full size |
 | Drops of rain | 2400 | 4600 | 5800 | 5800 |
 | Tufts of grass near the player, per square | 40 | 74 | 96 | 130, and all rings reach a third further |
-| Bushes and pines become simple shapes from | 30 and 45 m | 45 and 70 m | 70 and 110 m | 95 and 150 m |
-| Pines of the wood and wild plants | 26 and 16 m | 38 and 24 m | 70 and 40 m | 100 and 58 m |
+| Bushes and single trees become pictures from | 22 and 34 m | 34 and 46 m | 60 and 90 m | 90 and 140 m |
+| Pines of the wood become pictures, wild plants simple shapes from | 24 and 16 m | 36 and 24 m | 70 and 40 m | 110 and 58 m |
 
 Underneath works an automatic control (`speedControl()` in `gfx/post.js`). It measures the real time per frame and moves along this ladder:
 
@@ -200,7 +188,7 @@ A device counts as a phone if a finger is its main pointer or if the window is n
 - the land and the rocks are built from fewer triangles
 - islanders are drawn up to 75 m away instead of 160 m
 
-A phone that tells the page it has 6 GB of memory or more, and whose player has chosen "Max", gets the full pictures from the next start on (`RICH` in `gfx/core.js`). The lighter shapes stay.
+A phone that tells the page it has 6 GB of memory or more, and whose player has chosen "Max", gets the full pictures of figures, trees, sky and rock from the next start on (`RICH` in `gfx/core.js`). The lighter shapes and the smaller pictures of the ground stay, and so do half-size passes. There are two samples per point instead of four: the memory of a phone is small, and the browser closes a page that takes too much of it. Medium takes about 290 MB on the graphics chip.
 
 What a whole picture costs, with shadow, mirror and all passes, on a phone at medium and on a computer at high quality:
 

@@ -27,7 +27,7 @@ import { createParkour } from './parkour.js';
 import { findTops } from './gfx/tops.js';
 import { buildCrag } from './gfx/crag.js';
 import { strawHeap, HEAPS } from './gfx/straw.js';
-import { MOBILE, LITE, RICH, RISKY, maxMark, stepDown, ENV, GFX, TEST, LIGHT, GROUND, SEA, setOwner, every, tickAll, mirrored, sortLayers, cullTiles, seeThrough } from './gfx/core.js';
+import { MOBILE, LITE, RICH, FULL, maxMark, ENV, GFX, TEST, LIGHT, GROUND, SEA, setOwner, every, tickAll, mirrored, sortLayers, cullTiles, seeThrough } from './gfx/core.js';
 import * as SkyFile from './gfx/sky.js';
 import * as WeatherFile from './gfx/weather.js';
 import * as LandFile from './gfx/land.js';
@@ -39,6 +39,7 @@ import * as CaveFile from './gfx/cave.js';
 import * as PostFile from './gfx/post.js';
 import { buildProps } from './gfx/props.js';
 import { makeGoat, makeKeeper } from './gfx/creatures.js';
+import { RISKY, stepDown } from './gfx/core.js';
 import { loadCats, buildCats } from './gfx/cats.js';
 import { lifeReady, buildLife } from './gfx/life.js';
 import { loadScans } from './gfx/scans.js';
@@ -215,7 +216,7 @@ async function loadAssets(onp) {
   const names = ['hero', 'dog', 'tomeu', 'pepa', 'bruno', 'goat', 'keeper'], lost = []; let done = 0;
   const file = n => LITE && ['tomeu', 'pepa', 'bruno', 'hero'].includes(n) ? n + '_m' : n;   // phones get lighter models
   if (RICH && LITE) gltfLoader.manager.setURLModifier(u => u.replace(/_m\.webp$/, '.webp'));      // "Max" on a strong phone: the light shapes, but all pictures in full size. The loaders of the graphics files share this manager
-  else if (LITE) gltfLoader.manager.setURLModifier(u => u.replace(/(hero_A_24|hero_A_35|dog_2|dog_3)\.webp$/, '$1_m.webp'));      // and smaller pictures: slim() would shrink these after loading anyway. android/build.py reads this line: whole names only
+  else if (LITE) gltfLoader.manager.setURLModifier(u => u.replace(/(hero_A_24|hero_A_35|dog_2|dog_3)\.webp$/, '$1_m.webp'));      // and smaller pictures: slim() would shrink these after loading anyway
   await Promise.all(names.map(async n => {
     for (let k = 0; k < 3 && !GLB[n]; k++) try { if (k) await new Promise(r => setTimeout(r, 500 * k * k)); const g = await openModel(`assets/${file(n)}.gltf.json`, k > 0); await slim(g); GLB[n] = g; } catch (e) { console.warn('asset', n, String(e && e.message || e).slice(0, 200)); }
     if (!GLB[n]) lost.push(n); onp(++done / names.length);
@@ -1134,7 +1135,7 @@ function renderSettings() {
   mark('#sQ', 'q', SET.q); mark('#sWx', 'w', SET.wx); mark('#sMood', 'm', SET.mood); mark('#sVoi', 'v', SET.voices ? 1 : 0); mark('#sInv', 'v', SET.inv ? 1 : 0); mark('#sWp', 'v', SET.wp ? 1 : 0); $('#sSens').value = SET.sens;
   mark('#sSnd', 'v', SET.sound ? 1 : 0); mark('#sHap', 'v', SET.haptics ? 1 : 0); $('#sMus').value = SET.music; $('#sFx').value = SET.sfx; $('#sAmb').value = SET.amb; $('#rowHap').hidden = !navigator.vibrate; for (const i of document.querySelectorAll('.sea input')) spoken(i); leaves.again();
 }
-document.querySelectorAll('#sQ button').forEach(b => b.onclick = () => { if (b.dataset.q === 'max' && SET.q !== 'max') SET.was = SET.q; SET.q = b.dataset.q; delete SET.heavy; delete SET.fell; saveSet(); maxMark(LITE && RISKY[SET.q]); applyQuality(); renderSettings(); if (SET.q === 'max' && LITE && !RICH && navigator.deviceMemory >= 6) toast(t('U.maxNextT'), t('U.maxNext')); });
+document.querySelectorAll('#sQ button').forEach(b => b.onclick = () => { if (b.dataset.q === 'max' && SET.q !== 'max') SET.was = SET.q; SET.q = b.dataset.q; delete SET.heavy; delete SET.fell; saveSet(); maxMark(LITE && RISKY[SET.q]); applyQuality(); renderSettings(); if (SET.q === 'max' && LITE && !RICH && FULL && navigator.deviceMemory >= 6) toast(t('U.maxNextT'), t('U.maxNext')); });
 document.querySelectorAll('#sWx button').forEach(b => b.onclick = () => { SET.wx = b.dataset.w; saveSet(); wx.choose(SET.wx, 5); renderSettings(); });   // quick change, so that the choice can be seen behind the panel
 document.querySelectorAll('#sMood button').forEach(b => b.onclick = () => { SET.mood = b.dataset.m; saveSet(); daylight(4); renderSettings(); });
 document.querySelectorAll('#sVoi button').forEach(b => b.onclick = () => { SET.voices = b.dataset.v === '1'; saveSet(); if (!SET.voices) VOICE.stop(); renderSettings(); });

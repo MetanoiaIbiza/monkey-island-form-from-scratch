@@ -89,7 +89,7 @@ def swap(name, pairs):
 
 
 def phone():
-    """The files in assets/ that only computers load, by the names in main.js: figures with a lighter one beside them (_m) and the big ones of pictures that come in two sizes."""
+    """The files in assets/ that only computers load, by the names in main.js: figures with a lighter one beside them (_m) and the big ones of pictures that come in two sizes. Whole names only: it reads them out of the brackets."""
     s = read(os.path.join(GAME, 'main.js')); a = re.findall(r"LITE && \[([\w', ]+)\]\.includes\(n\) \? n \+ '_m' : n", s); b = re.findall(r"if \(LITE\) gltfLoader\.manager\.setURLModifier\(u => u\.replace\(/\(([\w|]+)\)\\\.webp\$/, '\$1_m\.webp'\)\)", s)
     if len(a) != 1 or len(b) != 1: sys.exit('main.js has changed: the lighter files for phones were not found')
     figures, pictures = re.findall(r"'(\w+)'", a[0]), b[0].split('|'); there = set(os.listdir(os.path.join(GAME, 'assets'))); gone = [f'{n}.gltf.json' for n in figures + OLD] + [f'{n}.webp' for n in pictures] + ['happy_0.webp']
@@ -131,8 +131,7 @@ def web(three=None):
     shutil.rmtree(ASSETS, ignore_errors=True); gone = phone()
     shutil.copytree(GAME, WEB, ignore=lambda d, names: [n for n in names if n.startswith('.') or n in gone or re.fullmatch(r'intro_[pol](_\d)?\.(mp4|webm)|intro_o\.webp', n)]); film(); voices()
     swap('intro.js', [("const phone = matchMedia('(pointer:coarse)').matches || innerWidth < 700;", 'const phone = true;')])      # the figure that is asked for early has to be the one that lies in the app
-    swap('gfx/core.js', [("export const MOBILE = matchMedia('(pointer:coarse)').matches || innerWidth < 700;", 'export const MOBILE = true;'),      # also on a tablet with a mouse: only the lighter files lie in the app
-        ('export const RICH = !LITE || (', 'export const RICH = false && (')])      # and at "Max" too: the full pictures stay at home, asking for them would leave ground and figures bare
+    swap('gfx/core.js', [("export const MOBILE = matchMedia('(pointer:coarse)').matches || innerWidth < 700;", 'export const MOBILE = true;'), ('export const FULL = true;', 'export const FULL = false;')])      # also on a tablet with a mouse: only the lighter files lie in the app, so "Max" must not ask for the full-size pictures
     page = read(os.path.join(WEB, 'index.html')); version = re.findall(r'Version \d{4}-\d\d-\d\d / \d+', page)
     if len(version) != 1: sys.exit('index.html: the line with the version was not found')
     swap('index.html', PAGE + [(version[0], f'{version[0]}, Android app {VERSION}')]); shutil.copy(os.path.join(APP, 'web', 'app.js'), WEB)

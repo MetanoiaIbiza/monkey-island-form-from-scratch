@@ -17,8 +17,10 @@ if (LITE) try {
   const k = 'esvedra-settings', s = JSON.parse(localStorage.getItem(k)), bad = localStorage.getItem('esvedra-max'); maxMark(false);
   if (s && RISKY[s.q]) { const now = bad ? stepDown(s) : s; if (bad) localStorage.setItem(k, JSON.stringify(now)); if (RISKY[now.q]) maxMark(true); }
 } catch (e) { }
+// the full-size pictures are there. In the Android app they are not (android/build.py turns this into false): "Max" shows the smaller ones there
+export const FULL = true;
 // a phone whose player has chosen "Max" and that has the memory for it (browsers that do not tell how much they have count as too small): full-size pictures and the good shadow filter. Read once, at the start
-export const RICH = !LITE || (query.get('q') || (() => { try { return (JSON.parse(localStorage.getItem('esvedra-settings')) || {}).q; } catch (e) { return ''; } })()) === 'max' && (navigator.deviceMemory || 0) >= 6;
+export const RICH = !LITE || FULL && (query.get('q') || (() => { try { return (JSON.parse(localStorage.getItem('esvedra-settings')) || {}).q; } catch (e) { return ''; } })()) === 'max' && (navigator.deviceMemory || 0) >= 6;
 export const TEST = { get: k => query.get(k), has: k => query.has(k) };   // switches for test pictures only, e.g. ?wx=rain&q=high
 
 /* ================= things the files share ================= */
