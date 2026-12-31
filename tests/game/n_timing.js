@@ -6,7 +6,7 @@ const NAMES = [['Ferrer', 'Happy'], ['Ana', 'Bobby'], ['María José', 'Don Quij
 // what stands on the screen, counted here in its own way: a line break ends a word, other tags do not
 const count = html => { let n = 0, word = false; for (const p of html.split(/(<[^>]+>)/)) { if (p[0] === '<') { if (/^<br/i.test(p)) word = false; continue; } for (const c of p) if (/\s/.test(c)) word = false; else if (!word) { word = true; n++; } } return n; };
 (async () => {
-  const B = book('timing'), { TXT } = await load('story.js'); await load('story_quests.js'); let without = false;
+  const B = book('timing'), { TXT } = await (await import('../../tools/words.mjs')).words(GAME); let without = false;
   // the game's own files, read from the disk
   globalThis.fetch = async f => { const p = GAME + '/' + f; return without && /timing/.test(f) || !fs.existsSync(p) ? { ok: false, status: 404 } : { ok: true, status: 200, json: async () => JSON.parse(fs.readFileSync(p, 'utf8')), arrayBuffer: async () => { const b = fs.readFileSync(p); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); } }; };
   let L = 'en'; const { createVoices, lookup } = await load('voice.js'), make = audio => createVoices({ audio, lang: () => L, settings: {} }), V = make({ ctx: null }); await V.ready;
