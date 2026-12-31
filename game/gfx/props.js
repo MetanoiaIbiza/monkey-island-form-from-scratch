@@ -984,8 +984,8 @@ function makeBar(M) {
   b.use(CLAY, { tint: '#b98560' }).at(6.1, -.04, -4.95, 1, .05).lathe([[.05, 0], [.17, .2], [.21, .45], [.14, .66], [.07, .74], [.09, .84], [.075, .86]], 11);
   for (const s of [-1, 1]) b.tube([[s * .07, .8, 0], [s * .18, .76, 0], [s * .17, .6, 0]], .018, { k: 5 }); b.back();
   // in front of the boards the sand falls away: the outer pots stand a hand lower
-  plantPot(b, t, -6.95, -.095, -5.15, .24, { n: 18, bloom: ['#d8447a', '#e2628e'], big: 1.9 }); plantPot(b, t, -6.3, -.06, -5.35, .16, { leaf: ['#a3ad8c', '#8f9b78'], spikes: ['#9a7fc9', '#8468b8', '#b39ada'], big: 2.1 });
-  plantPot(b, t, -2.62, -.005, -5.12, .17, { n: 12, bloom: ['#e8503a', '#f06a4a'] }); plantPot(b, t, 6.75, -.095, -5.4, .22, { n: 16, bloom: ['#efe6da', '#f4d8c8'], big: 1.9 });
+  plantPot(b, t, -6.95, -.325, -5.15, .24, { n: 18, bloom: ['#d8447a', '#e2628e'], big: 1.9 }); plantPot(b, t, -6.3, -.33, -5.35, .16, { leaf: ['#a3ad8c', '#8f9b78'], spikes: ['#9a7fc9', '#8468b8', '#b39ada'], big: 2.1 });
+  plantPot(b, t, -2.62, -.32, -5.12, .17, { n: 12, bloom: ['#e8503a', '#f06a4a'] }); plantPot(b, t, 6.75, -.345, -5.4, .22, { n: 16, bloom: ['#efe6da', '#f4d8c8'], big: 1.9 });
   plantPot(b, t, 4.95, .3, 2.35, .16, { n: 14, kind: 'leaf', leaf: ['#7fa048', '#6b8f3c', '#93b258'] });
   b.use(GREY, { tint: '#8f7f68' }); for (const [x0, x1] of [[-6.9, -3], [3.9, 6.4]]) b.use(BARK, { tint: '#b3a084' }).tube(crook([x0, .03, -5.02], [x1, .02, -5.05], 5, .03), .075, { k: 7, cap: 1.5 });
   b.use(REED, { tint: '#b99158' }).sheet(8, 3, (u, v) => [-6.82 + jit(.01), lerp(.02, 1.9, v) + (v === 1 ? jit(.05) : 0), lerp(4.5, .2, u)], { back: .03, tu: 4.6, tv: 1.6 });
