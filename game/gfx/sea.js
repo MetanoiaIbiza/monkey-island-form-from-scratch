@@ -486,7 +486,7 @@ export function buildSea({ renderer, world, camera }) {
     // light that goes into the water, a little less coloured than the sky itself
     all.copy(sky).multiplyScalar(.9).add(C.copy(sun).multiplyScalar(.22)).multiplyScalar(1 / Math.PI); const l = (all.r + all.g + all.b) / 3; all.lerp(C.setRGB(l, l, l), .45).multiplyScalar(flash);
     const high = step01(.15, .6, ENV.sunDir[1]) * sunK;      // a high sun shines deep into the water: turquoise over the sand
-    lit(U.uDeep, .006, .050 + .012 * high, .098 + .016 * high); lit(U.uBed, .48 + .14 * high, .47 + .22 * high, .37 + .16 * high); lit(U.uWeed, .030, .080, .070); U.uGlow.value.setRGB(.012, .30, .60).multiplyScalar(1.5 * step01(.72, 1, night)); lit(U.uSoup, .012, .105 + .035 * high, .105 + .03 * high); lit(U.uRock, .50, .47, .42);
+    lit(U.uDeep, .006, .050 + .012 * high, .098 + .016 * high); lit(U.uBed, .48 + .14 * high, .47 + .22 * high, .37 + .16 * high); lit(U.uWeed, .030, .080, .070); U.uGlow.value.setRGB(.004, .235, .58).multiplyScalar(1.35 * step01(.72, 1, night)); lit(U.uSoup, .012, .105 + .035 * high, .105 + .03 * high); lit(U.uRock, .50, .47, .42);
     C.copy(sky).multiplyScalar(.85).add(sun.multiplyScalar(.42)).multiplyScalar(.82 / Math.PI * flash); const w = (C.r + C.g + C.b) / 3; waves.uFoamCol.value.copy(C).lerp(sun.setRGB(w, w, w), .15 + .4 * ENV.wet).multiplyScalar(1 - .4 * step01(.72, 1, night));      // under grey clouds foam is white, not blue
   });
 
