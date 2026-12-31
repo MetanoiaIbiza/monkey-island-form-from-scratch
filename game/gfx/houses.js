@@ -16,12 +16,11 @@ const { PI, sin, cos, abs, min, max, sqrt, hypot, ceil, atan2, round } = Math, T
 function place(world, x, z, turn, y = H(x, z)) {
   const root = new THREE.Group(), c = cos(turn), s = sin(turn), out = (a, b) => [x + a * c + b * s, z - a * s + b * c]; root.position.set(x, y, z); root.rotation.y = turn; world.add(root);
   return { root, y, out, lamps: [], halos: [], land: (a, b) => H(...out(a, b)) - y,
-    wall(a, b, hw, hd, h, t = 0) { const [X, Z] = out(a, b); solid({ x: X, z: Z, hw, hd, turn: turn + t, y: y + h }); },
+    wall(a, b, hw, hd, h, t = 0) { const [X, Z] = out(a, b); return solid({ x: X, z: Z, hw, hd, turn: turn + t, y: y + h }); },
     post(a, b, r, h) { const [X, Z] = out(a, b); solid({ x: X, z: Z, r, y: y + h }); },
     floor(a, b, hw, hd, h, sound = 'stone', t = 0) { const [X, Z] = out(a, b); deck({ x: X, z: Z, hw, hd, turn: turn + t, y: y + h, sound }); },
-    // a wall solid from one point to the next
-    // a wall solid from one point to the next. On a slope it climbs with the land, piece by piece, or one could walk through its upper end
-    fence(a, b, t, h) { const L = hypot(b[0] - a[0], b[1] - a[1]), n = max(1, ceil(L / 2)), at = k => [lerp(a[0], b[0], k / n), lerp(a[1], b[1], k / n)]; for (let k = 0; k < n; k++) { const p = at(k), q = at(k + 1); this.wall((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, L / n / 2, t / 2, h + max(this.land(...p), this.land(...q)), atan2(-(b[1] - a[1]), b[0] - a[0])); } } };
+    // a wall solid from one point to the next. On a slope it climbs with the land, piece by piece, or one could walk through its upper end. row: the whole wall, for the cat who walks along it (friend.js)
+    fence(a, b, t, h) { const L = hypot(b[0] - a[0], b[1] - a[1]), n = max(1, ceil(L / 2)), at = k => [lerp(a[0], b[0], k / n), lerp(a[1], b[1], k / n)], [x, z] = out(...at(n / 2)), row = { x, z, hw: L / 2, y: -99 }; for (let k = 0; k < n; k++) { const p = at(k), q = at(k + 1), o = this.wall((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, L / n / 2, t / 2, h + max(this.land(...p), this.land(...q)), atan2(-(b[1] - a[1]), b[0] - a[0])); o.row = row; row.y = max(row.y, o.y); } } };
 }
 // an oil lamp: tin, a flame, its light on what is near (baked by shade) and a halo that village.js switches on in the dark
 function lamp(b, P, x, y, z, s = 1, power = 1) { lampion(b, null, x, y, z, s); P.lamps.push([x, y + .15 * s, z, power]); P.halos.push([x, y + .15 * s, z, 1.1 * s]); }

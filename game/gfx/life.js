@@ -307,6 +307,7 @@ export function buildLife({ world, camera, groundY: walkY, spot, say, t, audio, 
     const b = boxes[turnTo = (turnTo + 1) % max(1, boxes.length)]; if (!b) return; let best = b.n === 'shag' || b.n === 'sheep' ? 22 : 9, s = null; for (const q of b.list) if (q.on) { const d = far(q.pos[0], q.pos[1], q.pos[2]); if (d < best) { best = d; s = q; } } b.s = s; b.on = !!s;
   }
 
+  ENV.beasts = zoo.slots;      // for the cat (friend.js): what there is to creep up to
   let faults = 0; const live = (dt, tt) => {
     { const p = cat(); if (p) { puss[0] = p.x; puss[1] = p.y; puss[2] = p.z; } }
     dt = min(dt, .1); now = tt % 3600; calm = still(); dark = max(ENV.night, sst(.80, .90, hour())); wet = ENV.rain; const v = hypot(you[0] - lx, you[2] - lz) / max(dt, .01); lx = you[0]; lz = you[2]; if (v < 30) fast = near(fast, sst(2.4, 5, v), 5, dt); if (NOTICE.t > 0) NOTICE.t -= dt;

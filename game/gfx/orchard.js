@@ -469,6 +469,7 @@ function life(A, { pose, bones, base }) {
   const guard = [0, 1, 2, 3].map(() => solid({ x: WX, z: WZ, r: 5.5, y: base + TOP + 1.3 })), post = [0, 1, 2].map(i => solid({ x: wait[0], z: wait[1] + (i - 1) * .52, r: .34, y: waitY + 1.3 })); wallsAt(WX, WZ); guard.forEach(o => { o.r = .33; o.x = FAR; });
   // she stands where her way says, at once: nobody may look for her at the corner of the world before the first tick
   const stand = () => { const [x, z, h] = D.path(D.s); D.root.position.x = x; D.root.position.z = z; D.root.rotation.y = h; };
+  const round = { x: WX, z: WZ, r: WALK, y: base + TOP, at: D.root.position };      // for the cat (friend.js), who does not lie down there
   const wrap = a => { a = (a + PI) % TAU; return (a < 0 ? a + TAU : a) - PI; }, near = (p, min_, max_) => { const x = p[0] - WX, z = p[2] - WZ, r = hypot(x, z); if (r < 1.6 || r > 3.95 || p[1] < base + .5) return false; const c = cos(TO_TANK), s = sin(TO_TANK), a = atan2(-x * s + z * c, x * c + z * s), d = wrap(a - D.s / WALK); return d > min_ && d < max_; };
   Object.defineProperties(A, Object.getOwnPropertyDescriptors({
     // 'wait': loose at the manger, 'stand': in front of the beam, 'work': she walks and rests as she likes
@@ -478,9 +479,9 @@ function life(A, { pose, bones, base }) {
     cast(angle, v = 0) { D.path = circle; D.s = angle * WALK; D.v = v; A.hold = still = rest = 0; stand(); },
     get turning() { return D.v > .05; }, get mouth() { return D.head(new THREE.Vector3()); },
     tick(dt, tt) {
-      const far = hypot(ENV.you[0] - WX, ENV.you[2] - WZ); if (far > 150) { D.root.visible = false; return; } const you = ENV.you, dog = ENV.dog; dt = min(dt, .1);
+      const far = hypot(ENV.you[0] - WX, ENV.you[2] - WZ); ENV.round = mode === 'work' ? round : null; if (far > 150) { D.root.visible = false; return; } const you = ENV.you, dog = ENV.dog; dt = min(dt, .1);
       if (mode === 'work' || mode === 'go') {
-        const blocked = mode === 'work' && (near(you, -.55, .95) || near(dog, .12, .72)); still = blocked ? .7 : Math.max(0, still - dt); if (mode === 'work') { if (rest > 0) { rest -= dt; if (rest <= 0) nextRest = 45 + 30 * Math.random(); } else if ((nextRest -= dt) < 0) rest = 9 + 7 * Math.random(); }
+        const blocked = mode === 'work' && (near(you, -.55, .95) || near(dog, .12, .72) || ENV.cat && near(ENV.cat, .12, .66)); still = blocked ? .7 : Math.max(0, still - dt); if (mode === 'work') { if (rest > 0) { rest -= dt; if (rest <= 0) nextRest = 45 + 30 * Math.random(); } else if ((nextRest -= dt) < 0) rest = 9 + 7 * Math.random(); }
         // somebody who comes up to her is looked over for twelve seconds at most, then the work goes on. She is only curious again after they have been away, and never right after the film. 3.4 is as far as her name reaches in main.js (r + .9)
         const o = D.root.position, by = hypot(you[0] - o.x, you[2] - o.z); if (mode === 'work' && by < 3.4 && greet > 0) { greet -= dt; still = max(still, .4); } else if (by > 5) greet = min(12, greet + dt * 1.2);
         A.hold = max(0, (A.hold || 0) - dt); D.want = still > 0 || rest > 0 || A.hold > 0 ? 0 : PACE;

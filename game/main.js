@@ -1165,8 +1165,8 @@ function applyLang() {
   document.querySelectorAll('[data-t]').forEach(el => { const v = tRaw(el.dataset.t); if (typeof v === 'string') el.textContent = v; });
   document.querySelectorAll('[data-t-aria]').forEach(el => el.setAttribute('aria-label', tRaw(el.dataset.tAria)));
   document.querySelectorAll('[data-t-ph]').forEach(el => { el.placeholder = tRaw(el.dataset.tPh); });
-  if (document.querySelector('.logo img')) FILM.logo(LANG); nameLet();
   { const v = $('#ver'); v.textContent = v.textContent.replace(/^\S+/, tRaw('U.version')); }      // the number behind the word is set when the game is published
+  if (document.querySelector('.logo img')) FILM.logo(LANG); nameLet();
   document.querySelectorAll('[data-lang]').forEach(b => { const on = b.dataset.lang === LANG; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   if (player) { renderInv(); lastWhere = ''; refreshWhere(); if (!$('#how').hidden) renderHow(); if (quests) quests.relabel(); if (!$('#mapscreen').hidden) { renderBigMap(); markBigMap(); } }
   leaves.again();

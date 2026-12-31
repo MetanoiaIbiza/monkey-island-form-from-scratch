@@ -2,7 +2,7 @@
    gfx/bagheera.js is the animal (how it looks and moves), this file decides what it does: it comes along in its own way, likes to be up high, never swims,
    can be stroked, goes ahead to things worth finding, brings small gifts and has its scenes with the dog.
    main.js: loadFriend() while loading, createFriend(host) once people, walls and quests stand. Without the model there is no cat, and the game goes on as before.
-   K.mode: with · roof (up where the player has climbed) · jump · climb · gone (out of the picture, comes back near by) · shore · boat · mark (a talk with its own pictures: the cat has a place in them) · staged (a film has the picture) · pet · explore · gift · scene
+   K.mode: with · roof (up where the player has climbed) · jump · climb · gone (out of the picture, comes back near by) · shore · boat · mark (a talk with its own pictures: the cat has a place in them) · staged (a film has the picture) · pet · explore · gift · scene · drink
    What is kept in the saved game: S.friend = { met, said: { line: 1 }, high: { place: 1 }, gifts }. Where the cat stands is not saved, it is simply there. */
 import * as THREE from './lib/three.js';
 import { ENV, GROUND, every } from './gfx/core.js';
@@ -32,9 +32,9 @@ export function createFriend(host) {
   let cat = null; try { cat = make && make({ camera, lamp: host.lamp, ground: under }); } catch (e) { console.warn('the game goes on without the cat:', e); } if (!cat) return null;
   const root = cat.root, o = root.position; root.rotation.order = 'YXZ'; world.add(root);
   const box = new THREE.Mesh(new THREE.BoxGeometry(.34, .5, .72).translate(0, .22, 0), new THREE.MeshBasicMaterial({ visible: false })); root.add(box);      // easier to hit with a finger than the slim model
-  const K = { mode: 'gone', phase: '', t: 0, faults: 0, v: 0, stuck: 0, lag: 0, off: null, offT: 0, still: 0, play: 'sit', playT: 0, seat: null, yaw: null, see: null, seeT: 0, wet: 0, sceneT: 40, giftT: rnd(240, 380), hopT: 6, sayT: 5, seen: 0, enter: false, act: 'free' };
+  const K = { mode: 'gone', phase: '', t: 0, faults: 0, v: 0, stuck: 0, lag: 0, off: null, offT: 0, still: 0, play: 'sit', playT: 0, seat: null, yaw: null, see: null, seeT: 0, wet: 0, sceneT: 40, giftT: rnd(240, 380), hopT: 6, sayT: 5, preyT: 4, push: 0, px: 0, pz: 0, seen: 0, enter: false, act: 'free' };
   const S = () => { const s = host.S(), f = s.friend; if (!f || typeof f !== 'object' || Array.isArray(f)) return s.friend = { said: {}, high: {}, gifts: 0 }; for (const k of ['said', 'high']) if (!f[k] || typeof f[k] !== 'object') f[k] = {}; if (!Number.isFinite(f.gifts)) f.gifts = 0; return f; };
-  const me = () => host.player.root.position, feet = () => host.feet, dog = () => host.dog.root, inCave = () => host.active === cave, moving = () => host.speed > .3;
+  const me = () => host.player.root.position, feet = () => host.feet, dog = () => host.dog.root, inCave = () => host.active === cave, moving = () => host.speed > .3 && K.push < 1;      // push: you want to go on, but a wall does not let you. For the cat you are standing then
   const free = () => host.state === 'play' && !host.sheetOpen() && !host.staged() && !host.racing() && !duo.menuOpen;
   const eye = new THREE.Vector3(), look = (x, y, z) => { K.see = eye.set(x, y, z); }, atYou = () => { const p = me(); look(p.x, p.y + (host.player.pose === 'pet' ? 1 : 1.5), p.z); }, atDog = () => { const d = dog().position; look(d.x, d.y + .55, d.z); };
 
@@ -45,6 +45,8 @@ export function createFriend(host) {
   const go = (dt, x, z, top, stop = .1) => duo.steerWith(walker, dt, x, z, top, stop);
   const stop = dt => { K.v = max(0, K.v - 12 * dt); }, turnTo = (yaw, dt, rate = 4) => duo.turn(root, dt, yaw, rate), face = (p, dt, rate) => turnTo(atan2(p.x - o.x, p.z - o.z), dt, rate);
   const open = (x, z, r = .2) => { if (!dry(x, z)) return false; if (inCave()) return true; V.set(x, 0, z); return !host.pushOut(V, r); };
+  // the round of the donkey at the water wheel (gfx/orchard.js): no place to lie down, for the donkey has the right of way
+  const onRound = (x, z) => { const m = ENV.round; return !!m && !inCave() && abs(hypot(x - m.x, z - m.z) - m.r) < .75 && abs(host.groundY(x, z) - m.y) < .4; };
   // the things of the story, and the people, keep some room around them
   const taken = (x, z) => host.spots.some(s => !s.isSea && !s.far && !s.pal && s.id !== 'happy' && !!s.cave === inCave() && hypot(s.pos.x - x, s.pos.z - z) < min(.85, s.r * .5) && host.shown(s));
   // is this place outside the picture, or behind a wall? Then the cat may come or go there
@@ -67,7 +69,7 @@ export function createFriend(host) {
   const axis = s => s.r ? [1, 0] : s.hw >= s.hd ? [s.c, -s.s] : [s.s, s.c], STEP = .2;
   function askTop(s) {
     if (s.perch !== undefined) return; s.perch = null; const g = host.groundY(s.x, s.z), up = s.y - g, thick = s.r || min(s.hw, s.hd); if (s.top || s.from !== undefined || up < LOW || up > HOP + .3 || thick < .09) return;
-    const L = max(0, (s.r || max(s.hw, s.hd)) - .1), n = clamp(Math.ceil(L * 2 / STEP), 2, 30), [ax, az] = axis(s), pts = []; for (let i = 0; i <= n; i++) { const u = -L + 2 * L * i / n; pts.push([s.x + ax * u, s.z + az * u, u]); } jobs.push({ s, pts, ys: [], g, st: 2 * L / n });
+    const L = max(0, (s.r || max(s.hw, s.hd)) - .1), n = clamp(Math.ceil(L * 2 / STEP), 2, 60), [ax, az] = axis(s), pts = []; for (let i = 0; i <= n; i++) { const u = -L + 2 * L * i / n; pts.push([s.x + ax * u, s.z + az * u, u]); } jobs.push({ s, pts, ys: [], g, st: 2 * L / n });
   }
   function collect() { if (!solidOnes) { solidOnes = []; world.traverse(m => { if (!m.isMesh || m.isSkinnedMesh || m.isInstancedMesh && m.count > 300 || GROUND.includes(m) || !m.geometry || !m.geometry.attributes.position) return; const a = [].concat(m.material)[0]; if (!a || a.transparent || a.alphaTest > 0 || a.depthWrite === false) return; if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); const b = m.geometry.boundingSphere; if (!b || !(b.radius > 0)) return; solidOnes.push(m); }); } }
   function measure() {
@@ -81,9 +83,11 @@ export function createFriend(host) {
   }
   const at = (p, u) => [p.s.x + p.axis[0] * u, p.s.z + p.axis[1] * u], along = (p, x, z) => clamp((x - p.s.x) * p.axis[0] + (z - p.s.z) * p.axis[1], p.a, p.b);
   function topY(p, x, z) { if (!p.ys) return p.y; const k = clamp((along(p, x, z) - p.a) / p.st, 0, p.ys.length - 1), i = min(p.ys.length - 2, Math.floor(k)); return mix(p.ys[i], p.ys[i + 1], k - i); }
+  // a long wall on a slope is solid in pieces (fence in gfx/houses.js), under the paws it is one
+  const whole = s => s.row ? s.row.all || (s.row.all = { ...s, ...s.row, row: null, perch: undefined }) : s;
   // the best wall near a place; long: one can walk along it
   function perch(q, r, long = 0) {
-    let best = null, bw = 1e9; for (const s of SOLIDS) { const d = hypot(s.x - q.x, s.z - q.z) - (s.r || max(s.hw, s.hd)); if (d > r) continue; askTop(s); if (!s.perch || taken(s.x, s.z)) continue;
+    let best = null, bw = 1e9; for (const part of SOLIDS) { const d = hypot(part.x - q.x, part.z - q.z) - (part.r || max(part.hw, part.hd)); if (d > r) continue; const s = whole(part); askTop(s); if (!s.perch || taken(part.x, part.z)) continue;
       for (const p of s.perch) { if (p.b - p.a < long) continue; const u = along(p, q.x, q.z), [x, z] = at(p, u), w = hypot(x - q.x, z - q.z) + gap({ x, z }, o) * .3; if (w < bw && hypot(x - q.x, z - q.z) < r) { const f = foot(p, u); if (f) { bw = w; best = { p, u, ...f }; } } } } return best;
   }
   // the place on the ground from which the cat jumps up, on the side where it is
@@ -126,7 +130,7 @@ export function createFriend(host) {
       K.still = K.again = 0; K.seat = null; K.blind = inView() ? 0 : (K.blind || 0) + dt; if (!K.off || (K.offT -= dt) < 0 || K.blind > 2.2) wish(speed > 4); const yaw = host.player.root.rotation.y + K.off[0] * RAD, l = K.off[1]; let x = p.x + sin(yaw) * l + sin(host.player.root.rotation.y) * speed * .3, z = p.z + cos(yaw) * l + cos(host.player.root.rotation.y) * speed * .3;
       if (!open(x, z, .25) || abs(host.groundY(x, z) - p.y) > 1.6 || !inCave() && host.overEdge(p.x, p.z, x, z)) { K.offT -= dt * 6; if (wading()) { x = o.x; z = o.z; for (let l = 1.4; l < 9; l += .8) if (open(p.x, p.z + l)) { x = p.x; z = p.z + l; break; } } else { const b = host.player.root.rotation.y + PI - Math.sign(K.off[0]) * .5; x = p.x + sin(b) * 1.6; z = p.z + cos(b) * 1.6; if (!open(x, z)) { x = p.x; z = p.z; } } }
       // now and then something is more interesting than you are. A moment later the cat trots after you as if that had been the plan
-      if (speed < 4 && d < 3.6 && K.pause === undefined && chance(dt / 16)) { K.pause = rnd(1.1, 2.4); const a = rnd(0, 7); look(o.x + sin(a) * 6, o.y + rnd(0, 2.5), o.z + cos(a) * 6); }
+      if (speed < 4 && d < 3.6 && K.pause === undefined && chance(dt / 11)) { const b = beast(), a = rnd(0, 7); if (b || chance(.7)) { K.pause = rnd(1.1, 2.4); if (b) look(b.pos[0], b.pos[1] + .1, b.pos[2]); else look(o.x + sin(a) * 6, o.y + rnd(0, 2.5), o.z + cos(a) * 6); } }
       if (K.pause > 0) { K.pause -= dt; stop(dt); K.act = 'look'; if (d > 5.5 || K.pause <= 0) { K.pause = undefined; K.see = null; } return; } K.pause = undefined;
       const left = go(dt, x, z, clamp(speed * 1.02 + (gap(o, { x, z }) - .5) * 1.7, .7, 10.4), K.v > .1 ? .3 : .8); K.act = 'free'; K.see = null;
       // a wall runs along the way: then up there, of course
@@ -157,7 +161,7 @@ export function createFriend(host) {
   function seat(p) {
     const e = errand(p); if (e) return e; const c = atan2(camera.position.x - p.x, camera.position.z - p.z), d = dog().position; let best = null, bw = 1e9;
     if (!covered(p)) for (const [x, z] of ROOFS) { const l = hypot(x - p.x, z - p.z); if (l < 13 && l < bw && open(x, z)) { bw = l; best = { x, z, roof: true }; } } if (best) return best;
-    for (let i = 0; i < 40; i++) { const near = i === 0, a = near ? 0 : rnd(0, PI * 2), l = rnd(1.35, 3.3), x = near ? o.x : p.x + sin(a) * l, z = near ? o.z : p.z + cos(a) * l, far = hypot(x - p.x, z - p.z); if (far < 1.2 || far > 4 || !open(x, z, .24) || taken(x, z) || abs(host.groundY(x, z) - p.y) > .9 || !inCave() && host.overEdge(p.x, p.z, x, z)) continue;
+    for (let i = 0; i < 40; i++) { const near = i === 0, a = near ? 0 : rnd(0, PI * 2), l = rnd(1.35, 3.3), x = near ? o.x : p.x + sin(a) * l, z = near ? o.z : p.z + cos(a) * l, far = hypot(x - p.x, z - p.z); if (far < 1.2 || far > 4 || !open(x, z, .24) || taken(x, z) || onRound(x, z) || abs(host.groundY(x, z) - p.y) > .9 || !inCave() && host.overEdge(p.x, p.z, x, z)) continue;
       const side = abs(wrap(atan2(x - p.x, z - p.z) - c)), w = hypot(x - o.x, z - o.z) * .55 + max(0, .9 - side) * 3 + max(0, side - 2.5) * .4 + max(0, 1 - hypot(x - d.x, z - d.z)) * 3 + (inCave() ? 0 : abs(host.groundY(x + .3, z) - host.groundY(x - .3, z)) + abs(host.groundY(x, z + .3) - host.groundY(x, z - .3))) * 2.4 + (seen(x, host.groundY(x, z), z) ? 0 : 4); if (w < bw) { bw = w; best = { x, z }; } } return best;
   }
   // small duties: in a storm it goes to the side of the dog, the goat it has to look at from in front. What is said about it is said when it sits there
@@ -177,7 +181,8 @@ export function createFriend(host) {
     if (K.seat.face && K.play === '' && !K.seat.sat) { K.seat.sat = true; K.play = 'sit'; K.playT = 7; K.who = K.seat.pal ? 'dog' : 'it'; K.it = K.seat.face; K.yaw = K.seat.pal ? dog().rotation.y + rnd(-.3, .3) : atan2(K.it.x - o.x, K.it.z - o.z); }
     // somebody comes too close: a cat steps aside before one has to ask
     const q = dog().position; if (host.dogSpeed() > .6 && gap(q, o) < .5 && K.mode === 'with') { const a = atan2(o.x - q.x, o.z - q.z) + (chance(.5) ? .8 : -.8); K.seat = { x: o.x + sin(a) * 1.1, z: o.z + cos(a) * 1.1 }; if (open(K.seat.x, K.seat.z)) { K.play = 'come'; K.playT = 1.5; return; } }
-    stop(dt); pastime(dt, d);
+    if (onRound(o.x, o.z) && gap(ENV.round.at, o) < 2 && K.still > (K.again || 0)) { K.again = K.still + 1.5; K.seat = null; return; }
+    stop(dt); pastime(dt, d); if (K.play === 'hunt') return;
     if (K.still > 9 && free() && (K.sceneT -= dt) < 0 && scene()) return;
     if (K.still > 5 && (K.hopT -= dt) < 0 && !inCave() && !K.seat.roof && ENV.rain < .25) { K.hopT = rnd(7, 13); const w = chance(.75) && perch(p, 4.6); if (w) { K.seat = { x: w.fx, z: w.fz }; K.play = 'come'; K.playT = 5; K.wall = w; } }
   }
@@ -187,7 +192,20 @@ export function createFriend(host) {
     if (inCave() || ENV.night > .6 || !ENV.birds) return null; const l = b => hypot(b.px - o.x, b.py - o.y, b.pz - o.z), side = b => abs(wrap(atan2(b.px - o.x, b.pz - o.z) - root.rotation.y));
     if (!K.gull || l(K.gull) > 45 || side(K.gull) > 1.5) { K.gull = null; let n = 40; for (const b of ENV.birds) if (l(b) < n && side(b) < 1.1) { n = l(b); K.gull = b; } } return K.gull;
   }
+  // hens, a gull on the sand, a lizard, a crab (gfx/life.js): how near it has to be, and whether one creeps up to it or only looks
+  const PREY = { hen: [7, 1], gull: [9, 1], hoopoe: [8, 1], lizard: [4.5, 1], crab: [5, 1], cock: [6, 0], sheep: [9, 0] };
+  function beast() { if (inCave() || !ENV.beasts || ENV.night > .7) return null; let b = null, w = 1; for (const s of ENV.beasts) { const r = s.on && PREY[s.k.name]; if (!r) continue; const l = hypot(s.pos[0] - o.x, (s.pos[1] - o.y) * 2, s.pos[2] - o.z) / r[0]; if (l < w) { w = l; b = s; } } return b; }
+  // seen, measured, crept up to for two metres. And all at once it was never about that
+  function hunt(dt, up) {
+    const s = K.prey, [x, y, z] = s.pos, l = hypot(x - o.x, z - o.z), [r, creeps] = PREY[s.k.name], lost = !s.on || l > r + 2.5 || gap(o, me()) > 6, next = k => { K.hunt = k; K.huntT = 0; K.from = o.clone(); }; K.huntT += dt; look(x, y + .1, z);
+    if (K.hunt === 'creep') { K.act = 'free'; K.low = 1; go(dt, x, z, .5, 1.1); if (lost || l < 1.5 || gap(o, K.from) > 2.1 || K.huntT > 6 || K.stuck > .3) { next('low'); K.crept = true; } return; }
+    stop(dt); turnTo(atan2(x - o.x, z - o.z), dt, 2.6); K.act = K.hunt === 'low' ? 'pounce' : 'look';
+    if (K.hunt === 'look' && K.huntT > (creeps && !up ? 1.5 : 3)) { if (creeps && !up && !lost && l > 1.7) { next('low'); K.crept = false; if (chance(.4)) voice('chirp', .5); return; } } else if (K.hunt === 'look' || K.huntT < 1.05) return; else if (!K.crept && !lost) return next('creep');      // 1.05: a moment later the pose would jump
+    K.play = 'groom'; K.playT = rnd(5, 8); K.who = 'out'; K.yaw = root.rotation.y + rnd(.7, 1.3) * (chance(.5) ? 1 : -1); K.see = null; if (!up) K.seat = { x: o.x, z: o.z, wet: !covered(o) };
+  }
   function pastime(dt, d, up = false) {
+    if (K.play === 'hunt') return hunt(dt, up);
+    if ((K.preyT -= dt) < 0 && (K.play === 'sit' || K.play === 'look') && !(K.seat && K.seat.face)) { K.preyT = 2; const b = free() && covered(o) && beast(); if (b) { K.preyT = rnd(28, 55); K.prey = b; K.play = 'hunt'; K.hunt = 'look'; K.huntT = 0; return hunt(dt, up); } }
     if (K.wall && K.play === '' && !up) { const w = K.wall; K.wall = null; if (gap(o, { x: w.fx, z: w.fz }) < .5) return void upTo(w); }
     if ((K.playT -= dt) < 0) {
       const was = K.play, wet = !covered(o), sun = ENV.sunVis > .5 && ENV.night < .3; K.play = !TIME[was] ? 'sit' : wet ? one(['sit', 'look', 'sit']) : was === 'lie' ? 'stretch' : was === 'stretch' ? one(['sit', 'groom']) : K.still > 11 && chance(sun ? .5 : .3) ? 'lie' : one(['groom', 'look', 'sit', 'groom', 'look'].filter(k => k !== was)); K.playT = rnd(...TIME[K.play]);
@@ -200,6 +218,16 @@ export function createFriend(host) {
     if (host.folk) for (const q of host.folk()) if (hypot(q.x - o.x, q.z - o.z) < 5.5 && K.play === 'look') look(q.x, q.y + .35, q.z);
   }
   const upTo = w => { K.play = ''; up(w); };
+
+  // the dog drinks (duo.js), and now and then the cat finds that she is thirsty too: beside him, a little nearer to the water. from: where he stands, to: where the water is
+  function drink({ from, to }) {
+    if (K.mode !== 'with' || ground || !root.visible || !S().met || gap(o, { x: from[0], z: from[1] }) > 8) return false; const l = hypot(to[0] - from[0], to[1] - from[1]) || 1, fx = (to[0] - from[0]) / l, fz = (to[1] - from[1]) / l, y = host.groundY(...from), side = (o.x - from[0]) * fz - (o.z - from[1]) * fx > 0 ? 1 : -1;
+    for (const k of [side, -side]) { const x = from[0] + fz * k * .62 + fx * .26, z = from[1] - fx * k * .62 + fz * .26; if (open(x, z, .12) && abs(host.groundY(x, z) - y) < .2) { set('drink'); K.goal = { x, z, yaw: atan2(fx, fz) }; return true; } } return false;
+  }
+  function drinking(dt) {
+    const g = K.goal; if (K.phase !== 'do') { K.act = 'free'; const l = go(dt, g.x, g.z, 2.4, .06); if (l < .12 || l < .3 && K.stuck > .4) { K.phase = 'do'; K.t = 0; } else if (K.t > 9 || K.stuck > 1.2) set('with'); return; }
+    stop(dt); turnTo(g.yaw, dt, 5); K.act = abs(wrap(g.yaw - root.rotation.y)) < .3 ? 'drink' : 'free'; if (K.t > 5.5 || K.t > .8 && gap(o, me()) > 5) { set('with'); K.still = 1; K.seat = { x: o.x, z: o.z }; K.play = 'groom'; K.playT = 5; }
+  }
 
   /* ================= where you climb ================= */
   function above() { const p = host.climb(), on = p && p.busy && !inCave() ? p.on : null; return on && p.mode === 'roof' && on.top ? on : null; }      // the flat top under your boots
@@ -461,9 +489,9 @@ export function createFriend(host) {
   function feed(dt, tt, v = K.v) {
     K.wet = clamp(K.wet + dt * (ENV.rain > .1 && !inCave() && !host.sheltered(o.x, o.z) && (ENV.rain <= .25 || !covered(o)) ? ENV.rain / 14 : -1 / 25), 0, 1);
     const far = K.at ? hypot(o.x - K.at.x, o.z - K.at.z) : 0; if (dt > 0) v = K.at && far < .5 && K.mode !== 'climb' ? min(far / dt, 11) : v; (K.at = K.at || o.clone()).copy(o);      // the legs get the speed the cat really has, or they run on the spot when it arrives
-    cat.act = K.act; cat.v = v; cat.turnRate = dt > 0 ? wrap(root.rotation.y - (K.was ?? root.rotation.y)) / dt : 0; K.was = root.rotation.y; cat.lookAt = K.see; cat.wet = K.wet; steps(cat, dt, tt, K);
+    cat.act = K.act; cat.low = K.low; cat.v = v; cat.turnRate = dt > 0 ? wrap(root.rotation.y - (K.was ?? root.rotation.y)) / dt : 0; K.was = root.rotation.y; cat.lookAt = K.see; cat.wet = K.wet; steps(cat, dt, tt, K);
   }
-  function update(dt, tt) { if (K.broken) return; try { live(dt, tt); } catch (e) { if (++K.faults > 3) { K.broken = true; root.visible = false; } console.error('the cat stays at home:', e); } }      // whatever goes wrong with the cat, the game goes on
+  function update(dt, tt) { if (K.broken) return; const p = me(); K.push = hypot(p.x - K.px, p.z - K.pz) > .2 * dt ? 0 : K.push + dt; K.px = p.x; K.pz = p.z; try { live(dt, tt); } catch (e) { if (++K.faults > 3) { K.broken = true; root.visible = false; } console.error('the cat stays at home:', e); } }      // whatever goes wrong with the cat, the game goes on
   const seenAt = [0, 0, 0];
   function live(dt, tt) {
     ENV.cat = null;
@@ -491,5 +519,5 @@ export function createFriend(host) {
         k += dt; const a = k % 31; c.act = mode === 'end' ? a < 12 ? 'sit' : 'lie' : petting || a > 21 && a < 27 ? 'groom' : 'sit'; r.getWorldPosition(V); r.position.y += seenY(V.x, V.z) - V.y; group.updateMatrixWorld(true);
         c.lookAt = c.act !== 'sit' ? null : seen || a < 8 || a > 15 && a < 20 ? see.copy(camera.position) : see.set(V.x + (mode === 'end' ? 3 : 5), V.y + (mode === 'end' ? .9 : 1.6), V.z + (mode === 'end' ? 5 : 4)); c.v = 0; c.turnRate = 0; c.air = 0; c.wet = 0; steps(c, dt, tt); } };
   }
-  return { cat, root, box, state: K, cut, update, reset, sitter, pet, explore, gift, scene, at: o, stage(on) { root.visible = !on && !['gone', 'staged'].includes(K.mode); }, get touchable() { return root.visible && !['gone', 'staged', 'mark', 'boat', 'pet'].includes(K.mode); }, get low() { return root.visible && !ground && root.parent === host.active; }, get mode() { return K.mode; }, get ground() { return ground; }, hold(menu) { if (K.mode !== 'with' || ground) return; if (!menu || inView()) { K.seat = { x: o.x, z: o.z }; K.play = 'sit'; K.playT = max(K.playT, 1); } else { K.still = 1; K.seat = seat(feet()); if (K.seat) { K.play = 'come'; K.playT = 5; } } }, get seen() { return inView(); }, perch, askTop, HIGH, LINES: LINES.map(l => l[0]), SCENES: Object.keys(SCENES), GIFTS: Object.keys(GIFTS) };
+  return { cat, root, box, state: K, cut, update, reset, sitter, pet, explore, gift, scene, drink, at: o, stage(on) { root.visible = !on && !['gone', 'staged'].includes(K.mode); }, get touchable() { return root.visible && !['gone', 'staged', 'mark', 'boat', 'pet'].includes(K.mode); }, get low() { return root.visible && !ground && root.parent === host.active; }, get mode() { return K.mode; }, get ground() { return ground; }, hold(menu) { if (K.mode !== 'with' || ground) return; if (!menu || inView()) { K.seat = { x: o.x, z: o.z }; K.play = 'sit'; K.playT = max(K.playT, 1); } else { K.still = 1; K.seat = seat(feet()); if (K.seat) { K.play = 'come'; K.playT = 5; } } }, get seen() { return inView(); }, perch, askTop, HIGH, LINES: LINES.map(l => l[0]), SCENES: Object.keys(SCENES), GIFTS: Object.keys(GIFTS) };
 }
