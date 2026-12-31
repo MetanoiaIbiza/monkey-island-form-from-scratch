@@ -53,7 +53,7 @@ void main() {
     #ifndef SHADOW
       n = normalize( turned( C.xyz ) + ( p - mid ) / max( h, .01 ) * .55 ); sun = sunAt( mix( mid, p, .65 ) + uSunD * size * mix( .07, .16, uBush ) + n * .12 );
       vec3 tint = light * mix( vec3( .86, .94, 1.04 ), vec3( 1.16, 1.05, .84 ), look.z ) * ( .86 + .28 * chance ); float blooms = smoothstep( .35, .6, fract( look.w * 7.3 ) );
-      shade( p, side, up, f, n, sun, C.w * mix( .86 + .14 * position.y, .74 + .4 * position.y, uBush ), tint, mix( vec3( .95, .9, .86 ), mix( tint * vec3( .3, .34, .2 ), uBloom[ kind ], blooms ), uBush ) );
+      shade( p, side, up, f, n, sun, ( .15 + .85 * C.w ) * mix( .86 + .14 * position.y, .74 + .4 * position.y, uBush ), tint, mix( vec3( .95, .9, .86 ), mix( tint * vec3( .3, .34, .2 ), uBloom[ kind ], blooms ), uBush ) );
     #endif
   } else {   // wood
     int s = int( -position.z - .5 ), i = base + ${CARDS * 4} + s * 6 + int( position.y + .5 ) * 3; vec4 A = row( i ), B = row( i + 1 ), C = row( i + 2 ); float a = position.x * 6.28318; vec3 y = cross( C.xyz, B.xyz ), r = B.xyz * cos( a ) + y * sin( a );
