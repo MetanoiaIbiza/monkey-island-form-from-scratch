@@ -130,7 +130,7 @@ def web():
     shutil.rmtree(ASSETS, ignore_errors=True); gone = phone()
     shutil.copytree(GAME, WEB, ignore=lambda d, names: [n for n in names if n.startswith('.') or n in gone or re.fullmatch(r'intro_[pol](_\d)?\.(mp4|webm)|intro_o\.webp', n)]); film(); voices()
     swap('intro.js', [("const phone = matchMedia('(pointer:coarse)').matches || innerWidth < 700;", 'const phone = true;')])      # the figure that is asked for early has to be the one that lies in the app
-    swap('gfx/core.js', [("export const MOBILE = matchMedia('(pointer:coarse)').matches || innerWidth < 700;", 'export const MOBILE = true;')])      # also on a tablet with a mouse: only the lighter files lie in the app
+    swap('gfx/core.js', [("export const MOBILE = matchMedia('(pointer:coarse)').matches || innerWidth < 700;", 'export const MOBILE = true;'), ('export const FULL = true;', 'export const FULL = false;')])      # also on a tablet with a mouse: only the lighter files lie in the app, so "Max" must not ask for the full-size pictures
     page = read(os.path.join(WEB, 'index.html')); version = re.findall(r'Version \d{4}-\d\d-\d\d / \d+', page)
     if len(version) != 1: sys.exit('index.html: the line with the version was not found')
     swap('index.html', PAGE + [(version[0], f'{version[0]}, Android app {VERSION}')]); shutil.copy(os.path.join(APP, 'web', 'app.js'), WEB)

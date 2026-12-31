@@ -13,7 +13,7 @@ const HOOK = `
  t, tRaw, has, add, drop, save, hint, objective, sideQuest, walkable, groundY, edgeAt: typeof edgeAt === "undefined" ? () => false : edgeAt, say, dialog, openScreen, backScreen, startGame, showEnd, enterCave, travel, hideSheet, applyLang, applyQuality, tapSpot, arrive, clickAt, placeKey, snapCamera, tidy, fresh, resize,
  put(x, z, yaw) { const q = player.root.position; q.set(x, groundY(x, z), z); if (yaw != null) { cam.yaw = yaw; player.root.rotation.y = yaw + Math.PI; } duo.reset(); snapCamera(); } };
 `;
-// o: lang, w, h, touch, draw (false = logic only, about 15 times faster than real time), save, profile, hash, models { hero, dog }, storage 'off' | 'full', calm, dpr, extra
+// o: lang, w, h, touch, draw (false = logic only, about 15 times faster than real time), save, profile, hash, models { hero, dog }, storage 'off' | 'full', calm, dpr, extra, route (async page => ...: more files to change or to hold back)
 exports.open = async (o = {}) => {
   const { lang = 'en', w = 390, h = 844, touch = true, draw = false, save, profile, models = {}, storage, calm = false, dpr = 1, extra = '', patch, settings } = o;
   const { b, c, p, errs } = await launch({ viewport: { width: w, height: h }, isMobile: touch, hasTouch: touch, deviceScaleFactor: dpr, locale: lang === 'es' ? 'es-ES' : 'en-US', reducedMotion: calm ? 'reduce' : 'no-preference' });
@@ -28,6 +28,7 @@ exports.open = async (o = {}) => {
   await p.route('**/main.js*', async r => { const x = await r.fetch(); let s = await x.text(); if (!draw) s = s.replace('await warmUp(world, 8000);', '').replace(/warmUp\(cave, 8000, \[player\.root, dog\.root\]\);/, ';'); if (patch) s = patch(s);   /* tests without drawing do not need the shaders warmed up */ r.fulfill({ response: x, body: s + HOOK + (draw ? '' : ';renderer.render = (s, c) => { if (s && s.isScene) s.updateMatrixWorld(); if (c && c.isCamera && !c.parent) c.updateMatrixWorld(); }; clock.getDelta = function () { this.elapsedTime += .05; return .05; };') + extra, headers: { ...x.headers(), 'content-type': 'text/javascript' } }); });
   for (const [n, f] of Object.entries(models)) await p.route(new RegExp(`/assets/${n}(_m)?\\.gltf\\.json`), r => f ? r.fulfill({ status: 200, contentType: 'application/json', body: fs.readFileSync(f) }) : r.fulfill({ status: 404, body: '' }));
   if (Object.keys(models).length) await p.route('**/assets/*.webp', r => { const n = new URL(r.request().url()).pathname.split('/').pop(); for (const d of [...Object.values(models).filter(Boolean).map(f => require('path').dirname(f)), `${ROOT}/game/assets`]) if (fs.existsSync(`${d}/${n}`)) return r.fulfill({ status: 200, contentType: 'image/webp', body: fs.readFileSync(`${d}/${n}`) }); r.continue(); });
+  if (o.route) await o.route(p);
   p.on('dialog', d => { errs.push('DIALOG ' + d.message()); d.dismiss(); });
   await p.goto(GAME + '/index.html?' + Date.now() + (o.query || '') + (o.hash || ''));
   let note = null; if (Object.values(models).some(f => !f)) {      // files of figures are missing: the loading picture must say so and let the player choose
