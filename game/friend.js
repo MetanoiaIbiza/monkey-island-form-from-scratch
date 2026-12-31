@@ -48,7 +48,7 @@ export function createFriend(host) {
   // the round of the donkey at the water wheel (gfx/orchard.js): no place to lie down, for the donkey has the right of way
   const onRound = (x, z) => { const m = ENV.round; return !!m && !inCave() && abs(hypot(x - m.x, z - m.z) - m.r) < .75 && abs(host.groundY(x, z) - m.y) < .4; };
   // the things of the story, and the people, keep some room around them
-  const taken = (x, z) => host.spots.some(s => !s.isSea && !s.far && !s.pal && s.id !== 'happy' && !!s.cave === inCave() && hypot(s.pos.x - x, s.pos.z - z) < min(.85, s.r * .5) && host.shown(s));
+  const taken = (x, z) => onRound(x, z) || host.spots.some(s => !s.isSea && !s.far && !s.pal && s.id !== 'happy' && !!s.cave === inCave() && hypot(s.pos.x - x, s.pos.z - z) < min(.85, s.r * .5) && host.shown(s));
   // is this place outside the picture, or behind a wall? Then the cat may come or go there
   function hidden(x, y, z) {
     V.set(x, y + .2, z).project(camera); if (V.z > 1 || abs(V.x) > 1.14 || V.y > 1.18 || V.y < -1.3) return true; if (inCave()) return false;
@@ -161,7 +161,7 @@ export function createFriend(host) {
   function seat(p) {
     const e = errand(p); if (e) return e; const c = atan2(camera.position.x - p.x, camera.position.z - p.z), d = dog().position; let best = null, bw = 1e9;
     if (!covered(p)) for (const [x, z] of ROOFS) { const l = hypot(x - p.x, z - p.z); if (l < 13 && l < bw && open(x, z)) { bw = l; best = { x, z, roof: true }; } } if (best) return best;
-    for (let i = 0; i < 40; i++) { const near = i === 0, a = near ? 0 : rnd(0, PI * 2), l = rnd(1.35, 3.3), x = near ? o.x : p.x + sin(a) * l, z = near ? o.z : p.z + cos(a) * l, far = hypot(x - p.x, z - p.z); if (far < 1.2 || far > 4 || !open(x, z, .24) || taken(x, z) || onRound(x, z) || abs(host.groundY(x, z) - p.y) > .9 || !inCave() && host.overEdge(p.x, p.z, x, z)) continue;
+    for (let i = 0; i < 40; i++) { const near = i === 0, a = near ? 0 : rnd(0, PI * 2), l = rnd(1.35, 3.3), x = near ? o.x : p.x + sin(a) * l, z = near ? o.z : p.z + cos(a) * l, far = hypot(x - p.x, z - p.z); if (far < 1.2 || far > 4 || !open(x, z, .24) || taken(x, z) || abs(host.groundY(x, z) - p.y) > .9 || !inCave() && host.overEdge(p.x, p.z, x, z)) continue;
       const side = abs(wrap(atan2(x - p.x, z - p.z) - c)), w = hypot(x - o.x, z - o.z) * .55 + max(0, .9 - side) * 3 + max(0, side - 2.5) * .4 + max(0, 1 - hypot(x - d.x, z - d.z)) * 3 + (inCave() ? 0 : abs(host.groundY(x + .3, z) - host.groundY(x - .3, z)) + abs(host.groundY(x, z + .3) - host.groundY(x, z - .3))) * 2.4 + (seen(x, host.groundY(x, z), z) ? 0 : 4); if (w < bw) { bw = w; best = { x, z }; } } return best;
   }
   // small duties: in a storm it goes to the side of the dog, the goat it has to look at from in front. What is said about it is said when it sits there
