@@ -69,7 +69,7 @@ def trousers():
     knee = front * np.exp(-((y - .55) / .1) ** 2); thigh = front * np.exp(-((y - .76) / .14) ** 2) * .55; seat = (1 - front) * np.exp(-((y - .87) / .075) ** 2) * .8; heel = (1 - front) * ss(.16, .07, y) * .6; mid = np.exp(-((Xp - np.where(Xp < 411, 268, 555)) / 95) ** 2)
     rub = np.clip((knee + thigh + seat) * mid * (.75 + .25 * noise(20, 11)) + heel * .5, 0, 1); high = np.clip(-hollow * 1.2 + (blur(-crease * live, 1.5) + .5) * .25, 0, 1)
     wear = np.clip(rub * (.5 + .5 * high) + .2 * high * live + .5 * edge * (.5 + .5 * ss(-.5, 1, noise(60, 12))), 0, 1)
-    base = np.array([59, 66, 87], np.float32); pale = np.array([116, 123, 142], np.float32); col = base * (1 + .055 * noise(9, 13) + .035 * noise(30, 14))[..., None] * (1 + .05 * yarn)[..., None]; col = col * (1 - .6 * wear[..., None]) + pale * (.6 * wear[..., None]); col *= (1 + .05 * rng.standard_normal((S, S)).astype(np.float32))[..., None]
+    base = np.array([63, 68, 84], np.float32); pale = np.array([122, 126, 138], np.float32); col = base * (1 + .055 * noise(9, 13) + .035 * noise(30, 14))[..., None] * (1 + .05 * yarn)[..., None]; col = col * (1 - .6 * wear[..., None]) + pale * (.6 * wear[..., None]); col *= (1 + .05 * rng.standard_normal((S, S)).astype(np.float32))[..., None]
     col *= (1 - .16 * np.clip(hollow, 0, 1) - .3 * np.clip(groove, 0, 1))[..., None]; col = col * (1 - .55 * thread[..., None]) + np.array([126, 132, 148]) * .55 * thread[..., None]
     sand = np.clip(ss(.27, .06, y) * (.62 + .1 * noise(24, 15) + .1 * noise(70, 16)), 0, .8) * .42; col = col * (1 - sand[..., None]) + np.array([168, 150, 122]) * sand[..., None]
     rough = np.clip(.86 - .1 * rub + .06 * sand - .03 * yarn, .5, 1)

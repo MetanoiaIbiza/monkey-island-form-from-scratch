@@ -6,7 +6,8 @@
 import * as THREE from './lib/three.js';
 import { mergeGeometries } from './lib/three/utils/BufferGeometryUtils.js';
 import * as SkeletonUtils from './lib/three/utils/SkeletonUtils.js';
-import { KEY, asPeople, keyLight, kindOf, wetLook } from './gfx/people.js';
+import { LITE } from './gfx/core.js';
+import { KEY, asPeople, keyLight, kindOf, skinLife, wetLook } from './gfx/people.js';
 import { dressUp, keyOf, patch } from './gfx/figures.js';
 import { coat, growFur, shells } from './gfx/fur.js';
 import { createLiving } from './gfx/living.js';
@@ -66,7 +67,7 @@ export const SOAKED = { hero: { value: 0 }, dog: { value: 0 } };      // how wet
 function tune(mt, who, U) {
   if (!mt || mt.userData.duo) return; mt.userData.duo = true;
   mt.envMapIntensity = .9; mt.defines = { ...mt.defines, ENV_NOOCC: '', ENV_SOAK: '.45' }; if (mt.alphaTest > 0) { mt.transparent = false; mt.depthWrite = true; }   // gfx/core.js: no contact shadow on themselves, rain wets them a little
-  if (mt.isMeshStandardMaterial) { const fur = U.fur && /^dog_coat/.test(mt.name) && (/shell/.test(mt.name) ? 2 : 1), short = mt.name === 'hero_scalp', kind = fur ? 'COAT' : short ? 'HAIR' : kindOf(mt.name); mt.onBeforeCompile = sh => { patch(sh, mt.name, U); if (fur) coat(sh, fur > 1); if (short) scalp(sh); if (isHair(mt.name)) strands(sh); keyLight(sh); wetLook(sh, SOAKED[who], kind); sh.fragmentShader = asPeople(sh.fragmentShader, kind); }; mt.customProgramCacheKey = () => 'duo-key' + kind + (fur || '') + (short || isHair(mt.name) ? mt.name : '') + keyOf(mt.name); }
+  if (mt.isMeshStandardMaterial) { const fur = U.fur && /^dog_coat/.test(mt.name) && (/shell/.test(mt.name) ? 2 : 1), short = mt.name === 'hero_scalp', kind = fur ? 'COAT' : short ? 'HAIR' : kindOf(mt.name); mt.onBeforeCompile = sh => { patch(sh, mt.name, U); if (fur) coat(sh, fur > 1); if (short) scalp(sh); if (isHair(mt.name)) strands(sh); if (/^hero_skin/.test(mt.name) && !LITE) skinLife(sh); keyLight(sh); wetLook(sh, SOAKED[who], kind); sh.fragmentShader = asPeople(sh.fragmentShader, kind); }; mt.customProgramCacheKey = () => 'duo-key' + kind + (fur || '') + (short || isHair(mt.name) ? mt.name : '') + keyOf(mt.name); }
 }
 
 /* ================= actor: model + clips ================= */

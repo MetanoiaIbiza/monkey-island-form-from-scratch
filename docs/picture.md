@@ -58,6 +58,8 @@ The pine wood round the spring is planned in `gfx/woodplan.js`, in plain numbers
 - `gfx/fur.js`: near the camera the dog gets thin layers of fur, all in one draw call. How many and up to what distance stands in `SHELLS` and `NEAR` (low, medium, high). Its shadow is drawn from a fifth of the triangles, which pays for the layers.
 - `gfx/hair.js`: the same for the short hair of the player.
 
+The models of the figures keep their points as whole numbers, the node of each mesh holds the scale. `transformed` in a shader and `getVertexPosition` therefore are not metres. Use `METRE` and `at()` from `gfx/figures.js`, or a movement of some centimetres is invisible.
+
 `gfx/living.js` moves what the clips leave stiff. It takes its turns out again before the clips run, so nothing adds up. With reduced motion only breath and the feet on the ground stay.
 
 ## Es Vedrà

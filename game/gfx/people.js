@@ -56,6 +56,16 @@ export function withPores(sh) {
       #endif`);
 }
 
+// skin is never one colour: a little more and less blood in patches, a finer grain, more shine in one place than in the next (not on phones)
+export function skinLife(sh) {
+  sh.uniforms.uPore = { value: pores() };
+  sh.fragmentShader = 'uniform sampler2D uPore;\n' + sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      #ifdef USE_MAP
+      { vec3 pn_ = texture2D( uPore, vMapUv * 25. ).xyz * 2. - 1.; vec3 t_ = normalize( cross( normal, vec3( .13, .97, .21 ) ) ), b_ = cross( normal, t_ ); normal = normalize( normal + ( t_ * pn_.x + b_ * pn_.y ) * .3 );
+        float a_ = texture2D( uNoise, vMapUv * 5. ).r - .5, c_ = texture2D( uNoise, vMapUv * 23. + .3 ).r - .5; diffuseColor.rgb *= 1. + vec3( .05, -.09, -.1 ) * a_ + .1 * c_; roughnessFactor *= 1. + .5 * a_ + .4 * c_; }
+      #endif`);
+}
+
 /* ================= a warm key light and a light from behind, only on people: title, talks and ending ================= */
 // built into their materials, so the world pays nothing for it and nothing has to be recompiled when it goes on or off
 export const KEY = { duoKeyDir: { value: new THREE.Vector3(.5, .55, .8).normalize() }, duoKeyCol: { value: new THREE.Color(0, 0, 0) }, duoRimDir: { value: new THREE.Vector3(-.75, .45, .15).normalize() }, duoRimCol: { value: new THREE.Color(0, 0, 0) } };
