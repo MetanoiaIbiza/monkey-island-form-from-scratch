@@ -55,12 +55,21 @@ export const orchard = {
     if (!A || !W.pot) return; const f = F(); W.pot.visible = !got('pot'); W.oil.visible = !got('oil'); W.oranges.visible = !got('oranges'); W.oranges.userData.full.visible = !!f.wheelTurns; A.show({ pot: f.wheelPot || f.wheelTurns, turns: !!f.wheelTurns && !begun });
   },
   update(dt, tt, api) {
-    A.tick(dt, tt); const { G } = api, far = Math.hypot(ENV.you[0] - A.spots.wheel[0], ENV.you[2] - A.spots.wheel[1]);
+    A.tick(dt, tt); notice(dt, tt, api.G); const { G } = api, far = Math.hypot(ENV.you[0] - A.spots.wheel[0], ENV.you[2] - A.spots.wheel[1]);
     // pots that tip over and water that runs, softly, when one stands near
     if (A.turning && A.water > 0 && far < 22 && (drip -= dt) < 0) { drip = .55 + .3 * Math.random(); G.AUDIO.play('bubble', .16 * (1 - far / 22) ** 1.5, .55 + .5 * Math.random()); }
     if (last > 0 && (last -= dt) <= 0) begun = false;
   }
 };
+
+// The dog notices her as she notices him: he looks up at her, the first time with his head on one side, later now and then. His head belongs to gfx/acting.js, which lets it sink back by itself as soon as nobody writes here
+let met = 0, eye = 0, side = 0;
+function notice(dt, tt, G) {
+  const dog = G.dog, L = dog && dog.life; if (!L || !L.P) return; const p = A.donkey.root.position, q = dog.root.position, x = p.x - q.x, z = p.z - q.z, d = Math.hypot(x, z); if (d > 12) met = 0; if (d > 12 && eye < .01) return;
+  let a = Math.atan2(x, z) - dog.root.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a)); const free = G.state === 'play' && !G.busy && !(G.duo && G.duo.stage.on) && !(L.eye > 0) && !dog.pose;
+  const on = free && d < 5.5 && Math.abs(a) < 2.1 && (met < 5 || Math.sin(tt * .47) > .1); eye += ((on ? 1 : 0) - eye) * Math.min(1, dt * 4); if (eye < .01) return;
+  if (on) { side += (Math.max(-1.05, Math.min(1.05, a)) - side) * Math.min(1, dt * 5); const was = met; met += dt; if (was < 1.2 && met >= 1.2 && !L.act) { L.act = 'tilt'; L.t = 0; } } if (free) { L.yaw = side * eye; L.pitch = .16 * eye; L.ear = Math.max(L.ear || 0, .22 * eye); }
+}
 
 // The moment: she puts her shoulder to it, the pots come up, the water runs from stone to stone
 function begin(api) {
