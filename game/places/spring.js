@@ -8,7 +8,7 @@ import { SHOTS } from '../gfx/shots.js';
 import { CUES } from '../cues.js';
 
 const CLOGS = ['clog0', 'clog1', 'clog2'], NEAR = 24, lap = () => WATER.plop(.1, 2.3);
-let sp = null, mouth = null, basin = null, jugAt = null, clogAt = [], filming = false, wait = 0, drops = 0;
+let sp = null, mouth = null, basin = null, jugAt = null, clogAt = [], filming = false, thirst = false, wait = 0, drops = 0;
 const V = (x, y, z) => new THREE.Vector3(x, y, z), at = (a, y, b) => { const [x, z] = sp.out(a, b); return V(x, sp.y + y, z); };
 
 export const spring = {
@@ -24,7 +24,7 @@ export const spring = {
     sp = makeSpring(G.world); mouth = at(0, .5, 1.02); basin = at(.95, .4, 1.6); jugAt = at(-1.15, .5, 1.9);
     SHOTS.spring = { from: at(1.35, 1.4, 3.9).toArray(), to: at(.05, .82, .2).toArray(), fit: [3.6, 2.9], drift: [-.05, 0, .03], soft: .2, w: null };
     clogAt = sp.clogs.map(g => g.getWorldPosition(V(0, 0, 0)));
-    spot({ id: 'q_spring', label: 'springhouse', obj: sp.touch.basin, pos: basin, r: 2.6, look: () => { if (!dry()) { G.duo().drink({ ...sp.drink, lap }); return t('QS.springRuns'); } return t(count(CLOGS) ? 'QS.springHalf' : 'QS.springDry'); }, use: { jug: () => { say(null, 'QS.springFull'); } } });
+    spot({ id: 'q_spring', label: 'springhouse', obj: sp.touch.basin, pos: basin, r: 2.6, look: () => { if (!dry()) { thirst = true; return t('QS.springRuns'); } return t(count(CLOGS) ? 'QS.springHalf' : 'QS.springDry'); }, use: { jug: () => { say(null, 'QS.springFull'); } } });
     // what blocks the vault, each with the place at the basin from where one reaches it. The order does not matter; whoever comes before Pepa has asked may tidy up as well
     CLOGS.forEach((k, i) => {
       spot({ id: 'q_' + k, label: 'spring' + k, obj: sp.clogs[i], pos: [at(-1.4, .5, .85), at(-.62, .5, 2.4), at(.34, .5, 2.45)][i], r: 1.8, show: () => !got(k), find: () => active('spring'), look: () => t(`QS.${k}Look`), take: () => {
@@ -50,6 +50,7 @@ export const spring = {
     if (near) sp.update(dt, filming ? [p.x, p.z - 40] : [p.x, p.z], d => WATER.plop(.55 * Math.max(0, 1 - d / 9)));
     if (a < 20 && !filming && !G.F().springRuns && count(CLOGS) >= 3 && G.state() === 'play' && !G.sheetOpen() && !G.talking()) comes(api);
     if (filming && G.state() === 'play') { filming = false; api.refresh(); }      // the film was broken off
+    if (thirst && G.state() === 'play' && !G.sheetOpen() && !G.talking()) { thirst = false; G.duo().drink({ ...sp.drink, lap }); }      // he waits with it until the card is laid aside: the picture of the card shows the vault, not him
     if ((wait -= dt) > 0) return; wait = .2; const on = G.F().springRuns && !filming, k = d => Math.max(0, 1 - d / NEAR) ** 2.4; if (!filming) WATER.setBrook(on ? Math.max(k(a), .62 * k(b)) : 0);
     // as long as it is blocked, a drop falls now and then, and the vault makes it sound large
     if (!on && !filming && a < 7 && (drops -= .2) < 0) { drops = 2.2 + Math.random() * 4; WATER.plop(.22 * (1 - a / 7), 1.5); }
