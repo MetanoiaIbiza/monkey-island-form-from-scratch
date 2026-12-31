@@ -50,6 +50,16 @@ The wild plants (`gx_flora_wild`: cane, oleander, asphodel, fennel, lavender, th
 
 The pine wood round the spring is planned in `gfx/woodplan.js`, in plain numbers without three.js. The trunks and their walls, the needles on the ground, the thin meadow under the crowns and the gap towards Es Vedrà all ask the same functions `woods()` and `outlook()`. Savins, wild olives and tamarisks (`WILDTREES`) stand in the same file. Measured at six places, the wood and the wild plants cost 1 to 8 % more triangles at medium quality and 3 to 14 % at high, the most in the wood itself.
 
+## The figures
+
+`gfx/people.js` says how skin, hair, coat and cloth take the light. Three files add what one sees from near:
+
+- `gfx/figures.js`: the list `CUT` says for each garment whether its picture holds folds, how fine it is woven and where it hangs loose. On the trousers two sets of folds lie in two pictures that were read anyway; hip and knee decide between them.
+- `gfx/fur.js`: near the camera the dog gets thin layers of fur, all in one draw call. How many and up to what distance stands in `SHELLS` and `NEAR` (low, medium, high). Its shadow is drawn from a fifth of the triangles, which pays for the layers.
+- `gfx/hair.js`: the same for the short hair of the player.
+
+`gfx/living.js` moves what the clips leave stiff. It takes its turns out again before the clips run, so nothing adds up. With reduced motion only breath and the feet on the ground stay.
+
 ## Es Vedrà
 
 The rock is one mesh (`gfx/vedra.js`), carved by scripts from real elevation data. Four things are calculated beforehand and lie in pictures: colour (`gx_vedra_skin`), direction of the surface and openness (`gx_vedra_form`), and the shadows of the sun at four heights (`gx_vedra_light`), between which the game blends. Phones load smaller files that end in `_m`. The crossing (`gfx/crossing.js`) shows the part around the cave with finer stone, but takes colour and light from the same pictures, so there is no seam. The painted pictures are smeared on the flat scree at the right foot. When the camera is closer than about 200 m, only their soft version counts there, and stones and bushes come from the pictures of the cliffs and the noise. Close to the gate `gfx/crossing.js` lays a finer picture over the stone; the real direction of the surface decides from which side it is laid on, otherwise walls and roof show long streaks.
