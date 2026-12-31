@@ -6,7 +6,12 @@
 import * as THREE from './lib/three.js';
 import { mergeGeometries } from './lib/three/utils/BufferGeometryUtils.js';
 import * as SkeletonUtils from './lib/three/utils/SkeletonUtils.js';
-import { KEY, asPeople, keyLight, kindOf, wetLook } from './gfx/people.js';
+import { LITE } from './gfx/core.js';
+import { KEY, asPeople, keyLight, kindOf, skinLife, wetLook } from './gfx/people.js';
+import { dressUp, keyOf, patch } from './gfx/figures.js';
+import { coat, growFur, shells } from './gfx/fur.js';
+import { createLiving } from './gfx/living.js';
+import { growHair, isHair, layers, scalp, strands } from './gfx/hair.js';
 
 const $ = s => document.querySelector(s);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), mix = (a, b, k) => a + (b - a) * k, RAD = Math.PI / 180;
@@ -59,10 +64,10 @@ function dress(kind, parts) {
 /* ================= soft warm key light, only on the two of them, only in title, sheet and ending ================= */
 // built into their materials, so the world pays nothing for it and nothing has to be recompiled when it goes on or off
 export const SOAKED = { hero: { value: 0 }, dog: { value: 0 } };      // how wet the two are (0 .. 1), moods.js counts
-function tune(mt, who) {
+function tune(mt, who, U) {
   if (!mt || mt.userData.duo) return; mt.userData.duo = true;
   mt.envMapIntensity = .9; mt.defines = { ...mt.defines, ENV_NOOCC: '', ENV_SOAK: '.45' }; if (mt.alphaTest > 0) { mt.transparent = false; mt.depthWrite = true; }   // gfx/core.js: no contact shadow on themselves, rain wets them a little
-  if (mt.isMeshStandardMaterial) { const kind = kindOf(mt.name); mt.onBeforeCompile = sh => { keyLight(sh); wetLook(sh, SOAKED[who], kind); sh.fragmentShader = asPeople(sh.fragmentShader, kind); }; mt.customProgramCacheKey = () => 'duo-key' + kind; }
+  if (mt.isMeshStandardMaterial) { const fur = U.fur && /^dog_coat/.test(mt.name) && (/shell/.test(mt.name) ? 2 : 1), short = mt.name === 'hero_scalp', kind = fur ? 'COAT' : short ? 'HAIR' : kindOf(mt.name); mt.onBeforeCompile = sh => { patch(sh, mt.name, U); if (fur) coat(sh, fur > 1); if (short) scalp(sh); if (isHair(mt.name)) strands(sh); if (/^hero_skin/.test(mt.name) && !LITE) skinLife(sh); keyLight(sh); wetLook(sh, SOAKED[who], kind); sh.fragmentShader = asPeople(sh.fragmentShader, kind); }; mt.customProgramCacheKey = () => 'duo-key' + kind + (fur || '') + (short || isHair(mt.name) ? mt.name : '') + keyOf(mt.name); }
 }
 
 /* ================= actor: model + clips ================= */
@@ -107,11 +112,12 @@ function makeActor(gltf, kind, standIn) {
     const s = standIn(), at = (v, x, y, z) => s.root.localToWorld(v.set(x, y, z));
     return { ...s, kind, real: false, pose: null, parts: [], dress() {}, tilt() {}, seconds: () => 0, reach() {}, hand: v => at(v, -.3, 1.1, .25), mouth: v => at(v, 0, .55, .6) };
   }
-  const root = new THREE.Group(), model = SkeletonUtils.clone(gltf.scene), parts = []; root.add(model); model.updateMatrixWorld(true);
+  const root = new THREE.Group(), model = SkeletonUtils.clone(gltf.scene), parts = []; root.add(model); model.updateMatrixWorld(true); const U = dressUp(model); U.fur = growFur(model); U.hair = growHair(model);
   model.traverse(m => {
-    if (!m.isMesh) return; parts.push(m); (Array.isArray(m.material) ? m.material : [m.material]).forEach(mt => tune(mt, kind)); const n = matOf(m).name || '';
+    if (!m.isMesh) return; parts.push(m); (Array.isArray(m.material) ? m.material : [m.material]).forEach(mt => tune(mt, kind, U)); const n = matOf(m).name || '';
     m.receiveShadow = true; m.castShadow = !/lashes|brows|lens|beard|chain|eyes|glasses|hair_top_soft|hair_top_2|rings|tee|watch/.test(n); m.frustumCulled = false; if (/lens/.test(n)) m.renderOrder = 2;
   });
+  shells(U.fur, mt => tune(mt, kind, U)); layers(U.hair, mt => tune(mt, kind, U));
   { const bb = new THREE.Box3().setFromObject(model); if (isFinite(bb.min.y) && Math.abs(bb.min.y) > .02 && Math.abs(bb.min.y) < .3) model.position.y -= bb.min.y; }
   model.updateMatrixWorld(true);
   const bone = n => model.getObjectByName(n), headB = bone('head'), handB = bone('hand_r'), palmB = bone('middle_01_r');
@@ -139,7 +145,7 @@ function makeActor(gltf, kind, standIn) {
     if (way) wait = start(way, fade) - .08; else { wait = 0; start(n, fade); }
   };
   const A = {
-    root, model, parts, acts, kind, real: true, pose: null, act: null, rate: 1, turnNo: 0,
+    root, model, parts, acts, kind, real: true, U, pose: null, act: null, rate: 1, turnNo: 0,
     // one gesture during a talk; the feet stay where they are
     doing: () => A.act,
     gesture(n) { if (!acts[n] || A.act) return false; A.act = n; A.turnNo++; A.rate = 1; A.left = acts[n].getClip().duration - .3; return true; },
@@ -153,16 +159,17 @@ function makeActor(gltf, kind, standIn) {
       if (acts.sniff) acts.sniff.timeScale = clamp(speed / G.sniff, .25, 1.6);
       if (acts.walk) acts.walk.timeScale = clamp(speed / G.walk, G.slow, G.fast); if (acts.run) { far = A.far || clamp(1 + (speed / G.run - 1) * G.long, 1, G.most); acts.run.timeScale = clamp(speed / (G.run * (1 + (far - 1) * G.gain)), .75, G.fast); }
       if (wait > 0 && (wait -= dt) <= 0) start(want, .1);
-      if (bent) { for (const [b, q] of bent) b.quaternion.copy(q); bent = null; }
+      if (bent) { for (const [b, q] of bent) b.quaternion.copy(q); bent = null; } live.before();
       if (stretched) { for (const o of long) o.b.quaternion.copy(o.was); stretched = false; }
       mixer.update(dt); const k = acts.run && acts.run.isRunning() ? acts.run.getEffectiveWeight() * (far - 1) : 0;
       if (k > .01) { stretched = true; for (const o of long) { o.was.copy(o.b.quaternion); o.b.quaternion.copy(o.q.copy(o.mid).slerp(o.was, 1 + k * o.share)); } }
-      lock(firm);
+      lock(firm); live.after(dt, speed, firm, !act && !pose && !sit);
     },
     hand(v) { if (!handB) return root.localToWorld(v.set(-.3, 1.1, .25)); handB.getWorldPosition(v); if (palmB) { const w = palmB.getWorldPosition(new THREE.Vector3()).sub(v); v.addScaledVector(w, 1.05); } return v; },
     reach(to, k) { if (k > .001 && armB.every(Boolean)) bent = reachArm(...armB, v => A.hand(v), to, k); },
     mouth(v) { return mouthL ? headB.localToWorld(v.copy(mouthL)) : root.localToWorld(v.copy(MOUTH)); }
   };
+  const live = createLiving(A, reachArm, () => CALM.matches);
   A.dress(); A.anim(0); return A;
 }
 
@@ -221,7 +228,7 @@ const BYDAY = { key: [1, .86, .68], keyK: 2.1, from: [.5, .55, .8], rim: [1, .7,
 export function createDuo(host) {
   const { world, cave, H, t, tRaw } = host, V = new THREE.Vector3(), V2 = new THREE.Vector3();
   const F = () => host.F, me = () => host.feet || host.player.root.position, dog = () => host.dog, inCave = () => host.active === cave;
-  const actor = kind => makeActor(host.GLB[kind], kind, host.standIn[kind]);
+  const actor = kind => Object.assign(makeActor(host.GLB[kind], kind, host.standIn[kind]), { ground: host.groundY });
   const pickLine = (() => { const last = {}; return key => { const L = [].concat(t(key) || []); if (!L.length) return ''; let i = Math.floor(Math.random() * L.length); if (i === last[key]) i = (i + 1) % L.length; last[key] = i; return L[i]; }; })();
 
   /* ---------- a short line that closes itself ---------- */

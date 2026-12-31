@@ -52,6 +52,18 @@ The pine wood round the spring is planned in `gfx/woodplan.js`, in plain numbers
 
 The same file holds `BLOOMS`, the three spring meadows, where poppies, daisies and crown daisies stand so close that they colour the slope: `[x, z, half width, half depth]`. The ground, the grass and the flowers of `gfx/flora.js` ask `blooms()`. Bushes make room for them; ways and walls cut their edge. Their flowers are drawn up to about 38 m away, elsewhere the ring of flowers ends earlier.
 
+## The figures
+
+`gfx/people.js` says how skin, hair, coat and cloth take the light. Three files add what one sees from near:
+
+- `gfx/figures.js`: the list `CUT` says for each garment whether its picture holds folds, how fine it is woven and where it hangs loose. On the trousers two sets of folds lie in two pictures that were read anyway; hip and knee decide between them.
+- `gfx/fur.js`: near the camera the dog gets thin layers of fur, all in one draw call. How many and up to what distance stands in `SHELLS` and `NEAR` (low, medium, high). Its shadow is drawn from a seventh of the triangles, which pays for the layers. The layers have a light shape of their own (`assets/dog_fur.json`) that lies closer to the body than the hair is long: a coarser one cuts through the coat and leaves grey patches. Paws, ears and face get no layers. The soft edge (`EDGE`) is a pattern that changes with every picture, not `alphaToCoverage`: `gfx/post.js` reads the alpha channel of solid things, and edges by coverage get dark lines in the shade.
+- `gfx/hair.js`: the same for the short hair of the player.
+
+The models of the figures keep their points as whole numbers, the node of each mesh holds the scale. `transformed` in a shader and `getVertexPosition` therefore are not metres. Use `METRE` and `at()` from `gfx/figures.js`, or a movement of some centimetres is invisible.
+
+`gfx/living.js` moves what the clips leave stiff. It takes its turns out again before the clips run, so nothing adds up. With reduced motion only breath and the feet on the ground stay.
+
 ## Es Vedrà
 
 The rock is one mesh (`gfx/vedra.js`), carved by scripts from real elevation data. Four things are calculated beforehand and lie in pictures: colour (`gx_vedra_skin`), direction of the surface and openness (`gx_vedra_form`), and the shadows of the sun at four heights (`gx_vedra_light`), between which the game blends. Phones load smaller files that end in `_m`. The crossing (`gfx/crossing.js`) shows the part around the cave with finer stone, but takes colour and light from the same pictures, so there is no seam. The painted pictures are smeared on the flat scree at the right foot. When the camera is closer than about 200 m, only their soft version counts there, and stones and bushes come from the pictures of the cliffs and the noise. Close to the gate `gfx/crossing.js` lays a finer picture over the stone; the real direction of the surface decides from which side it is laid on, otherwise walls and roof show long streaks.

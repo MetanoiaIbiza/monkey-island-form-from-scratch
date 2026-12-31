@@ -14,6 +14,8 @@ import { createTalk } from './talk.js';
 import { createPlates } from './plates.js';
 import { createDuo, fillText, CALM, EVENING } from './duo.js';
 import { asPeople, keyLight, withPores } from './gfx/people.js';
+import { dressUp, keyOf as cutKey, patch as cutPatch } from './gfx/figures.js';
+import { createHang } from './gfx/living.js';
 import { faceOf, eyesOf, poser } from './gfx/face.js';
 import { createMoods, sheltered } from './moods.js';
 import { noise2, fbm, sstep, lerp, tab, rnd, COAST, CLIFF, PATH, FLAT, TIDE, H, distPath, flattenPlaces, levelVillage, inlet, inland, UPHILL } from './gfx/terrain.js';
@@ -209,7 +211,7 @@ async function openModel(url, again) {
 async function loadAssets(onp) {
   const names = ['hero', 'dog', 'tomeu', 'pepa', 'bruno', 'goat', 'keeper'], lost = []; let done = 0;
   const file = n => LITE && ['tomeu', 'pepa', 'bruno', 'hero'].includes(n) ? n + '_m' : n;   // phones get lighter models
-  if (LITE) gltfLoader.manager.setURLModifier(u => u.replace(/(hero_A_24|hero_A_35|dog_2)\.webp$/, '$1_m.webp'));      // and smaller pictures: slim() would shrink these after loading anyway
+  if (LITE) gltfLoader.manager.setURLModifier(u => u.replace(/(hero_A_24|hero_A_35|dog_[23])\.webp$/, '$1_m.webp'));      // and smaller pictures: slim() would shrink these after loading anyway
   await Promise.all(names.map(async n => {
     for (let k = 0; k < 3 && !GLB[n]; k++) try { if (k) await new Promise(r => setTimeout(r, 500 * k * k)); const g = await openModel(`assets/${file(n)}.gltf.json`, k > 0); await slim(g); GLB[n] = g; } catch (e) { console.warn('asset', n, String(e && e.message || e).slice(0, 200)); }
     if (!GLB[n]) lost.push(n); onp(++done / names.length);
@@ -220,18 +222,18 @@ function prepModel(o) { o.traverse(m => { if (m.isMesh) { m.castShadow = true; m
   if (LITE && m.material.isMeshPhysicalMaterial) { const p = m.material; m.material = new THREE.MeshStandardMaterial(); THREE.MeshStandardMaterial.prototype.copy.call(m.material, p); m.material.name = p.name; }   // plain skin and cloth shading on phones
   const ms = Array.isArray(m.material) ? m.material : [m.material]; ms.forEach(mt => { if (mt) { mt.envMapIntensity = .9; mt.defines = { ...mt.defines, ENV_NOOCC: '', ENV_SOAK: '.45' }; if (mt.sheen) mt.sheen = Math.min(mt.sheen, .5); } }); } }); }
 // skin, hair and cloth of the islanders catch the light like those of the player (gfx/people.js)
-function peopleLight(mt, kind) { if (mt.isMeshStandardMaterial && !mt.userData.people) { mt.userData.people = kind || 'plain'; const pores = kind === 'SKIN' && !LITE; mt.onBeforeCompile = sh => { keyLight(sh); if (pores) withPores(sh); sh.fragmentShader = asPeople(sh.fragmentShader, kind); }; mt.customProgramCacheKey = () => 'people' + kind + (pores ? 'p' : ''); } }
+function peopleLight(mt, kind, U) { if (mt.isMeshStandardMaterial && !mt.userData.people) { mt.userData.people = kind || 'plain'; const pores = kind === 'SKIN' && !LITE; mt.onBeforeCompile = sh => { cutPatch(sh, mt.name, U); keyLight(sh); if (pores) withPores(sh); sh.fragmentShader = asPeople(sh.fragmentShader, kind); }; mt.customProgramCacheKey = () => 'people' + kind + (pores ? 'p' : '') + cutKey(mt.name); } }
 const AX = new THREE.Vector3(1, 0, 0), AY = new THREE.Vector3(0, 1, 0), AZ = new THREE.Vector3(0, 0, 1);
 function makeChar(name, cfg) { // the people of the coast; the player and the dog are made in duo.js
   const g = GLB[name]; if (!g) return makeHuman(cfg);
   const root = new THREE.Group(); const model = SkeletonUtils.clone(g.scene); root.add(model); prepModel(model);
-  { model.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(model); if (isFinite(bb.min.y) && Math.abs(bb.min.y) > .02) model.position.y -= bb.min.y; }
+  { model.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(model); if (isFinite(bb.min.y) && Math.abs(bb.min.y) > .02) model.position.y -= bb.min.y; } const U = dressUp(model);
   model.traverse(m => { if (m.isMesh) { const ms = Array.isArray(m.material) ? m.material : [m.material]; ms.forEach(mt => { if (!mt) return; const nm = mt.name || '';
     if (mt.alphaTest > 0) { mt.transparent = false; mt.depthWrite = true; m.castShadow = !/lashes|brows/.test(nm + m.name); }
     if (/_skin$/.test(nm)) { mt.roughness = /tomeu/.test(nm) ? .66 : /pepa/.test(nm) ? .58 : /bruno/.test(nm) ? .62 : .5; if ('sheen' in mt) { mt.sheen = .35; mt.sheenRoughness = .55; mt.sheenColor && mt.sheenColor.set('#ffcfb8'); } }
     if (/_eyes$/.test(nm)) { mt.roughness = .08; }
     if (/_teeth$/.test(nm)) { mt.roughness = .3; mt.envMapIntensity = .35; m.castShadow = false; }
-    peopleLight(mt, /_skin$/.test(nm) ? 'SKIN' : /_(hair|brows|lashes)$/.test(nm) ? 'HAIR' : /_(eyes|teeth)$/.test(nm) ? '' : 'CLOTH');
+    peopleLight(mt, /_skin$/.test(nm) ? 'SKIN' : /_(hair|brows|lashes)$/.test(nm) ? 'HAIR' : /_(eyes|teeth)$/.test(nm) ? '' : 'CLOTH', U);
   }); } });
   const mixer = new THREE.AnimationMixer(model), acts = {}, share = {};
   for (const c of g.animations) acts[c.name] = mixer.clipAction(c);
@@ -240,6 +242,7 @@ function makeChar(name, cfg) { // the people of the coast; the player and the do
   model.updateMatrixWorld(true); let headBone = null, best = -1e9;
   model.traverse(b => { if (b.isBone) { const p = b.getWorldPosition(new THREE.Vector3()); const score = Math.abs(p.x) < .03 ? p.y : -1e9; if (score > best) { best = score; headBone = b; } } });
   const P = poser(root, model), bn = P.bone, turn = P.turn, B = { tl: bn('thigh_l'), tr: bn('thigh_r'), cl: bn('calf_l'), cr: bn('calf_r'), fl: bn('foot_l'), fr: bn('foot_r'), ur: bn('upperarm_r'), lr: bn('lowerarm_r'), hr: bn('hand_r'), ul: bn('upperarm_l'), ll: bn('lowerarm_l'), hl: bn('hand_l'), sp: bn('spine_02') };
+  const hang = createHang(U, root, B.sp, () => CALM.matches);
   const face = faceOf(model), eyes = eyesOf(model, headBone), gest = { k: 0, want: 0, ph: Math.random() * 9, t: 0 }, self = { sit: 0 }, props = []; model.traverse(m => { if (m.isMesh && /_prop_/.test(m.material.name || '')) props.push(m); }); const held = props.filter(m => !/_prop_(rope|bowl)$/.test(m.material.name));      // what lies in the right hand goes away while that hand gives or takes something
   const anim = (dt, speed) => {
     cur = speed > 3 && acts.run ? 'run' : speed > .3 && acts.walk ? 'walk' : acts[still] ? still : 'idle'; const g = one ? Math.min(1, oneT / .2, Math.max(0, one.getClip().duration - oneT) / .32) : 0, ge = g * g * (3 - 2 * g);      // a gesture lies over what the body does otherwise
@@ -255,6 +258,7 @@ function makeChar(name, cfg) { // the people of the coast; the player and the do
       turn(B.ur, AX, -g * (.16 + .16 * a)); turn(B.ur, AZ, -g * .10 * a); turn(B.lr, AX, -g * (.55 + .75 * a + .09 * beat)); turn(B.lr, AY, g * .35 * a); turn(B.hr, AZ, g * (.25 * a + .10 * beat));
       turn(B.ul, AX, -g * (.06 + .10 * b * b)); turn(B.ll, AX, -g * (.25 + .60 * b * b + .06 * beat)); turn(B.ll, AY, -g * .3 * b * b); turn(B.sp, AY, g * .05 * Math.sin(w * .7));
     }
+    hang(dt);
   };
   // base: what the body does while nothing special happens. play: one gesture
   return Object.assign(self, { root, anim, face, eyes, headBone, gest, P, props, clips: acts, handL: B.hl, handR: B.hr, arms: [], doing: () => one ? one.getClip().name : null, base(n) { still = n; }, play(n) { if (!acts[n]) return false; if (off && (off === acts[n] || one && one !== acts[n])) { off.stop(); off = null; } if (one && one !== acts[n]) { off = one; offW = one.getEffectiveWeight(); } one = acts[n]; one.reset(); one.setLoop(THREE.LoopOnce, 1); one.clampWhenFinished = true; one.setEffectiveWeight(0); one.play(); oneT = 0; return true; } });

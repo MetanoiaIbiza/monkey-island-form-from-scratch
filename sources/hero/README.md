@@ -120,6 +120,19 @@ node sources/hero/poses/moves/check_pack.mjs old.gltf.json          # compares w
 - The wall stands .34 m in front of the figure, the ledge is 2.08 m high, the water reaches 1.30 m. `vault` is made for an edge .9 m high.
 - `land`, `up` and `hop` end in the first picture of `idle`, `roll` and `vault` in the first picture of `run`. If `run` changes, run `node first.mjs > run0.json` in `poses/moves` before `pack.mjs`.
 
+## Folds, weave and fur
+
+These steps come last, after `build.sh` and after the pictures for phones: they work on the finished models in `game/assets` and write pictures back there. They need Node.js, Python with numpy, OpenCV and Pillow, and a folder for numbers on the way (`mkdir tmp`, about 200 MB, delete it afterwards).
+
+| Command | What it does | Time |
+|---|---|---|
+| `node folds/fold.mjs <garment> tmp`, then `python folds/paint.py <garment> tmp` | Lays a net over a garment (`hero_trousers`, `hero_shirt`, `tomeu_clothes`, `pepa_clothes`, `bruno_clothes`) that is a little too large for it and lets it settle: that gives the folds. Then paints directions, shade, seams, wear and dust | under 1 min each |
+| `python folds/leather.py tmp` | Wear on the harness (needs `old_straps_c.webp`) | seconds |
+| `node dog/fur.mjs tmp`, then `python dog/fur.py tmp` | Combs the coat of the dog (the rule is `comb()` in `game/gfx/fur.js`) and draws the hairs along it; also the lists of triangles for its shadow and for the layers of fur, `dog_fur.json` | 1 min |
+
+- `paint.py` and `fur.py` keep seams, buttons, belt and buckle of the first version. They look for the pictures of `build.sh` in the same folder under the names `old_trousers_c`, `_n`, `_r`, `old_shirt_n`, `old_tomeu_6`, `old_pepa_7`, `old_bruno_5` and `old_dog_n` (`.webp`).
+- In the pictures of the directions (`hero_A_25`, `hero_A_35`, `dog_3`, `tomeu_6`, `pepa_7`, `bruno_5`) blue is not the third direction but the shade inside folds and between hairs. In `hero_A_36` red and blue are the folds of a bent leg. `gfx/figures.js` and `gfx/fur.js` know that; other programs show these places wrongly.
+
 ## Good to know
 
 - **Units.** Metres, 30 pictures per second. In Blender z is up, the figures look along -y, their own left is +x, the soles stand on z = 0.

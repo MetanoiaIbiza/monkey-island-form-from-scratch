@@ -8,18 +8,25 @@ export const kindOf = name => (KIND.find(([re]) => re.test(name || '')) || [0, '
 // nl_, nv_: how far the surface looks towards the light and the eye. back_: the light stands behind the figure. All of it runs once per lamp, so keep it short
 const LOOK = {
   // light travels a little way under the skin: the edge of the shadow gets soft and warm, thin edges glow against the sun. A second, sharper highlight for the natural shine
-  SKIN: `vec3 w_ = vec3( .24, .08, .04 ), soft_ = .96 * pow( saturate( ( nl_ + w_ ) / ( 1. + w_ ) ), vec3( 1.15 ) );
+  SKIN: `vec3 w_ = vec3( .22, .1, .06 ), soft_ = .96 * pow( saturate( ( nl_ + w_ ) / ( 1. + w_ ) ), vec3( 1.15 ) );
     PhysicalMaterial shine_ = material; shine_.roughness = max( material.roughness * .6, .08 );
     reflectedLight.directSpecular += irradiance * .3 * BRDF_GGX( directLight.direction, geometryViewDir, geometryNormal, shine_ );
-    reflectedLight.directDiffuse += directLight.color * ( soft_ + pow( back_, 3. ) * edge_ * edge_ * vec3( .5, .15, .07 ) ) * BRDF_Lambert( material.diffuseColor );`,
+    reflectedLight.directDiffuse += directLight.color * ( soft_ + pow( back_, 3. ) * edge_ * edge_ * vec3( .42, .19, .11 ) ) * BRDF_Lambert( material.diffuseColor );`,
   // strands shine across their direction: one narrow white highlight and one wide one in the colour of the hair. The strands run down over the head
   HAIR: `vec3 up_ = ( viewMatrix * vec4( 0., 1., 0., 0. ) ).xyz, t_ = normalize( up_ - geometryNormal * dot( up_, geometryNormal ) + vec3( 1e-4 ) ), h_ = normalize( directLight.direction + geometryViewDir );
+    #ifdef STRANDS
+    t_ = normalize( t_ + geometryNormal * ( strand_ - .5 ) * .5 );
+    #endif
     float a_ = dot( normalize( t_ + geometryNormal * .1 ), h_ ), b_ = dot( normalize( t_ - geometryNormal * .2 ), h_ ), lit_ = saturate( nl_ * .8 + .2 );
     reflectedLight.directSpecular += directLight.color * lit_ * ( .012 * pow( max( 1. - a_ * a_, 0. ), 40. ) + .22 * pow( max( 1. - b_ * b_, 0. ), 9. ) * material.diffuseColor );
     reflectedLight.directDiffuse += directLight.color * ( saturate( ( nl_ + .25 ) / 1.25 ) + pow( back_, 4. ) * edge_ * edge_ * edge_ * 2.5 ) * BRDF_Lambert( material.diffuseColor );`,
   // short fur: the tips catch light at the outline of the body
   FUR: `reflectedLight.directSpecular += irradiance * .7 * BRDF_GGX( directLight.direction, geometryViewDir, geometryNormal, material );
     reflectedLight.directDiffuse += directLight.color * ( saturate( ( nl_ + .18 ) / 1.18 ) * BRDF_Lambert( material.diffuseColor ) + edge_ * edge_ * edge_ * saturate( nl_ * .6 + .4 ) * ( material.diffuseColor * .5 + .02 ) * RECIPROCAL_PI );`,
+  // short fur whose hairs have a direction (comb_, gfx/fur.js): a sharp white highlight and a wide one in the colour of the coat run across the hairs, light comes a little way round the body
+  COAT: `vec3 h_ = normalize( directLight.direction + geometryViewDir ); float a_ = dot( normalize( comb_ + geometryNormal * .16 ), h_ ), b_ = dot( normalize( comb_ - geometryNormal * .12 ), h_ ), lit_ = saturate( nl_ * .85 + .15 );
+    reflectedLight.directSpecular += directLight.color * lit_ * ( .0055 * pow( max( 1. - a_ * a_, 1e-4 ), 26. ) + ( .007 + .16 * material.diffuseColor ) * pow( max( 1. - b_ * b_, 1e-4 ), 9. ) );
+    reflectedLight.directDiffuse += directLight.color * ( saturate( ( nl_ + .2 ) / 1.2 ) * BRDF_Lambert( material.diffuseColor ) + edge_ * edge_ * edge_ * saturate( nl_ * .6 + .4 + back_ * .6 ) * ( material.diffuseColor * .5 + .025 ) * RECIPROCAL_PI );`,
   // woven cloth: a little fuzz at the outline, softer shadow edge
   CLOTH: `reflectedLight.directSpecular += irradiance * BRDF_GGX( directLight.direction, geometryViewDir, geometryNormal, material );
     reflectedLight.directDiffuse += directLight.color * ( saturate( ( nl_ + .1 ) / 1.1 ) * BRDF_Lambert( material.diffuseColor ) + edge_ * edge_ * edge_ * edge_ * saturate( nl_ * .6 + .4 ) * ( material.diffuseColor * .5 + .015 ) * RECIPROCAL_PI );`
@@ -46,6 +53,16 @@ export function withPores(sh) {
   sh.fragmentShader = 'uniform sampler2D uPore;\n' + sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       #ifdef USE_MAP
       { vec3 pn_ = texture2D(uPore, vMapUv * 19.).xyz * 2. - 1.; vec3 t_ = normalize(cross(normal, vec3(.13, .97, .21))), b_ = cross(normal, t_); normal = normalize(normal + (t_ * pn_.x + b_ * pn_.y) * .42); }
+      #endif`);
+}
+
+// skin is never one colour: a little more and less blood in patches, a finer grain, more shine in one place than in the next (not on phones)
+export function skinLife(sh) {
+  sh.uniforms.uPore = { value: pores() };
+  sh.fragmentShader = 'uniform sampler2D uPore;\n' + sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      #ifdef USE_MAP
+      { vec3 pn_ = texture2D( uPore, vMapUv * 25. ).xyz * 2. - 1.; vec3 t_ = normalize( cross( normal, vec3( .13, .97, .21 ) ) ), b_ = cross( normal, t_ ); normal = normalize( normal + ( t_ * pn_.x + b_ * pn_.y ) * .3 );
+        float a_ = texture2D( uNoise, vMapUv * 5. ).r - .5, c_ = texture2D( uNoise, vMapUv * 23. + .3 ).r - .5; diffuseColor.rgb *= 1. + vec3( .05, -.09, -.1 ) * a_ + .1 * c_; roughnessFactor *= 1. + .5 * a_ + .4 * c_; }
       #endif`);
 }
 
