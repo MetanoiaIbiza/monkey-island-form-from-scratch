@@ -43,7 +43,7 @@ export function createDisplay({ $, calm, name }) {
     const H = [[W + (p.offsetLeft + w - paws.offsetLeft - W) / k - w / 2, h + (p.offsetTop + w - paws.offsetTop - h) / k - w / 2, w / 2], ...[...paws.querySelectorAll('button:not([hidden]) i')].reverse().map(e => [e.offsetLeft + e.offsetWidth / 2, e.offsetTop + e.offsetHeight / 2, e.offsetWidth / 2])], xs = H.map(q => q[0]), x = Math.min(...xs) - 30, y = H[H.length - 1][1] - 30;
     line(canvas(paws), x, y, Math.max(...xs) + 30 - x, H[0][1] + 10 - y, [[H.map(([a, b]) => [a, b]), { w: THIN, tin: 3, tout: 3 }]], H.map(([a, b, r]) => [a, b, r - 1.5]), .8);
   }
-  new MutationObserver(branch).observe(paws, { attributes: true, attributeFilter: ['hidden'] });
+  new MutationObserver(branch).observe(paws, { attributes: true, attributeFilter: ['hidden'], subtree: true });      // the menu has a second page, for the cat
 
   /* ---------- the bag: things on a shelf, and the shelf is the line ---------- */
   const inv = $('#inv'); let bag = [], chosen = null, fitted = 0;

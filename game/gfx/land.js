@@ -415,6 +415,14 @@ function under(x, z) {
 }
 // Two places need smaller cells than the rest: the smugglers' cove, whose walls are steep and stand close together, and the hollow of the brook in the wood. The cells in these windows (x from, to, z from, to) are cut into CUT x CUT. On the rim of a window the points lie on the edges of the large cells, so there is no gap
 const FINER = [[103, 141, -27, 11], [-50, -37, 69, 90]], CUT = LITE ? 3 : 2;
+// Height of the ground as it is drawn: the cells are coarse, so it lies some centimetres above or below H. Small paws need the exact height. Costs next to nothing
+let seen = null;
+export function seenY(x, z) {
+  if (!seen) return H(x, z); const { X, Z, nx, y, wins, hole } = seen, cell = (A, v) => { let a = 0, b = A.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (A[m] <= v) a = m; else b = m; } return a; }, i = cell(X, x), j = cell(Z, z); if (i >= hole[0] && i < hole[1] && j >= hole[2] && j < hole[3]) return H(x, z);
+  let f = (x - X[i]) / (X[i + 1] - X[i]), g = (z - Z[j]) / (Z[j + 1] - Z[j]), a = j * nx + i, w = nx; if (f < 0 || g < 0 || f > 1 || g > 1) return H(x, z);
+  for (const { wi, wj, wn, wm, ww, n0 } of wins) if (i >= wi && j >= wj && i < wi + wn && j < wj + wm) { const u = Math.min(CUT - 1, Math.floor(f * CUT)), v = Math.min(CUT - 1, Math.floor(g * CUT)); a = n0 + ((j - wj) * CUT + v) * ww + (i - wi) * CUT + u; w = ww; f = f * CUT - u; g = g * CUT - v; break; }
+  const p = y[a], q = y[a + 1], r = y[a + w], s = y[a + w + 1]; if (Math.abs(p - s) < Math.abs(q - r)) return g > f ? p + g * (r - p) + f * (s - r) : p + f * (q - p) + g * (s - q); return f + g < 1 ? p + f * (q - p) + g * (r - p) : s + (1 - f) * (r - s) + (1 - g) * (q - s);
+}
 function buildGround(world, mat) {
   const X = gridLine(GX), Z = gridLine(GZ), nx = X.length, nz = Z.length, first = (A, v) => A.findIndex(a => a > v) - 1; let n0 = nx * nz; const wins = FINER.map(c => { const wi = first(X, c[0]), wn = first(X, c[1]) + 1 - wi, wj = first(Z, c[2]), wm = first(Z, c[3]) + 1 - wj, w = { wi, wn, wj, wm, ww: wn * CUT + 1, wh: wm * CUT + 1, n0 }; n0 += w.ww * w.wh; return w; }), size = n0 * 3;
   const P = new Float32Array(size), N = new Float32Array(size), M = new Float32Array(size), y = (i, j) => P[(j * nx + i) * 3 + 1];
@@ -447,6 +455,7 @@ function buildGround(world, mat) {
       for (let m = 0; m < n; m++) { if (m === half) idx.push(A, last[0], B); const next = pair(a + (b - a) * (m + 1) / n); idx.push(m < half ? A : B, last[0], next[0], last[0], last[1], next[0], last[1], next[1], next[0]); last = next; }
       if (n === half) idx.push(A, last[0], B); });
   };
+  seen = { X, Z, nx, y: Float32Array.from({ length: size / 3 }, (_, k) => P[k * 3 + 1]), wins, hole: [h0, h1, v0, v1] };
   // tiles, so that only what the camera and the shadow really see is drawn. The deep sea floor is left out
   const cut = (A, at_) => at_.map(v => { let k = 0; while (k < A.length - 1 && A[k] < v) k++; return k; }), cx = cut(X, [-350, -262, -180, -96, -12, 72, 170]), cz = cut(Z, [-110, 14, 64, 230]);
   for (let tz = 0; tz < cz.length - 1; tz++) for (let tx = 0; tx < cx.length - 1; tx++) {

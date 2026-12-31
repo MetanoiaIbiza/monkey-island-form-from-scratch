@@ -5,6 +5,7 @@ import { MeshoptDecoder } from './lib/three/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from './lib/three/utils/SkeletonUtils.js';
 import { TXT } from './story.js';
 import './story_quests.js';
+import './story_cat.js';
 import { INLAND_PLACES } from './places/index.js';
 import { initQuests } from './quests.js';
 import { createAudio } from './audio.js';
@@ -13,6 +14,7 @@ import { createBeats } from './beat.js';
 import { createTalk } from './talk.js';
 import { createPlates } from './plates.js';
 import { createDuo, fillText, CALM, EVENING } from './duo.js';
+import { loadFriend, createFriend } from './friend.js';
 import { asPeople, keyLight, withPores } from './gfx/people.js';
 import { faceOf, eyesOf, poser } from './gfx/face.js';
 import { createMoods, sheltered } from './moods.js';
@@ -643,7 +645,7 @@ const PEOPLE = () => ({ [tRaw('L.keeper')]: active === cave && F.open ? keeper :
 const voiceOf = n => n === keeper ? 'keeper' : n === pepa ? 'pepa' : n === bruno ? 'bruno' : 'tomeu';
 // the name on the page → who that is, and the figure if it stands near enough to talk to
 function whoIs(name) {
-  const L = PEOPLE(), k = Object.keys(L).find(k => name.toLowerCase().includes(k.toLowerCase().replace(/^(the|el) /, ''))), n = k && L[k]; if (!n) return name === t('L.happy') ? { id: 'dog', n: null } : null;
+  const L = PEOPLE(), k = Object.keys(L).find(k => name.toLowerCase().includes(k.toLowerCase().replace(/^(the|el) /, ''))), n = k && L[k]; if (!n) return name === t('L.happy') ? { id: 'dog', n: null } : name === t('L.bagheera') ? { id: 'cat', n: null } : null;
   return { id: voiceOf(n), n: STATE === 'play' && !quests.racing && n.root.getWorldPosition(_look).distanceTo(player.root.position) < 6.5 ? n : null };
 }
 const beats = createBeats({ voice: VOICE, lang: () => LANG, now: () => clock.elapsedTime, hush: () => { if (!(trip && trip.active)) VOICE.stop(); } });
@@ -683,10 +685,12 @@ function updateCamera(dt, tt) {
   cam.yaw += ((keys.q ? 1 : 0) - (keys.r ? 1 : 0)) * dt * 1.8;
   if (park.mode === 'hang' || park.mode === 'climb') { if (!ptrs.size) { const a = player.root.rotation.y + Math.PI - cam.yaw; cam.yaw += Math.atan2(Math.sin(a), Math.cos(a)) * Math.min(1, dt * 2.4); } }      // on a wall it stays behind the climber
   const p = player.root.position, th = leanOver(p, dt), near = duo.zoom; let dist = lerp(cam.dist, Math.min(cam.dist, 3.3), near), pitch = lerp(cam.pitch, Math.min(cam.pitch, .2), near);   // closer while petting
+  if (duo.tiny) { dist = lerp(dist, Math.min(cam.dist, 2.1), duo.tiny); pitch = lerp(pitch, .24, duo.tiny); }      // the cat is a third of the dog
   if (lean > .001) { dist = lerp(dist, Math.min(cam.dist, th.far), lean); pitch = lerp(pitch, Math.min(cam.pitch, .3), lean); }
   const drop = park.mode === 'air' ? Math.max(0, Math.min(1, (-park.vy - 6) / 9)) : 0; cam.fall = lerp(cam.fall || 0, drop, Math.min(1, dt * (drop ? 5 : 1.8)));      // in a long fall it keeps up with the player and looks down to where he will land
   if (cam.fall > .001 && !CALM.matches) pitch = lerp(pitch, Math.max(pitch, .72), cam.fall);
   _to.set(p.x, p.y + 1.45 - .75 * near + (park.mode === 'swim' ? .75 : 0) + (drop ? cam.fall * park.vy * .11 : 0), p.z); if (lean > .001) _to.lerp(th.at, lean); cam.target.lerp(_to, Math.min(1, dt * 8));
+  if (duo.tiny) cam.target.lerp(duo.nearBy, Math.min(1, dt * 30) * duo.tiny);
   const maxD = active === cave ? 6.5 : 16; cam.dist = Math.min(cam.dist, maxD);
   const cx = cam.target.x + Math.sin(cam.yaw) * Math.cos(pitch) * dist, cz = cam.target.z + Math.cos(cam.yaw) * Math.cos(pitch) * dist;
   let cy = cam.target.y + Math.sin(pitch) * dist;
@@ -788,7 +792,7 @@ function visibleSpot(s) { return !s.show || s.show(); }
 function tapSpot(s) {
   const p = player.root.position; const sp = s.pos; const d = Math.hypot(sp.x - p.x, sp.z - p.z);
   if (s.far) { lookAtY(player.root, sp.x, sp.z); return arrive(s); }
-  if (d <= s.r && !(park.busy && active === world)) return arrive(s);
+  if (s.pal || d <= s.r && !(park.busy && active === world)) return arrive(s);
   moveTarget = new THREE.Vector3(sp.x, 0, sp.z); pendingSpot = s; marker.visible = false;
 }
 function arrive(s, blocked) {
@@ -801,7 +805,7 @@ function arrive(s, blocked) {
 const _rock = new THREE.Vector3(-30, 90, -485), _gaze = new THREE.Vector3(), personOf = s => ({ tomeu: 'tomeu', ctomeu: 'tomeu', pepa: 'pepa', bruno: 'bruno', keeper: 'keeper' })[s.id] || null;
 const spotName = (s, text = t) => text('L.' + (typeof s.label === 'function' ? s.label() : s.label));
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
-const spotTitle = (s, text) => s.id === 'happy' ? spotName(s, text) : cap(spotName(s, text));    // a typed name stays as it was typed
+const spotTitle = (s, text) => s.id === 'happy' || s.pal ? spotName(s, text) : cap(spotName(s, text));    // a typed name stays as it was typed
 
 /* ================= UI: dialogue, verbs, chest, toasts ================= */
 const display = createDisplay({ $, calm: () => CALM.matches, name: k => t('items.' + k)[0] }), leaves = createLeaves({ $ });
@@ -922,8 +926,8 @@ const keeperRiddle = () => dialog(KEEPER(), [
 function finale() { if (CALM.matches || document.documentElement.dataset.figures !== 'ok') return showEnd(); hideSheet(); fade(() => scenes.evening()); }
 function showEnd() {
   hideSheet(); const n = nPages();
-  $('#endTitle').textContent = tRaw('endTitle'); $('#endP1').innerHTML = t('endP1'); $('#endP2').innerHTML = t('endP2') + ' ' + t('endHappy');
-  $('#pages').innerHTML = n === 5 ? t('endAll') : t('endSome', { n }); $('#theEnd').textContent = tRaw('theEnd');
+  $('#endTitle').textContent = tRaw('endTitle'); $('#endP1').innerHTML = t('endP1'); $('#endP2').innerHTML = t('endP2') + (duo.friend ? ' ' + t('endCat') : '') + ' ' + t('endHappy');
+  $('#pages').innerHTML = n === 5 ? t('endAll') + (duo.friend ? ' ' + t('endAllCat') : '') : t('endSome', { n }); $('#theEnd').textContent = tRaw('theEnd');
   STATE = 'paused'; document.body.classList.add('menu', 'talking'); stack.length = 0; show('end');      // talking: news of the quests wait until the player is back on the beach, they would stand in the last picture
 }
 function hint() {
@@ -1047,7 +1051,7 @@ function updateHUD(tt) {
   display.point(...arrow || [0, 0, 0, '']);
   // interaction prompt for the nearest thing within reach
   let best = null, bd = 1e9;
-  for (const s of spots) { if (!!s.cave !== (active === cave) || s.isSea || s.far || s.id === 'happy' || !visibleSpot(s)) continue; const d = Math.hypot(s.pos.x - p.x, s.pos.z - p.z), rank = d + s.r * .05; if (d < s.r + .9 && rank < bd) { bd = rank; best = s; } }   // of two things at one place the smaller one: the door, not the whole tower
+  for (const s of spots) { if (!!s.cave !== (active === cave) || s.isSea || s.far || s.pal || s.id === 'happy' || !visibleSpot(s)) continue; const d = Math.hypot(s.pos.x - p.x, s.pos.z - p.z), rank = d + s.r * .05; if (d < s.r + .9 && rank < bd) { bd = rank; best = s; } }   // of two things at one place the smaller one: the door, not the whole tower
   if (!best && active === world && (sel || !MOBILE) && nearWater()) { best = spots.find(s => s.isSea); best.pos = p.clone(); }
   if (!best && !MOBILE && duo.idle) best = spots.find(s => s.id === 'happy');            // with the keyboard he is within reach when nothing else is
   promptSpot = STATE === 'play' && !duo.close && !park.busy ? best : null;
@@ -1065,11 +1069,11 @@ function boxes() { if (++boxAge > 2) { boxAge = 0; const read = q => [...documen
 const FOLK = /^(tomeu|ctomeu|pepa|bruno|keeper)$/;
 function updateLabels() {
   if (STATE !== 'play' || duo.close || talk.scene || scenes.on || duo.menuOpen) return display.labels([]);      // the words of the paw stand alone
-  const p = player.root.position; const list = spots.filter(s => !!s.cave === (active === cave) && !s.isSea && !s.far && visibleSpot(s)).map(s => [s, Math.hypot(s.pos.x - p.x, s.pos.z - p.z)]).filter(([s, d]) => d < (active === cave ? 9 : 14) && (s.id !== 'happy' || d > 3.5 || hoverSpot === s || promptSpot === s)).sort((a, b) => a[1] - b[1]).slice(0, 5);
+  const p = player.root.position; const list = spots.filter(s => !!s.cave === (active === cave) && !s.isSea && !s.far && visibleSpot(s)).map(s => [s, Math.hypot(s.pos.x - p.x, s.pos.z - p.z)]).filter(([s, d]) => d < (active === cave ? 9 : 14) && (s.id !== 'happy' && !s.pal || d > 3.5 || hoverSpot === s || promptSpot === s)).sort((a, b) => a[1] - b[1]).slice(0, 5);
   const out = [], W = innerWidth, Hh = innerHeight, v = new THREE.Vector3(), put = [], lit = s => hoverSpot === s || promptSpot === s, bx = boxes(), stands = [...bx.up, ...bx.low];
   // where people stand in the picture: the name of a thing behind somebody does not lie over the face
   const folk = [player.root, ...list.filter(([s]) => FOLK.test(s.id) && s.obj).map(([s]) => s.obj)].map(o => { o.getWorldPosition(v); const f = v.clone().project(camera); v.y += 1.8; v.project(camera); const top = (-v.y * .5 + .5) * Hh, low = (-f.y * .5 + .5) * Hh; return { o, z: v.z, x: (v.x * .5 + .5) * W, top, low, half: (low - top) * .14 }; }).filter(q => q.z < 1);
-  for (const [s] of list.sort((a, b) => lit(b[0]) - lit(a[0]) || a[1] - b[1])) { if (s.obj && s.obj.getWorldPosition) s.obj.getWorldPosition(v); else v.copy(s.pos); v.y += s.id === 'tower' ? 13 : s.id.startsWith('cat') ? .62 : ['happy', 'shell', 'drift', 'chest'].includes(s.id) || s.id.startsWith('page') || /^q_(?!beacon|kiln|cairn|flag)/.test(s.id) ? .9 : /^(moon|star|sun|wave)$/.test(s.id) ? .45 : 2.1; v.project(camera); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) continue;
+  for (const [s] of list.sort((a, b) => lit(b[0]) - lit(a[0]) || a[1] - b[1])) { if (s.obj && s.obj.getWorldPosition) s.obj.getWorldPosition(v); else v.copy(s.pos); v.y += s.id === 'tower' ? 13 : s.id.startsWith('cat') || s.pal ? .62 : ['happy', 'shell', 'drift', 'chest'].includes(s.id) || s.id.startsWith('page') || /^q_(?!beacon|kiln|cairn|flag)/.test(s.id) ? .9 : /^(moon|star|sun|wave)$/.test(s.id) ? .45 : 2.1; v.project(camera); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) continue;
     const deep = v.z, name = spotTitle(s), w = display.width(name), q = wpBox; let x = Math.min(W - w / 2 - 6, Math.max(w / 2 + 6, (v.x * .5 + .5) * W)), y = (-v.y * .5 + .5) * Hh; if (y < 31) { if (!lit(s)) continue; y = 31; }      // never cut by the edge of the picture
     if (q && x + w / 2 > q.left && x - w / 2 < q.right && y > q.top && y - 26 < q.bottom) { const to = x * 2 > q.left + q.right ? q.right + w / 2 + 4 : q.left - w / 2 - 4; if (to - w / 2 > 5 && to + w / 2 < W - 5) x = to; else y = q.top - 4; }      // beside the arrow or above it
     if (!lit(s) && !FOLK.test(s.id) && folk.some(q => q.z < deep && Math.abs(q.x - x) < q.half + w / 2 - 8 && y > q.top && y - 20 < q.low)) continue;
@@ -1200,7 +1204,7 @@ function loop() {
   if (stageLight() !== wasStage) { wasStage = stageLight(); daylight(0); }        // the stage always lies in the golden hour, the last picture in the evening: the light changes with the cut, not afterwards
   const atSea = !onStage && trip.active;      // on the crossing the boat carries the pair and holds the camera
   if (atSea) { walkSpeed = 0; if (STATE === 'sail' || STATE === 'cine') for (let i = 1; i <= parts; i++) trip.update(part, tt - real + part * i); }
-  else { for (let i = 1; i <= parts; i++) { if (!onStage) walkSpeed = updatePlayer(part); moods.before(); acting.before(); duo.update(part, tt - real + part * i); if (!onStage) moods.update(part); updateCamera(part, tt - real + part * i); } trip.idle(tt); }
+  else { for (let i = 1; i <= parts; i++) { if (!onStage) walkSpeed = updatePlayer(part); moods.before(); acting.before(); duo.update(part, tt - real + part * i); if (!onStage) moods.update(part); if (!onStage && duo.friend) duo.friend.update(part, tt - real + part * i); updateCamera(part, tt - real + part * i); } trip.idle(tt); }
   beats.tick(); talk.update(real); updateGoat(dt, tt); if (TEST.cam) TEST.cam(camera); focusOn(dt, onStage);
   for (const n of npcs) { if (active === world && !n.root.visible) continue; n.anim(dt, 0); acting.person(n, dt, tt); } acting.pair(dt, tt);
   doorPivot.rotation.y = lerp(doorPivot.rotation.y, F.door ? -1.7 : 0, .06); oarInTower.visible = F.door && !F.oar; roseBush.visible = !F.rose; lampHang.visible = !F.gotLantern; keyObj.visible = !F.gotKey && !F.free;
@@ -1227,6 +1231,12 @@ const tripHost = () => ({
   $, t, tRaw, world, camera, renderer, SEA, ENV, LITE, MOBILE, CALM, keys, joy, props, fx: () => fx, sky, wx, land: () => land, cam, boat, tomeu: () => tomeu, player: () => player, dog: () => dog, duo,
   say: (who, line) => VOICE.speak(who, line), hush: () => VOICE.stop(), sound: k => AUDIO.sail(k), play: (...a) => AUDIO.play(...a), buzz, poser, sensitivity: () => SET.sens
 });
+// what friend.js may see and use: all that the dog has, and what belongs to a cat
+const friendHost = () => Object.create(host, Object.getOwnPropertyDescriptors({
+  duo, AUDIO, buzz, save, lamp: lamps, shown: visibleSpot, sheltered, xp: n => quests.xp(n), S: () => S, F: () => F, staged: () => TALK.on || scenes.on || talk.scene || STATE === 'cine', racing: () => quests.racing, stageOn: () => duo.stage.on, dogSpeed: () => duo.state.v,
+  time: () => clock.elapsedTime, talk: () => TALK.on ? stage : null, filmed: () => STATE === 'cine' || scenes.on,
+  folk: () => active === world ? spots.filter(s => /^cat\d$/.test(s.id)).map(s => s.pos) : [], trip: () => trip, climb: () => park
+}));
 // what gfx/scenes.js may see and use
 const sceneHost = () => ({
   world, camera, fire: fire.fire, stage: duo.stage, wx, calm: () => CALM.matches, state: () => STATE, at: () => player.root.position, reading: () => !sheetEl.hidden, talking: () => talk.scene, bare: () => keeper.root.visible, moved: () => walkSpeed > .4 || !!park.busy,
@@ -1267,6 +1277,7 @@ function necklace(on) {
   if (shells) shells.visible = on;
 }
 function warmUp(scene, wait, guests = []) {      // guests: things that will stand in this scene later on
+  if (guests.length && duo.friend) guests.push(duo.friend.root);
   if (!warm.has(scene)) warm.set(scene, (async () => {
     const into = post && post.state && post.state.half && GFX.level > 0 ? new THREE.WebGLRenderTarget(4, 4) : null;      // shaders differ between drawing to the screen and into the picture of post.js
     try {
@@ -1294,7 +1305,7 @@ async function boot() {
   applyLang();
   setLoad(8, t('loading')); await tick(); await FILM.begin();
   makeTextures(); setLoad(15); await tick();
-  const [lost] = await Promise.all([loadAssets(p => setLoad(15 + p * 25)), loadCats(), loadScans(), loadVedra()]); document.documentElement.dataset.figures = lost.length ? 'lost ' + lost.join(' ') : 'ok'; if (lost.length && window.figuresLost && !TEST.has('standins')) await window.figuresLost(); setLoad(40); await tick();
+  const [lost] = await Promise.all([loadAssets(p => setLoad(15 + p * 25)), loadCats(), loadScans(), loadVedra(), loadFriend()]); document.documentElement.dataset.figures = lost.length ? 'lost ' + lost.join(' ') : 'ok'; if (lost.length && window.figuresLost && !TEST.has('standins')) await window.figuresLost(); setLoad(40); await tick();
   levelVillage(); flattenPlaces(); putPart('sky', SkyFile); putPart('weather', WeatherFile); putPart('land', LandFile); setLoad(45); await tick();
   putPart('sea', SeaFile);
   spot({ id: 'vedra', label: 'vedra', obj: vedraMesh, far: true, pos: new THREE.Vector3(-30, 0, -485), look: () => t('S.vedraLook'), take: () => t('S.vedraTake') }); setLoad(55); await tick();
@@ -1304,7 +1315,7 @@ async function boot() {
     figure: id => id === 'tomeu' ? active === cave ? tomeuCave : tomeu : id === 'pepa' ? pepa : id === 'bruno' ? bruno : id === 'keeper' ? keeper : null, rock: () => _rock, bark: () => AUDIO.play('bark', .6), sneeze: () => AUDIO.move('sneeze'),
     aim() { if (STATE !== 'play' || park.busy || duo.mode !== 'follow' || walkSpeed > 3 || !promptSpot || promptSpot.isSea || promptSpot.far) return null; const o = promptSpot.obj, id = personOf(promptSpot); if (!o || !o.getWorldPosition) return null; o.getWorldPosition(_gaze); if (id) _gaze.y += 1.5; return _gaze; }
   });
-  stage = createStage({ camera, player: () => player, dog: () => dog, duo: () => duo, eyes: (id, out) => acting.eyesAt(id, out), groundY, calm: () => CALM.matches, scene: () => active === cave ? 'cave' : 'world', shots: createShots(), cut() { post.cut(); cullTiles(camera.position); renderer.shadowMap.needsUpdate = true; }, near(on) { LIGHT.sun.shadow.normalBias = on ? .02 : .05; }, leave() { resize(); snapCamera(); post.cut(); } });
+  stage = createStage({ camera, player: () => player, dog: () => dog, duo: () => duo, eyes: (id, out) => acting.eyesAt(id, out), groundY, calm: () => CALM.matches, scene: () => active === cave ? 'cave' : 'world', shots: createShots(), cut() { if (duo && duo.friend && duo.friend.cut) duo.friend.cut(); post.cut(); cullTiles(camera.position); renderer.shadowMap.needsUpdate = true; }, near(on) { LIGHT.sun.shadow.normalBias = on ? .02 : .05; }, leave() { resize(); snapCamera(); post.cut(); } });
   plates = createPlates({ before: $('#hud'), small: MOBILE || LITE, calm: () => CALM.matches }); beats.on('line', (c, b) => platesOf(beats.notes(b.key)));
   beats.on('plate', (c, b) => plates.preload(c.name).then(() => { if (beats.cur !== b || c.over || c.to - b.t < 1.2) return; const rect = talk.view.plate(true); if (!rect) return; AUDIO.play('paper', .32, .8); plates.show(c.name, { rect, seconds: c.to - b.t }); }, () => 0));
   beats.on('plateEnd', () => { if (!plates.on) return; talk.view.plate(false); plates.hide(); post.cut(); });
@@ -1314,6 +1325,7 @@ async function boot() {
   finds = buildFinds({ boat: () => props.boat() }); fire = buildFire({ world, fx: { bit: (...a) => fx && fx.bit(...a) }, calm: () => CALM.matches }); quests = initQuests(questHost()); quests.build(); buildCats({ world, camera, spot, groundY, lamp: lamps, S: () => S, t, duo: () => duo, AUDIO, buzz, toast, xp: n => quests.xp(n), save }); setLoad(70); await tick();
   { const lost = findTops(); if (lost.length) console.warn('no wall for these tops:', JSON.stringify(lost)); } strawHeap(world);
   putPart('flora', FloraFile); setLoad(85); await tick();
+  duo.friend = createFriend(friendHost()); if (duo.friend) spot({ id: 'bagheera', label: 'bagheera', pal: true, obj: duo.friend.box, pos: duo.friend.at, r: 2.2, direct: () => duo.friend.pet(), show: () => duo.friend.touchable, get cave() { return active === cave; } });      // the cat
   buildCave(); putPart('fx', FxFile); trip = createTrip(tripHost()); fx.carry(boat); scenes = createScenes(sceneHost()); mapBase = display.tear(paintMap(mapC)); mirrored(boat); sortLayers(world);
   moods = createMoods({ host, wx, duo, t, drops: fx && fx.shake, mayTalk: () => STATE === 'play' && !quests.racing && !busy && !host.sheetOpen() && !duo.stage.on });
   if (!TEST.has('wx')) { if (!['auto', ...WeatherFile.WEATHERS].includes(SET.wx)) SET.wx = 'auto'; if (SET.wx !== 'auto') wx.choose(SET.wx, 0); }

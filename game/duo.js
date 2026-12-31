@@ -1,7 +1,7 @@
 /* The two main characters: the player and their dog.
    Everything that can stand alone lives here, main.js only calls the small functions returned by createDuo():
    profile (names, clothes) · look (visible model parts) · actor (model + clips) · stage (title, sheet, ending) ·
-   companion (follow, sit, pet, search, fetch) · paw menu · sheet "You and your dog" · old post and sea chest.
+   companion (follow, sit, pet, search, fetch) · paw menu · sheet "You and your friends" · old post and sea chest.
    A missing model, part, clip or text never breaks the game: every piece has a fallback. */
 import * as THREE from './lib/three.js';
 import { mergeGeometries } from './lib/three/utils/BufferGeometryUtils.js';
@@ -16,20 +16,20 @@ export const CALM = matchMedia('(prefers-reduced-motion: reduce)');
 /* ================= profile: names and clothes, kept only on this device ================= */
 const PKEY = 'esvedra-duo', LETTERS = 16;
 const PICKS = { outfit: ['island', 'gala'], hat: ['none', 'cap', 'black'], glasses: ['on', 'off'], neck: ['collar', 'bow'] };
-const DEFAULT = { you: 'Ferrer', dog: 'Happy' };
-export const profile = { you: '', dog: '', outfit: 'island', hat: 'none', glasses: 'on', neck: 'collar' };
+const DEFAULT = { you: 'Ferrer', dog: 'Happy', cat: 'Bagheera' };
+export const profile = { you: '', dog: '', cat: '', outfit: 'island', hat: 'none', glasses: 'on', neck: 'collar' };
 const letters = s => typeof Intl !== 'undefined' && Intl.Segmenter ? Array.from(new Intl.Segmenter().segment(s), g => g.segment) : Array.from(s);
 // what may be typed: no control, direction or invisible characters, no towers of accents, 16 characters (an emoji counts as one)
 const limit = s => { const a = letters(String(s ?? '').normalize('NFC').replace(/[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]/gu, ' ').replace(/(\p{M}{3})\p{M}+/gu, '$1')).slice(0, LETTERS); while (a.join('').length > 180) a.pop(); return a.join(''); };
 export const cleanName = s => limit(s).replace(/\s+/g, ' ').trim();
 try {
   const p = JSON.parse(localStorage.getItem(PKEY)) || {};
-  profile.you = cleanName(p.you); profile.dog = cleanName(p.dog);
+  profile.you = cleanName(p.you); profile.dog = cleanName(p.dog); profile.cat = cleanName(p.cat);
   for (const k in PICKS) if (PICKS[k].includes(p[k])) profile[k] = p[k];
 } catch (e) { /* no storage or damaged entry: defaults */ }
 const store = () => { try { localStorage.setItem(PKEY, JSON.stringify(profile)); } catch (e) { /* names last for this visit only */ } };
 
-/* ================= texts: {you} and {dog} fill themselves in ================= */
+/* ================= texts: {you}, {dog} and {cat} fill themselves in ================= */
 export const esc = s => String(s).replace(/[&<>"'`]/g, c => `&#${c.charCodeAt(0)};`);
 const nameOf = k => profile[k] || DEFAULT[k];
 // one pass over the template, so braces inside a typed name stay harmless. html = true: names are escaped for innerHTML
@@ -220,6 +220,7 @@ const BYDAY = { key: [1, .86, .68], keyK: 2.1, from: [.5, .55, .8], rim: [1, .7,
 
 export function createDuo(host) {
   const { world, cave, H, t, tRaw } = host, V = new THREE.Vector3(), V2 = new THREE.Vector3();
+  let friend = null;      // the cat (friend.js)
   const F = () => host.F, me = () => host.feet || host.player.root.position, dog = () => host.dog, inCave = () => host.active === cave;
   const actor = kind => makeActor(host.GLB[kind], kind, host.standIn[kind]);
   const pickLine = (() => { const last = {}; return key => { const L = [].concat(t(key) || []); if (!L.length) return ''; let i = Math.floor(Math.random() * L.length); if (i === last[key]) i = (i + 1) % L.length; last[key] = i; return L[i]; }; })();
@@ -233,11 +234,11 @@ export function createDuo(host) {
   // the pair of the running game never moves for it, so the saved position stays what it is
   const stage = (() => {
     const SPOT = { x: 2, z: 9.5 }, PIVOT = { x: -.28, z: .1 }, DIST = 3.9;
-    const FIT = { pair: { x: -.3, y: .9, w: 1.6, h: 2.2 }, wide: { x: -.3, y: 1.02, w: 1.6, h: 2.45 }, face: { x: 0, y: 1.68, w: .62, h: .62 }, body: { x: -.05, y: 1.2, w: 1.2, h: 1.42 }, dog: { x: -.63, y: .52, w: .8, h: .86 }, end: EVENING.fit };
-    const group = new THREE.Group(); group.visible = false; world.add(group);
+    const FIT = { pair: { x: -.3, y: .9, w: 1.6, h: 2.2 }, wide: { x: -.3, y: 1.02, w: 1.6, h: 2.45 }, face: { x: 0, y: 1.68, w: .62, h: .62 }, body: { x: -.05, y: 1.2, w: 1.2, h: 1.42 }, dog: { x: -.63, y: .52, w: .8, h: .86 }, cat: { x: .40, y: .34, w: .74, h: .74 }, end: EVENING.fit };
+    const group = new THREE.Group(); group.visible = false; world.add(group); let puss = null;      // the cat of these pictures (friend.js), or null
     const lens = { x: 0, y: 0, w: 1, h: 1, l: 0, t: 0, rw: 1, rh: 1, ok: false }; let you = null, pal = null, mode = null, clock = 0, spin = 0, spinTo = 0, come = 0, film = null, look = 'pair', lookT = 0, sun = null, wide = null;
     const at = new THREE.Vector3(SPOT.x, 0, SPOT.z);
-    function build() { if (you) return; you = actor('hero'); pal = actor('dog'); group.add(you.root, pal.root); at.y = H(SPOT.x, SPOT.z); }
+    function build() { if (you) return; you = actor('hero'); pal = actor('dog'); group.add(you.root, pal.root); puss = friend && friend.sitter(group, PIVOT); if (puss) { FIT.pair = { x: -.17, y: .9, w: 1.86, h: 2.2 }; FIT.wide = { ...FIT.wide, x: -.17, w: 1.86 }; } at.y = H(SPOT.x, SPOT.z); }
     const placePal = o => { pal.root.position.set(o.x - PIVOT.x, 0, o.z - PIVOT.z); pal.root.rotation.y = o.yaw * RAD; };
     // right and towards the camera of the last picture -> east and south
     const seen = (r, n) => { const c = Math.cos(EVENING.az), s = Math.sin(EVENING.az); return [r * c + n * s, n * c - r * s]; }, hearth = () => { const [x, z] = seen(...EVENING.fire); return [SPOT.x + x, SPOT.z + z]; };
@@ -249,10 +250,10 @@ export function createDuo(host) {
     }
     function set(next) {
       if (next === mode) return; const was = mode; mode = next; S.on = !!next; film = null; if (S.burn) S.burn(next === 'end');
-      if (!next) { group.visible = false; light(false); host.player.root.visible = dog().root.visible = true; host.camera.clearViewOffset(); host.resize(); host.snapCamera(); return; }
-      build(); group.visible = true; light(next); host.player.root.visible = dog().root.visible = false; clock = 0; look = next === 'end' ? 'end' : 'pair'; lookT = 0; you.pose = pal.pose = null;
+      if (!next) { group.visible = false; light(false); host.player.root.visible = dog().root.visible = true; if (friend) friend.stage(false); host.camera.clearViewOffset(); host.resize(); host.snapCamera(); return; }
+      build(); group.visible = true; light(next); host.player.root.visible = dog().root.visible = false; if (friend) friend.stage(true); clock = 0; look = next === 'end' ? 'end' : 'pair'; lookT = 0; you.pose = pal.pose = null;
       if (next !== 'sheet') spin = spinTo = 0; if (!was || next === 'end' || was === 'end') lens.ok = false;
-      you.root.position.set(-PIVOT.x, 0, -PIVOT.z); you.root.rotation.y = 0; placePal(next === 'end' ? PLACE.crouch : PLACE.pet); if (next === 'end') you.pose = 'crouch';
+      you.root.position.set(-PIVOT.x, 0, -PIVOT.z); you.root.rotation.y = 0; placePal(next === 'end' ? PLACE.crouch : PLACE.pet); if (next === 'end') you.pose = 'crouch'; if (puss) puss.set(next);
     }
     function update(dt, tt) {
       if (!mode) return; clock += dt; const still = CALM.matches;
@@ -261,6 +262,7 @@ export function createDuo(host) {
       if (lookT > 0 && (lookT -= dt) <= 0) look = 'pair';
       you.anim(dt, 0); pal.anim(dt, 0, true);
       group.updateMatrixWorld(true); for (const a of [you, pal]) { a.root.getWorldPosition(V); a.root.position.y += H(V.x, V.z) - V.y; }   // the beach is not quite flat
+      if (puss) puss.update(dt, tt, { petting: you.pose === 'pet', seen: look === 'cat' });
     }
     // The last picture before the last words has the whole screen. film: 0 the camera looks up to the stars .. 1 it has come down to the two
     const full = (W, Hh) => { const up = film === null ? 0 : 1 - (x => x * x * (3 - 2 * x))(clamp(film, 0, 1)), t = W < Hh; return { l: t ? -W * .045 : W * .1, t: Hh * ((t ? .47 : .15) + up * (t ? .62 : .95)), rw: t ? W : W * .8, rh: Hh * (t ? .4 : .72) }; };
@@ -297,23 +299,28 @@ export function createDuo(host) {
   const turn = (o, dt, to, rate) => { o.rotation.y += wrap(to - o.rotation.y) * Math.min(1, dt * rate); };
   const gapTo = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   // walks or runs towards a point, around the legs of the player and around walls; returns the distance that is left
-  let round = { way: [], x: 0, z: 0, wait: 0 };      // the way around a wall that stood in front of him: its corners and where it leads
-  function steer(dt, tx, tz, max, stop) {
-    const d = dog().root.position, p = me(), dist = Math.hypot(tx - d.x, tz - d.z), to = q => Math.hypot(q.x - d.x, q.z - d.z); round.wait -= dt;
-    if (round.wait < 0 && (C.stuck > .15 || round.way.length && Math.hypot(round.x - tx, round.z - tz) > 2)) { round = { way: dist > .8 && host.way(d, { x: tx, z: tz }, Math.max(.3, stop)) || [], x: tx, z: tz, wait: 1.2 }; if (round.way.length) C.stuck = 0; }
+  const round = { way: [], x: 0, z: 0, wait: 0 };      // the way around a wall that stood in front of him: its corners and where it leads
+  // w: who walks. root, state (v, stuck), round, around(): what he walks around [place, how near, how far away], wide. The cat of friend.js walks with it as well
+  const his = { get root() { return dog().root; }, C, round, around: () => [[me(), .5, .8]], wide: .25 }, steer = (...a) => steerWith(his, ...a);
+  function steerWith(w, dt, tx, tz, max, stop) {
+    const { C, round } = w, d = w.root.position, p = me(), dist = Math.hypot(tx - d.x, tz - d.z), to = q => Math.hypot(q.x - d.x, q.z - d.z); round.wait -= dt;
+    if (round.wait < 0 && (C.stuck > .15 || round.way.length && Math.hypot(round.x - tx, round.z - tz) > 2)) { Object.assign(round, { way: dist > .8 && host.way(d, { x: tx, z: tz }, Math.max(.3, stop)) || [], x: tx, z: tz, wait: 1.2 }); if (round.way.length) C.stuck = 0; }
     while (round.way.length && to(round.way[0]) < .4) round.way.shift();
     const next = round.way[0]; let dx = (next ? next.x : tx) - d.x, dz = (next ? next.z : tz) - d.z, all = 0; const leg = Math.hypot(dx, dz); if (next) { all = leg; round.way.forEach((q, i, w) => { if (i) all += gapTo(q, w[i - 1]); }); } all = Math.max(all, dist);
     const want = all > stop ? Math.min(max, .45 + (all - stop * .5) * 2.3) : 0;
-    C.v = want > C.v ? Math.min(want, C.v + 14 * dt) : Math.max(want, C.v - 14 * dt);
+    const top = w.push && Math.abs(wrap(Math.atan2(dx, dz) - w.root.rotation.y)) > .9 ? Math.min(want, 1) : want;      // the cat turns first and runs then
+    C.v = top > C.v ? Math.min(top, C.v + (w.push || 14) * dt) : Math.max(top, C.v - 14 * dt);
     if (C.v > .02 && leg > .015) {
-      const k = clamp(((p.x - d.x) * dx + (p.z - d.z) * dz) / (leg * leg), 0, 1), ox = d.x + dx * k - p.x, oz = d.z + dz * k - p.z, near = Math.hypot(ox, oz);
-      if (near < .5 && k > .02 && k < .98) { const s = near > .01 ? 1 / near : 0, qx = s ? ox * s : dz / leg, qz = s ? oz * s : -dx / leg; dx = p.x + qx * .8 - d.x; dz = p.z + qz * .8 - d.z; }
+      for (const [p, close, by] of w.around()) {
+        const k = clamp(((p.x - d.x) * dx + (p.z - d.z) * dz) / (leg * leg), 0, 1), ox = d.x + dx * k - p.x, oz = d.z + dz * k - p.z, near = Math.hypot(ox, oz);
+        if (near < close && k > .02 && k < .98) { const s = near > .01 ? 1 / near : 0, qx = s ? ox * s : dz / leg, qz = s ? oz * s : -dx / leg; dx = p.x + qx * by - d.x; dz = p.z + qz * by - d.z; break; }
+      }
       const l = Math.hypot(dx, dz) || 1, step = Math.min(l, C.v * dt), nx = d.x + dx / l * step, nz = d.z + dz / l * step;
-      const ax = d.x, az = d.z, high = p.y > d.y - 1.5, go = (x, z) => host.walkable(x, z) && !(high && host.overEdge(d.x, d.z, x, z));      // he stays on top of a cliff as long as the player does
+      const ax = d.x, az = d.z, high = p.y > d.y - 1.5, go = (x, z) => (w.can || host.walkable)(x, z) && !(high && host.overEdge(d.x, d.z, x, z));      // he stays on top of a cliff as long as the player does
       if (go(nx, nz)) { d.x = nx; d.z = nz; } else if (go(nx, d.z)) d.x = nx; else if (go(d.x, nz)) d.z = nz; else C.v = 0;
-      if (host.pushOut(d, .25) && !host.walkable(d.x, d.z)) { d.x = ax; d.z = az; }
+      if (host.pushOut(d, w.wide) && !host.walkable(d.x, d.z)) { d.x = ax; d.z = az; }
       C.stuck = Math.hypot(d.x - ax, d.z - az) < step * .3 ? C.stuck + dt : 0;      // pushes against a wall and gets no further: then he looks for the way around it
-      turn(dog().root, dt, Math.atan2(dx, dz), 9);
+      turn(w.root, dt, Math.atan2(dx, dz), 9);
     }
     return dist;
   }
@@ -454,7 +461,7 @@ export function createDuo(host) {
     const at = best(16, i => { const q = i * PI / 8, o = free(face + q, byFar, .33); if (o) o.w = -Math.abs(wrap(o.a - a0)) * .3 - Math.max(0, Math.cos(q) - .45) * 1.3 + Math.sin(q) * .12; return o; }) || { a: a0, x: c.x + Math.sin(a0) * byFar, z: c.z + Math.cos(a0) * byFar }, yaw = at.a + PI - bySide;
     // the camera goes round to where one sees both faces, where his back does not hide the cat and nothing stands in between
     const mx = (at.x + c.x) / 2, mz = (at.z + c.z) / 2, shut = v => { let n = 0; for (let l = .8; l < 3.3; l += .4) { V.set(mx + Math.sin(v) * l, 0, mz + Math.cos(v) * l); if (host.pushOut(V, .14)) n++; } return n; };
-    const view = best(16, i => { const k = i * PI / 8, v = at.a + k; return { v, w: Math.cos(v - face) * .7 + Math.cos(v - yaw) * .35 - Math.max(0, Math.cos(k) - .2) * 2 - Math.abs(wrap(v - host.cam.yaw)) * .2 - shut(v) * .6 }; }).v;
+    const view = best(16, i => { const k = i * PI / 8, v = at.a + k; return { v, w: (cat.tiny ? Math.cos(Math.abs(wrap(v - face)) - 1.05) * 1.2 : Math.cos(v - face) * .7) + Math.cos(v - yaw) * .35 - Math.max(0, Math.cos(k) - .2) * 2 - Math.abs(wrap(v - host.cam.yaw)) * .2 - shut(v) * .6 }; }).v;
     // the dog sits where he covers nobody and nobody covers him: beside the two, not between them and the camera
     const across = (x, z) => (x - c.x) * Math.cos(view) - (z - c.z) * Math.sin(view), la = across(at.x, at.z), way = (x, z) => { for (let k = .1; k < 1; k += .1) { V.set(mix(d.x, x, k), 0, mix(d.z, z, k)); if (host.pushOut(V, .24)) return false; } return true; };
     const seat = best(32, i => { const o = free(i * PI / 8, i < 16 ? 1.35 : 1.75, .3); if (!o || Math.hypot(o.x - at.x, o.z - at.z) < .95) return null; const l = across(o.x, o.z), by = Math.abs(l - la), near = (o.x - c.x) * Math.sin(view) + (o.z - c.z) * Math.cos(view);
@@ -472,8 +479,13 @@ export function createDuo(host) {
     if (C.t > .8 + 2.4 * 2.5) comeBack(); return sit;
   }
 
+  // {cat} is stroked nearer by than the dog, and from the side: one sees the face, the back and the hand on it. How far the camera has come nearer, and where it looks
+  const nearBy = new THREE.Vector3(); let tiny = 0;
+  const smaller = dt => { const on = C.mode === 'cat' && C.phase === 'do' && C.goal.tiny && !CALM.matches; tiny = mix(tiny, on ? 1 : 0, Math.min(1, dt * 2.6)); if (tiny < .002) tiny = 0; if (on) { const c = C.goal.root.position, p = me(); nearBy.set(mix(c.x, p.x, .34), c.y + .42, mix(c.z, p.z, .34)); } };
+
   const marking = dt => { const d = dog().root, g = C.goal; C.v = 0; d.position.x = g.x; d.position.z = g.z; turn(d, dt, g.yaw, 5); return true; };      // during a talk he sits at his place in the picture
-  const DO = { follow, mark: marking, cat: catting, pet: petting, search: searching, none: nothing, fetch: fetching, hide: hiding, chase: chasing };
+  const led = dt => C.goal && C.goal.step ? C.goal.step(dt) : (comeBack(), false);      // small scenes with the cat: friend.js says what he does
+  const DO = { follow, led, mark: marking, cat: catting, pet: petting, search: searching, none: nothing, fetch: fetching, hide: hiding, chase: chasing };
   function update(dt, tt) {
     if (wLeft > 0 && (wLeft -= dt) <= 0) hush();
     chest.k = mix(chest.k, F().free ? 1 : 0, Math.min(1, dt * 3)); chest.open(chest.k);
@@ -482,7 +494,7 @@ export function createDuo(host) {
     if (!inCave()) { const s = Math.sin(r.rotation.y) * .3, c = Math.cos(r.rotation.y) * .3, rise = Math.atan2(host.groundY(p.x + s, p.z + c) - host.groundY(p.x - s, p.z - c), .6); C.pitch = mix(C.pitch, clamp(rise, -.5, .5) * (sit || d.pose ? .3 : .9), Math.min(1, dt * 8)); } else C.pitch = 0;
     d.tilt(C.pitch); d.anim(dt, C.v, sit); const near = C.mode === 'pet' || C.mode === 'cat';
     touch = clamp(touch + (C.mode === 'cat' && C.phase === 'do' && C.t > .55 ? dt / .35 : -dt / .25), 0, 1); if (touch > 0) host.player.reach(palm, touch * touch * (3 - 2 * touch));
-    C.zoom = CALM.matches ? 0 : mix(C.zoom, near ? 1 : 0, Math.min(1, dt * 3));
+    C.zoom = CALM.matches ? 0 : mix(C.zoom, near ? 1 : 0, Math.min(1, dt * 3)); smaller(dt);
     paw.classList.toggle('wait', C.mode === 'search' && C.phase === 'wait');
   }
   DO.drink = drinking;
@@ -493,41 +505,48 @@ export function createDuo(host) {
 
   /* ================= paw button ================= */
   const paw = $('#paw'), menu = $('#pawmenu'), items = () => [...menu.querySelectorAll('button')].filter(b => !b.hidden);
+  // two pages: what the dog can do and, behind the name of the cat, what the cat can do
+  const backTo = menu.querySelector('[data-dog="dog"]');
+  const page = cat => { menu.dataset.page = cat ? 'cat' : 'dog'; menu.setAttribute('aria-label', cat ? t('duo.catMenu') : t('duo.paw')); if (cat && friend.hold) friend.hold(true); for (const b of menu.querySelectorAll('button')) { const k = b.dataset.dog; b.hidden = b.dataset.of === 'cat' ? !cat : cat || k === 'throw' && !F().free || k === 'cat' && !friend; } menu.querySelector('.whose').hidden = !cat; };
   function openMenu(on, byKey) {
     on = !!on && ready(); if (on === !menu.hidden) return; menu.hidden = !on; paw.setAttribute('aria-expanded', on); paw.classList.toggle('on', on);
-    if (on) { menu.querySelector('[data-dog=throw]').hidden = !F().free; if (byKey) items()[0].focus(); } else if (menu.contains(document.activeElement)) host.focus();
+    if (on) { page(false); if (byKey) items()[0].focus(); } else if (menu.contains(document.activeElement)) host.focus();
   }
-  const ACT = { pet, search, throw: throwBall };
+  const ACT = { pet, search, throw: throwBall, catPet: () => friend.pet(), catGo: () => friend.explore() };
   paw.onclick = e => openMenu(menu.hidden, e.detail === 0);
-  menu.addEventListener('click', e => { const b = e.target.closest('[data-dog]'); if (!b) return; openMenu(false); ACT[b.dataset.dog](); });
+  menu.addEventListener('click', e => { const b = e.target.closest('[data-dog]'); if (!b) return; if (b === backTo) return turnBack(e.detail === 0); if (b.dataset.dog === 'cat') { page(true); if (e.detail === 0) items()[0].focus(); return; } openMenu(false); ACT[b.dataset.dog](); });
+  // from the page of the cat back to the page of the dog: the entry with his name, arrow to the left or backspace
+  const turnBack = byKey => { page(false); if (byKey) menu.querySelector('[data-dog="cat"]').focus(); };
   menu.addEventListener('keydown', e => {
+    if (menu.dataset.page === 'cat' && (e.key === 'ArrowLeft' || e.key === 'Backspace')) { e.preventDefault(); e.stopPropagation(); return turnBack(true); }
     const L = items(), i = L.indexOf(document.activeElement), k = e.key; if (k === 'Tab') return openMenu(false); if (k !== 'Enter' && k !== ' ') e.stopPropagation();
     if (k === 'ArrowDown' || k === 'ArrowUp') { e.preventDefault(); L[(i + (k === 'ArrowDown' ? 1 : L.length - 1)) % L.length].focus(); } if (k === 'Escape' || k.toLowerCase() === 'f') { e.preventDefault(); openMenu(false); }
   });
   let shut = false; addEventListener('pointerdown', e => { shut = !menu.hidden && !menu.contains(e.target) && !paw.contains(e.target); if (shut) openMenu(false); }, true);      // a tap beside the menu closes it and does nothing else
 
-  /* ================= sheet "You and your dog" ================= */
+  /* ================= sheet "You and your friends" ================= */
   function changed(names) { store(); stage.dress(); host.player.dress(); dog().dress(); if (names) host.renamed(); }
-  for (const [id, key] of [['#dYou', 'you'], ['#dDog', 'dog']]) {
-    const el = $(id), read = () => { const v = limit(el.value); if (v !== el.value) { const c = el.selectionStart; el.value = v; el.setSelectionRange(c, c); } profile[key] = cleanName(v); changed(true); };
+  for (const [id, key] of [['#dYou', 'you'], ['#dDog', 'dog'], ['#dCat', 'cat']]) {
+    const el = $(id), pal = key !== 'you', read = () => { const v = limit(el.value); if (v !== el.value) { const c = el.selectionStart; el.value = v; el.setSelectionRange(c, c); } profile[key] = cleanName(v); changed(true); };
     el.addEventListener('input', e => { if (!e.isComposing) read(); }); el.addEventListener('compositionend', read);
-    el.addEventListener('change', () => { read(); el.value = key === 'dog' ? nameOf(key) : profile[key]; });
-    let fresh = false; el.addEventListener('focus', () => { fresh = true; if (key === 'dog') stage.lookAt('dog'); });
-    el.addEventListener('click', () => { if (fresh && key === 'dog' && !profile.dog) el.select(); fresh = false; });      // the name that is only suggested goes away with the first letter
+    el.addEventListener('change', () => { read(); el.value = pal ? nameOf(key) : profile[key]; });
+    let fresh = false; el.addEventListener('focus', () => { fresh = true; if (pal) stage.lookAt(key); });
+    el.addEventListener('click', () => { if (fresh && pal && !profile[key]) el.select(); fresh = false; });      // the name that is only suggested goes away with the first letter
     el.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); el.blur(); } });
   }
   const FOCUS = { outfit: 'body', hat: 'face', glasses: 'face', neck: 'dog' };
   document.querySelectorAll('#duo input[type=radio]').forEach(r => r.addEventListener('change', () => { if (!r.checked) return; profile[r.name] = r.value; changed(false); stage.lookAt(FOCUS[r.name]); }));
-  function fillSheet() { $('#dYou').value = profile.you; $('#dDog').value = nameOf('dog'); document.querySelectorAll('#duo input[type=radio]').forEach(r => { r.checked = profile[r.name] === r.value; }); }
+  function fillSheet() { $('#dYou').value = profile.you; $('#dDog').value = nameOf('dog'); $('#dCat').value = nameOf('cat'); document.querySelectorAll('#duo input[type=radio]').forEach(r => { r.checked = profile[r.name] === r.value; }); }
   $('#duoTurn').onclick = () => stage.turn();
   { const v = $('#duo [data-view]'); let id = null, x0 = 0; v.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; id = e.pointerId; x0 = e.clientX; v.setPointerCapture(id); }); v.addEventListener('pointermove', e => { if (e.pointerId === id) { stage.turn((e.clientX - x0) * .012); x0 = e.clientX; } }); for (const n of ['pointerup', 'pointercancel']) v.addEventListener(n, () => { id = null; }); }
 
   /* ================= what main.js uses ================= */
   return {
+    get tiny() { return tiny; }, nearBy, get friend() { return friend; }, set friend(f) { friend = f; $('#catFld').hidden = !f; $('#catFld').parentNode.classList.toggle('three', !!f); }, steerWith, nextGoal, route, turn, pickLine, guest(step) { setMode('led'); C.goal = { step }; }, walk: steer, free: () => C.mode === 'led' && comeBack(), get quiet() { return wLeft <= 0; },      // for friend.js, the cat
     stage, actor, update, whisper, hush, openMenu, buildMemory, pet, stroke, search, throwBall, unpack, hide, chase,
     drink,
     get speaker() { return profile.you ? esc(profile.you) : t('duo.youLabel'); }, get gala() { return profile.outfit === 'gala'; }, get glasses() { return profile.glasses === 'on'; },
-    reset() { if (host.landed) host.landed(); setMode('follow'); C.side = -1; chest.k = F().free ? 1 : 0; hush(); home(); },
+    reset() { if (host.landed) host.landed(); setMode('follow'); C.side = -1; chest.k = F().free ? 1 : 0; hush(); home(); if (friend) friend.reset(); },
     mark(x, z, yaw) { setMode('mark'); C.goal = { x, z, yaw }; const d = dog().root; d.position.set(x, host.groundY(x, z), z); d.rotation.y = yaw; C.v = 0; }, unmark() { if (C.mode === 'mark') comeBack(); },
     // which screen is open decides whether the pair on the beach is shown
     onScreen(id, title) { openMenu(false); if (id) hush(); if (id === 'duo') fillSheet(); const real = host.player.real && dog().real; if (id === 'end') $('#endView').classList.toggle('still', !real); stage.set(id === 'duo' ? 'sheet' : id === 'end' && real ? 'end' : title ? 'title' : null); },

@@ -58,7 +58,7 @@ Everything is kept in the browser of the player (`localStorage`), nothing is sen
 |---|---|
 | `esvedra-3d-v1` | The game, `S` in the code |
 | `esvedra-settings` | The settings, `SET` in the code |
-| `esvedra-duo` | Names and clothes of the player and the dog |
+| `esvedra-duo` | Names and clothes of the player and the dog, the name of the cat |
 
 The fields of the game:
 
@@ -75,6 +75,7 @@ The fields of the game:
 | `q` | Quests: `{ id: { st: 'active' or 'done', at, step, doneAt } }` |
 | `col` | Things found once, for example shells |
 | `cats` | How often each cat was stroked |
+| `friend` | Bagheera: whether you have met, the lines that were said, the high places found, the number of gifts. An old saved game has none of it, and the cat then simply joins you |
 | `xp`, `track`, `lastSide` | Points, the quest shown at the top, the last side quest |
 | `necklace`, `paintedMap` | Two rewards |
 | `fishN`, `fetchN`, `raceBest`, `raceMedal` | Records |
