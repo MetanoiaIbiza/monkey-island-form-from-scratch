@@ -64,6 +64,10 @@ Everything about the water is worked out in `gfx/sea.js`, in one draw call. The 
 
 Two small pictures are painted once at the start: the ripples, and one with the lace of foam (red) and the net of light on the sea floor (green, a grid of light rays that a wavy surface bends). How much foam there is (`cov`, 0 to 1) and where it is (the lace) are kept apart; the lace is spread evenly, so `cov` .5 means half of the water is white. At night `uGlow` lets tiny animals shine blue where the water is stirred up. `gfx/spray.js` throws up water at the foot of cliffs and rocks, only when the sea is rough (`E_WAVES` above .4), in one draw call for all of it.
 
+Water that is only a hand deep (`shoal`) lies still and mirrors the sky without much colour, so people and boats are seen in it. The wet sand above it belongs to the ground: `shoreWet` in `gfx/land.js` works out from the same waves how long ago the last one left, and lets the sand shine and dry.
+
+What lies in the water needs an edge, or it looks pasted on: `off` is the way to the hull of our boat or of one of the two nearest boats at anchor (`gfx/boats.js` reports them with `SEA.moor`), `corps` the way to the body of a swimmer. Both bring ripples, a seam of foam and shade.
+
 ## The land behind the land
 
 The piece of the island one can walk on ends about 230 m inland. What lies behind it is `gfx/farland.js` (the shape: ridges up to Sa Talaiassa, capes, woods, all calculated) and `gfx/faraway.js` (what is drawn: hills, tree cards, white farms, a church, the Bledes in the west, Formentera in the south-east, sails, thin smoke). The far ground starts exactly at the height of the near ground, so there is no edge. It takes its colour from the same air as everything else (`envHaze` and `envVeil` in `gfx/air.js`), and adds a little of its own from ridge to ridge. That makes about 45 000 triangles in three draw calls (28 000 on phones), plus one call with 10 000 (7 000) in the mirror of the sea for the coasts and sails.

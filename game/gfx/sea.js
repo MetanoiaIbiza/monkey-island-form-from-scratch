@@ -159,7 +159,7 @@ const SEA_F = `#include <common>
 #include <fog_pars_fragment>
 ${GLSL_LAND}
 uniform sampler2D uRipple, uFoam, uMirror, uCoast; uniform mat4 uMirrorM; uniform vec4 uFlow[ 3 ];
-uniform vec3 uLightDir, uGlow, uGlint, uDeep, uBed, uWeed, uSoup, uFoamCol, uRock; uniform vec4 uBoat, uBeat; uniform float uNet;
+uniform vec3 uLightDir, uGlow, uGlint, uDeep, uBed, uWeed, uSoup, uFoamCol, uRock; uniform vec4 uBoat, uMoor[ 2 ], uBeat; uniform float uNet;
 varying vec4 vA, vB, vC; varying vec3 vLobe;
 ${GLSL_TOP}
 // way along the beach in metres for a height above the sea: steep below the lip, nearly flat above it
@@ -196,7 +196,9 @@ void main() {
   if ( s < 16. && cliff < .5 && dist < 90. ) { ground = softLand( p ); tongue = ( texture2D( uNoise, p * .19 + vLobe.x * .06 ).r - .5 ) * ( 1.3 + 3.2 * E_WAVES * E_WAVES ); } else if ( s < 45. ) ground = landAt( p ).x;      // tongue: the edge of the water runs out in small tongues, some a hand, some a step further than the rest
   float dep = level - ground, px = dist * .0016 / max( v.y, .06 );     // px: how many metres of water one dot of the screen covers
   // the boat in its own frame (x across, y along). off: metres to its hull, which is pointed at both ends
-  vec2 hull = p - uBoat.xy; hull = vec2( hull.x * uBoat.z - hull.y * uBoat.w, hull.x * uBoat.w + hull.y * uBoat.z ); float off = 9.;
+  // uMoor: the two boats at anchor that are nearest to the eye. A dot of the sea belongs to one boat at a time
+  vec4 ship = uBoat; for ( int i = 0; i < 2; i ++ ) { vec2 d = p - uMoor[ i ].xy; if ( dot( d, d ) < 49. ) ship = uMoor[ i ]; }
+  vec2 hull = p - ship.xy; hull = vec2( hull.x * ship.z - hull.y * ship.w, hull.x * ship.w + hull.y * ship.z ); float off = 9.;
   if ( dot( hull, hull ) < 49. ) { vec2 q = abs( hull ); float e = min( q.y / 3.02, 1. ), w = pow( max( 1. - pow( e + 1e-4, 2.6 ), 0. ), .77 ); off = q.y > 3.02 ? length( vec2( q.x, q.y - 3.02 ) ) : ( q.x - w ) * mix( 1., .72, e * e ); }
 
   /* ---- slope of the surface: moved waves + three sizes of ripples ---- */
@@ -209,27 +211,33 @@ void main() {
   // the smallest ripples, in two sizes that run across each other: without them the water looks like glass
   if ( near > 0. ) { vec2 q1 = M1 * p * ${f1(1 / LAYERS[0][0])}; sl += ( texture2D( uRipple, q1 + uFlow[ 0 ].xy ).xy - .5 ) * M1 * a1 * 6.67;
     if ( dist < 30. ) sl += ( texture2D( uRipple, ( M2 * p ) * .83 - uFlow[ 0 ].yx * 1.7 ).xy - .5 ) * M2 * a1 * 4.4 * ( 1. - smoothstep( 12., 30., dist ) ); }
+  float shoal = 1. - smoothstep( .02, .42, dep ); sl *= 1. - .6 * shoal;      // a hand's depth of water over sand lies almost still: a mirror
   if ( E_RAIN > .02 && dist < 26. ) sl += smoothstep( 26., 8., dist ) * .6 * ( dropRings( p * 2.3, 1.3 ) + dropRings( p * 3.7 + 4.7, 1.6 ) );
-  if ( dist < 30. ) sl += stir( E_YOU, .2, p, level ) + stir( E_DOG, .26, p, level );
-  if ( off < 3. && dist < 18. ) { vec2 g = hull / vec2( .85, 8.7 ); g = normalize( vec2( g.x * uBoat.z + g.y * uBoat.w, g.y * uBoat.z - g.x * uBoat.w ) + 1e-4 ); sl += g * cos( off * 7. - mod( E_TIME * 3., 6.2831853 ) ) * exp( -max( off, 0. ) * 1.7 ) * ( .025 + .08 * E_WAVES ) * smoothstep( 18., 8., dist ); }
+  // somebody swims: the water closes around the whole body, not around the legs, and he pushes rings away. corps: metres to the body
+  float corps = 9.; if ( dist < 30. && abs( level - E_YOU.y - 1.5 ) < .7 ) {
+    vec2 back = ( uOcc[ 1 ].xz + uOcc[ 3 ].xz ) * .5 - E_YOU.xz, d = p - E_YOU.xz + back * .3, b = back * .9; d -= b * clamp( dot( d, b ) / max( dot( b, b ), 1e-3 ), 0., 1. ); float r = length( d ); corps = r - .21;
+    sl += d / max( r, .02 ) * cos( corps * 11. - mod( E_TIME * 5., 6.2831853 ) ) * exp( -max( corps, 0. ) * 1.1 ) * smoothstep( -.05, .08, corps ) * .34 * smoothstep( 4., 2., corps );
+    if ( dist < 30. ) sl += stir( E_DOG, .26, p, level );
+  } else if ( dist < 30. ) sl += stir( E_YOU, .2, p, level ) + stir( E_DOG, .26, p, level );
+  if ( off < 3. && dist < 18. ) { vec2 g = hull / vec2( .85, 8.7 ); g = normalize( vec2( g.x * ship.z + g.y * ship.w, g.y * ship.z - g.x * ship.w ) + 1e-4 ); sl += g * cos( off * 7. - mod( E_TIME * 3., 6.2831853 ) ) * exp( -max( off, 0. ) * 1.7 ) * ( .025 + .08 * E_WAVES ) * smoothstep( 18., 8., dist ); }
   // the wave that comes in to the beach. steep: its slope (above 0 on the front, which looks at the beach), behind: 0 at the crest .. 1 at the next one out at sea, front: 0 at the crest .. 1 at the foot
   float root = sqrt( max( s, 0. ) + .4 ), lean = vB.y + LEAN * sin( vB.y ), crest = .5 + .5 * sin( lean ), steep = 2. * vB.z * crest * cos( lean ) * ( 1. + LEAN * cos( vB.y ) ) * ROOT * .5 / root;
   float turn = mod( vB.y - CREST, 6.2831853 ), behind = turn * .15915, front = ( 6.2831853 - turn ) * .5128, usual = .055 + .37 * E_WAVES + .19 * E_WAVES * E_WAVES;
   float strong = smoothstep( .40, .72, vB.z / ( usual * max( smoothstep( .1, 1.3 + 2.7 * E_WAVES, s ), .02 ) ) ), breaks = ( 1.7 + 6.5 * E_WAVES ) * ( .45 + 1.1 * vLobe.x ), broken = strong * smoothstep( breaks, breaks * .45, s );
   sl += vLobe.yz * steep * 1.25;
   // what the eye cannot see any more as single ripples makes the surface rough
-  float rough = sqrt( .0004 + a1 * a1 * .12 + a2 * a2 * smoothstep( 15., 90., dist ) + a3 * a3 * smoothstep( 140., 480., dist ) ) + E_RAIN * .03 + .035 * ( 1. - smoothstep( .05, .6, dep ) );
+  float rough = sqrt( .0004 + a1 * a1 * .12 + a2 * a2 * smoothstep( 15., 90., dist ) + a3 * a3 * smoothstep( 140., 480., dist ) ) + E_RAIN * .03 + .012 * shoal;
   vec3 n = normalize( vec3( -sl.x, 1., -sl.y ) );
 
   /* ---- mirror image and Fresnel ---- */
-  float nv = clamp( dot( n, v ), 0., 1. ), fr = .02 + .98 * pow( 1. - nv, 5. ) / ( 1. + 7. * rough );
+  float nv = clamp( dot( n, v ), 0., 1. ), fr = .02 + .98 * pow( 1. - nv, 5. ) / ( 1. + 7. * rough ); fr = mix( fr, .03 + .9 * ( 1. - nv ) * ( 1. - nv ) * ( 1. - nv ), .55 * shoal * ( 1. - .85 * E_STORM ) );
   vec3 r = reflect( -v, n ); float under = clamp( -r.y * 3.5, 0., 1. ) * ( 1. - smoothstep( 12., 45., dist ) );      // under: the back of a wave mirrors only the next wave
   r.y = max( r.y, mix( .07, .01, smoothstep( 10., 60., dist ) ) ) + rough * 1.7;       // of a rough sea the eye sees the sides that are turned towards it: they mirror higher parts of the sky
   #if SEA_Q > 0
     vec4 mq = uMirrorM * vec4( vec3( p.x, 0., p.y ) + r * ( 5. + dist * 1.1 ), 1. ); vec2 mu = clamp( mq.xy / max( mq.w, .01 ), .004, .996 );
     vec3 sky = textureLod( uMirror, mu, min( rough * 26. + .8 + 1.0 * smoothstep( 2., 24., dist ), 3.5 ) ).rgb;
     // the many small ripples mix cloud and blue sky: a white cloud never lies in the water as a hard white patch. Only while the sun is low the bright sky keeps its glow
-    float lum = dot( sky, vec3( .3, .5, .2 ) ), most = dot( E_HOR, vec3( .3, .5, .2 ) ) * mix( .52, 1., E_GILD ); sky *= ( min( lum, most ) + .3 * max( lum - most, 0. ) ) / max( lum, .01 );
+    float lum = dot( sky, vec3( .3, .5, .2 ) ), most = dot( E_HOR, vec3( .3, .5, .2 ) ) * mix( .52, 1., max( E_GILD, shoal * ( .85 - .8 * E_STORM ) ) ); sky *= ( min( lum, most ) + .3 * max( lum - most, 0. ) ) / max( lum, .01 );
   #else
     r = normalize( r ); vec3 sky = envSky( r );
     { float t = ( -485. - p.y ) / min( r.z, -.02 ); vec2 q = vec2( p.x + r.x * t, max( r.y, .8 * v.y ) * t ); float top = texture2D( uCoast, vec2( ( q.x - ( ${X0}. ) ) / ${X1 - X0}., .5 ) ).a; sky = mix( sky, envAir( uRock, vec3( q.x, q.y, -485. ) ), .85 * ( 1. - smoothstep( top * .6, top * 1.1 + 6., q.y ) ) * smoothstep( .5, 16., top ) * step( r.z, -.02 ) * smoothstep( -484., -420., p.y ) ); }      // not for the sea behind the rock
@@ -240,7 +248,7 @@ void main() {
   /* ---- inside the water: red goes first, the ground shows through at the edge ---- */
   // behind the lip of the beach a flat look goes past the sand and never meets the sea floor that is drawn: the bright sky behind it must not shine through the water. k: metres below the surface along the look
   float past = 0.; if ( s < 16. && cliff < .5 && dep > -.15 && dep < 1.2 && v.y < .4 ) {
-    vec2 w = v.xz / max( v.y, .04 ); float k = max( dep, 0. ) + .1; past = smoothstep( 0., .03, vWpos.y - k - landAt( p - w * k ).x ) * smoothstep( 0., .25, vWpos.y - max( landAt( p - w ).x + 1., landAt( p - w * 2.4 ).x + 2.4 ) ); }
+    vec2 w = v.xz / max( v.y, .04 ); float k = max( dep, 0. ) + .1; past = smoothstep( 0., .03, vWpos.y - k - landAt( p - w * k ).x ) * smoothstep( -.10, .10, vWpos.y - max( landAt( p - w ).x + 1., landAt( p - w * 2.4 ).x + 2.4 ) ); }
   float deepC = min( dep, 1. ) + max( dep - 1., 0. ) * .52, way = max( deepC, .5 * past ) * ( 1. + .45 / max( v.y, .3 ) ) * ( 1. + 1.2 * E_STORM ); vec3 through = exp( -vec3( .46, .112, .088 ) * way );
   float weed = smoothstep( .5, .62, vC.w + .22 * ( w2.b - .5 ) ) * smoothstep( 1.5, 3., dep ); vec3 bed = mix( uBed, uWeed, weed );
   float keep = through.r * ( 1. - smoothstep( .75, 1.2, dep ) ) * ( 1. - past );
@@ -273,7 +281,7 @@ void main() {
   cov = max( cov, sqrt( broken ) * pow( 1. - behind, 1.7 ) * ( .74 + .2 * blur ) );
   float tip = strong * ( 1. - smoothstep( breaks, breaks * 1.6, s ) ) * smoothstep( .30, .48, vLobe.x ) * ( 1. - smoothstep( 0., .10 + .3 * E_WAVES + px * 1.6, min( turn, 6.2831853 - turn ) * root / ( ROOT * .5 ) ) ); cov = max( cov, tip * .95 );      // the lip that is about to fall
   cov = max( cov, cliff * max( ( 1. - smoothstep( .3, 1.6 + 4. * E_WAVES, dep * .8 ) ) * ( .45 + .35 * sin( vB.w * 2. ) ), ( 1. - smoothstep( .5, 1.8 + 3.6 * E_WAVES, s ) ) * ( .56 + .2 * E_WAVES + .22 * sin( vB.w * 2. ) ) ) );      // the swell never rests at the foot of a cliff
-  cov = max( cov, .5 * E_WAVES * E_WAVES * ( 1. - smoothstep( 6., 21., s ) ) * smoothstep( .05, .5, dep ) );      // in a storm the whole surf is full of foam
+  cov = max( cov, .5 * E_WAVES * E_WAVES * ( 1. - smoothstep( 6., 21., s ) ) * mix( smoothstep( .05, .5, dep ), .86, E_STORM ) );      // in a storm the whole surf is full of foam
   // white caps: near ones on the crests, far ones as small dashes that come and go
   float wild = smoothstep( .38, .95, E_WAVES + .1 * ( ruf - 1. ) ), dash = 0.;
   if ( wild > 0. ) {
@@ -285,7 +293,7 @@ void main() {
     float k = 0.; if ( level > E_YOU.y - .01 ) k = max( collar( uOcc[ 3 ], .085, p ), collar( uOcc[ 4 ], .085, p ) );
     if ( level > E_DOG.y - .01 ) k = max( k, max( max( collar( uOcc[ 7 ], .05, p ), collar( uOcc[ 8 ], .05, p ) ), max( collar( uOcc[ 9 ], .05, p ), collar( uOcc[ 10 ], .05, p ) ) ) ); cov = max( cov, k * .75 );
   }
-  cov = max( cov, ( 1. - smoothstep( .02, .2 + .3 * E_WAVES, off ) ) * ( .5 + .2 * rise ) );
+  cov = max( cov, max( ( 1. - smoothstep( .02, .2 + .3 * E_WAVES, off ) ) * ( .5 + .2 * rise ), ( 1. - smoothstep( .0, .30, corps ) ) * .66 ) );
   cov = mix( film * .62, cov, wetIn ); float d = lace - 1. + cov, foam = max( smoothstep( -.28 * blur, .16 + .3 * blur, d ) * mix( .6, 1., smoothstep( .03, .5, d ) ) * smoothstep( .01, .12, cov ), dash * .85 );
   vec3 white = uFoamCol * ( .68 + .46 * smoothstep( 0., .6, d ) ) * ( .55 + .45 * vA.w );
   #if SEA_Q > 1
@@ -293,8 +301,8 @@ void main() {
   #endif
 
   /* ---- sun and moon path: a steady shine plus many small sparks ---- */
-  vec3 hv = v + uLightDir; vec2 miss = sl + hv.xz / max( hv.y, .03 ); float wide = 2. * ( mix( .0003, rough * rough + .0011, smoothstep( 3., 24., dist ) ) + E_RAIN * .0004 ), m2 = dot( miss, miss );
-  float shine = 1.4 * exp( -m2 / wide ) / ( .35 + 160. * wide ), spark = exp( -m2 / ( .024 + .06 * E_WAVES ) ) * smoothstep( 6., 30., dist ) * ( 1. - .85 * E_STORM );
+  vec3 hv = v + uLightDir; vec2 miss = sl + hv.xz / max( hv.y, .03 ); float wide = 2. * ( mix( .0003, rough * rough + .0014, smoothstep( 3., 20., dist ) ) + E_RAIN * .0004 ), m2 = dot( miss, miss );
+  float shine = 1.8 * exp( -m2 / wide ) / ( .35 + 160. * wide ), spark = exp( -m2 / ( .034 + .06 * E_WAVES ) ) * smoothstep( 6., 30., dist ) * ( 1. - .85 * E_STORM );
   if ( spark > .01 ) {
     vec2 q = vec2( dot( v.xz, vec2( uLightDir.z, -uLightDir.x ) ), v.y ) * 300., c = floor( q ); q -= c + .5; vec3 h = hash3( c );
     float on = smoothstep( .75, 1., .5 + .5 * sin( 6.2831853 * ( h.x + fract( E_TIME * .37 ) * ( 1. + floor( h.y * 3. ) ) ) ) );
@@ -303,14 +311,14 @@ void main() {
   vec3 glint = uGlint * shine * vA.w * ( .15 + fr );
 
   /* ---- together. The part of the ground that is still seen comes from the blending: darker under water, because low sun hardly gets in ---- */
-  float a = 1. - ( 1. - fr ) * keep * mix( 1., .5 + .28 * smoothstep( .1, .6, E_SUNDIR.y ) * E_SUNVIS, smoothstep( .0, .22, dep ) ), shade = 1. - .45 * ( 1. - smoothstep( 0., .7, off ) ); 
+  float a = 1. - ( 1. - fr ) * keep * mix( 1., .5 + .28 * smoothstep( .1, .6, E_SUNDIR.y ) * E_SUNVIS, smoothstep( .0, .22, dep ) ), shade = 1. - .45 * ( 1. - smoothstep( 0., .7, min( off, corps * 1.6 ) ) ); 
   // blue sky over brown sand would come out as lilac; the eye and the camera see silver there. So very thin water mirrors without much colour
-  vec3 pale = mix( vec3( dot( sky, vec3( .3, .5, .2 ) ) ), sky, .04 ) * vec3( 1.04, 1., .78 + .26 * E_NIGHT ); sky = mix( pale, sky, wetIn * smoothstep( .04, .5, dep ) );
+  vec3 pale = mix( vec3( dot( sky, vec3( .3, .5, .2 ) ) ), sky, .04 ) * vec3( 1., 1., .95 + .09 * E_NIGHT ); sky = mix( pale, sky, wetIn * smoothstep( .04, .5, dep ) );
   vec3 c = ( ( 1. - fr ) * body + fr * sky ) * shade * ( 1. + E_WAVES * .3 * clamp( vA.z / ( .13 * E_WAVES + .42 * E_WAVES * E_WAVES ), -1., 1. ) ) + glint;      // valleys between the waves are darker
-  c = mix( c, vec3( dot( c, vec3( .3, .55, .15 ) ) ) * vec3( 1.05, 1., .82 + .24 * E_NIGHT ), .92 * ( 1. - smoothstep( .07, .38, dep ) ) );      // a hand's depth of water has no colour of its own yet
+  c = mix( c, vec3( dot( c, vec3( .3, .55, .15 ) ) ) * vec3( 1.02, 1., .91 + .15 * E_NIGHT ), .92 * ( 1. - smoothstep( .07, .38, dep ) ) );      // a hand's depth of water has no colour of its own yet
   // on the sand only the film: it mirrors the sky, the ground under it is darker
   float gloss = min( fr * 1.7, 1. ) * film, dark = 1. - ( 1. - gloss ) * ( 1. - .3 * film * ( 1. - E_WET ) * smoothstep( .1, .3, ground ) );
-  c = mix( pale * gloss * .8, c, wetIn ); a = mix( dark, a, wetIn );
+  gloss *= 1. - .5 * E_STORM; c = mix( pale * gloss * .8, c, wetIn ); a = mix( dark, a, wetIn );
   c = mix( c / max( a, .02 ), white, foam ); a = mix( a, 1., foam ) * smoothstep( -.06, 0., off );       // no water inside the boat
   // at night tiny animals in the water shine blue where it is stirred up: in the breaking wave, along the edge that runs up the beach, around legs and paws
   if ( uGlow.b > .002 && dist < 60. ) {
@@ -423,6 +431,9 @@ export function buildSea({ renderer, world, camera }) {
   const water = new THREE.Mesh(new THREE.BufferGeometry(), mat); water.frustumCulled = false; water.renderOrder = 1; water.name = 'water'; world.add(water);
   const surf = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ name: 'surf', transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, fog: true, uniforms: envUniforms(waves), vertexShader: SURF_V, fragmentShader: SURF_F }));
   surf.frustumCulled = false; surf.renderOrder = 2; surf.name = 'surf'; surf.raycast = () => {}; world.add(surf);
+  // the boats at anchor call this in every picture (boats.js): the two nearest get their own ripples, foam and shade
+  const moor = [new THREE.Vector4(0, 1e5, 1, 0), new THREE.Vector4(0, 1e5, 1, 0)], how = [1e9, 1e9]; U.uMoor = { value: moor.map(v => v.clone()) };
+  SEA.moor = (x, z, turn, d) => { if (d >= how[1]) return; const i = d < how[0] ? 0 : 1; if (!i) { how[1] = how[0]; moor[1].copy(moor[0]); } how[i] = d; moor[i].set(x, z, Math.cos(turn), Math.sin(turn)); };
   SEA.waves = waves; SEA.boat = waves.uBoat.value;      // for things that ride on the waves (crossing.js): uniforms of GLSL_WAVES, and where the boat lies (x, z, cos, sin of its turn)
   // tapping the sea: the ray meets the flat sea at y 0
   const flat = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
@@ -459,20 +470,20 @@ export function buildSea({ renderer, world, camera }) {
   const sky = new THREE.Color(), sun = new THREE.Color(), all = new THREE.Color(), C = new THREE.Color();
   const lit = (u, r, g, b) => u.value.setRGB(r, g, b).multiply(all);
   every((dt, tt) => {
-    const W = ENV.waves, wind = .8 + .45 * ENV.wind, F = U.uFlow.value;
+    const W = ENV.waves, wind = .8 + .45 * ENV.wind, F = U.uFlow.value; for (let i = 0; i < 2; i++) { U.uMoor.value[i].copy(moor[i]); moor[i].y = 1e5; how[i] = 1e9; }
     for (let i = 0; i < 5; i++) { const w = swell[i]; uSwell[i * 4] = w.x; uSwell[i * 4 + 1] = w.z; uSwell[i * 4 + 2] = tt * w.w % TAU; uSwell[i * 4 + 3] = w.high * (w.soft * W + (1 - w.soft) * W * W); }
     uBeat[0] = tt * 1.7 % TAU; uBeat[1] = tt * .62 % TAU; uBeat[2] = tt * .23 % TAU; uBeat[3] = tt * .17 % TAU;
     for (let i = 0; i < 3; i++) { const size = LAYERS[i][0], v = LAYERS[i][2]; F[i * 4] = (F[i * 4] - dt * v * wind / size) % 1; F[i * 4 + 1] = (F[i * 4 + 1] + dt * .06 * v / size * (i % 2 ? 1 : -1)) % 1; }
     F[2] = (F[2] + dt * .024) % 1; F[3] = (F[3] + dt * .015) % 1; F[6] = (F[6] + dt * .019) % 1; F[7] = (F[7] - dt * .022) % 1; F[10] = Math.sin(tt * .21) * .02; F[11] = Math.sin(tt * .17 + 1) * .02;
     // sun or moon
     const night = ENV.night, sunK = ENV.sunVis * (1 - step01(.2, .5, night)), moonK = ENV.moon * step01(.5, .8, night), flash = 1 + ENV.flash * 2;
-    U.uLightDir.value.fromArray(night > .5 ? ENV.moonDir : ENV.sunDir); U.uNet.value = 2.6 * sunK + .5 * (1 - night) + .9 * moonK;
+    U.uLightDir.value.fromArray(night > .5 ? ENV.moonDir : ENV.sunDir); U.uNet.value = 3.9 * sunK + .5 * (1 - night) + .9 * moonK;
     sky.copy(LIGHT.hemi.color).multiplyScalar(LIGHT.hemi.intensity); sun.copy(LIGHT.sun.color).multiplyScalar(LIGHT.sun.intensity);
     if (moonK > 0) U.uGlint.value.setRGB(.62, .74, 1).multiplyScalar(moonK * 1.6); else U.uGlint.value.setRGB(1, .66, .36).lerp(C.copy(LIGHT.sun.color), .5 + .5 * step01(.1, .5, ENV.sunDir[1])).multiplyScalar(sunK * 5.5 * (1 - .6 * ENV.rain));
     // light that goes into the water, a little less coloured than the sky itself
     all.copy(sky).multiplyScalar(.9).add(C.copy(sun).multiplyScalar(.22)).multiplyScalar(1 / Math.PI); const l = (all.r + all.g + all.b) / 3; all.lerp(C.setRGB(l, l, l), .45).multiplyScalar(flash);
     const high = step01(.15, .6, ENV.sunDir[1]) * sunK;      // a high sun shines deep into the water: turquoise over the sand
-    lit(U.uDeep, .006, .050 + .012 * high, .098 + .016 * high); lit(U.uBed, .46 + .1 * high, .41 + .1 * high, .33 + .09 * high); lit(U.uWeed, .030, .080, .070); U.uGlow.value.setRGB(.012, .30, .60).multiplyScalar(1.5 * step01(.72, 1, night)); lit(U.uSoup, .012, .105 + .035 * high, .105 + .03 * high); lit(U.uRock, .50, .47, .42);
+    lit(U.uDeep, .006, .050 + .012 * high, .098 + .016 * high); lit(U.uBed, .48 + .14 * high, .47 + .22 * high, .37 + .16 * high); lit(U.uWeed, .030, .080, .070); U.uGlow.value.setRGB(.012, .30, .60).multiplyScalar(1.5 * step01(.72, 1, night)); lit(U.uSoup, .012, .105 + .035 * high, .105 + .03 * high); lit(U.uRock, .50, .47, .42);
     C.copy(sky).multiplyScalar(.85).add(sun.multiplyScalar(.42)).multiplyScalar(.82 / Math.PI * flash); const w = (C.r + C.g + C.b) / 3; waves.uFoamCol.value.copy(C).lerp(sun.setRGB(w, w, w), .15 + .4 * ENV.wet).multiplyScalar(1 - .4 * step01(.72, 1, night));      // under grey clouds foam is white, not blue
   });
 
