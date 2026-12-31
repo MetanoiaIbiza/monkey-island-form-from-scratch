@@ -197,8 +197,9 @@ export function makeCat(kind, seats, { camera, lamp = () => 0, seed = 0 }) {
     if (seats[1] && !st.purr && !st.hold) { const want = ENV.rain > .25 || (st.at && ENV.wet > .5) ? 1 : 0; if (want !== st.at && unseen(seats[0]) && unseen(seats[1])) sit(want); }
     root.visible = far < 60; if (!root.visible) return; dt = min(dt, .1); const t = tt + seed * 7.3, close = far < 8; fur.visible = close && GFX.level > 0; skin.castShadow = close;
     // whom it watches: the person or the dog, else whatever it finds
-    const Y = ENV.you, D = ENV.dog, dy = hypot(Y[0] - p.x, Y[2] - p.z), dd = hypot(D[0] - p.x, D[2] - p.z), dog = dd < 6.5 && hash(floor(t / 3.3), seed) < (dd < 2.2 ? .62 : .40), who = st.purr > 0 ? 0 : dog ? 2 : dy < 6.5 ? 1 : 0;
-    if (who) { const [y, q] = who === 2 ? towards(D[0], D[1] + .5, D[2]) : towards(Y[0], Y[1] + (st.hold ? .95 : 1.55), Y[2]); if (abs(y) < 1.8) { st.wy = clamp(y, -1.15, 1.15); st.wp = clamp(q, -.25, .62); st.next = tt + 1.4; st.gx = clamp(y - st.wy, -.3, .3); } }
+    const G = ENV.cat, other = G && hypot(G[0] - p.x, G[2] - p.z) < 6 && hash(floor(t / 5.7), seed + 3) < .6;      // the black cat who comes along with you is worth a second look
+    const Y = ENV.you, D = other ? G : ENV.dog, dy = hypot(Y[0] - p.x, Y[2] - p.z), dd = hypot(D[0] - p.x, D[2] - p.z), dog = dd < 6.5 && hash(floor(t / 3.3), seed) < (dd < 2.2 ? .62 : .40), who = st.purr > 0 ? 0 : dog ? 2 : dy < 6.5 ? 1 : 0;
+    if (who) { const [y, q] = who === 2 ? towards(D[0], D[1] + (other ? .3 : .5), D[2]) : towards(Y[0], Y[1] + (st.hold ? .95 : 1.55), Y[2]); if (abs(y) < 1.8) { st.wy = clamp(y, -1.15, 1.15); st.wp = clamp(q, -.25, .62); st.next = tt + 1.4; st.gx = clamp(y - st.wy, -.3, .3); } }
     if (tt > st.next) { st.next = tt + rnd(2, 7); st.wy = rnd(-.75, .75); st.wp = rnd(-.16, .14); st.gx = 0; }
     const happy = sst(0, .7, st.purr), wantYaw = st.wy * (1 - happy) + happy * .10 * sin(t * .9), wantPitch = (st.wp - .22 * st.flat) * (1 - happy) + happy * (.20 + .16 * st.press);
     st.yaw = near(st.yaw, wantYaw, 5, dt); st.pitch = near(st.pitch, wantPitch, 4, dt); st.roll = near(st.roll, happy * .20 * sin(t * 1.15) + (who === 1 ? .05 * sin(t * .5) : 0), 4, dt);

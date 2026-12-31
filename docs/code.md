@@ -25,6 +25,7 @@ Start it in the main folder with `node tools/serve.js` and open http://localhost
 | `story.js`, `story_quests.js` | All words of the game itself, in English and Spanish |
 | `quests.js` | The quests: what there is to do, the things that belong to them, marks over heads, the race, the quest log |
 | `duo.js` | The player and the dog: figures, clothes, movements, names, the paw menu, the two on the title and in the ending |
+| `friend.js`, `story_cat.js` | Bagheera as a companion: following, sitting on walls, the roof in the rain, the shore, the bow of the boat, petting, exploring, small gifts and the scenes with the dog, and all words about it in both languages. The first lines of `friend.js` name every state |
 | `moods.js` | What people say about the weather, wet clothes, the wet dog |
 | `way.js` | The way round a house to a place that was tapped. Places above a cliff are reached by the footpaths in `UPHILL` (`gfx/terrain.js`): a new place up there needs its path in that list |
 | `lib/three.js`, `lib/three/` | Where three.js comes from, and its four helper files (figures, joining shapes) with their licences |
@@ -45,6 +46,7 @@ Start it in the main folder with `node tools/serve.js` and open http://localhost
 | `gfx/people.js`, `creatures.js`, `cats.js` | Skin and cloth, the goat and the Keeper, the cats |
 | `gfx/figures.js`, `fur.js`, `hair.js`, `living.js` | Folds and weave of the clothes, coat of the dog, hair; what a body does on top of its clips: breath, weight, cloth and ears that follow later, feet on slopes |
 | `gfx/orchard.js`, `donkey.js` | The orchard with the water wheel, the donkey that turns it |
+| `gfx/bagheera.js` | Bagheera: the black cat, body, coat and all movements. Every paw is set on the ground as it is drawn: `seenY` in `land.js` gives the height of the picture, `groundY` the one for walking, and on slopes they differ by some centimetres |
 | `gfx/crossing.js`, `gfx/map.js` | The boat trip, the map |
 | `gfx/spray.js` | Water that flies up at cliffs and rocks when the sea is rough |
 | `gfx/spring.js`, `places/spring.js` | The pine spring: house, basin, brook and frogs, and the quest of the blocked water |
@@ -94,6 +96,7 @@ t('S.pageTitle', { n: 3 })       // fills in {n}
 ```
 
 - `{you}` and `{dog}` fill themselves in with the typed names.
+- `{cat}` is the name of the black cat. No text says he or she about the cat, in neither language.
 - If a Spanish text is missing, the English one is shown.
 - Texts of the page itself have no code: `<h2 data-t="U.settings">`, `data-t-aria` for the name read out by screen readers, `data-t-ph` for the grey text in an empty field.
 - Neither language ever gives the player a gender. The dog is always he / él.
@@ -170,6 +173,8 @@ A step of less than half a metre is climbed, a higher edge stops the player. Bot
 - **Rock** needs no list. Every slope that is steep enough can be climbed, except in the quarry and the cove.
 - **A soft landing** is a place in the list of `gfx/straw.js`. Who leaps from above in that direction is guided into it. Deep water catches every fall as well. A hard landing never hurts for long: nobody can die in this game.
 - **The dog** stays on the ground. `park.below` is the place under the player where he waits, and `park.safe` is the last good place on foot. That one is saved.
+- **The cat** may go up by itself. `friend.js` looks for tops in reach with `perch()`, jumps, and is on the roof before you are. What is too high for a jump it climbs, but only where `side()` finds a wall that is really drawn from the ground to the edge of the roof. Where its way is blocked it comes back somewhere outside the picture.
+- **The cat is where one sees it.** `seen()` in `friend.js` asks the camera: places to walk and to sit are taken from what the screen shows, on upright screens rather ahead or behind than at the side. In a talk `markFor()` looks for a place in the views of `gfx/stage.js`, never between the two who speak and never before a face. If the next view does not show it, the cat sits elsewhere after the cut (`cut()`). What is said about the cat is said when it is in the picture.
 - **The movements** are clips in `assets/hero.gltf.json` with the names used in `parkour.js`. [sources/hero](../sources/hero/README.md) makes them.
 
 ### A sound

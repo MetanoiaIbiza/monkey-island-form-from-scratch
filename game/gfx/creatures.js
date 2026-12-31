@@ -117,7 +117,8 @@ export function makeGoat({ GLB, std, mesh }) {
     if (foot < 4) for (let i = 0; i < 4; i++) { wait = 0; soil[i] = root.position.y; feel(0, false); } else feel(dt, walking);
     walk = near(walk, walking ? 1 : 0, 9, dt); eat = near(eat, eating ? 1 : 0, 2.6, dt); const rest = 1 - walk, idle = rest * (1 - eat);
     // where the visitor stands, seen from the goat
-    const dx = ENV.you[0] - root.position.x, dz = ENV.you[2] - root.position.z, d = hypot(dx, dz), c = cos(root.rotation.y), s = sin(root.rotation.y), at = atan2(dx * c - dz * s, dx * s + dz * c);
+    const G = ENV.cat, who = G && hypot(G[0] - root.position.x, G[2] - root.position.z) < 6 && hash(floor(t / 6.1), 9) < .4 ? G : ENV.you;      // or the black cat, who stares back
+    const dx = who[0] - root.position.x, dz = who[2] - root.position.z, d = hypot(dx, dz), c = cos(root.rotation.y), s = sin(root.rotation.y), at = atan2(dx * c - dz * s, dx * s + dz * c);
     const care = sst(12, 7, d), bored = hash(floor(t / 5.3), 3) > .74 ? 1 : 0;            // somebody is near: it stares at him, most of the time
     // eating: head down, tear, head up, chew and look at the visitor
     const meal = (t / 7.8) % 1, down = eat * sst(0, .09, meal) * sst(.70, .60, meal), tug = pulse(t, 1.9, .30, 5) * down;
