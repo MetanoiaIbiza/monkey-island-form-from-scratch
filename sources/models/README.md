@@ -1,10 +1,11 @@
-# The goat, the Keeper and the cats
+# The goat, the Keeper, the cats and Bagheera
 
 | In the game | Made by | Used by |
 |---|---|---|
 | `goat.gltf.json`, `goat_0.webp`, `goat_1.webp` | `creatures/`, completely from code | `game/gfx/creatures.js` |
 | `keeper.gltf.json`, `keeper_0.webp` … `keeper_3.webp` | `creatures/`, completely from code | `game/gfx/creatures.js` |
 | `gx_cats_cat.json` | `cats/mk_cat.mjs` out of `cats/cat.json` | `game/gfx/cats.js` |
+| `gx_bagheera.json` | `bagheera/`, completely from code | `game/gfx/bagheera.js` |
 
 The Keeper is the giant lizard in the cave. He and the goat were not modelled by hand, and nothing is downloaded for them: their shapes are formulas in Python, and fur and scales are painted by code. The movements of all animals are not here, they are written in `creatures.js` and `cats.js`.
 
@@ -61,6 +62,25 @@ mkdir -p cats/tmp && node cats/mk_cat.mjs cats/cat.json cats/tmp/gx_cats_cat.jso
 One set of points with two lists of triangles, 3000 for near and 1100 for far. Other numbers can be given at the end of the line. All three cats of the game are this one model, `cats.js` paints a different coat on each.
 
 `cat.json` is the cat of an earlier version of this game. The files it was modelled with were not kept, so this file is the source.
+
+## Bagheera
+
+```
+PY=$PWD/venv/bin/python
+$PY bagheera/cat_make.py creatures/tmp/gx_bagheera.json      # one to two minutes, a few seconds when only the bones have changed
+cp creatures/tmp/gx_bagheera.json /tmp/vedra/game/assets/    # when you like the result
+```
+
+The black cat that walks with the player is a model of its own, slimmer than the village cats and with bones everywhere a cat has them.
+
+1. `cat_shape.py`: the body as a distance field, with the tools of `creatures/kit.py`. All joints stand at the top of the file, the bones of the game begin at the same places. The head is built in a space of its own (origin in the skull, z along the muzzle)
+2. `cat_make.py`: turns the field into a fine model and works out for each point the direction and length of the hair, the shade, bare skin, inside of the ears, and the weights of the bones
+3. `lod.mjs`: reduces it to 4300 triangles near and 1400 far, both over the same points. The error is measured in the standing pose and in three bent ones, so that knees and elbows keep enough points
+4. `creatures/tmp/low.jpg`, `wire.jpg` and `bent.jpg` show the result, its triangles and the three bent poses
+
+49 bones: hips, three for the back, chest, two for the neck, head, jaw, ears, shoulder blade, upper arm, forearm, wrist and paw, thigh, shin, hind foot and paw, seven for the tail, and twelve half bones. A half bone sits in a joint that bends far and turns half as much as the bone below it, that keeps elbow, knee and heel round.
+
+Eyes, whiskers, tongue and the shade under the paws are added in `bagheera.js`, all movements are written there, too. `tests/game/n_bagheera.js` makes contact sheets of every gait and action.
 
 ## Checked
 
