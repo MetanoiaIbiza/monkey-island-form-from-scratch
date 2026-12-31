@@ -36,6 +36,7 @@ Start it in the main folder with `node tools/serve.js` and open http://localhost
 | `gfx/vedra.js`, `scans.js` | The rock Es Vedrà, the scanned pictures of the ground |
 | `gfx/farland.js`, `faraway.js` | The hills, islands and sails far away: their shape, and how they are drawn |
 | `gfx/wood.js`, `woodplan.js` | The pine wood round the spring and the wild plants of the island; where each trunk stands |
+| `gfx/crownplan.js`, `crowns.js` | How the pines, savins and bushes grow (pure maths), and how they are drawn near by and far away |
 | `gfx/land.js`, `sea.js`, `pools.js`, `flora.js`, `cave.js`, `fx.js`, `fire.js`, `signs.js` | Ground, water, plants, cave, dust and sparks, fire, the signs of light |
 | `gfx/trail.js` | The golden line on the ground that a hint draws to the next goal |
 | `gfx/props.js`, `houses.js`, `village.js`, `boats.js`, `finds.js`, `cove.js` | Things and buildings |

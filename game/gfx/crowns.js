@@ -51,7 +51,7 @@ void main() {
     else { up = normalize( tip - c ); side = normalize( cross( up, f ) + vec3( 1e-5 ) ); f = cross( side, up ); p = c + side * position.x * w + up * ( position.y * .5 + .5 ) * h; if ( D.w > .5 ) side = -side; }
     vUv = vec2( ( mod( D.x, 4. ) + .5 + position.x * ( D.y < .5 && D.w > .5 ? -.488 : .488 ) ) * .25, 1. - ( floor( D.x * .25 ) + .5 - position.y * .488 ) * .5 );
     #ifndef SHADOW
-      n = normalize( turned( C.xyz ) + ( p - mid ) / max( h, .01 ) * .55 ); sun = sunAt( mix( mid, p, .65 ) + uSunD * size * .06 + n * .12 );
+      n = normalize( turned( C.xyz ) + ( p - mid ) / max( h, .01 ) * .55 ); sun = sunAt( mix( mid, p, .65 ) + uSunD * size * mix( .07, .16, uBush ) + n * .12 );
       vec3 tint = light * mix( vec3( .86, .94, 1.04 ), vec3( 1.16, 1.05, .84 ), look.z ) * ( .86 + .28 * chance ); float blooms = smoothstep( .35, .6, fract( look.w * 7.3 ) );
       shade( p, side, up, f, n, sun, C.w * mix( .86 + .14 * position.y, .74 + .4 * position.y, uBush ), tint, mix( vec3( .95, .9, .86 ), mix( tint * vec3( .3, .34, .2 ), uBloom[ kind ], blooms ), uBush ) );
     #endif
@@ -95,14 +95,14 @@ void main() {
     if ( a < .4 ) discard; gl_FragColor = packDepthToRGBA( gl_FragCoord.z );
   #else
     // fine needles are thinner than a point: here by chance, and by another chance in every frame, so the average of the last pictures (post.js) shows them as a veil and not as lumps
-    float q = fract( 52.9829189 * fract( dot( floor( gl_FragCoord.xy ) + uTick * 5.588238, vec2( .06711056, .00583715 ) ) ) ); if ( a < mix( mix( .45, .2 + .5 * q, uVeil ), .04, uSoft ) || q < vFade.x || q >= vFade.y || hides( 1. ) || tooNear() ) discard;
+    float q = fract( 52.9829189 * fract( dot( floor( gl_FragCoord.xy ) + uTick * 5.588238, vec2( .06711056, .00583715 ) ) ) ); if ( a < mix( mix( .45, .12 + .6 * q, uVeil ), .04, uSoft ) || q < vFade.x || q >= vFade.y || hides( 1. ) || tooNear() ) discard;
     vec3 m = texture2D( uRelief, vUv, -.5 ).rgb, n = normalize( vec3( m.xy * 2. - 1., .45 ) + vH * 1.1 ); float flower = smoothstep( .8, .95, m.b ), leaf = smoothstep( .1, .22, m.b ) * ( 1. - flower ), t = clamp( m.b * 2. - .5, 0., 1. ), thin = mix( t, .8, uFlat ), open = mix( 1., .3 + .7 * t, uFlat * leaf );
     vec3 c = s.rgb * mix( mix( vBloom, vec3( 1.1 ), uBush ), vTint, leaf ); c = mix( c, dot( s.rgb, vec3( 1. ) ) * vBloom, flower ); float face = dot( n, vL ), eye = max( - vL.z, 0. ); eye *= eye;
     vec3 through = c * ( .4 + c * vec3( 2.2, 2.1, .5 ) ) * leaf * ( .3 + .7 * thin ) * ( max( - face, 0. ) * .6 + .2 + 1.15 * eye * eye );
-    vec3 col = vSun * open * ( c * max( ( face + .22 * leaf ) / ( 1. + .22 * leaf ), 0. ) * .92 + through ) + c * mix( vLow, vSky, clamp( dot( n, vUp ) * .5 + .5, 0., 1. ) ) * open * 1.35;
+    vec3 col = vSun * open * ( c * max( ( face + .22 * leaf ) / ( 1. + .22 * leaf ), 0. ) * .92 + through ) + c * mix( vLow, vSky, clamp( dot( n, vUp ) * .5 + .5, 0., 1. ) ) * open * 1.75;
     vec3 h = normalize( vL + vec3( 0., 0., 1.02 ) ); float w = max( dot( n, h ), 0. ); w *= w; w *= w; w *= w; w *= w; col += ( vSun * w * .035 + vSky * .015 ) * uShine * leaf * open;
     if ( E_NIGHT > 0. ) col = mix( col, dot( col, vec3( .3, .55, .15 ) ) * vec3( .78, 1., 1.3 ), .65 * E_NIGHT );
-    gl_FragColor = vec4( col + vAir, mix( 1., mix( clamp( ( a - .45 ) / max( fwidth( a ), .001 ) + .5, 0., 1. ), clamp( ( a - .16 ) * 1.9 + ( q - .5 ) * .25, 0., 1. ), uVeil ), uSoft ) );
+    gl_FragColor = vec4( col + vAir, mix( 1., mix( clamp( ( a - .45 ) / max( fwidth( a ), .001 ) + .5, 0., 1. ), clamp( ( a - .07 ) * 1.35 + ( q - .5 ) * .25, 0., 1. ), uVeil ), uSoft ) );
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   #endif
@@ -127,7 +127,7 @@ export function buildCrowns({ LEAF, LEAF_V, leafMaterial, maps, mats, set }) {
   const tree = { uTree: { value: table() }, uShine: { value: 1 }, uSoft: set.uSoft, uGreen: v3(0), uBloom: v3(1), uTick: tick, uVeil: veil }, none = { value: new THREE.Vector2(9e3, 9.1e3) };
   const needles = { ...tree, uLeaf: { value: load(LITE ? 'gx_crowns_m' : 'gx_crowns', true) }, uRelief: { value: load('gx_crowns_r') }, uFlat: { value: 0 } }, small = n => ({ ...tree, uLeaf: { value: load(LITE ? n + '_m' : n, true) }, uRelief: { value: load(n + '_r') }, uFlat: { value: 1 } }), far_ = [small('gx_pines'), small('gx_bushes')];
   let n = 0, level_ = 1; every(() => { tick.value = level_ ? n++ % 8 : 0; }); GFX.on(level => { level_ = level; veil.value = level ? 1 : 0; });
-  const near = NEAR_V(LEAF, LEAF_V), far = FAR_V(LEAF, LEAF_V), make = (vertexShader, geo, uniforms, shadow) => { const m = leafMaterial({ vertexShader, fragmentShader: CROWN_F, defines: shadow ? { SHADOW: 1 } : {} }, uniforms, maps); if (!shadow) { mats.push(m); return new THREE.Mesh(geo, m); } const o = new THREE.Mesh(geo, new THREE.MeshBasicMaterial()); o.customDepthMaterial = m; return o; };
+  const near = NEAR_V(LEAF, LEAF_V), far = FAR_V(LEAF, LEAF_V), make = (vertexShader, geo, uniforms, shadow) => { const m = leafMaterial({ vertexShader, fragmentShader: CROWN_F, defines: shadow ? { SHADOW: 1 } : {} }, uniforms, maps); if (!shadow) { mats.push(m); return new THREE.Mesh(geo, m); } const o = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); o.customDepthMaterial = m; return o; };      // the sun sees both sides of a bough
   return {
     layers(name) {
       const o = CROWDS[name], swap = { value: new THREE.Vector2() }, grow = { value: 1 }, g = [treeGeo(o.cards, o.rings), farGeo(o.bush ? 1 : 3), treeGeo(o.dark, o.rings, true)], own = { uBush: { value: o.bush || 0 }, uBox: { value: new THREE.Vector2(...BOX[o.bush ? 'bush' : 'tree']) } }, fade = o.fade || 8;

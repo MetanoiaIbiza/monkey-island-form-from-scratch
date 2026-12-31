@@ -35,7 +35,7 @@ def box(a, r):
     p = np.pad(a, ((r + 1, r), (r + 1, r)), mode='edge').cumsum(0).cumsum(1); n = 2 * r + 1; return (p[n:, n:] - p[:-n, n:] - p[n:, :-n] + p[:-n, :-n]) / (n * n)
 def finish(A, deep, dark):      # shade from depth, then down to the size of the picture
     a = A[..., 11].astype(np.float64); z = np.where(a > 0, A[..., 6], 0).astype(np.float64); occ = 0
-    for r, s, k in ((5, .06, .35), (16, .16, .45), (52, .4, .45)): b = box(a, r); m = box(z * a, r) / np.maximum(b, .02); occ = occ + k * np.clip((m - z) / (s * deep) + .1 * (b - .5), 0, 1) * np.clip(b * 1.7, 0, 1)
+    for r, s, k in ((5, .06, .35), (16, .13, .6), (52, .3, .7)): b = box(a, r); m = box(z * a, r) / np.maximum(b, .02); occ = occ + k * np.clip((m - z) / (s * deep) + .1 * (b - .5), 0, 1) * np.clip(b * 1.7, 0, 1)
     ao = (dark + (1 - dark) * np.clip(1 - occ, 0, 1)) * A[..., 7]; thick = np.clip(1.25 - .11 * A[..., 10], .3, 1)
     Q = np.dstack([A[..., :3] * ao[..., None], A[..., 3:6], A[..., 9] * thick, A[..., 8]]) * a[..., None]; Q = np.dstack([Q, a]); Q = Q.reshape(C, S, C, S, -1).mean((1, 3)); al = Q[..., -1:]; return np.dstack([np.where(al > .002, Q[..., :-1] / np.maximum(al, .002), 0), al]).astype(np.float32)
 
@@ -80,20 +80,20 @@ def pine_d(folder):      # a long flat spray: the rim of a pad, tufts to both si
 # ---------------- savin (juniper with scales) ----------------
 def savin(folder):
     h = Heap(5); R = h.R; G = np.array([.070, .108, .040]); lines = []
-    def grow(p, d, l, level):
+    def grow(p, d, l, level, tone=.8, mid=None):      # tone: dark where a spray begins, bright at its tips. mid: the middle of the spray it belongs to, so that every spray is round in the light
         n = max(3, int(l / .028)); P = [np.array(p)]; d = unit(d)
         for i in range(n): d = unit(d + [0, .10, 0] + R.normal(0, .07, 3) * [1, 1, .7]); P.append(P[-1] + d * l / n)
         P = np.array(P); 
         if level < 2: h.twig(P, [.009, .0045][level], .0022, [.22, .165, .125], .6)
-        lines.append((P, level)); 
+        lines.append((P, level, tone, mid)); 
         if level < 4:
-            m = [15, 9, 6, 4][level]
+            m = [11, 8, 6, 4][level]
             for i in range(m):
-                t = [.12, .12, .15, .2][level] + .84 * (i + R.random() * .6) / m; t = min(t, .97); k = min(int(t * n), n - 1); q = P[k] + (P[k + 1] - P[k]) * (t * n - k); a = unit(P[k + 1] - P[k]); s = 1 if i % 2 else -1; w = a * .82 + unit(np.array([-a[1] * s, a[0] * s, R.normal(0, .9)])) * (.62 + .2 * R.random()); grow(q, w, max(l * (.5 - .26 * t) * (.8 + .5 * R.random()), .035), level + 1)
-    grow([0, 0, 0], [.03, 1, 0], .95, 0); grow([.02, .02, .05], [.35, 1, .3], .72, 1); grow([-.02, .02, .05], [-.4, 1, .25], .66, 1)
-    for P, lv in lines:
+                t = [.12, .12, .15, .2][level] + .84 * (i + R.random() * .6) / m; t = min(t, .97); k = min(int(t * n), n - 1); q = P[k] + (P[k + 1] - P[k]) * (t * n - k); a = unit(P[k + 1] - P[k]); s = 1 if i % 2 else -1; w = a * .82 + unit(np.array([-a[1] * s, a[0] * s, R.normal(0, .9)])) * (.62 + .2 * R.random()); grow(q, w, max(l * (.5 - .26 * t) * (.8 + .5 * R.random()), .035), level + 1, tone * (.62 + .62 * t) * (.88 + .24 * R.random()) if level else .8 * (.8 + .4 * R.random()), q + unit(w) * l * .16 - [0, .02, .07] if level < 2 else mid)
+    grow([0, 0, 0], [.03, 1, 0], .95, 0); grow([.02, .02, .05], [.42, 1, .3], .7, 1, .9); grow([-.02, .02, .05], [-.46, 1, .25], .62, 1, .85)
+    for P, lv, tone, mid in lines:
         if lv < 2 and lv != 1: continue
-        k = len(P); u = np.linspace(0, k - 1, k * 2); Q = np.stack([np.interp(u, np.arange(k), P[:, i]) for i in range(3)], 1); t = np.linspace(0, 1, len(Q)); w = .0034 * (1 - .5 * t) * (1 + .25 * np.sin(np.arange(len(Q)) * 2.6)); g = G * (.75 + .5 * R.random()) * (1 + .5 * t[:, None] * (lv > 2)); g = g * (1 + .25 * (R.random() - .5) * np.array([1.5, 0, -1])); c = np.array([P[k // 2][0], P[k // 2][1], P[k // 2][2] - .06]); h.strips(Q[None], w[None], unit(Q - c)[None] * .6, g[None], (.55 + .45 * t)[None] * (.8 if lv < 3 else 1.), 1, (.25 + .6 * t)[None])
+        k = len(P); u = np.linspace(0, k - 1, k * 2); Q = np.stack([np.interp(u, np.arange(k), P[:, i]) for i in range(3)], 1); t = np.linspace(0, 1, len(Q)); w = .0034 * (1 - .5 * t) * (1 + .25 * np.sin(np.arange(len(Q)) * 2.6)); g = G * tone * 1.3 * (.8 + .4 * R.random()) * (1 + .5 * t[:, None] * (lv > 2)); g = g * (1 + .25 * (R.random() - .5) * np.array([1.5, 0, -1])); c = np.array([P[k // 2][0], P[k // 2][1], P[k // 2][2] - .06]) if mid is None else mid; h.strips(Q[None], w[None], unit(Q - c)[None] * 1.1, g[None], (.55 + .45 * t)[None] * (.8 if lv < 3 else 1.), 1, (.25 + .6 * t)[None])
     return h.draw('savin', folder, .56, -.01), .4
 # ---------------- mastic ----------------
 def mastic(folder):
@@ -103,12 +103,13 @@ def mastic(folder):
         for i in range(n): d = unit(d + [0, .07, 0] + R.normal(0, .11, 3) * [1, 1, .8]); P.append(P[-1] + d * l / n)
         P = np.array(P); h.twig(P, r, r * .4, [.24, .185, .15] if level < 2 else [.22, .12, .08], .6 + .1 * level); m = [6, 5, 0][level]
         for i in range(m): t = .28 + .7 * (i + R.random() * .7) / m; k = min(int(t * n), n - 1); a = unit(P[k + 1] - P[k]); s = 1 if i % 2 else -1; grow(P[k] + (P[k + 1] - P[k]) * (t * n - k), a * .8 + unit(np.array([-a[1] * s, a[0] * s, R.normal(0, .8)])) * .75, l * (.62 - .25 * t) * (.8 + .4 * R.random()), r * .55, level + 1)
+        light = R.random()
         if level: 
-            for i in range(6 if level == 1 else 7): t = .3 + .7 * (i + .5) / 6.5; t = min(t, .995); k = min(int(t * n), n - 1); feet.append((P[k] + (P[k + 1] - P[k]) * (t * n - k), unit(P[k + 1] - P[k]), i))
+            for i in range(6 if level == 1 else 7): t = .3 + .7 * (i + .5) / 6.5; t = min(t, .995); k = min(int(t * n), n - 1); feet.append((P[k] + (P[k + 1] - P[k]) * (t * n - k), unit(P[k + 1] - P[k]), (.5 + .62 * t) * (.85 + .3 * light), P[-1] * .5 + P[0] * .5 - [0, .03, .08]))
     for x, w in ((0, [.05, 1, 0]), (-.02, [-.55, .9, .15]), (.02, [.6, .85, .15]), (.0, [.22, 1, -.3]), (0, [-.25, 1, .3])): grow([x, 0, 0], w, .56 + .14 * R.random(), .0075, 0)
-    for p, a, i in feet:      # a leaf: a stem with four or five pairs of leathery leaflets
+    for p, a, tone, mid in feet:      # a leaf: a stem with four or five pairs of leathery leaflets
         w = unit(a * .45 + cone(R, a, np.array([1.05]))[0] + [0, .15, .15]); l = .058 + .03 * R.random(); m = int(R.integers(4, 6)); up = unit(np.cross(np.cross(w, [0, 1, .5]), w) + R.normal(0, .3, 3)); x = unit(np.cross(w, up)); q = p + w * l; h.twig([p, (p + q) / 2 + up * .004, q], .0011, .0008, [.15, .09, .04], .7)
-        t = np.repeat((np.arange(m) + 1.) / m, 2) * .94; s = np.tile([1., -1.], m)[:, None]; P = p + w * (l * t)[:, None]; D = x * s * .85 + w * .55 + up * .12; g = G * (.75 + .5 * R.random()) * (1 + .3 * (R.random((2 * m, 1)) - .5)); 
+        t = np.repeat((np.arange(m) + 1.) / m, 2) * .94; s = np.tile([1., -1.], m)[:, None]; P = p + w * (l * t)[:, None]; D = x * s * .85 + w * .55 + up * .12; g = G * 1.12 * tone * (.8 + .4 * R.random()) * (1 + .3 * (R.random((2 * m, 1)) - .5)); up = up * .6 + unit(q - mid) * .9
         if R.random() < .16: g = g * [1.5, 1.35, .9]
         h.leaf(P, D + R.normal(0, .13, (2 * m, 3)), np.tile(up, (2 * m, 1)) + R.normal(0, .22, (2 * m, 3)), .027 + .008 * R.random(2 * m), .0058, g, .82 + .18 * t, .6, .3)
     return h.draw('mastic', folder, .5, -.005), .35
