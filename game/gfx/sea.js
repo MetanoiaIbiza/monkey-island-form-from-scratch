@@ -359,7 +359,7 @@ void main() {
   #include <colorspace_fragment>
 }`;
 // cuts everything hard that does not move at sea level and collects the line. People and animals are left out: they have bones
-function surfGeometry(world, strip, rock) {
+function surfGeometry(world, strip, rock = strip.userData.rock) {
   const ends = new Map(), P = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], E1 = new THREE.Vector3(), E2 = new THREE.Vector3(), box = new THREE.Box3(), sky = new Float32Array(STRIP);
   const end = (x, z, nx, nz) => { const key = Math.round(x * 40) + '_' + Math.round(z * 40); let e = ends.get(key); if (!e) ends.set(key, e = { x, z, nx: 0, nz: 0, to: [] }); e.nx += nx; e.nz += nz; return e; };
   for (const top of world.children) { let alive = false; top.traverse(o => { alive = alive || o.isSkinnedMesh || o.isBone; }); if (!alive) top.traverseVisible(o => {
@@ -442,7 +442,7 @@ export function buildSea({ renderer, world, camera }) {
   const flat = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
   water.raycast = (ray, list) => { if (ray.ray.intersectPlane(flat, hit)) { const d = ray.ray.origin.distanceTo(hit); if (d >= ray.near && d <= ray.far) list.push({ distance: d, point: hit.clone(), object: water }); } };
 
-  const spray = buildSpray({ world, camera, uFoamCol: waves.uFoamCol });      // water that flies up at cliffs and rocks
+  const spray = buildSpray({ world, camera, uFoamCol: waves.uFoamCol }); strip.userData.rock = spray.rock;      // water that flies up at cliffs and rocks
   const mirror = makeMirror(renderer, world, camera, U);
   GFX.on(() => {
     const cols = pickQ(48, 72, 90); water.geometry.dispose(); water.geometry = fanGeometry(cols, pickQ(.26, .17, .12), pickQ(.045, .028, .023)); mat.defines.FAN_STEP = f1(2 / cols); mat.defines.SEA_Q = GFX.level; mat.needsUpdate = true; mirror.drop();
@@ -461,7 +461,7 @@ export function buildSea({ renderer, world, camera }) {
   }
   SEA.before = cam => {
     if (cam !== camera || drawn === frameNo.n) return; drawn = frameNo.n; layFan();
-    if (!ready) { ready = true; surf.geometry = surfGeometry(world, strip, spray.rock); }
+    if (!ready) { ready = true; surf.geometry = surfGeometry(world, strip); }
     // phones: every second picture, and never together with the shadows, so that the work is even
     if (dry && U.uMirror.value) { seen = 9; return; }
     if (GFX.level > 0 && (!U.uMirror.value || !LITE || ++seen > 1 && (!renderer.shadowMap.needsUpdate || seen > 2))) { seen = 0; mirror.draw(); }
