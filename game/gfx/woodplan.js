@@ -1,5 +1,5 @@
 // The pine wood round the spring: where it is dense and where each trunk stands. Pure maths, so the ground (land.js), the meadow (flora.js), the trees (wood.js) and the walls (solid.js) all know the same wood.
-import { INLAND, WAYS, FIELDS, fbm, seeded, sstep, onWay, onTrack, distPath, nearKey, cleared, H } from './terrain.js';
+import { INLAND, WAYS, FIELDS, QPOS, fbm, seeded, sstep, onWay, onTrack, distPath, nearKey, cleared, H } from './terrain.js';
 import { SOLIDS } from './solid.js';
 
 const [SX, SZ] = INLAND.spring, REACH = 39, OPEN = 9.6;
@@ -16,6 +16,10 @@ export const blooms = (x, z) => Math.max(...BLOOMS.map(([a, b, w, d]) => bloomAt
 export const GLSL_BLOOMS = /* glsl */`float blooms( vec2 p, float w ) { float d = 9.; ${BLOOMS.map(([a, b, w, d]) => `d = min( d, length( ( p - vec2( ${a.toFixed(1)}, ${b.toFixed(1)} ) ) / vec2( ${w.toFixed(1)}, ${d.toFixed(1)} ) ) ); `).join('')}return 1. - smoothstep( .7, 1.05, d + w ); }`;
 // from the spring one looks down to the sea and to Es Vedrà: nothing tall stands in this gap
 export const outlook = (x, z) => z < SZ - 4 && Math.abs(x - SX - (SZ - z) * .012) < 2.2 + (SZ - z) * .085;
+// The films of the five lookouts (visitCairn in quests.js) fly backwards from (5 m behind the cairn, 3 to its side) to (8, 6 on the other side) and 7 m up, then they look over it to Es Vedrà. No crown may reach up into this way or stand close before the lens
+export const FILM = QPOS.cairns.map(([x, z]) => { const a = -30 - x, b = -485 - z, l = Math.hypot(a, b), at = (u, v) => [x + (a * u + b * v) / l, z + (b * u - a * v) / l]; return { from: at(-5, 3), to: at(-8, -6), eye: at(80, 0) }; });
+const beside = (x, z, [a, b], [c, d]) => { const u = c - a, v = d - b, l = Math.hypot(u, v), k = ((x - a) * u + (z - b) * v) / l; return [k, Math.abs((x - a) * v - (z - b) * u) / l, l]; };      // metres along a line and to its side
+export const filmed = (x, z, size) => FILM.some(({ from, to, eye }) => { const [k, d, l] = beside(x, z, from, to), [n, e] = beside(x, z, to, eye); return k > -1.5 && k < l + 1.5 && d < (size > 2.6 ? 1.6 + size * .3 : size * .55) && size * 1.05 > 2.2 + 4 * k / l || size > 4.4 && n > 0 && n < 18 && e < .8 + size * .3 + n * .12; });
 // pines that grew here long before the wood was planted (flora.js draws them, they stay where they are)
 const OLD = [[-55.2, 55.6], [-47.4, 54.2], [-41.2, 58.4], [-4.4, 69.5], [-69.3, 88.9], [-58.1, 88.7], [-44.3, 87.7], [-56.5, 93.1], [-42.7, 92.1], [-44.5, 97.3], [-33.9, 98.8], [-74.4, 105.4], [-46.2, 104.2], [-38.4, 103.2], [-23.9, 108.1], [-67.5, 115.1], [-66, 119.5], [-54.6, 123.8], [-49.4, 125.3], [-47.8, 129.6]];
 
