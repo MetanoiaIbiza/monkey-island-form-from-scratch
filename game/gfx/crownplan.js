@@ -64,21 +64,21 @@ function coastC() {
   const T = new Tree(3331), t = T.limb([[0, -.03, 0], [.02, .035, .0], [.045, .11, -.014], [.055, .2, -.02], [.04, .3, -.01], [.0, .41, .012], [-.03, .54, .02]], .038, .0155, 8); T.wood[0].flare = 1; const L = T.limb([t[6], [-.06, .66, .0], [-.03, .77, -.015], [-.045, .86, -.01], [-.05, .93, -.01]], .0165, .005, 5), M = T.limb([t[4], [.12, .37, -.045], [.2, .46, -.06], [.235, .55, -.05], [.24, .62, -.045]], .017, .006, 5);
   T.spray(L, .5, 6, .19, { lift: .5 }); T.spray(M, .45, 6, .18, { lift: .5 });
   for (const [P, u, a, rise, len, subs, r] of [[M, .4, .8, .12, .24, 3, .009], [M, .5, 5.3, .16, .24, 3, .009], [M, .72, .1, .3, .18, 2, .007], [M, .75, 2.6, .4, .14, 1, .006], [t, .94, 2.9, .18, .36, 3, .011], [L, .08, 4.4, .2, .31, 3, .0095], [L, .22, 1.7, .26, .3, 3, .009], [L, .5, 3.4, .4, .22, 2, .007], [L, .6, .3, .42, .21, 2, .007]]) T.bough(along(P, u), a, { len, rise, lift: .22, r, subs, size: .17, flat: .65, wild: .62 });
-  for (const [u, a, l] of [[.5, 3.6, .13], [.62, 1.4, .1], [.4, 4.6, .07]]) { T.limb(T.way(along(t, u), [cos(a), .2, sin(a)], l, 2, -.15, 1), .0042, .0006, 3, 1); T.id++; }
+  for (const [u, a, l] of [[.5, 3.6, .13], [.62, 1.4, .1], [.4, 4.6, .07]]) { T.limb(T.way(along(t, u), [cos(a), .2, sin(a)], l, 2, -.02, .55), .0042, .0006, 3, 1); T.id++; }
   return T.shade(9);
 }
 // a stone pine: a bare, straight trunk and an umbrella
 function stone() {
   const T = new Tree(515), t = T.limb([[0, -.03, 0], [.004, .05, .0], [-.004, .18, .004], [-.008, .32, .006], [.006, .46, -.006], [.0, .6, .0]], .031, .012, 8); T.wood[0].flare = 1; const n = 10;
   T.spray([[0, .6, 0], [.01, .72, 0], [0, .8, 0]], .7, 7, .21, { flat: .3, lift: .32 });
-  for (let i = 0; i < n; i++) { const a = i / n * TAU + T.R() * .3, inner = i % 3 === 0; T.bough(along(t, .8 + .19 * (i % 3) / 2), a, { len: inner ? .3 : .44 + .03 * T.R(), rise: inner ? .95 : .66, lift: inner ? -.14 : -.2, r: .0105, subs: inner ? 2 : 3, bare: .5, sub: .36, size: .165, flat: .35, up: .42, wild: .15, subLift: .12, n: 4, m: 3 }); }
+  for (let i = 0; i < n; i++) { const a = i / n * TAU + T.R() * .3, inner = i % 3 === 0; T.bough(along(t, .8 + .19 * (i % 3) / 2), a, { len: inner ? .3 : .44 + .03 * T.R(), rise: inner ? .95 : .66, lift: inner ? -.14 : -.2, r: .0105, subs: inner ? 2 : 3, bare: .5, sub: .36, size: .165, flat: .35, up: .42, wild: .42, subLift: .12, n: 4, m: 3 }); }
   return T.shade(9);
 }
 /* ---------- pines of the wood ---------- */
 // high and slim, the crown only where the light is
 const woodland = (seed, trunk, crown) => () => { const T = new Tree(seed), R = T.R, t = T.limb(trunk, .0185, .0028, 8); T.wood[0].flare = 1; T.spray(t, .82, 5, .15, { lift: .6 });
   crown.forEach(([u, a, rise, len, subs], i) => T.bough(along(t, u), a, { len, rise, lift: .2, r: .0068 - .0004 * i, subs, size: .14, flat: .6, up: .34, n: 4 }));
-  for (let i = 0; i < 5; i++) { const y = .3 + i * .07 + .03 * R(), a = i * 2.4 + R(), l = .04 + .06 * R(); T.limb(T.way(along(t, y), [cos(a), .3, sin(a)], l, 2, -.25, 1.1), .0026, .0005, 3, 1); T.id++; } return T.shade(11); };
+  for (let i = 0; i < 5; i++) { const y = .3 + i * .07 + .03 * R(), a = i * 2.4 + R(), l = .025 + .05 * R(); T.limb(T.way(along(t, y), [cos(a), .35, sin(a)], l, 2, -.02, .55), .0024, .0005, 3, 1); T.id++; } return T.shade(11); };
 const woodA = woodland(77, [[0, -.02, 0], [.006, .05, .002], [-.008, .2, .008], [.01, .36, -.006], [-.008, .52, .004], [.008, .68, -.008], [-.004, .82, .004], [.002, .95, 0]], [[.54, .4, .24, .22, 2], [.6, 3.7, .24, .22, 2], [.66, 2.2, .3, .22, 2], [.7, 5.3, .32, .21, 2], [.77, .9, .4, .17, 2], [.82, 3.2, .45, .16, 2], [.88, 4.9, .55, .12, 1]]);
 const woodB = woodland(131, [[0, -.02, 0], [-.008, .05, .004], [.012, .18, -.004], [.022, .34, .008], [.004, .5, .014], [-.016, .64, .0], [-.004, .78, -.008], [.012, .93, 0]], [[.47, 5.9, .1, .24, 2], [.58, 2.7, .22, .22, 2], [.65, 4.4, .26, .22, 2], [.69, 1.2, .3, .2, 2], [.78, 3.3, .4, .17, 2], [.84, .1, .5, .15, 2], [.9, 4.7, .55, .11, 1]]);
 // young: green to the ground, pointed, its limbs in rings
