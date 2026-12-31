@@ -4,12 +4,12 @@ import * as THREE from '../lib/three.js';
 import { AREA, COAST, H, cliffAt, tab, seeded } from './terrain.js';
 import { ENV, GFX, GLSL_LAND, LAND, SEA, envUniforms, every, pickQ } from './core.js';
 
-const MOST = 40, PUFFS = 5, DROPS = 12, FAR = 170, CALM = matchMedia('(prefers-reduced-motion: reduce)');
+const MOST = 40, JETS = 6, DROPS = 12, FAR = 170, CALM = matchMedia('(prefers-reduced-motion: reduce)');
 export function buildSpray({ world, camera, uFoamCol }) {
   const P = [], I = [], rnd = seeded(611);
-  // position: place in its little picture (xy), number of the part (z: 0..4 veils, 5.. drops)
-  for (let k = 0; k < PUFFS; k++) { const n = P.length / 3; P.push(-1, -1, k, 1, -1, k, 1, 1, k, -1, 1, k); I.push(n, n + 1, n + 2, n, n + 2, n + 3); }
-  for (let k = PUFFS; k < PUFFS + DROPS; k++) { const n = P.length / 3; P.push(-1.7321, -1, k, 1.7321, -1, k, 0, 2, k); I.push(n, n + 1, n + 2); }
+  // position: place in its little picture (xy), number of the part (z: 0..5 sheets of water, 6.. drops)
+  for (let k = 0; k < JETS; k++) { const n = P.length / 3; P.push(-1, -1, k, 1, -1, k, 1, 1, k, -1, 1, k); I.push(n, n + 1, n + 2, n, n + 2, n + 3); }
+  for (let k = JETS; k < JETS + DROPS; k++) { const n = P.length / 3; P.push(-1.7321, -1, k, 1.7321, -1, k, 0, 2, k); I.push(n, n + 1, n + 2); }
   const g = new THREE.InstancedBufferGeometry(), at = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4), how = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4).fill(-99), 4);
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('at4', at.setUsage(THREE.DynamicDrawUsage)); g.setAttribute('how4', how.setUsage(THREE.DynamicDrawUsage)); g.setIndex(I);
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ name: 'spray', transparent: true, depthWrite: false, fog: true, uniforms: envUniforms({ uLand: LAND, uFoamCol }), vertexShader: `#include <common>
@@ -21,27 +21,30 @@ export function buildSpray({ world, camera, uFoamCol }) {
     void main() {
       float t = E_TIME - how4.x, life = how4.w, k = t / max( life, .1 ), id = position.z;
       if ( k < 0. || k >= 1. ) { gl_Position = vec4( 2., 2., 2., 1. ); return; }
-      bool veil = id < ${PUFFS - .5}; float a = r1( id + 3. ), b = r1( id + 17. ), c = r1( id + 31. ), G = how4.y * 8. / ( life * life ), up = G * life * .5 * ( veil ? .62 + .38 * a : .75 + .5 * a );
-      vec2 along = vec2( -at4.w, at4.z ), wind = vec2( E_WINDX, E_WINDZ ) * ( .6 + 2.6 * E_WIND );
-      vec3 p = vec3( at4.x, 0., at4.y ); p.xz += along * ( ( b - .5 ) * how4.y * ( .7 + 1.1 * k ) ) + at4.zw * ( .15 + ( .25 + .5 * c ) * how4.y * k ) + wind * t * t * ( veil ? .75 : .3 );
-      p.y += up * t - .5 * G * t * t - ( veil ? .1 : .0 );
-      vec3 eye = cameraPosition - p; float far = length( eye ); eye /= far; vec3 side = normalize( vec3( eye.z, 0., -eye.x ) ), high = cross( eye, side ); float px = far * .0012;
-      if ( veil ) {
-        float s = how4.y * ( .20 + .16 * a ) * ( .45 + 1.25 * sqrt( k ) ), tall = 1. + .7 * ( 1. - k ) * ( 1. - k ); p += side * position.x * s + high * position.y * s * tall;
-        vQ = vec4( position.xy, k, 0. ); vC = vec4( vec2( b, c ) * 7. + position.xy * vec2( .11, .11 / tall ) * ( .8 + .1 * how4.y ) - vec2( 0., k * .16 ), ( .92 - .25 * a ) * smoothstep( 0., .1, k ), k );
+      bool jet = id < ${JETS - .5}; float a = r1( id + 3. ), b = r1( id + 17. ), c = r1( id + 31. ), G = how4.y * 8. / ( life * life ), up = G * life * .5;
+      vec2 along = vec2( -at4.w, at4.z ), wind = vec2( E_WINDX, E_WINDZ ) * ( .6 + 2.6 * E_WIND ); vec3 foot = vec3( at4.x, 0., at4.y ), eye = cameraPosition - foot; float far = length( eye ), px = far * .0012; eye /= far;
+      vec3 p; float fan = ( ( id + .2 + .6 * b ) / ${JETS}. - .5 ) * 2.;
+      if ( jet ) {      // a sheet of water that stands on the sea: it shoots up and out like a fan, hangs, and sinks back while it tears
+        float v = position.y * .5 + .5, high = ( up * t - .5 * G * t * t ) * ( .55 + .6 * a ) * ( 1. - .45 * fan * fan ) + .12 * how4.y, w = how4.y * ( .17 + .14 * k ) * ( .5 + 1.0 * v ); vec3 way = normalize( vec3( at4.z, 0., at4.w ) * ( .10 + .5 * c * v ) + vec3( along.x, 0., along.y ) * fan * .85 + vec3( 0., 1., 0. ) );
+        vec3 side = normalize( cross( way, eye ) ); p = foot + vec3( along.x, 0., along.y ) * fan * how4.y * .22 + way * ( v * 1.12 - .12 ) * high + side * position.x * w; p.xz += wind * t * t * v * .7;
+        vQ = vec4( position.x, v, k, 0. ); vC = vec4( vec2( b * 7. + position.x * w * .11, c * 7. + v * high * .085 - t * up * .05 ), .95 - .2 * a, k );
       } else {
-        vec3 v = vec3( at4.z * .8, up - G * t, at4.w * .8 ); v.xz += along * ( b - .5 ) * 2.; vec3 ax = normalize( v - eye * dot( v, eye ) + vec3( 0., .01, 0. ) ), over = cross( ax, eye ); float s = max( .012 + .02 * c, px * .7 );
+        float s = max( .012 + .022 * c, px * .7 ), u = up * ( .7 + .6 * a ); fan = ( b - .5 ) * 2.; p = foot + vec3( along.x, 0., along.y ) * fan * how4.y * ( .3 + .9 * k ) + vec3( at4.z, 0., at4.w ) * ( .2 + ( .3 + .6 * c ) * how4.y * k ); p.xz += wind * t * t * .35; p.y += u * t - .5 * G * t * t;
+        vec3 v = vec3( at4.z * .8, u - G * t, at4.w * .8 ); v.xz += along * fan * 2.; vec3 ax = normalize( v - eye * dot( v, eye ) + vec3( 0., .01, 0. ) ), over = cross( ax, eye );
         p += over * position.x * s + ax * position.y * s * ( 1.6 + .25 * length( v ) ); vQ = vec4( position.xy, k, 1. ); vC = vec4( 0., 0., .85 * ( 1. - k * k ), k );
       }
       vec4 mvPosition = viewMatrix * vec4( p, 1. ); gl_Position = projectionMatrix * mvPosition;
+      { vec4 q = projectionMatrix * ( mvPosition + vec4( 0., 0., min( 1.6, far * .2 ), 0. ) ); gl_Position.z = q.z / max( q.w, .01 ) * gl_Position.w; }      // the wall is rough: what flies up along it must not vanish behind its bulges
       #include <fog_vertex>
     }`, fragmentShader: `#include <common>
     #include <fog_pars_fragment>
     uniform vec3 uFoamCol; varying vec4 vQ; varying vec4 vC;
     void main() {
-      float r = dot( vQ.xy, vQ.xy ), a; if ( r > 1. ) discard; vec3 c = uFoamCol;
-      if ( vQ.w < .5 ) { vec4 n = texture2D( uNoise, vC.xy ); float d = n.g * .55 + n.b * .45, cut = .30 + .34 * vC.w; a = smoothstep( cut, cut + .26, d * ( 1.15 - .45 * r ) ) * ( 1. - r ) * vC.z * ( 1. - smoothstep( .55, 1., vC.w ) ) * 1.15; c *= .72 + .40 * vQ.y * .5 + .2 * d; }      // torn more and more, lit from above
-      else a = vC.z * ( 1. - r );
+      float r = dot( vQ.xy, vQ.xy ), a; vec3 c = uFoamCol;
+      if ( vQ.w < .5 ) {      // dense at the foot, torn into threads and drops at the top, more and more of it with time
+        vec4 n = texture2D( uNoise, vC.xy ), m = texture2D( uNoise, vC.xy * 3.7 + .31 ); float d = n.g * .45 + m.b * .35 + m.g * .3, x = vQ.x * vQ.x, v = vQ.y, cut = .20 + .36 * v * v + .36 * vC.w * vC.w + .22 * x;
+        a = smoothstep( cut, cut + .30, d ) * ( 1. - x * x ) * smoothstep( 0., .10, v ) * ( 1. - smoothstep( .82, 1., v ) ) * ( 1. - smoothstep( .6, 1., vC.w ) ) * vC.z; c *= .46 + .26 * v + .62 * smoothstep( .30, .68, n.r * .4 + m.g * .6 );
+      } else { if ( r > 1. ) discard; a = vC.z * ( 1. - r ); }
       gl_FragColor = vec4( c, min( a, 1. ) );
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -49,7 +52,7 @@ export function buildSpray({ world, camera, uFoamCol }) {
   m.name = 'spray'; m.frustumCulled = false; m.renderOrder = 3; m.visible = false; m.raycast = () => {}; world.add(m);
   // places where water can fly up: the foot of the cliffs, and the rocks (from the line of foam around them, see surfGeometry)
   const spots = [];
-  for (let x = AREA.x0 + 4; x < AREA.x1 - 2; x += 2.4) if (cliffAt(x) > .55) { const z = tab(COAST, x), s = (tab(COAST, x + 1.2) - tab(COAST, x - 1.2)) / 2.4, l = Math.hypot(1, s); spots.push([x, z - .3, s / l, -1 / l, 1]); }
+  for (let x = AREA.x0 + 4; x < AREA.x1 - 2; x += 2.4) if (cliffAt(x) > .55) { const z = tab(COAST, x), s = (tab(COAST, x + 1.2) - tab(COAST, x - 1.2)) / 2.4, l = Math.hypot(1, s); spots.push([x + s / l * .9, z - .9 / l, s / l, -1 / l, 1]); }
   let n = 0, slot = 0, t0 = 0, last = -9;
   const swell = (x, z) => { const w = SEA.waves && SEA.waves.uSwell.value; if (!w) return 0; let y = 0; for (let i = 0; i < 3; i++) y += w[i * 4 + 3] * Math.sin(x * w[i * 4] + z * w[i * 4 + 1] - w[i * 4 + 2]); return y / (w[3] + w[7] + w[11] + 1e-4); };
   GFX.on(() => { n = Math.round(pickQ(10, 22, MOST) * (CALM.matches ? .5 : 1)); g.instanceCount = n; slot = 0; });

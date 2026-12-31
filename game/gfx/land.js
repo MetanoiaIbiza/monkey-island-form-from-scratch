@@ -292,7 +292,7 @@ float weed_( vec2 xz, float line, vec3 px, vec3 py ) { return abs( line ) > 1. ?
 // how wet the sand is from the last waves: x thin film that mirrors the sky, y dark damp sand. Same waves as shoreReach, solved for the time since the water ran back
 vec2 shoreWet( vec2 xz, float y, float rough_ ) {
   float top = ( .06 + .2 * E_WAVES ) * mix( 3.4, 1.9, E_WAVES ), q = clamp( y / top, 0., 1. ), k = sqrt( q ) * ( .79 + .21 * pow( q + 1e-4, .78 ) ), a = asin( clamp( 2. * k - 1., -1., 1. ) );
-  float turn = mod( mod( E_TIME * .62, 6.2831853 ) + texture2D( uNoise, xz * .013 ).r * 11. - 3.1415927 + a, 6.2831853 ), film = turn > 3.1415927 + 2. * a ? 1. : exp( -turn * .42 );
+  float turn = mod( mod( E_TIME * .62, 6.2831853 ) + texture2D( uNoise, xz * .013 ).r * 11. - 3.1415927 + a, 6.2831853 ), film = turn > 3.1415927 + 2. * a ? 1. : exp( -turn * .32 );
   return vec2( film * smoothstep( top * 1.12, top * .84, y + rough_ * .6 ), smoothstep( top * 1.08 + .15, top * 1.02 + .03, y + rough_ ) );
 }
 `;
@@ -361,7 +361,7 @@ const GROUND_PAINT = `
   float water = 0., film = 0., damp = E_WET, up = ( rl.z - .4 ) * .05, deep_ = 0.;
   if ( land.z > .05 && y < 1.2 ) { vec2 w = shoreWet( xz, y, hp.x * .05 + up * .8 ); film = w.x * smoothstep( .3, .7, land.z ); damp = max( damp, w.y * smoothstep( .2, .6, land.z ) ); }
   if ( E_PUDDLE > .01 && y > .3 && far_ < 34. ) { float level_ = land.w * 1.15 + ( .45 - hr.z ) * .9 - 1.42 + .72 * E_PUDDLE - rs * .12 + rutd * .55, dep = level_ * .16 - up * ( 1. - .75 * rs ) - 9. * max( .975 - N0.y, 0. ); water = smoothstep( -.003, .015, dep ) * smoothstep( 34., 17., far_ ); deep_ = smoothstep( .0, .05, dep ) * smoothstep( 34., 17., far_ ); float rim = smoothstep( -.030, .0, dep ) * smoothstep( .012, .0, dep ); damp = max( damp, smoothstep( -.045, .0, dep ) * E_PUDDLE ); col *= 1. - ( .38 - .2 * rs ) * rim; }
-  col *= mix( vec3( 1. ), vec3( .50, .455, .43 ) + .12 * col, damp ); col = mix( col, col * mix( vec3( .74, .72, .70 ), vec3( .60, .58, .56 ), deep_ ), max( water, film * .8 ) );
+  col *= mix( vec3( 1. ), vec3( .50, .455, .43 ) + .12 * col, damp ); col = mix( col, col * mix( vec3( .74, .72, .70 ) - .12 * min( film * 2., 1. ), vec3( .60, .58, .56 ), deep_ ), max( water, min( film * 1.6, .9 ) ) );
   diffuseColor.rgb = col;
 `;
 const GROUND_LIGHT = `
@@ -369,11 +369,11 @@ const GROUND_LIGHT = `
     vec3 air = E_TOP * ( .26 + .54 * gN.y ) + E_MID * .18 + E_LOW * ( .046 - .034 * gN.y ) + E_HOR * ( .024 - .021 * gN.y ) + E_SUNCOL * E_SUNVIS * max( .035 - .011 * gN.y + .05 * dot( gN.xz, E_SUNDIR.xz ), 0. );
     air = mix( air, dot( air, vec3( .30, .45, .25 ) ) * vec3( 1.08, 1., .92 ), .78 );      // shade is cool, but the ground keeps its own colour
      reflectedLight.indirectDiffuse += air * uSkyLight * diffuseColor.rgb; reflectedLight.indirectDiffuse *= open_ * touch; reflectedLight.directDiffuse *= .3 + .7 * touch;
-    float gloss = max( max( water, film ), damp * ( .34 + .52 * E_RAIN ) );
+    float gloss = max( max( water, sqrt( film ) ), damp * ( .40 + .46 * E_RAIN ) );
     if ( gloss > .01 ) {
-      float flat_ = max( water, film ); vec2 ring = flat_ > .01 && E_RAIN > .01 && far_ < 30. ? rainRings( xz ) * .22 : vec2( 0. ); vec4 air_ = texture2D( uNoise, xz * .21 + E_WINDT * vec2( .013, .009 ) ); vec3 n = normalize( mix( mix( gN, normalize( vWN ), .25 + .65 * smoothstep( 3., 16., far_ ) ), vec3( ring.x + ( air_.r - .5 ) * .09, 1., ring.y + ( air_.g - .5 ) * .09 ), flat_ ) ), R = reflect( -V, n ); R.y = abs( R.y ) + mix( .22, .01, flat_ ); R = normalize( R );
+      float flat_ = max( water, smoothstep( 0., .45, film ) ); vec2 ring = flat_ > .01 && E_RAIN > .01 && far_ < 30. ? rainRings( xz ) * .22 : vec2( 0. ); vec4 air_ = texture2D( uNoise, xz * .21 + E_WINDT * vec2( .013, .009 ) ); vec3 n = normalize( mix( mix( gN, normalize( vWN ), .25 + .65 * smoothstep( 3., 16., far_ ) ), vec3( ring.x + ( air_.r - .5 ) * .09, 1., ring.y + ( air_.g - .5 ) * .09 ), flat_ ) ), R = reflect( -V, n ); R.y = abs( R.y ) + mix( .22, .01, flat_ ); R = normalize( R );
       float nv = 1. - max( dot( V, n ), 0. ), nv4 = nv * nv * nv * nv, fr = mix( .035 + .8 * nv4, mix( .05 + .95 * nv4 * ( .5 + .5 * nv ), .075 + .9 * nv * nv * nv * ( .6 + .4 * nv ), water ), flat_ ), s = dot( R, E_SUNDIR ), m = dot( R, E_MOONDIR );
-      vec3 sky = envSky( R ); sky = mix( sky, vec3( dot( sky, vec3( .3, .5, .2 ) ) ) * vec3( 1.05, 1., .84 ), .8 * film * ( 1. - water ) );      // blue sky over brown sand would come out as lilac, see sea.js
+      vec3 sky = envSky( R ); sky = mix( sky, ( dot( sky, vec3( .3, .5, .2 ) ) * .6 + dot( E_HOR, vec3( .3, .5, .2 ) ) * .55 ) * vec3( 1.03, 1., .92 ), .8 * flat_ * ( 1. - water ) );      // blue sky over brown sand would come out as lilac, see sea.js
       if ( water > .01 ) { float c_ = texture2D( uNoise, ( xz * .035 + R.xz / ( R.y + .25 ) ) * .31 + E_WINDT * .0011 ).r; sky = mix( sky, mix( E_CLOUDDARK, E_CLOUDLIT * .6, smoothstep( .4, .75, c_ ) ), smoothstep( .40, .62, c_ + .22 * E_COVER ) * .42 ); }      // clouds in the puddles, never as bright as in the sky: a white puddle looks like snow
       sky += E_SUNCOL * E_SUNVIS * E_DISC * mix( .35, 5., flat_ ) * exp( ( s - 1. ) * mix( 40., 700., flat_ ) ) * gSeen + vec3( .75, .85, 1. ) * E_MOON * mix( .2, 1., flat_ ) * ( 2.2 * exp( ( m - 1. ) * 900. ) + .25 * exp( ( m - 1. ) * 40. ) ) * gSeen;
       float shine = min( fr * gloss * ( .4 + .6 * touch ) * mix( .7, 1., flat_ ), 1. ); reflectedLight.directDiffuse *= 1. - shine; reflectedLight.indirectDiffuse *= 1. - shine; reflectedLight.indirectDiffuse += sky * shine;

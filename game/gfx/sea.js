@@ -227,9 +227,9 @@ void main() {
   r.y = max( r.y, mix( .07, .01, smoothstep( 10., 60., dist ) ) ) + rough * 1.7;       // of a rough sea the eye sees the sides that are turned towards it: they mirror higher parts of the sky
   #if SEA_Q > 0
     vec4 mq = uMirrorM * vec4( vec3( p.x, 0., p.y ) + r * ( 5. + dist * 1.1 ), 1. ); vec2 mu = clamp( mq.xy / max( mq.w, .01 ), .004, .996 );
-    vec3 sky = textureLod( uMirror, mu, min( rough * 26. + 1.4 * smoothstep( 2., 24., dist ), 3.5 ) ).rgb;
+    vec3 sky = textureLod( uMirror, mu, min( rough * 26. + .8 + 1.0 * smoothstep( 2., 24., dist ), 3.5 ) ).rgb;
     // the many small ripples mix cloud and blue sky: a white cloud never lies in the water as a hard white patch. Only while the sun is low the bright sky keeps its glow
-    float lum = dot( sky, vec3( .3, .5, .2 ) ), most = dot( E_HOR, vec3( .3, .5, .2 ) ) * mix( .6, 1., E_GILD ); sky *= ( min( lum, most ) + .3 * max( lum - most, 0. ) ) / max( lum, .01 );
+    float lum = dot( sky, vec3( .3, .5, .2 ) ), most = dot( E_HOR, vec3( .3, .5, .2 ) ) * mix( .52, 1., E_GILD ); sky *= ( min( lum, most ) + .3 * max( lum - most, 0. ) ) / max( lum, .01 );
   #else
     r = normalize( r ); vec3 sky = envSky( r );
     { float t = ( -485. - p.y ) / min( r.z, -.02 ); vec2 q = vec2( p.x + r.x * t, max( r.y, .8 * v.y ) * t ); float top = texture2D( uCoast, vec2( ( q.x - ( ${X0}. ) ) / ${X1 - X0}., .5 ) ).a; sky = mix( sky, envAir( uRock, vec3( q.x, q.y, -485. ) ), .85 * ( 1. - smoothstep( top * .6, top * 1.1 + 6., q.y ) ) * smoothstep( .5, 16., top ) * step( r.z, -.02 ) * smoothstep( -484., -420., p.y ) ); }      // not for the sea behind the rock
@@ -272,7 +272,7 @@ void main() {
   float ragged = ( lace - .5 ) * .5; cov = max( cov, broken * ( 1. - smoothstep( broken * 1.25 - .15, broken * 1.25 + .1, front + ragged ) ) * step( front, 1.4 ) );
   cov = max( cov, sqrt( broken ) * pow( 1. - behind, 1.7 ) * ( .74 + .2 * blur ) );
   float tip = strong * ( 1. - smoothstep( breaks, breaks * 1.6, s ) ) * smoothstep( .30, .48, vLobe.x ) * ( 1. - smoothstep( 0., .10 + .3 * E_WAVES + px * 1.6, min( turn, 6.2831853 - turn ) * root / ( ROOT * .5 ) ) ); cov = max( cov, tip * .95 );      // the lip that is about to fall
-  cov = max( cov, cliff * ( 1. - smoothstep( .3, 1.6 + 4. * E_WAVES, dep * .8 ) ) * ( .45 + .35 * sin( vB.w * 2. ) ) );
+  cov = max( cov, cliff * max( ( 1. - smoothstep( .3, 1.6 + 4. * E_WAVES, dep * .8 ) ) * ( .45 + .35 * sin( vB.w * 2. ) ), ( 1. - smoothstep( .5, 1.8 + 3.6 * E_WAVES, s ) ) * ( .56 + .2 * E_WAVES + .22 * sin( vB.w * 2. ) ) ) );      // the swell never rests at the foot of a cliff
   cov = max( cov, .5 * E_WAVES * E_WAVES * ( 1. - smoothstep( 6., 21., s ) ) * smoothstep( .05, .5, dep ) );      // in a storm the whole surf is full of foam
   // white caps: near ones on the crests, far ones as small dashes that come and go
   float wild = smoothstep( .38, .95, E_WAVES + .1 * ( ruf - 1. ) ), dash = 0.;

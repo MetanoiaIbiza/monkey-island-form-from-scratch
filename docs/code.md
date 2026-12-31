@@ -36,7 +36,7 @@ Start it in the main folder with `node tools/serve.js` and open http://localhost
 | `gfx/vedra.js`, `scans.js` | The rock Es Vedrà, the scanned pictures of the ground |
 | `gfx/farland.js`, `faraway.js` | The hills, islands and sails far away: their shape, and how they are drawn |
 | `gfx/wood.js`, `woodplan.js` | The pine wood round the spring and the wild plants of the island; where each trunk stands |
-| `gfx/land.js`, `sea.js`, `pools.js`, `flora.js`, `cave.js`, `fx.js`, `fire.js`, `signs.js` | Ground, water, plants, cave, dust and sparks, fire, the signs of light |
+| `gfx/land.js`, `sea.js`, `spray.js`, `pools.js`, `flora.js`, `cave.js`, `fx.js`, `fire.js`, `signs.js` | Ground, water, spray at cliffs and rocks, plants, cave, dust and sparks, fire, the signs of light |
 | `gfx/trail.js` | The golden line on the ground that a hint draws to the next goal |
 | `gfx/props.js`, `houses.js`, `village.js`, `boats.js`, `finds.js`, `cove.js` | Things and buildings |
 | `gfx/ruins.js`, `gfx/mosaic.js`, `places/ruins.js` | Ses Païsses: the stones, the picture of its floor (the same code lays it in the world and on the card), and what one finds and does there |

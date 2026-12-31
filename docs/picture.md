@@ -58,6 +58,12 @@ In the evening the real sun stands behind the rock. The light on it is moved rou
 
 If one of the files is missing, a plain grey mountain appears and the game goes on.
 
+### The sea before the beach
+
+Everything about the water is worked out in `gfx/sea.js`, in one draw call. The small waves of the last 30 m come from one phase (`uBeat.x` plus noise plus the distance to the shore): the vertex shader lifts the water, the fragment shader takes the same phase and works out slope, glassy front, white water and the lace that stays behind, so nothing needs a texture of its own. `ROOT`, `LEAN` and `CREST` at the top of the wave functions say how close the waves follow each other and how far they lean. **`SEA.heightAt` in JavaScript has to give the same height as `seaAt` in the shader**, or the boat and the swimmer do not lie on the water.
+
+Two small pictures are painted once at the start: the ripples, and one with the lace of foam (red) and the net of light on the sea floor (green, a grid of light rays that a wavy surface bends). How much foam there is (`cov`, 0 to 1) and where it is (the lace) are kept apart; the lace is spread evenly, so `cov` .5 means half of the water is white. At night `uGlow` lets tiny animals shine blue where the water is stirred up. `gfx/spray.js` throws up water at the foot of cliffs and rocks, only when the sea is rough (`E_WAVES` above .4), in one draw call for all of it.
+
 ## The land behind the land
 
 The piece of the island one can walk on ends about 230 m inland. What lies behind it is `gfx/farland.js` (the shape: ridges up to Sa Talaiassa, capes, woods, all calculated) and `gfx/faraway.js` (what is drawn: hills, tree cards, white farms, a church, the Bledes in the west, Formentera in the south-east, sails, thin smoke). The far ground starts exactly at the height of the near ground, so there is no edge. It takes its colour from the same air as everything else (`envHaze` and `envVeil` in `gfx/air.js`), and adds a little of its own from ridge to ridge. That makes about 45 000 triangles in three draw calls (28 000 on phones), plus one call with 10 000 (7 000) in the mirror of the sea for the coasts and sails.
