@@ -35,6 +35,7 @@ import * as PostFile from './gfx/post.js';
 import { buildProps } from './gfx/props.js';
 import { makeGoat, makeKeeper } from './gfx/creatures.js';
 import { loadCats, buildCats } from './gfx/cats.js';
+import { lifeReady, buildLife } from './gfx/life.js';
 import { loadScans } from './gfx/scans.js';
 import { loadVedra } from './gfx/vedra.js';
 import { buildFinds } from './gfx/finds.js';
@@ -1311,6 +1312,7 @@ async function boot() {
   finds = buildFinds({ boat: () => props.boat() }); fire = buildFire({ world, fx: { bit: (...a) => fx && fx.bit(...a) }, calm: () => CALM.matches }); quests = initQuests(questHost()); quests.build(); buildCats({ world, camera, spot, groundY, lamp: lamps, S: () => S, t, duo: () => duo, AUDIO, buzz, toast, xp: n => quests.xp(n), save }); setLoad(70); await tick();
   { const lost = findTops(); if (lost.length) console.warn('no wall for these tops:', JSON.stringify(lost)); } strawHeap(world);
   putPart('flora', FloraFile); setLoad(85); await tick();
+  await lifeReady(); buildLife({ world, camera, groundY, spot, say, t, audio: AUDIO, still: () => CALM.matches, hour: hourNow, atSea: () => !!(trip && trip.active), level: () => STATE !== 'play' || active === cave || FILM.on ? 0 : busy ? .5 : 1 });      // the small animals
   buildCave(); putPart('fx', FxFile); trip = createTrip(tripHost()); fx.carry(boat); scenes = createScenes(sceneHost()); mapBase = display.tear(paintMap(mapC)); mirrored(boat); sortLayers(world);
   moods = createMoods({ host, wx, duo, t, drops: fx && fx.shake, mayTalk: () => STATE === 'play' && !quests.racing && !busy && !host.sheetOpen() && !duo.stage.on });
   if (!TEST.has('wx')) { if (!['auto', ...WeatherFile.WEATHERS].includes(SET.wx)) SET.wx = 'auto'; if (SET.wx !== 'auto') wx.choose(SET.wx, 0); }
