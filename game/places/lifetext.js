@@ -6,12 +6,12 @@ deep(TXT.en, {
   S: {
     life_lizard: 'A wall lizard, green and blue, warming itself on the stone. It lived here long before anybody drew a map of the place.',
     life_hen: 'A hen. It looks at you with one eye, then with the other, and is not convinced by either result.',
-    life_cock: 'The cock of the farm. He believes that the sun comes up because of him, and nobody has the heart to tell him.',
+    life_cock: 'The farm’s cockerel. He believes that the sun comes up because of him, and nobody has the heart to tell him.',
     life_gull: 'A gull. It walks like somebody who is about to ask for the rent.',
     life_hoopoe: 'A hoopoe, dressed for a ball that nobody else has been told about.',
-    life_sheep: 'A sheep. It chews on the question who you might be, and swallows.',
-    life_crab: 'A crab. It has seen you, and leaves sideways, so that it does not look like running away.',
-    life_shag: 'A cormorant that hangs itself out to dry. The washing of the sea.'
+    life_sheep: 'A sheep. It chews on the question of who you might be, and swallows.',
+    life_crab: 'A crab. It has seen you, and leaves sideways, so that it doesn’t look as if it were running away.',
+    life_shag: 'A cormorant, hung out to dry. The sea does its own washing.'
   }
 });
 deep(TXT.es, {
@@ -24,6 +24,6 @@ deep(TXT.es, {
     life_hoopoe: 'Una abubilla, vestida para un baile del que nadie más se ha enterado.',
     life_sheep: 'Una oveja. Mastica la cuestión de quién serás tú, y se la traga.',
     life_crab: 'Un cangrejo. Te ha visto y se marcha de lado, para que no parezca que huye.',
-    life_shag: 'Un cormorán que se ha tendido a secar. La colada del mar.'
+    life_shag: 'Un cormorán, puesto a secar. El mar hace su propia colada.'
   }
 });
