@@ -75,11 +75,12 @@ export function createFriend(host) {
   function measure() {
     const j = jobs[0]; if (!j) return; collect();
     if (!j.near) { const r = hypot(j.s.hw || j.s.r, j.s.hd || 0) + .3; j.near = solidOnes.filter(m => { if (m.isInstancedMesh) return true; const b = m.geometry.boundingSphere; W.copy(b.center).applyMatrix4(m.matrixWorld); return hypot(W.x - j.s.x, W.z - j.s.z) < b.radius * m.matrixWorld.getMaxScaleOnAxis() + r; }); return; }
-    // measured twice: with the simple shape that throws the shadow (props.js), for it closes the joints between the stones of a wall, and without it, for over a counter it is a hand too high
-    const real = j.ys.length === j.pts.length, L = real ? j.real : j.ys, [x, z] = j.pts[L.length], y0 = max(j.s.y, j.g + .3) + .7; ray.set(V.set(x, y0, z), DOWN); ray.far = y0 - j.g + .5; let best = null;
-    const two = j.near.map(m => m.geometry).filter(g => g.userData.shade).map(g => [g, g.drawRange.start, g.drawRange.count]); for (const [g] of two) g.setDrawRange(0, real ? g.userData.core + g.userData.fine : Infinity);
-    try { best = ray.intersectObjects(j.near, false).find(h => h.face); } catch (e) { /* a thing without corners */ } for (const [g, from, n] of two) g.setDrawRange(from, n);
-    const flat = best && W.copy(best.face.normal).transformDirection(best.object.matrixWorld).y > .8; L.push(flat ? best.point.y : NaN); if (L.length < j.pts.length || !real && two.length) return;
+    // one ray tells two heights: with the simple shape that throws the shadow (props.js), for it closes the joints between the stones of a wall, and without it (real), for over a counter it is a hand too high
+    const [x, z] = j.pts[j.ys.length], y0 = max(j.s.y, j.g + .3) + .7; ray.set(V.set(x, y0, z), DOWN); ray.far = y0 - j.g + .5; let hits = [];
+    const two = j.near.map(m => m.geometry).filter(g => g.userData.shade).map(g => [g, g.drawRange.start, g.drawRange.count]); for (const [g] of two) g.setDrawRange(0, Infinity);
+    try { hits = ray.intersectObjects(j.near, false).filter(h => h.face); } catch (e) { /* a thing without corners */ } for (const [g, from, n] of two) g.setDrawRange(from, n);
+    const top = h => h && W.copy(h.face.normal).transformDirection(h.object.matrixWorld).y > .8 ? h.point.y : NaN, drawn = h => { const u = h.object.geometry.userData; return !u.shade || h.faceIndex * 3 < u.core + u.fine; };
+    j.ys.push(top(hits[0])); j.real.push(top(hits.find(drawn))); if (j.ys.length < j.pts.length) return;
     const over = j.ys.map((y, i) => y - j.real[i]).filter(d => d === d).sort((a, b) => a - b); if (over[over.length >> 1] > .06) j.ys = j.real; jobs.shift(); const s = j.s, out = []; let from = 0; const fits = (a, b) => abs(j.ys[a] - j.ys[b]) < .085, high = i => { const h = j.ys[i] - host.groundY(j.pts[i][0], j.pts[i][1]); return h > LOW && h < HOP; };
     for (let i = 0; i <= j.ys.length; i++) if (i === j.ys.length || !high(i) || i > from && !fits(i, i - 1)) { if (i - from >= 3 || i - from === 2 && j.st > .15) out.push({ a: j.pts[from][2], b: j.pts[i - 1][2], ys: j.ys.slice(from, i), st: j.st }); from = i < j.ys.length && high(i) ? i : i + 1; } if (out.length) s.perch = out.map(p => ({ ...p, s, axis: axis(s) }));
   }
