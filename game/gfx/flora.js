@@ -336,6 +336,8 @@ void main() {
   #endif
 }`;
 
+export { LEAF, LEAF_V, LEAF_F, leafMaterial, twigs, bindShadow };      // for plants that somebody plants by hand: gfx/orchard.js
+
 // Five kinds of bushes from one list of cards, so all of them are one draw call. A card is [x, y, z, radius] in a plant of size 1.
 // The first two kinds are domes, the others are stems with flowers that spread from the root. cell: picture, light: tint of its leaves (1 = as photographed)
 const CARDS = 20, ring = (n, y, r, rad, turn = 0) => Array.from({ length: n }, (_, i) => new THREE.Vector4(Math.cos((i + turn) / n * 6.283 + turn) * r, y + .05 * Math.sin(i * 2.4 + turn), Math.sin((i + turn) / n * 6.283 + turn) * r, rad * (1 + .12 * Math.sin(i * 3.7 + turn))));

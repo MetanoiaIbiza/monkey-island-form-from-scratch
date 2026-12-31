@@ -5,6 +5,7 @@
 | `goat.gltf.json`, `goat_0.webp`, `goat_1.webp` | `creatures/`, completely from code | `game/gfx/creatures.js` |
 | `keeper.gltf.json`, `keeper_0.webp` … `keeper_3.webp` | `creatures/`, completely from code | `game/gfx/creatures.js` |
 | `gx_cats_cat.json` | `cats/mk_cat.mjs` out of `cats/cat.json` | `game/gfx/cats.js` |
+| `gx_donkey.json` | `donkey/`, completely from code | `game/gfx/donkey.js` |
 
 The Keeper is the giant lizard in the cave. He and the goat were not modelled by hand, and nothing is downloaded for them: their shapes are formulas in Python, and fur and scales are painted by code. The movements of all animals are not here, they are written in `creatures.js` and `cats.js`.
 
@@ -61,6 +62,14 @@ mkdir -p cats/tmp && node cats/mk_cat.mjs cats/cat.json cats/tmp/gx_cats_cat.jso
 One set of points with two lists of triangles, 3000 for near and 1100 for far. Other numbers can be given at the end of the line. All three cats of the game are this one model, `cats.js` paints a different coat on each.
 
 `cat.json` is the cat of an earlier version of this game. The files it was modelled with were not kept, so this file is the source.
+
+## Donkey
+
+```
+venv/bin/python donkey/donkey_make.py      # writes creatures/tmp/donkey/gx_donkey.json
+```
+
+`donkey_shape.py` is her body as a formula, `donkey_make.py` turns it into 9000 triangles for near and 2200 for far, adds bones and colours and writes `gx_donkey.json`. There are no pictures: hair, stripes and eyes are drawn by the shader in `donkey.js`, which also works out her walk from the way she has gone. That is why her hooves do not slide.
 
 ## Checked
 

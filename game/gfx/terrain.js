@@ -34,10 +34,12 @@ export const TRACKS = [[[93, 24], [103, 25.5], [112, 28.5], [119, 29], [123, 30]
 // where people walk over the beach: trodden by feet only, no ruts. They join the path, the tracks, the jetty, the bar and the huts
 // small fields near the houses [x, z, half width, half depth], and the trees people planted [x, z, kind, height]: 0 olive, 1 fig, 2 carob, 3 almond
 export const FIELDS = [[-10, 55, 8, 6], [-43.5, 26, 6.5, 4.5], [68, 52, 5.5, 7], [104, 41, 7.5, 5.5]];
+FIELDS.push([-259.2, 79.7, 4.6, 4.9, 1], [-257.2, 89.4, 5, 4.9, 1], [-265.6, 95.4, 7.6, 2.6, 1], [-270.4, 91.4, 2.2, 2.2, 1]);      // the red earth of the hidden orchard. The last number: no border of stones, the orchard has its own wall
 export const GROVES = [[-6.5, 51.8, 3, 3.3], [-7.7, 57.6, 3, 3.7], [-14.3, 58.9, 3, 3.1], [-14.2, 50.7, 3, 3.5], [-3.7, 55, 3, 3], [-11.4, 54.5, 3, 3.6], [-42.5, 24.4, 1, 3.5], [-39.2, 27.9, 1, 3.9], [-38.7, 23.2, 1, 3], [67.8, 46.6, 0, 3.6], [70.1, 55.9, 0, 3.9], [64.9, 49.7, 0, 3.2], [65.6, 55.7, 0, 3.5], [68.3, 52.1, 0, 3.3],
   [106.6, 40.6, 0, 3.6], [99.9, 39.5, 2, 4.4], [101.4, 44.9, 0, 3.3], [109.4, 44.2, 0, 3.9], [104, 37.1, 0, 3.1], [109.7, 37.3, 2, 4], [119, 46.6, 2, 4.8], [139.5, 21.1, 0, 3.6], [142.4, 39.9, 3, 3.4], [-39.9, 44.8, 0, 3.8], [-14.1, 46.6, 1, 3.7], [-22.9, 59.1, 2, 4.6], [-42.2, 50, 3, 3.4], [-21.1, 33.9, 0, 3.5], [41.2, 43.6, 0, 3.7], [57.9, 59.3, 1, 3.6], [60.1, 41.1, 3, 3.3], [43.1, 52.5, 2, 4.4], [81.7, 93, 3, 3.5], [75.2, 79.4, 0, 3.6]];
 export const WAYS = [[[-50, 6], [-38, 9.6], [-24, 12], [2, 12.6], [28, 12], [50, 9.5], [66, 9.6], [74, 6.4], [88, 5.8], [95, 11], [108.3, 10.2]], [[95, 11], [94.2, 18], [93, 24]],
   [[-27, 40], [-40, 44], [-46, 55], [-45, 67], [-41, 76], [-36, 84]], [[-36, 90], [-24, 93], [-6, 91], [8, 86]]];      // to the spring, and from there to the ruins
+WAYS.push([[-263, 68.5], [-264.4, 72.4], [-268.3, 75.2]], [[-264.6, 73.5], [-264.8, 80.5], [-266.3, 84.6], [-267.8, 86.9], [-271.6, 89.2]], [[-269, 75.1], [-273, 74.4], [-276.7, 77]]);      // in the hidden orchard: to the wheel, to the table, to the shed
 export const SPOTS = { church: [128, 33, -2.214], finca: [-28, 47, Math.PI - .12], small: [52, 50, Math.PI + .25], mill: [86, 84, -2.6] };
 // the three places inland, one file each in places/ and gfx/: middle x, z, how far the level ground reaches, radius without wild plants, radius in which one is "there"
 export const INLAND = { ruins: [24, 80, 17, 16, 21], spring: [-34, 88, 12, 7, 18, -1.6], orchard: [-268, 84, 19, 19, 24] };
@@ -114,6 +116,7 @@ export function shorePoint(x) { for (let z = -12; z <= 14; z += .25) { const h =
 // places where things of the story stand or lie: keep plants and stones away from them
 export const KEYSPOTS = [[-26, 5], [-42, .8], [6, 9], [74, 7], [-162, -3], [-262, 6], [20, 1.5], [10, 8], [-164, 6], [-135.8, -1], [-116, 23], [-118.6, 24], [2, -1], [2, 9.5], [8, 8], [-108, 26], [-254, 5], [-269, -3],
   ...['herb_thyme', 'herb_fennel', 'herb_sabina', 'herb_chamomile', 'kiln', 'beacon', 'nest', 'ochre', 'chest', 'raceflag', 'finish'].map(k => QPOS[k]), ...QPOS.cairns, ...QPOS.wood, ...QPOS.feathers, ...QPOS.marks, ...QPOS.cps];
+KEYSPOTS.push(QPOS.pot = [-258.1, 15.35]);      // the lost pot of the water wheel, in the quarry
 export const nearKey = (x, z, r) => KEYSPOTS.some(k => Math.hypot(x - k[0], z - k[1]) < r);
 // own row of random numbers, always the same: const R = seeded(42); R() gives 0..1. Every graphics file uses its own, so no part changes another
 export const seeded = s => { let k = (s * 7919 + 1) % 2147483646 + 1; return () => (k = (k * 16807) % 2147483647) / 2147483647; };

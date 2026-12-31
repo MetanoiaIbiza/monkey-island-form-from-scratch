@@ -556,6 +556,7 @@ function buildStones(world, mat) {
   wall(-78, 30, -60, 44); wall(-106, 31, -86, 42); wall(-176, 14, -150, 22); wall(30, 34, 60, 30);
   // Low borders round the fields, one side open. Nobody walks through them
   FIELDS.forEach(([x, z, w, d], i) => {
+    if (FIELDS[i][4]) return;
     field = 'field' + i; const c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [x + a * w + (R() - .5) * 1.2, z + b * d + (R() - .5) * 1.2]);
     for (let k = 0; k < 4; k++) { const a = c[k], b = c[(k + 1) % 4], parts = k === i % 4 ? [[0, .36], [.62, 1]] : [[0, 1]];
       for (const [u, v] of parts) { const p = a.map((q, j) => q + (b[j] - q) * u), q = a.map((o, j) => o + (b[j] - o) * v), L = Math.hypot(q[0] - p[0], q[1] - p[1]); wall(...p, ...q, 3, 1.75); const n = Math.max(1, Math.round(L / 4)); for (let m = 0; m < n; m++) { const t = (m + .5) / n, sx = p[0] + (q[0] - p[0]) * t, sz = p[1] + (q[1] - p[1]) * t; solid({ x: sx, z: sz, hw: L / n / 2 - (n === 1 ? .25 : 0), hd: .22, turn: Math.atan2(-(q[1] - p[1]), q[0] - p[0]), y: H(sx, sz) + .6 }); } } }
