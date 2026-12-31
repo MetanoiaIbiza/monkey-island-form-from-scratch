@@ -356,7 +356,7 @@ const GROUND_PAINT = `
     // the low scrub of these hills, mastic, rosemary and heath, too small and too many to be drawn: from some way off it lies over the slopes as dark green spots
     float s_ = smoothstep( 45., 130., far_ ) * ( 1. - sand ) * ( 1. - trod ) * ( 1. - acre ) * ( 1. - walk ); if ( s_ > .01 ) { vec4 n_ = texture2D( uNoise, xz * .037 + hp.xy * .06 ); col = mix( col, mix( vec3( .066, .080, .038 ), vec3( .150, .150, .078 ), n_.b ) * ( .7 + .6 * rl.z ), s_ * smoothstep( .40, .62, n_.g * .6 + n_.r * .4 + hp.z * .14 - .05 * rk ) * mix( .85, .5, rk ) ); } }   // far away the plants are no longer drawn: the ground takes on their colour
   { float w = woods( xz, hp.y * 4. + hp.z * 3. ) * ( 1. - .85 * rk ) * ( 1. - .55 * trod ) * ( 1. - r3 ) * ( 1. - sand );      // under the pines (woodplan.js): the needles of many years, rusty, in fine threads that lie across each other, with dark earth between them
-    if ( w > .01 ) { vec2 q = mat2( .8, .6, -.6, .8 ) * xz; float a = texture2D( uNoise, q * vec2( 3.1, .62 ) ).b, b = texture2D( uNoise, q.yx * vec2( 2.7, .54 ) + .4 ).b, k = clamp( .5 + ( max( a, b ) - .58 ) * 2.4 + hp.z * .5 + ( rl.z - .5 ) * .5, 0., 1. );
+    if ( w > .01 ) { vec2 v = xz + hp.zx * .22; float a = texture2D( uNoise, mat2( .8, .6, -.6, .8 ) * v * vec2( 4.3, 1.5 ) ).b, b = texture2D( uNoise, mat2( .94, -.34, .34, .94 ) * v * vec2( 1.7, 5.1 ) + .4 ).b, k = clamp( .5 + ( mix( a + b, 2. * max( a, b ) - .12, .4 ) - 1.04 ) * 1.5 * smoothstep( 26., 7., far_ ) + hp.z * .6 + ( rl.z - .5 ) * .7, 0., 1. );
       col = mix( col, mix( vec3( .145, .092, .058 ), vec3( .36, .235, .145 ), k ), .88 * w * smoothstep( .1, .5, w + hp.x * .4 + .1 ) ); place.z *= 1. - .3 * w; } }
   float water = 0., film = 0., damp = E_WET, up = ( rl.z - .4 ) * .05, deep_ = 0.;
   if ( land.z > .05 && y < 1.2 ) { vec2 w = shoreWet( xz, y, hp.x * .05 + up * .8 ); film = w.x * smoothstep( .3, .7, land.z ); damp = max( damp, w.y * smoothstep( .2, .6, land.z ) ); }
@@ -413,10 +413,10 @@ function shore(x, z) {
 function under(x, z) {
   if (x < -290 || x > -240 || z > 16) return shore(x, z); for (const [x0, x1, z0, z1, y] of POOLS) { const o = Math.max(x0 - x, x - x1, z0 - z, z - z1); if (o < .1) return -2.1; if (o < 2.45) return Math.min(y - .16, onOldLand(() => H(x, z))); } return shore(x, z);
 }
-// The smugglers' cove needs smaller cells than the rest: its walls are steep and stand close together. The cells in this window (x from, to, z from, to) are cut into CUT x CUT. On the rim of the window the points lie on the edges of the large cells, so there is no gap
-const COVE = [103, 141, -27, 11], CUT = LITE ? 3 : 2;
+// Two places need smaller cells than the rest: the smugglers' cove, whose walls are steep and stand close together, and the hollow of the brook in the wood. The cells in these windows (x from, to, z from, to) are cut into CUT x CUT. On the rim of a window the points lie on the edges of the large cells, so there is no gap
+const FINER = [[103, 141, -27, 11], [-50, -37, 69, 90]], CUT = LITE ? 3 : 2;
 function buildGround(world, mat) {
-  const X = gridLine(GX), Z = gridLine(GZ), nx = X.length, nz = Z.length, first = (A, v) => A.findIndex(a => a > v) - 1, wi = first(X, COVE[0]), wn = first(X, COVE[1]) + 1 - wi, wj = first(Z, COVE[2]), wm = first(Z, COVE[3]) + 1 - wj, ww = wn * CUT + 1, wh = wm * CUT + 1, size = (nx * nz + ww * wh) * 3;
+  const X = gridLine(GX), Z = gridLine(GZ), nx = X.length, nz = Z.length, first = (A, v) => A.findIndex(a => a > v) - 1; let n0 = nx * nz; const wins = FINER.map(c => { const wi = first(X, c[0]), wn = first(X, c[1]) + 1 - wi, wj = first(Z, c[2]), wm = first(Z, c[3]) + 1 - wj, w = { wi, wn, wj, wm, ww: wn * CUT + 1, wh: wm * CUT + 1, n0 }; n0 += w.ww * w.wh; return w; }), size = n0 * 3;
   const P = new Float32Array(size), N = new Float32Array(size), M = new Float32Array(size), y = (i, j) => P[(j * nx + i) * 3 + 1];
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const k = (j * nx + i) * 3; P[k] = X[i]; P[k + 1] = under(X[i], Z[j]); P[k + 2] = Z[j]; }
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
@@ -428,13 +428,13 @@ function buildGround(world, mat) {
     const x = P[k], z = P[k + 2], h = P[k + 1], n = fbm(x * .05, z * .05, 3), n2 = fbm(x * .3, z * .3, 2), C = tab(CLIFF, x), e = z - tab(COAST, x), pd = distPath(x, z), steep = 1 - sstep(.62, .86, ny), sand = Math.max(h < .55 && C < .5 ? 1 : (1 - C) * (1 - sstep(14, 34, e)), x > 98 ? 1 - sstep(0, 1.3, inlet(x, z) + n2 * .8) : 0);
     M[k] = h < .6 ? 0 : (1 - sand) * (1 - steep) * sstep(1.3, 2.6, pd) * (.35 + .65 * sstep(-.25, .3, n + n2 * .3)); M[k + 1] = sand; M[k + 2] = h < .5 ? 0 : sstep(.93, .985, ny) * Math.max(sstep(.02, .3, fbm(x * .13 + 9, z * .13 - 4, 2)), .7 * sstep(2.2, .6, Math.min(pd, onTrack(x, z))));
   }
-  for (let j = 0; j < wh; j++) for (let i = 0; i < ww; i++) {
-    const k = (nx * nz + j * ww + i) * 3, u = Math.min(wn - 1, i / CUT | 0), v = Math.min(wm - 1, j / CUT | 0), f = i / CUT - u, g = j / CUT - v, a = ((wj + v) * nx + wi + u) * 3, b = a + nx * 3, mid = (T, o) => lerp(lerp(T[a + o], T[a + 3 + o], f), lerp(T[b + o], T[b + 3 + o], f), g);
+  for (const { wi, wn, wj, wm, ww, wh, n0 } of wins) for (let j = 0; j < wh; j++) for (let i = 0; i < ww; i++) {
+    const k = (n0 + j * ww + i) * 3, u = Math.min(wn - 1, i / CUT | 0), v = Math.min(wm - 1, j / CUT | 0), f = i / CUT - u, g = j / CUT - v, a = ((wj + v) * nx + wi + u) * 3, b = a + nx * 3, mid = (T, o) => lerp(lerp(T[a + o], T[a + 3 + o], f), lerp(T[b + o], T[b + 3 + o], f), g);
     for (let o = 0; o < 3; o++) { P[k + o] = mid(P, o); N[k + o] = mid(N, o); M[k + o] = mid(M, o); } if (!i || !j || i === ww - 1 || j === wh - 1) continue;
     const x = P[k], z = P[k + 2], e = .45, gx = (under(x + e, z) - under(x - e, z)) / (2 * e), gz = (under(x, z + e) - under(x, z - e)) / (2 * e), ny = 1 / Math.hypot(gx, 1, gz); P[k + 1] = under(x, z); N[k] = -gx * ny; N[k + 1] = ny; N[k + 2] = -gz * ny; look(k, ny);
   }
   const I = [], split = (a, b, c, d, out) => Math.abs(P[a * 3 + 1] - P[d * 3 + 1]) < Math.abs(P[b * 3 + 1] - P[c * 3 + 1]) ? out.push(a, c, d, a, d, b) : out.push(a, c, b, b, c, d);
-  const quad = (i, j, out) => { const u = i - wi, v = j - wj; if (u < 0 || v < 0 || u >= wn || v >= wm) { const a = j * nx + i; split(a, a + 1, a + nx, a + nx + 1, out); } else for (let q = 0; q < CUT * CUT; q++) { const a = nx * nz + (v * CUT + (q / CUT | 0)) * ww + u * CUT + q % CUT; split(a, a + 1, a + ww, a + ww + 1, out); } };
+  const quad = (i, j, out) => { for (const { wi, wn, wj, wm, ww, n0 } of wins) { const u = i - wi, v = j - wj; if (u < 0 || v < 0 || u >= wn || v >= wm) continue; for (let q = 0; q < CUT * CUT; q++) { const a = n0 + (v * CUT + (q / CUT | 0)) * ww + u * CUT + q % CUT; split(a, a + 1, a + ww, a + ww + 1, out); } return; } const a = j * nx + i; split(a, a + 1, a + nx, a + nx + 1, out); };
   for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) quad(i, j, I);
   const whole = new THREE.BufferGeometry(); whole.setAttribute('position', new THREE.BufferAttribute(P, 3)); whole.setAttribute('mask', new THREE.BufferAttribute(M, 3)); whole.setIndex(I);
   // a hole for the rock pool: these cells are left out, a ring of triangles leads from their border down under the stones of the pool
@@ -548,8 +548,8 @@ function block(r) {
 const COVE_STONES = [[120.6, -4.4, 1.75, 3.7, 1.5, .4], [122.3, -2.6, 1.2, 2.3, 1.1, 2.1], [116.5, -4.2, 1.4, 1.8, 1.15, .8], [112.6, -3.4, .9, 1.1, .9, 2.2], [134.1, -1.7, 1.6, 3.1, 1.4, 1.2], [135.2, -5.2, 1.6, 2.7, 1.8, .2], [135.1, -9.2, 1.8, 3.6, 1.6, 2.6], [133.8, -12.3, 1.7, 2.3, 1.7, 1.1], [132.7, .4, .95, 1.7, .85, 3], [130.8, -16.3, 1.4, 1, 1.2, .5],
   [115.3, -13.5, 2.3, 5.3, 1.9, .3], [114.9, -13.3, 1.5, 7, 1.35, 1.4], [117.6, -14.8, 1.2, 1.1, 1.1, 2], [112.9, -14.4, 1.5, 2, 1.3, .9], [129.6, -17.4, 1.8, 2.9, 1.5, 1.9], [127.7, -16.4, 1.05, .7, 1, .4], [131.3, -18, 1.2, 1.5, 1.2, 1], [136.6, -17.1, 2.5, 3.5, 2, 1.6]];
 function buildStones(world, mat) {
-  let field;      // the borders of a field are a tile of their own
-  const R = seeded(31), heaps = new Map(), heap = (x, z) => { const k = field ?? (x < -190 ? 0 : x < -20 ? 1 : 2); if (!heaps.has(k)) heaps.set(k, { p: [], n: [], t: [], i: [], d: [], di: [] }); return heaps.get(k); }, normal = (x, z) => { const e = .8, gx = (H(x + e, z) - H(x - e, z)) / (2 * e), gz = (H(x, z + e) - H(x, z - e)) / (2 * e), l = Math.hypot(gx, 1, gz); return new THREE.Vector3(-gx / l, 1 / l, -gz / l); };
+  let field;      // the borders of a field are a tile of their own. All other stones lie in squares, so that picture and shadow only draw those they can see
+  const R = seeded(31), heaps = new Map(), heap = (x, z) => { const k = field ?? Math.floor((x + 350) / 62) + (z > 45 ? '+' : '-'); if (!heaps.has(k)) heaps.set(k, { p: [], n: [], t: [], i: [], d: [], di: [] }); return heaps.get(k); }, normal = (x, z) => { const e = .8, gx = (H(x + e, z) - H(x - e, z)) / (2 * e), gz = (H(x, z + e) - H(x, z - e)) / (2 * e), l = Math.hypot(gx, 1, gz); return new THREE.Vector3(-gx / l, 1 / l, -gz / l); };
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), pos = new THREE.Vector3(), sc = new THREE.Vector3();
   let skip = false; const built = (x, z) => skip = cleared(x, z) || onTrack(x, z) < 1.5 || onWay(x, z) < .8;      // the lot is drawn on the land as it was before the village: all stones stay where they were, those in the way are left out
   const set = (h, s, tone, rough = 0) => { const o = h.p.length / 3, id = R() + (rough ? 2 : 0); if (skip) return; s.P.forEach((p, i) => { v.fromArray(p).applyMatrix4(m); if (rough) { const k = 1 + rough * (noise2(v.x * .8 + v.z * .5 + id * 9, v.y * .9) + .5 * noise2(v.z * 1.3 - v.x, v.y * 1.6 + id * 5) - .4); v.x = pos.x + (v.x - pos.x) * k; v.z = pos.z + (v.z - pos.z) * k; } h.p.push(v.x, v.y, v.z); v.fromArray(s.N[i]).divide(sc).applyQuaternion(q).normalize(); h.n.push(v.x, v.y, v.z); h.t.push(tone, id); }); for (const i of s.F) h.i.push(i + o); };
@@ -586,7 +586,7 @@ function buildStones(world, mat) {
     vertexShader: '#include <common>\n#include <fog_pars_vertex>\nattribute float dark; varying float vK; void main() { vK = dark * ( 1. - smoothstep( 26., 60., distance( cameraPosition, position ) ) ); vec4 mvPosition = viewMatrix * vec4( position, 1. ); gl_Position = projectionMatrix * mvPosition; vec3 transformed = position;\n#include <fog_vertex>\n}',
     fragmentShader: '#include <common>\n#include <fog_pars_fragment>\nvarying float vK; void main() { gl_FragColor = vec4( mix( vec3( 1. ), vec3( .42, .42, .45 ), vK * vK * ( 3. - 2. * vK ) ), 1. ); }' });
   for (const h of heaps.values()) {
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(h.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(h.n, 3)); g.setAttribute('tone', new THREE.Float32BufferAttribute(h.t, 2)); g.setIndex(h.i); const o = new THREE.Mesh(g, mat); o.castShadow = true; addTile(world, o, LITE ? 130 : 400);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(h.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(h.n, 3)); g.setAttribute('tone', new THREE.Float32BufferAttribute(h.t, 2)); g.setIndex(h.i); const o = new THREE.Mesh(g, mat); o.castShadow = true; addTile(world, o, LITE ? 110 : 260);
     const d = new THREE.BufferGeometry(); d.setAttribute('position', new THREE.Float32BufferAttribute(h.d.filter((_, i) => i % 4 < 3), 3)); d.setAttribute('dark', new THREE.Float32BufferAttribute(h.d.filter((_, i) => i % 4 === 3), 1)); d.setIndex(h.di); const e = new THREE.Mesh(d, dark); addTile(world, e, 60); e.receiveShadow = false;
   }
 }

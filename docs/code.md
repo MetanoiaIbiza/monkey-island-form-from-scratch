@@ -160,7 +160,8 @@ A step of less than half a metre is climbed, a higher edge stops the player. Bot
 
 `main.js` moves the player on the ground. `parkour.js` takes over as soon as the feet leave it. `park.update()` answers `true` while it is in charge, and `park.mode` says what is going on: `ground`, `air`, `roof`, `hang`, `climb`, `move`, `roll`, `rest` or `swim`.
 
-- **A top to stand on** needs a wall from `solid()` and a line in `gfx/tops.js`: place, and how far the drawn top lies above the `y` of the wall. Only walls in this list can be climbed. Then run `tests/run.sh job n:n_tops`. It measures the drawn world and says where the feet would float or sink.
+- **A top to stand on** needs a wall from `solid()` whose `y` is the drawn upper side, and `top: true`. For walls that were there before, a line in `gfx/tops.js` does the same: place, and how far the drawn top lies above the `y` of the wall. Nothing else can be climbed. Then run `tests/run.sh job n:n_tops`. It measures the drawn world and says where the feet would float or sink.
+- **The edge of a floor that decks lie on**, like the round platform of the water wheel, gets `top: true, deck: true`: whoever walks is on the decks and does not feel it, whoever jumps or climbs finds it. `thin: true` keeps a wall out of the way of the camera, for example the unseen one around a water tank.
 - **Rock** needs no list. Every slope that is steep enough can be climbed, except in the quarry and the cove.
 - **A soft landing** is a place in the list of `gfx/straw.js`. Who leaps from above in that direction is guided into it. Deep water catches every fall as well. A hard landing never hurts for long: nobody can die in this game.
 - **The dog** stays on the ground. `park.below` is the place under the player where he waits, and `park.safe` is the last good place on foot. That one is saved.

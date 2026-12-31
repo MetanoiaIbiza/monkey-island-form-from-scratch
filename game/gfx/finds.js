@@ -439,3 +439,6 @@ export function buildFinds() {
     murex() { const [b] = once('murex', murexShape), at = shore(QPOS.murexX); return lay(small([[b, M.solid]], at, 55, [.6, .35, .5]), at, 1, 1, .03); }
   };
 }
+
+// a simple box that is only drawn into the shadow (part SHADE), in place of something with many corners. Its foot stands at x, y, z
+export const crude = (b, x, y, z, w, h, d, ry = 0, rx = 0, rz = 0) => { const part = b.part; b.part = SHADE; b.at(x, y, z, ry, rx, rz).use(LIME); for (const [U, N] of [[[1, 0], [0, 1]], [[-1, 0], [0, -1]], [[0, -1], [1, 0]], [[0, 1], [-1, 0]]]) b.sheet(1, 1, (u, v) => [(N[0] + U[0] * (u * 2 - 1)) * w / 2, v * h, (N[1] + U[1] * (u * 2 - 1)) * d / 2]); b.sheet(1, 1, (u, v) => [(u - .5) * w, h, (.5 - v) * d]); b.back(); b.part = part; };

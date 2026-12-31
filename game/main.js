@@ -48,7 +48,7 @@ import { createScenes } from './gfx/scenes.js';
 import { createStage } from './gfx/stage.js';
 import { createShots } from './gfx/shots.js';
 import { createActing } from './gfx/acting.js';
-import { paintMap, toMap } from './gfx/map.js';
+import { paintMap, toMap, DRAWN } from './gfx/map.js';
 import { createDisplay } from './display.js';
 import { createLeaves } from './leaf.js';
 window.ISLAND = true;      // this browser could read all the files: without this sign index.html says that it is too old
@@ -982,7 +982,7 @@ const beside = (cv, k) => (_, x, z, room) => {
   let [a, b] = toMap(cv, x, z); for (const n in PLACES) { const [p, q] = toMap(cv, PLACES[n][0], PLACES[n][1]), d = Math.hypot(a - p, b - q), far = (17 + (room || 7)) * k; if (d >= far) continue; if (d > 3 * k) { a = p + (a - p) * far / d; b = q + (b - q) * far / d; } else { a = p + far * .72; b = q - far * .69; } }
   if (room) bigMarks.push([a / cv.width, b / cv.height, room]); return [a, b];
 };
-function markBigMap() { const cv = $('#bigmap'), [a, b] = toMap(cv, -150, -12); bigMarks = [[a / cv.width, (b - cv.width * .0125) / cv.height, cv.clientWidth * .013]];      // the drawing of the tower stays free of names as well
+function markBigMap() { const cv = $('#bigmap'); bigMarks = DRAWN.map(([x, z, up, r]) => { const [a, b] = toMap(cv, x, z); return [a / cv.width, (b - cv.width * up) / cv.height, cv.clientWidth * r]; });      // the drawings of the tower and of the places inland stay free of names as well
   drawMarks(cv, cv.getContext('2d'), bigBase, 2.2 * cv.width / 1200, beside(cv, cv.width / (cv.clientWidth || 1000))); leaves.spread(bigMarks); }
 function renderBigMap() {
   const cv = $('#bigmap'), here = placeKey(); if (!bigBase) { const fine = leaves.upright() || devicePixelRatio > 1.4 ? 2 : 1; cv.width *= fine; cv.height *= fine; bigBase = display.tear(paintMap(cv, fine), .19); }

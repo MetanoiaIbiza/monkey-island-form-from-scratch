@@ -3,6 +3,9 @@
 //   solid({ x, z, r, y })                      round: radius r, up to the height y (world)
 //   solid({ x, z, hw, hd, turn, y })           box: half width, half depth, turned like rotation.y of the object
 //   solid({ ..., from })                       something in the air, like a sail: only the camera keeps out of it, people walk below
+//   solid({ ..., top: true })                  its upper side is flat and drawn where y says: one can climb it and stand on it (see also tops.js)
+//   solid({ ..., top: true, deck: true })      the same for the edge of a floor that decks lie on: who walks is on the decks and does not feel it
+//   solid({ ..., thin: true })                 the camera looks past it, for example a wall that nobody sees around water
 //   deck({ x, z, hw, hd, turn, y, sound })     something to stand on at the height y; sound 'wood' or 'stone'
 //   deck({ x0, x1, z0, z1, y, hole, sound })   the same, straight; hole [x0, x1, z0, z1] is left out
 export const SOLIDS = [], DECKS = [];
@@ -31,7 +34,7 @@ export function onDeck(x, z) {
 export function pushOut(p, r = .32, feet = -1e9, but = null) {
   let hit = false;
   for (let pass = 0; pass < 3; pass++) for (const s of wallsAt(p.x, p.z)) {
-    if (s.from !== undefined || s.y < feet + .3 || s === but) continue; const dx = p.x - s.x, dz = p.z - s.z;
+    if (s.from !== undefined || s.y < feet + .3 || s === but || s.deck && feet < -1e8) continue; const dx = p.x - s.x, dz = p.z - s.z;
     if (s.r) { const l = Math.hypot(dx, dz), m = s.r + r; if (l < m && l > 1e-4) { p.x = s.x + dx / l * m; p.z = s.z + dz / l * m; hit = true; } continue; }
     const R = s.hw + s.hd + r; if (dx > R || dx < -R || dz > R || dz < -R) continue;
     const u = dx * s.c - dz * s.s, v = dx * s.s + dz * s.c, a = s.hw + r - Math.abs(u), b = s.hd + r - Math.abs(v); if (a <= 0 || b <= 0) continue;
@@ -59,7 +62,7 @@ export { wallsAt };
 // is this point of the air inside a wall? Thin things (posts, trunks) do not count: the camera may look past them
 export function inSolid(x, y, z, r = .15) {
   for (const s of wallsAt(x, z)) {
-    if (y > s.y + .1 || y < s.from) continue; const dx = x - s.x, dz = z - s.z;
+    if (y > s.y + .1 || y < s.from || s.thin) continue; const dx = x - s.x, dz = z - s.z;
     if (s.r) { if (s.r > .5 && dx * dx + dz * dz < (s.r + r) ** 2) return true; continue; }
     const R = s.hw + s.hd + r; if (dx > R || dx < -R || dz > R || dz < -R) continue;
     if (Math.abs(dx * s.c - dz * s.s) < s.hw + r && Math.abs(dx * s.s + dz * s.c) < s.hd + r) return true;

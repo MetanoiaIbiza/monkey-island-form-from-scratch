@@ -28,6 +28,7 @@ export function strawHeap(world) {
   const R = seeded(88), N = 900, [map, bumpMap] = stalks(seeded(31)), stalk = new THREE.BoxGeometry(.011, .011, .46), mat = new THREE.MeshStandardMaterial({ map, bumpMap, bumpScale: 1.6, vertexColors: true, roughness: .95 }), thin = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .9 }), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3(), col = new THREE.Color();
   for (const [x, z] of PLACES) {
     const y = H(x, z), root = new THREE.Group(), body = new THREE.Mesh(mound(R), mat), hair = new THREE.InstancedMesh(stalk, thin, N); root.position.set(x, y, z); root.add(body, hair); world.add(root); body.castShadow = body.receiveShadow = hair.receiveShadow = true;
+    hair.onBeforeRender = (r, s, cam) => { hair.count = v.setFromMatrixPosition(cam.matrixWorld).distanceToSquared(root.position) < 700 ? N : 0; };      // beyond 26 m the picture on the heap says it all
     const p = body.geometry.attributes.position, nn = body.geometry.attributes.normal;
     for (let i = 0; i < N; i++) {      // single stalks lie on the heap, a few on the ground around it
       const far = i > N * .84, a = R() * 6.283, k = Math.floor(R() * p.count);

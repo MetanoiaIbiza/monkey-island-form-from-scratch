@@ -91,7 +91,7 @@ let level = null; const COS = Math.cos(SPRING[2]), SIN = Math.sin(SPRING[2]);
 function springLand(x, z, h) {
   if (level === null) { const [X, Z, , , , dy] = INLAND.spring; level = hRaw(X, Z) + dy; } const dx = x - SPRING[0], dz = z - SPRING[1], a = dx * COS - dz * SIN, b = dx * SIN + dz * COS, up = level + 2.15 + .25 * fbm(x * .3, z * .3, 2) - h;
   if (up > 0) h += up * sstep(-1.2, -3.3, b) * sstep(-13.5, -7, b) * sstep(-8.5, -3.6, a) * sstep(12, 8, a);
-  const [d, k] = brookAt(x, z); return h - .46 * sstep(2.5, .5, d) * sstep(0, .42, k) * sstep(1.05, .7, k);
+  const [d, k] = brookAt(x, z); return h - (.46 + .26 * sstep(.42, .62, k)) * sstep(2.7, .5, d) * sstep(0, .42, k) * sstep(1.05, .82, k);
 }
 const along = (P, x, z) => {
   let m = 1e9;

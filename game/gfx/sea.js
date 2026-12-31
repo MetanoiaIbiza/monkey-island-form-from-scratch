@@ -404,7 +404,7 @@ export function buildSea({ renderer, world, camera }) {
   });
 
   /* ---- before the main picture: lay the fan into the view, draw the mirror image ---- */
-  const V = new THREE.Vector3(), O = new THREE.Vector3(); let drawn = -1, seen = 0, ready = false, dry = false;
+  const V = new THREE.Vector3(), O = new THREE.Vector3(); let drawn = -1, seen = 0, ready = false, dry = false, away = false;
   const ray = (x, y) => V.set(x, y, .5).applyMatrix4(camera.projectionMatrixInverse).applyMatrix4(camera.matrixWorld).sub(O).normalize();
   function layFan() {
     O.setFromMatrixPosition(camera.matrixWorld); const e = camera.matrixWorld.elements, mid = Math.atan2(-e[8], -e[10]), top = O.y - .7; let half = .1, near = 1e9;
@@ -412,14 +412,14 @@ export function buildSea({ renderer, world, camera }) {
     for (let x = -1; x < 2; x++) { ray(x, -1); near = Math.min(near, V.y < -.02 && top > 0 ? top / -V.y * Math.hypot(V.x, V.z) : top > 0 ? 60 : 0); }
     V.set(O.x, O.y - 1, O.z).applyMatrix4(camera.matrixWorldInverse); if (V.z < 0) { V.applyMatrix4(camera.projectionMatrix); if (Math.abs(V.x) < 1.1 && Math.abs(V.y) < 1.1) { half = Math.PI; near = 0; } }     // looking straight down: all around
     U.uFan.value.set(mid, Math.min(Math.PI, half + .07), Math.max(0, near * .92 - .6), clamp(O.y / 4, .7, 9)); mat.uniformsNeedUpdate = true;
-    dry = half < 3 && Math.abs(mid) + half < 1.2 && O.z - tab(COAST, O.x) > 14;      // well behind the coast and looking inland: no sea in this picture, so nothing to mirror
+    const inland = O.z - tab(COAST, O.x); away = inland > 45; dry = half < 3 && Math.abs(mid) + half < 1.2 && inland > 14;      // well behind the coast and looking inland: no sea in this picture, so nothing to mirror
   }
   SEA.before = cam => {
     if (cam !== camera || drawn === frameNo.n) return; drawn = frameNo.n; layFan();
     if (!ready) { ready = true; surf.geometry = surfGeometry(world, strip); }
-    // phones: every second picture, and never together with the shadows, so that the work is even
+    // phones: every second picture, and never together with the shadows, so that the work is even. High up in the hills the sea is so far away that every second picture is enough everywhere
     if (dry && U.uMirror.value) { seen = 9; return; }
-    if (GFX.level > 0 && (!U.uMirror.value || !LITE || ++seen > 1 && (!renderer.shadowMap.needsUpdate || seen > 2))) { seen = 0; mirror.draw(); }
+    if (GFX.level > 0 && (!U.uMirror.value || !LITE && !away || ++seen > 1 && (!renderer.shadowMap.needsUpdate || seen > 2))) { seen = 0; mirror.draw(); }
   };
   if (!world.userData.seaHook) { world.userData.seaHook = true; const prev = world.onBeforeRender; world.onBeforeRender = (r, sc, cam, t) => { prev.call(world, r, sc, cam, t); SEA.before(cam); }; }
   renderer.domElement.addEventListener('webglcontextrestored', () => setTimeout(pics.draw, 0));
