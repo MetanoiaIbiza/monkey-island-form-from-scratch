@@ -2,14 +2,15 @@
 // This file knows where everybody lives and what they do; gfx/zoo.js draws all of them in one draw call (two where they cast a shadow). The models come from sources/models/life.
 // Nobody of them stands in the way, holds anything back or is needed for anything. Butterflies, swifts and the gulls over the sea belong to gfx/flora.js, frogs and dragonflies to gfx/spring.js.
 import * as THREE from '../lib/three.js';
-import { ENV, GFX, LITE, TEST, GROUND, every } from './core.js';
+import { ENV, GFX, LITE, TEST, every } from './core.js';
 import { H, tab, COAST, INLAND } from './terrain.js';
+import { seenY } from './land.js';
 import { pushOut } from './solid.js';
 import { createZoo } from './zoo.js';
 import { createLifeSound } from '../lifesound.js';
 import '../places/lifetext.js';
 
-const { sin, cos, abs, exp, floor, ceil, min, max, PI, atan2, hypot, sign } = Math, TAU = PI * 2;
+const { sin, cos, abs, exp, floor, min, max, PI, atan2, hypot, sign } = Math, TAU = PI * 2;
 const clamp = (x, a, b) => max(a, min(b, x)), sst = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, ang = a => atan2(sin(a), cos(a));
 const near = (now, want, speed, dt) => now + (want - now) * (1 - exp(-speed * dt)), rnd = (a, b) => a + Math.random() * (b - a), pick = l => l[floor(Math.random() * l.length)];
 const wave = (t, a, b = 0) => sin(t * a + b) * .6 + sin(t * a * 1.73 + b * 2.1) * .4;
@@ -73,18 +74,9 @@ const nod = (ph, amp) => { const u = (ph / PI + .15) % 1; return u < .68 ? amp *
 function flap(s, up, late, sweep = 0) { turn(s, 'wingAL', 0, sweep, up); turn(s, 'wingAR', 0, -sweep, -up); turn(s, 'wingBL', 0, -sweep * 1.6, late); turn(s, 'wingBR', 0, sweep * 1.6, -late); }
 
 /* ================= everybody together ================= */
-// The ground that is drawn is a net of triangles and lies up to 10 cm beside H(). Under a man nobody sees that, under a hen everybody does: where animals walk, the true height is read out of the triangles once. x0, x1, z0, z1
-const WALKED = [[-37, -19, 29, 46], [-34, 67, -2, 17], [-252, -238, -14, -1], [117, 132, -16, -5], [-97, -54, 9, 30], [-268, -258, 54, 77], ...MEADOWS.map(m => [m[0] - m[2] - 2, m[0] + m[2] + 2, m[1] - m[2] - 2, m[1] + m[2] + 2])];
-function trueGround(walkY) {
-  const STEP = .25, maps = WALKED.map(([x0, x1, z0, z1]) => { const w = ceil((x1 - x0) / STEP) + 1, h = ceil((z1 - z0) / STEP) + 1; return { x0, z0, w, h, a: new Float32Array(w * h).fill(-99) }; });
-  for (const t of GROUND) { const g = t.geometry, p = g.attributes.position.array, I = g.index.array, B = g.boundingBox; for (const m of maps) {
-    const X1 = m.x0 + (m.w - 1) * STEP, Z1 = m.z0 + (m.h - 1) * STEP; if (B.min.x > X1 || B.max.x < m.x0 || B.min.z > Z1 || B.max.z < m.z0) continue;
-    for (let i = 0; i < I.length; i += 3) { const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3, ax = p[a], az = p[a + 2], bx = p[b], bz = p[b + 2], cx = p[c], cz = p[c + 2], lx = min(ax, bx, cx), hx = max(ax, bx, cx), lz = min(az, bz, cz), hz = max(az, bz, cz); if (hx < m.x0 || lx > X1 || hz < m.z0 || lz > Z1) continue;
-      const D = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz); if (abs(D) < 1e-9) continue; const u1 = min(m.w - 1, floor((hx - m.x0) / STEP)), v1 = min(m.h - 1, floor((hz - m.z0) / STEP));
-      for (let v = max(0, ceil((lz - m.z0) / STEP)); v <= v1; v++) for (let u = max(0, ceil((lx - m.x0) / STEP)); u <= u1; u++) { const x = m.x0 + u * STEP - cx, z = m.z0 + v * STEP - cz, k = ((bz - cz) * x + (cx - bx) * z) / D, l = ((cz - az) * x + (ax - cx) * z) / D; if (k > -1e-4 && l > -1e-4 && k + l < 1.0002) { const y = k * p[a + 1] + l * p[b + 1] + (1 - k - l) * p[c + 1], q = v * m.w + u; if (y > m.a[q]) m.a[q] = y; } } } } }
-  return (x, z) => { const y = walkY(x, z); for (const m of maps) { const u = (x - m.x0) / STEP, v = (z - m.z0) / STEP, i = floor(u), j = floor(v); if (i < 0 || j < 0 || i > m.w - 2 || j > m.h - 2) continue; if (y - H(x, z) > .02) return y;      // a floor, a step, a terrace
-    const q = j * m.w + i, a = m.a, f = u - i, g = v - j, d = (a[q] * (1 - f) + a[q + 1] * f) * (1 - g) + (a[q + m.w] * (1 - f) + a[q + m.w + 1] * f) * g; return abs(d - y) < .25 ? d : y; } return y; };
-}
+// The ground that is drawn is a net of triangles and lies up to 20 cm beside H(). Under a man nobody sees that, under a hen everybody does, so the animals stand on the drawn one
+const trueGround = walkY => (x, z) => { const y = walkY(x, z); if (y - H(x, z) > .02) return y;      // a floor, a step, a terrace
+  const d = seenY(x, z); return abs(d - y) < .25 ? d : y; };
 // cat: where a cat is that walks with the player, if there is one; level: how much of the voices may be heard at this moment, atSea: the boat is on its way
 export function buildLife({ world, camera, groundY: walkY, spot, say, t, audio, still = () => false, hour = () => .2, level = () => 1, cat = () => null, atSea = () => false }) {
   const groundY = trueGround(walkY);
