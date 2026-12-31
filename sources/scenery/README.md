@@ -8,6 +8,7 @@ Pictures of the game that are calculated by scripts, and the lighter files for p
 | `gx_ground_*.webp` | `ground/` | Scanned sand, soil, path and stone | – |
 | `gx_sky_photo_*.webp` | `sky_photo/` | Clouds of photographed skies | – |
 | `gx_flora_cards*`, `gx_flora_relief`, `gx_props_skins` (`.webp`) | `flora_photo/` | Leaves and bark; wood, plaster, thatch, cloth, metal | – |
+| `gx_orchard_leaves`, `gx_orchard_relief` (`.webp`) | `orchard/` | Twigs of orange, fig, vine and pomegranate and their fruit, for the hidden orchard. `leaves.py` calculates them, only the grasses come from `gx_flora_cards` | 15 seconds |
 | `gx_sky_*.webp` of old | `sky/` | The painted clouds. The game does not use them any more | 1.5 minutes |
 | `gx_cave_*.webp` | `cave/` | Rock, net of light on the water, stone door and paving of the cave, and its light | 1.5 minutes |
 | `gx_flora_leaves.webp` | `flora/` | The calculated leaves. The game does not use them any more | 15 seconds |
