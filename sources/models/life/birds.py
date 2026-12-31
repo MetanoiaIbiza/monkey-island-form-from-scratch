@@ -62,6 +62,11 @@ def eye_of(iris, ring=None):
     a = lin(iris); ring = lin(ring) if ring else None
     def f(P, N): d = np.linalg.norm(N[:, 1:] - np.array((.0, .1)), axis=1); return mix(mix(a, ring if ring is not None else a * .5, sstep(.62, .80, d)), (.004, .004, .004), sstep(.55, .47, d))
     return f
+def lower(m, d, top):
+    """shorter legs, after the painting: everything above the legs comes down by d"""
+    f, make = lambda y: np.interp(y, [0, .03, top, 9], [0, .03, top - d, 9 - d]), m.make
+    def go(tile): make(tile); m.o['P'][:, 1] = f(m.o['P'][:, 1]); m.B = [(n, q, (p[0], float(f(p[1])), p[2])) for n, q, p in m.B]; return m
+    m.make = go; return m
 def gull(near=1150, far=300, h=.0052):
     m = Model('gull', .92, stand_bones((0, .37, .13), .215, (0, .515, .185), .042)); f = Field((-24 * h, .10, -.44), (.17, .62, .32), h)
     f.add(loft([(0, .335, .205, .02, .02, .03), (0, .335, .170, .062, .055, .066), (0, .325, .080, .092, .072, .098), (0, .318, -.030, .098, .072, .098), (0, .322, -.130, .080, .066, .070), (0, .332, -.220, .048, .044, .040), (0, .334, -.300, .034, .022, .018), (0, .332, -.350, .028, .010, .009)], 40), .01)
@@ -69,7 +74,7 @@ def gull(near=1150, far=300, h=.0052):
     f.add(inframe(ell((0, 0, 0), (.026, .060, .175)), frame((.082, .345, -.045), (-.20, .03, -1))), .012); f.add(rcone((.050, .345, -.17), (.014, .338, -.400), .022, .0055, (.7, 1, 1)), .012)      # folded wing, the crossed black tips
     f.add(rcone((.045, .255, -.02), (.042, .175, -.018), .038, .015), .025)
     m.body(f, {'body': ((0, .33, .10), (0, .33, -.15), .10), 'neck': ((0, .40, .155), (0, .47, .18), .05), 'head': ((0, .52, .19), (0, .51, .27), .042), 'tail': ((0, .33, -.26), (0, .33, -.36), .04), 'legAL': ((.045, .23, -.02), (.042, .18, -.018), .026)}, gull_paint(False), near // 2, far // 2, lambda P: P + (sstep(.44, .52, P[:, 1]) * .8)[:, None] * (P - np.array((0, .515, .22))), gloss=.08, power=6)
-    m.part(*beak(.258, .507, .070, .0155, .012), 'head', beak_paint(.258, .507, .312), half=False, gloss=.45); m.part(*ball((.0325, .528, .226), .0070, .8, 4, 6), 'head', eye_of('#e9cf6a', '#a8402a'), far=False, gloss=.95); legs(m, .042, .195, -.018, .0090, ((-.45, .075), (.04, .085), (.52, .072)), leg_paint('#dfae34'), web=.05); return m
+    m.part(*beak(.258, .507, .070, .0155, .012), 'head', beak_paint(.258, .507, .312), half=False, gloss=.45); m.part(*ball((.0325, .528, .226), .0070, .8, 4, 6), 'head', eye_of('#e9cf6a', '#a8402a'), far=False, gloss=.95); legs(m, .042, .195, -.018, .0090, ((-.45, .075), (.04, .085), (.52, .072)), leg_paint('#dfae34'), web=.05); return lower(m, .055, .19)
 def outline(span, chord, sweep, nf, nh, bx=.35):
     """front and back edge of a wing: arm to bx of the span, then the hand with nh long feathers"""
     pass
