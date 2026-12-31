@@ -43,7 +43,7 @@ const FAST = s => { const n = s.replace('nextToast(); }, 3700)', 'nextToast(); }
     phase('animals'); const g = await start(SAVE([-26, 36], { oarGiven: 1 })), r = await g.p.evaluate(async () => {
       const g = __g, { f, K } = C, B_ = g.ENV.beasts, near = () => B_.some(s => s.on && Math.hypot(s.pos[0] - f.at.x, s.pos[2] - f.at.z) < 5), out = { n: 0, hunts: 0, kinds: [], creep: 0, low: 0, stare: 0 }; let was = '', a = null; C.on.push(() => { out.n += near() ? .05 : 0; if (K.play === 'hunt' && was !== 'hunt') { out.hunts++; a = f.at.clone(); const k = K.prey.k.name; if (!out.kinds.includes(k)) out.kinds.push(k); } if (K.play === 'hunt') { out.stare += .05; if (K.hunt === 'creep') out.low += .05; } if (was === 'hunt' && K.play !== 'hunt') out.creep = Math.max(out.creep, a.distanceTo(f.at)); was = K.play; });
       for (const [x, z, n] of [[-28.3, 40.2, 90], [-24.6, 39.6, 60]]) { await C.go(x, z, 20); await C.wait(n, () => { K.hopT = 99; return false; }); } g.put(24, 3, 0); await C.wait(45); C.on.pop(); return out; }); log(JSON.stringify(r));
-    B.is(r.n > 30, 'animals are near', r.n); B.is(r.hunts >= 2, 'the cat notices them', r); B.is(r.creep > .8 && r.creep < 3.5, 'and creeps up to them for a moment', r.creep); await end(g);
+    B.is(r.n > 30, 'animals are near', r.n); B.is(r.hunts >= 2, 'the cat notices them', r); B.is(r.low > 1 && r.creep > .4 && r.creep < 3.5, 'and creeps up to them for a moment', [r.low, r.creep]);      /* a hen that comes nearer by herself makes the way shorter */ await end(g);
   }
   if (parts.includes('drink')) {
     phase('drink'); const g = await start(SAVE([-30, 84], { oarGiven: 1, springRuns: 1 }, { disc: { spring: 1, beach: 1 } })), r = await g.p.evaluate(async () => {
