@@ -9,7 +9,8 @@ const along = (P, t) => { const u = min(max(t, 0), .9999) * (P.length - 1), i = 
 // a tree while it grows. wood: { P: points, r: half thickness at each, k: corners, fine: only near by }, cards: { c: foot, a: way it grows, w, h, cell, pad, id, n, open, order }
 class Tree {
   constructor(seed) { this.R = dice(seed); this.wood = []; this.cards = []; this.balls = []; this.id = 0; }
-  limb(P, r0, r1, k, fine = 0) { this.wood.push({ P, r: P.map((_, i) => r0 + (r1 - r0) * (i / (P.length - 1)) ** .8), k, fine, id: this.id }); return P; }
+  limb(P, r0, r1, k, fine = 0) { if (k > 4) { const Q = P.map(p => [...p]); for (let i = 1; i < P.length - 1; i++) for (const a of [0, 2]) P[i][a] = Q[i][a] * .5 + (Q[i - 1][a] + Q[i + 1][a]) * .25; }      // a thick trunk has no corners
+    this.wood.push({ P, r: P.map((_, i) => r0 + (r1 - r0) * (i / (P.length - 1)) ** .8), k, fine, id: this.id }); return P; }
   // a crooked way from p: n steps, bends towards 'up' by lift and wanders by wild
   way(p, d, l, n, lift, wild) { const R = this.R, P = [p]; d = unit(d); for (let i = 0; i < n; i++) { d = unit([d[0] + (R() - .5) * wild, d[1] + lift / n * 2 + (R() - .5) * wild * .7, d[2] + (R() - .5) * wild]); P.push(add(P[i], d, l / n)); } return P; }
   // boughs of needles along a branch: one goes on where it ends, the others stand out to both sides, all of them lift their tips to the light
@@ -83,8 +84,8 @@ function young() {
 /* ---------- savin ---------- */
 // dense, dark and pointed, several flames out of one foot, green nearly to the ground
 function savin() {
-  const T = new Tree(268), R = T.R, F = [[0, 0, .95, .0, .0, .034], [.3, .5, .72, .10, .06, .02], [-.26, .2, .66, -.10, .02, .02], [.0, -.45, .6, .02, -.11, .018]];
-  F.forEach(([ax, az, h, x, z, r], f) => { const t = T.limb([[x * .2, -.03, z * .2], [x * .7, h * .22, z * .7], [x * 1.2, h * .5, z * 1.2], [x * 1.3, h * .74, z * 1.3]], r, .003, f ? 4 : 8), rows = f ? 4 : 6;
+  const T = new Tree(268), R = T.R, F = [[0, 0, .95, .0, .0, .026], [.3, .5, .72, .10, .06, .016], [-.26, .2, .66, -.10, .02, .016], [.0, -.45, .6, .02, -.11, .018]];
+  F.forEach(([ax, az, h, x, z, r], f) => { const t = [[x * .2, -.03, z * .2], [x * .7, h * .22, z * .7], [x * 1.2, h * .5, z * 1.2], [x * 1.3, h * .74, z * 1.3]], rows = f ? 4 : 6; T.limb([t[0], t[1], t[2], mix(t[2], t[3], .3)], r, .001, f ? 4 : 8);      // the wood ends deep in the green
     for (let j = 0; j < rows; j++) { const v = (j + .3) / rows, y = .06 + v * .8, wide = (f ? .13 : .2) * (1 - v * .82) * (v < .12 ? .8 : 1), n = f ? 3 : [6, 6, 5, 4, 3, 2][j]; for (let i = 0; i < n; i++) { const a = (i + .6 * R()) / n * TAU + j * 1.1 + f, p = add(along(t, y), [cos(a) * wide * (.7 + .5 * R()), (R() - .5) * .05, sin(a) * wide * (.7 + .5 * R())]), d = unit([cos(a) * (.55 - .3 * v), 1, sin(a) * (.55 - .3 * v)]), s = (.155 - .055 * v) * (f ? .85 : 1) * (.85 + .35 * R()); T.balls.push([...add(p, d, s * .5), s * .62]);
       T.cards.push({ c: add(p, d, -s * .55), a: d, w: s * .95, h: s * 2.15, cell: CELLS.savin, pad: 0, id: T.id, order: i % 2 ? .3 + .6 * R() : .1, turn: R() < .5 ? 1 : 0 }); if (i % 2 === 0) T.cards.push({ c: add(p, d, -s * .3), a: unit([d[0] * .3 + (R() - .5) * .5, 1, d[2] * .3 + (R() - .5) * .5]), w: s * .9, h: s * 1.7, cell: CELLS.savin, pad: 0, id: T.id, order: .55 + .4 * R(), turn: R() < .5 ? 1 : 0 }); T.id++; } }
     T.cards.push({ c: along(t, .8), a: [x * .3, 1, z * .3], w: f ? .055 : .075, h: f ? .2 : .26, cell: CELLS.savin, pad: 0, id: T.id++, order: 0, turn: f % 2 }); });

@@ -130,16 +130,16 @@ export function buildCrowns({ LEAF, LEAF_V, leafMaterial, maps, mats, set }) {
   const near = NEAR_V(LEAF, LEAF_V), far = FAR_V(LEAF, LEAF_V), make = (vertexShader, geo, uniforms, shadow) => { const m = leafMaterial({ vertexShader, fragmentShader: CROWN_F, defines: shadow ? { SHADOW: 1 } : {} }, uniforms, maps); if (!shadow) { mats.push(m); return new THREE.Mesh(geo, m); } const o = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); o.customDepthMaterial = m; return o; };      // the sun sees both sides of a bough
   return {
     layers(name) {
-      const o = CROWDS[name], swap = { value: new THREE.Vector2() }, grow = { value: 1 }, g = [treeGeo(o.cards, o.rings), farGeo(o.bush ? 1 : 3), treeGeo(o.dark, o.rings, true)], own = { uBush: { value: o.bush || 0 }, uBox: { value: new THREE.Vector2(...BOX[o.bush ? 'bush' : 'tree']) } }, fade = o.fade || 8;
+      const o = CROWDS[name], swap = { value: new THREE.Vector2() }, grow = { value: 1 }, g = [treeGeo(o.cards, o.rings), farGeo(o.bush ? 1 : 3), treeGeo(o.dark, o.rings, true)], own = { uBush: { value: o.bush || 0 }, uBox: { value: new THREE.Vector2(...BOX[o.bush ? 'bush' : 'tree']) } }, fade_ = o.fade || 8;
       const L = [[near, { ...needles, ...own, uSwap: swap, uGrow: grow }], [far, { ...far_[o.bush || 0], ...own, uSwap: swap }], [near, { ...needles, ...own, uSwap: none, uGrow: { value: Math.sqrt(o.cards / o.dark) } }, true]].map(([v, u, shadow], i) => ({ geo: g[i], from: 0, to: [0, o.end || 420, o.darkTo || 120][i], room: o.room[i], shadow, mesh: make(v, g[i], u, shadow) }));
-      GFX.on((level, most) => { const k = most || GFX.max ? 3 : level, p = at(o.swap, k), n = at(o.use, k), all = n >= o.cards; L[0].to = p; L[1].from = p - fade; swap.value.set(p - fade, p - .5); grow.value = Math.sqrt(o.cards / n); g[0].setDrawRange(0, all ? Infinity : g[0].trunk + n * 6); });
+      GFX.on((level, most) => { const k = most || GFX.max ? 3 : level, fade = k ? fade_ : 3, p = at(o.swap, k), n = at(o.use, k), all = n >= o.cards; L[0].to = p; L[1].from = p - fade; swap.value.set(p - fade, p - .5); grow.value = Math.sqrt(o.cards / n); g[0].setDrawRange(0, all ? Infinity : g[0].trunk + n * 6); });
       return L;
     }
   };
 }
 // which tree stands there: list of { x, z, b: how far it is bent, chance }. The places stay as they are, only the kind is chosen
 export const dress = {
-  coast: (pines, grove) => [...pines.map(p => { const c = p.chance * 11.3 % 1, k = p.b > .45 ? c < .5 ? V.coastC : V.coastA : c < .16 ? V.stone : c < .46 ? V.coastA : c < .8 ? V.coastB : V.coastC; return { ...p, b: k + Math.min(k === V.stone ? p.b * .3 : p.b, .88) / 1.12 }; }), ...grove.filter(isSavin).map(p => ({ ...p, b: V.savin + Math.min(p.b % 1, .8) * .6 }))],
+  coast: (pines, grove) => [...pines.map(p => { const c = p.chance * 11.3 % 1, k = p.b > .45 ? c < .5 ? V.coastC : V.coastA : c < .16 ? V.stone : c < .46 ? V.coastA : c < .8 ? V.coastB : V.coastC; return { ...p, b: k + Math.min(k === V.stone ? p.b * .3 : p.b, .88) / 1.12 }; }), ...grove.filter(isSavin).map(p => ({ ...p, b: V.savin + Math.min(p.b % 1, .8) * .34 }))],
   wood: trees => trees.map(p => ({ ...p, b: (p.young ? V.young : p.chance * 11.3 % 1 < .5 ? V.woodA : V.woodB) + Math.min(p.bend, .88) / 1.12 }))
 };
 export const isSavin = p => Math.floor(p.b + .01) === 4;      // in the list of the planted trees kind 4 is a savin
