@@ -20,10 +20,10 @@ export const KEYS = []; { let o = 0; for (const [k, t] of Object.entries(FIELDS)
 // The measure is a photograph: white in the shade is nearly grey, the light of the sun is only yellow while it stands low, and no colour of the sky is stronger than the real one.
 const CLEAR = {
   hor: ['#ffac6e', 2.1], low: ['#fbc4a0', 1.5], mid: ['#b9cfea', 1.02], top: '#668abb', sunCol: ['#ff9e54', .75], cloudLit: ['#ffb889', 2.6], cloudDark: '#9299a8',
-  sun: '#ffcf9f', sunI: 6.6, amb: '#b6c4d8', ground: '#8f8578', ambI: 2.1, fill: '#ffdcc2', fillI: .6, envI: .6,
+  sun: '#ffcf9f', sunI: 6.6, amb: '#b6c4d8', ground: '#a08c74', ambI: 2.1, fill: '#ffdcc2', fillI: .6, envI: .6,
   sunVis: 1, disc: 1, cover: .38, cloudSoft: .5, cloudS: .2, fogD: .0007, mist: 0, fogF: .09, dust: .1,
   wind: .28, waves: .25, rain: 0, storm: 0, wet: 0, puddle: 0, rainbow: 0, night: 0, moon: 0,
-  exposure: .67, sat: 1.06, contrast: .24, vig: .2, shTint: [.975, .995, 1.03], hiTint: [1.015, 1, .975]
+  exposure: .67, sat: 1.06, contrast: .24, vig: .2, shTint: [.958, .997, 1.045], hiTint: [1.024, 1, .966]
 };
 const like = (base, o) => ({ ...base, ...o });
 const GOLD = {
@@ -45,9 +45,9 @@ export const WEATHERS = Object.keys(GOLD);
 /* ================= a clear day at the other times ================= */
 const TIMES = {
   // high sun: nearly white light, a blue that pales towards the horizon, white clouds with grey bellies, short clear shadows
-  day: like(CLEAR, { hor: ['#bcddfb', 1.6], low: ['#a5cdf8', 1.4], mid: ['#86b5f2', 1.08], top: ['#5288d2', .92], sunCol: ['#fff3dc', .42], cloudLit: ['#fffaf0', 3.1], cloudDark: '#a9b6c9', sun: '#fff4e4', sunI: 8.2, amb: '#bfd2ec', ground: '#b5a893', ambI: 1.75, fill: '#fff6ec', fillI: .45, envI: .6, cloudS: .3, fogD: .00068, dust: .12, exposure: .57, sat: 1.1, contrast: .19, vig: .14, shTint: [.98, 1, 1.02], hiTint: [1.01, 1, .985] }),
+  day: like(CLEAR, { hor: ['#bcddfb', 1.6], low: ['#a5cdf8', 1.4], mid: ['#86b5f2', 1.08], top: ['#5288d2', .92], sunCol: ['#fff3dc', .42], cloudLit: ['#fffaf0', 3.1], cloudDark: '#a9b6c9', sun: '#fff4e4', sunI: 8.2, amb: '#bfd2ec', ground: '#c3ae90', ambI: 1.75, fill: '#fff6ec', fillI: .45, envI: .6, cloudS: .3, fogD: .00068, dust: .12, exposure: .57, sat: 1.1, contrast: .19, vig: .14, shTint: [.962, 1, 1.038], hiTint: [1.018, 1, .975] }),
   // the light turns yellow and long, the sky over the sea gets creamy
-  late: like(CLEAR, { hor: ['#ffe9c8', 1.55], low: ['#e6eef0', 1.2], mid: ['#9cc3f4', 1.06], top: ['#5b8bca', .95], sunCol: ['#ffdaa4', .8], cloudLit: ['#ffe9cc', 2.9], cloudDark: '#a2acbd', sun: '#ffe6c6', sunI: 7.6, amb: '#bccde6', ground: '#a89b8a', ambI: 2.05, fill: '#ffeedd', fillI: .55, cloudS: .28, fogD: .00074, dust: .16, exposure: .62, sat: 1.03, contrast: .18, vig: .17, shTint: [.98, 1, 1.025], hiTint: [1.012, 1, .98] }),
+  late: like(CLEAR, { hor: ['#ffe9c8', 1.55], low: ['#e6eef0', 1.2], mid: ['#9cc3f4', 1.06], top: ['#5b8bca', .95], sunCol: ['#ffdaa4', .8], cloudLit: ['#ffe9cc', 2.9], cloudDark: '#a2acbd', sun: '#ffe6c6', sunI: 7.6, amb: '#bccde6', ground: '#b8a386', ambI: 2.05, fill: '#ffeedd', fillI: .55, cloudS: .28, fogD: .00074, dust: .16, exposure: .62, sat: 1.03, contrast: .18, vig: .17, shTint: [.960, 1, 1.042], hiTint: [1.020, 1, .970] }),
   // the sun touches the sea: a glowing strip, above it pale and then deep blue, first stars
   dusk: like(CLEAR, { hor: ['#fb9a5c', 1.4], low: ['#d9a588', .88], mid: ['#869cba', .84], top: ['#3e597f', .8], sunCol: ['#ff8a4c', 1.15], cloudLit: ['#ffa980', 1.1], cloudDark: ['#646d80', .8], sun: '#ffb585', sunI: 3, amb: '#a0a8c4', ground: '#6a6362', ambI: 1.9, fill: '#eec4a8', fillI: .65, envI: .7, sunVis: .64, cloudS: .12, fogD: .0009, dust: .12, wind: .24, waves: .22, night: .36, moon: .25, exposure: .86, sat: 1, contrast: .16, vig: .24, shTint: [.955, .99, 1.05], hiTint: [1.02, 1, .97] }),
   // the sun is gone, its light still stands over the water

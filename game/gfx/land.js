@@ -2,6 +2,7 @@
 import * as THREE from '../lib/three.js';
 import { solid } from './solid.js';
 import { buildVedra } from './vedra.js';
+import { buildFaraway } from './faraway.js';
 import { AREA, COAST, CLIFF, PATH, POOLS, TIDE, QPOS, TRACKS, WAYS, FIELDS, H, tab, fbm, noise2, sstep, lerp, seeded, distPath, onTrack, onWay, onOldLand, cleared, slopeAt, nearKey, nearBuild, scatter, inlet } from './terrain.js';
 import { SCANS, dropScan } from './scans.js';
 import { GROUND, LAND, LIGHT, LITE, ENV, GFX, GLSL_LAND, SCREEN_V, addTile, envUniforms, every, mirrored, noiseTex, screenPass } from './core.js';
@@ -246,6 +247,11 @@ vec3 gN = vec3( 0., 1., 0. ); float gSun = 0., gSeen = 0.;      // normal in the
 vec2 cellRnd( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * vec3( .1031, .1030, .0973 ) ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.xx + q.yz ) * q.zy ); }
 // one layer at the place q (metres), rx and ry: how far q moves from one point of the picture to the next
 const float SIZES[ ${LAYERS} ] = float[ ${LAYERS} ]( ${SIZES.map(v => v.toFixed(2)).join(', ')} );
+#if LAND_Q > 1
+  #define NEARBY 52.
+#else
+  #define NEARBY 34.
+#endif
 float gPatch;      // a slow wave over the land, the same for both layers
 void takeLayer( float l, vec2 q, vec2 rx, vec2 ry, out vec4 r, out vec4 p ) {
   float k = 1. / SIZES[ int( l + .5 ) ]; q *= k; rx *= k; ry *= k;
@@ -292,9 +298,12 @@ const GROUND_PAINT = `
   vec2 xz = vWpos.xz, lu = ${at('xz')}; float far_ = distance( cameraPosition, vWpos ), y = vWpos.y;
   vec4 land = texture2D( uLand, lu ), place = texture2D( uPlaces, lu ), hr = texture( uRelief, vec3( xz / ${num(HUMP)}, ${HUMPS}. ) ); vec3 hp = texture( uPaint, vec3( xz / ${num(HUMP)}, ${HUMPS}. ) ).rgb * 2. - 1.;
   vec3 N0 = normalize( vWN ), px = dFdx( vWpos ), py = dFdy( vWpos ), F = faceOf( px, py ); vec2 uv = xz + hp.xy * .4;
-  vec3 Nf = normalize( mix( N0, F, smoothstep( .05, .28, 1. - dot( N0, F ) ) ) );      // the cells of the ground are large: beside an edge the soft normal N0 is far from the way the ground really lies. Whatever is laid on from above or from the side asks this one
+  vec3 Ns = normalize( N0 * .25 + F );      // the cells of the ground are large: beside an edge the soft normal N0 is far from the way the ground really lies. Whatever is laid on from above or from the side asks this one
   // who lies here? noise breaks up every border
-  float way = place.x * 10. - 1.15 + hp.y * 1.3 + hp.z * .7, bare = place.y + hp.x * .42 + hp.z * .22, rk = max( smoothstep( .28, .78, bare ), smoothstep( .64, .46, Nf.y ) ), r6 = rk * smoothstep( .74, .60, Nf.y + hp.x * .09 + hp.z * .05 ), r4 = rk - r6, sand = smoothstep( .32, .62, land.z + hp.x * .45 ), walk = smoothstep( .45, -.45, way ), r3 = walk * mix( 1., smoothstep( .02, .34, hp.x + hp.z * .5 ), sand ) * ( 1. - rk ), rest = 1. - rk - r3, r2 = rest * ( 1. - sand ), rs = rest * sand;
+  float way = place.x * 10. - 1.15 + hp.y * 1.3 + hp.z * .7, bare = place.y + hp.x * .42 + hp.z * .22, steep = mix( N0.y, F.y, .5 ), slope_ = smoothstep( .87, .74, steep ) * smoothstep( .44, .60, steep );
+  // slopes, also those cut for the level places and the tracks: beds of rock come out of the earth one above the other, with soil and stones between them
+  if ( slope_ > .01 ) { float b = textureGrad( uNoise, vec2( vWpos.y * .115 + hp.x * .045 + hp.y * .02, xz.x * .009 + xz.y * .012 ), vec2( 0. ), vec2( 0. ) ).r; bare += slope_ * ( 1.05 * smoothstep( .44, .60, b + hp.z * .10 ) - .48 ); }
+  float rk = max( smoothstep( .28, .78, bare ), smoothstep( .64, .44, steep + hp.z * .13 + hp.y * .07 ) ), r6 = rk * smoothstep( .72, .54, steep + hp.x * .10 + hp.z * .08 ), r4 = rk - r6, sand = smoothstep( .32, .62, land.z + hp.x * .45 ), walk = smoothstep( .45, -.45, way ), r3 = walk * mix( 1., smoothstep( .02, .34, hp.x + hp.z * .5 ), sand ) * ( 1. - rk ), rest = 1. - rk - r3, r2 = rest * ( 1. - sand ), rs = rest * sand;
   // between soil and bare rock: stones, gravel, the first humps of rock. The same scan makes the stony places of the dry meadows
   float r7 = smoothstep( .08, .34, bare + hp.y * .22 ) * ( 1. - .85 * smoothstep( .56, .90, bare - hp.z * .25 ) ) * ( 1. - sand ); { float a = r2 * r7, b = r4 * r7; r2 -= a; r4 -= b; r7 = a + b; }
   float calm_ = smoothstep( .12, .5, y ), rip = smoothstep( -.12, .10, hp.z + hp.y * .5 + .1 ) * calm_ * ( 1. - walk ), line = ( y - .43 - hp.y * .13 - hp.z * .05 ) / .045, shingle = rs * .60 * smoothstep( .0, .55, hp.x + hp.z * .7 + hp.y * .3 ) * smoothstep( .10, .24, y ) * smoothstep( .85, .45, y ), r0 = ( rs - shingle ) * rip, r1 = rs - shingle - r0, r5 = max( r0, r1 ) * weed_( xz, line, px, py ) * .98 * smoothstep( 1., .0, abs( line ) ) * smoothstep( -.30, .10, hp.x + hp.z * .5 ) * smoothstep( .9999, .9992, N0.y ); r3 += shingle;      // shingle: pebbles where the waves run out. Seaweed: single threads that lie on the sand
@@ -302,8 +311,8 @@ const GROUND_PAINT = `
   float trod = 0., rutd = 0.; vec2 rut_ = vec2( 0. );
   if ( place.a < .72 ) {
     float dm = 9., cart = 0.; vec2 o = vec2( 0., 3. ); for ( int i = 0; i < ${TROD.length}; i ++ ) { vec4 a = uTrod[ i ]; vec2 v = a.zw - a.xy, q = xz - a.xy; q -= v * clamp( dot( q, v ) / dot( v, v ), 0., 1. ); float d = dot( q, q ); if ( d < dm ) { dm = d; o = q; cart = i < ${RUTS} ? 1. : 0.; } }
-    float d = sqrt( dm ), e = d + hp.y * .42 + hp.z * .26 + ( .5 - hr.z ) * .34, w = d - .56 - hp.x * .07, r = exp( -w * w * 46. ) * cart * smoothstep( .1, .4, .6 + hp.z * .6 );
-    trod = mix( smoothstep( 1.05, .20, e ) * .8, smoothstep( 1.50, .72, e ), cart ) * ( 1. - rk * .8 ); rutd = r * trod; rut_ = o / max( d, .05 ) * ( 2.9 * w * rutd );
+    vec4 nt = texture2D( uNoise, xz * .23 ); float d = sqrt( dm ), e = d + hp.y * .42 + hp.z * .26 + ( .5 - hr.z ) * .34 + ( nt.g - .5 ) * 1.1 + ( nt.b - .5 ) * .40, w = d - .56 - hp.x * .07, r = exp( -w * w * 46. ) * cart * smoothstep( .1, .4, .6 + hp.z * .6 );
+    trod = mix( smoothstep( 1.05, .20, e ) * .8, smoothstep( 1.50, .72, e ), cart ) * ( 1. - rk * .8 ); trod *= 1. - .62 * cart * smoothstep( .50, .16, d ) * smoothstep( .38, .58, nt.r + .25 * hp.z );      /* between the ruts grass and earth come back in places */ rutd = r * trod; rut_ = o / max( d, .05 ) * ( 2.9 * w * rutd );
     float gravel = trod * cart * smoothstep( .15, .5, hp.x + hp.z * .4 + .9 * smoothstep( .75, 1.2, d ) - .4 * r ); r0 *= 1. - trod; r2 *= 1. - trod; r3 *= 1. - trod; r5 *= 1. - trod; r7 *= 1. - trod; r1 = max( r1 * ( 1. - trod ), trod * ( 1. - gravel * .9 ) ); r3 += gravel * .9;
   }
   float acre = smoothstep( .86, .98, place.x ), plough = sin( ( xz.y + hp.x * .3 ) * 8.6 ); if ( acre > 0. ) rut_.y += cos( ( xz.y + hp.x * .3 ) * 8.6 ) * .30 * acre * smoothstep( 60., 22., far_ );      // furrows
@@ -313,7 +322,7 @@ const GROUND_PAINT = `
   wa -= wc; wb -= wc;                                                      // the third one never shows, so nothing jumps where the order changes
   // cliffs are painted from the side, everything else from above
   float calmer = ( .8 + .7 * smoothstep( 15., 90., far_ ) );      // near: a little crisper than usual, far away the fine patterns melt sooner, so they do not glitter
-  bool east = abs( Nf.x ) + hp.x * .2 > abs( Nf.z ); vec2 us = ( east ? vWpos.zy : vWpos.xy ) / ${num(CRAG)}, sx = ( east ? px.zy : px.xy ) / ${num(CRAG)}, sy = ( east ? py.zy : py.xy ) / ${num(CRAG)}, ux = px.xz * calmer, uy = py.xz * calmer;
+  bool east = abs( Ns.x ) + hp.x * .2 > abs( Ns.z ); vec2 us = ( east ? vWpos.zy : vWpos.xy ) / ${num(CRAG)}, sx = ( east ? px.zy : px.xy ) / ${num(CRAG)}, sy = ( east ? py.zy : py.xy ) / ${num(CRAG)}, ux = px.xz * calmer, uy = py.xz * calmer;
   
   #if LAND_Q > 1
     gPatch = texture2D( uNoise, xz * .017 + .13 ).r * 9.;
@@ -324,7 +333,7 @@ const GROUND_PAINT = `
     bool bs = lb == 6.; vec4 rb, pb; if ( bs ) { rb = textureGrad( uRelief, vec3( us, 6. ), sx, sy ); pb = textureGrad( uPaint, vec3( us, 6. ), sx, sy ); } else takeLayer( lb, uv, ux, uy, rb, pb ); float mild = mix( .15, .6, max( smoothstep( 15., 70., far_ ), .9 * sand * smoothstep( 2., 11., far_ ) ) ), over = smoothstep( -mild, mild, ( rb.z - rl.z ) * 1.5 + ( share - .5 ) * 3. ); rl = mix( rl, rb, over ); pt = mix( pt, pb, over ); crag = mix( crag, bs ? 1. : 0., over ); }
   #endif
   vec3 col = pt.rgb * pt.rgb; vec2 sl = ( rl.xy - .5 ) * mix( 2.5, 4., crag ), hs = ( hr.xy - .5 ) * 2.5; float soft_ = mix( .25, 1., max( calm_, 1. - rs ) ), hump = ( .30 + .7 * max( r2, max( rk, smoothstep( 20., 75., far_ ) * .7 ) ) ) * soft_ * ( 1. - crag ); sl *= soft_; bool wall_ = crag + hp.z * .3 > .5; float dry_ = sand * ( 1. - crag ); sl *= 1. - .34 * dry_;
-  vec3 fine_ = vec3( 0. ); if ( wall_ && far_ < 34. ) { float k = smoothstep( 34., 7., far_ ); vec3 tint; vec4 r = rockNear( vWpos, normalize( Nf + hp.xzy * .14 ), px, py, tint ); fine_ = r.xyz * k; col *= mix( vec3( 1. ), tint, k ); rl.a = mix( rl.a, clamp( rl.a + ( r.w - .5 ) * .7, 0., 1. ), k ); }      // from near by: the stone itself, as on the second skin of the cliffs
+  vec3 fine_ = vec3( 0. ); if ( wall_ && far_ < NEARBY ) { float k = smoothstep( NEARBY, 7., far_ ); vec3 tint; vec4 r = rockNear( vWpos, normalize( Ns + hp.xzy * .14 ), px, py, tint ); fine_ = r.xyz * k; col *= mix( vec3( 1. ), tint, k ); rl.a = mix( rl.a, clamp( rl.a + ( r.w - .5 ) * .7, 0., 1. ), k ); }      // from near by: the stone itself, as on the second skin of the cliffs
   #if LAND_Q > 0
     // bare rock stands a hand higher than the soil around it
     { float e = .16 * smoothstep( .18, .62, bare ); vec3 a1 = cross( py, N0 ), a2 = cross( N0, px ); float det = dot( px, a1 ); vec3 bent = normalize( abs( det ) * N0 - sign( det ) * ( dFdx( e ) * a1 + dFdy( e ) * a2 ) ); N0 = normalize( mix( N0, bent, .85 * smoothstep( 40., 15., far_ ) ) ); }
@@ -341,7 +350,9 @@ const GROUND_PAINT = `
   col = mix( col, col * vec3( 1.10, .86, .69 ), r2 * smoothstep( .0, .5, hp.y + hp.z * .4 ) * .6 );                       // red earth shines through the dry soil
   if ( trod > .0 ) { col = mix( col, mix( vec3( .34, .275, .205 ), vec3( .56, .485, .385 ), clamp( rl.z * .8 + hp.x * .30 + .15, 0., 1. ) ), trod * mix( .62, .34, sand ) ) * ( 1. - .30 * rutd ) * ( 1. - .10 * trod * sand ); }
   if ( acre > 0. ) { col = mix( col, mix( vec3( .215, .125, .075 ), vec3( .40, .260, .165 ), clamp( rl.z * .75 + hp.y * .22 + .16 * plough + .10, 0., 1. ) ), .82 * acre ); col = mix( col, vec3( .50, .42, .27 ), acre * .42 * smoothstep( .35, .95, plough ) * smoothstep( .0, .4, hp.z + hp.x * .5 + .1 ) ); }      // red earth, a little stubble on the ridges
-  { float g = land.y * ( 1. - r3 ) * ( 1. - rk ) * ( 1. - trod ) * ( 1. - .85 * acre ), veg = g * smoothstep( 14., 46., far_ ); col = mix( col, col * vec3( .88, .92, .72 ), g * .5 ); col = mix( col, mix( vec3( .125, .135, .062 ), vec3( .34, .295, .155 ), clamp( .5 + hp.x * .7 + hp.z * .5, 0., 1. ) ) * ( .55 + .9 * rl.z ), veg * .7 ); }   // far away the plants are no longer drawn: the ground takes on their colour
+  { float g = land.y * ( 1. - r3 ) * ( 1. - rk ) * ( 1. - trod ) * ( 1. - .85 * acre ), veg = g * smoothstep( 14., 46., far_ ); col = mix( col, col * vec3( .88, .92, .72 ), g * .5 ); col = mix( col, mix( vec3( .125, .135, .062 ), vec3( .34, .295, .155 ), clamp( .5 + hp.x * .7 + hp.z * .5, 0., 1. ) ) * ( .55 + .9 * rl.z ), veg * .7 );
+    // the low scrub of these hills, mastic, rosemary and heath, too small and too many to be drawn: from some way off it lies over the slopes as dark green spots
+    float s_ = smoothstep( 45., 130., far_ ) * ( 1. - sand ) * ( 1. - trod ) * ( 1. - acre ) * ( 1. - walk ); if ( s_ > .01 ) { vec4 n_ = texture2D( uNoise, xz * .037 + hp.xy * .06 ); col = mix( col, mix( vec3( .066, .080, .038 ), vec3( .150, .150, .078 ), n_.b ) * ( .7 + .6 * rl.z ), s_ * smoothstep( .40, .62, n_.g * .6 + n_.r * .4 + hp.z * .14 - .05 * rk ) * mix( .85, .5, rk ) ); } }   // far away the plants are no longer drawn: the ground takes on their colour
   float water = 0., film = 0., damp = E_WET, up = ( rl.z - .4 ) * .05, deep_ = 0.;
   if ( land.z > .05 && y < 1.2 ) { vec2 w = shoreWet( xz, y, hp.x * .05 + up * .8 ); film = w.x * smoothstep( .3, .7, land.z ); damp = max( damp, w.y * smoothstep( .2, .6, land.z ) ); }
   if ( E_PUDDLE > .01 && y > .3 && far_ < 34. ) { float level_ = land.w * 1.15 + ( .45 - hr.z ) * .9 - 1.42 + .72 * E_PUDDLE - rs * .12 + rutd * .55, dep = level_ * .16 - up * ( 1. - .75 * rs ) - 9. * max( .975 - N0.y, 0. ); water = smoothstep( -.003, .015, dep ) * smoothstep( 34., 17., far_ ); deep_ = smoothstep( .0, .05, dep ) * smoothstep( 34., 17., far_ ); float rim = smoothstep( -.030, .0, dep ) * smoothstep( .012, .0, dep ); damp = max( damp, smoothstep( -.045, .0, dep ) * E_PUDDLE ); col *= 1. - ( .38 - .2 * rs ) * rim; }
@@ -586,5 +597,6 @@ export function buildLand({ renderer, world }) {
   const vedra = buildVedra(renderer, world, tex); buildStones(world, landMaterial(world, tex, STONE_PAINT, 'attribute vec2 tone; varying vec2 vTone;', ' vTone = tone;'));
   buildCliffs(world, landMaterial(world, tex, WALL_PAINT, 'attribute vec3 wall, along; varying vec3 vWall, vAlong;', ' vWall = wall; vAlong = along;', `
     transformed += vec3( along.z, .12, -along.x ) * mix( -.8, 1.15 + ( textureLod( uRelief, vec3( wall.xy / ${num(CRAG)}, ${CLIFFS}. ), 3. ).z * 2.6 - 1.3 ), wall.z );`));
+  buildFaraway(world, tex);
   return { vedra, tex };      // tex: pictures of stone and cliffs, also for the rocks of the crossing
 }

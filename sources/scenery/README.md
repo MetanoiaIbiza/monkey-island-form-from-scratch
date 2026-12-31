@@ -16,6 +16,7 @@ Pictures of the game that are calculated by scripts, and the lighter files for p
 | `gx_spring_leaves.webp` | `spring/` | Fern, maidenhair, ivy, mint, grass and moss of the spring | 20 seconds |
 | `icon_jug.webp` | `jug/` | The jug of spring water in the bag | 10 seconds |
 | `icon_ball.webp` | `ball/` | The leather ball in the bag | 10 seconds |
+| `gx_far_trees.webp`, `gx_far_trees_m.webp` | `far_trees/` | Trees and bushes for the far hills, pictures of the game's own plants with their openness and direction | 1 minute |
 | (colours in `game/gfx/looks.js`) | `colours/` | Helper: which colour has to be written there to get a wanted one on the screen | – |
 
 ## What you need

@@ -14,6 +14,7 @@ vec3 envSky( vec3 d ) {
 // how much air lies between the eye and the point wp: haze that thins out with height, and mist that lies on the sea with an uneven, slowly moving top
 float envHaze( vec3 wp ) {
   vec3 v = wp - cameraPosition; float l = length( v ), y0 = max( cameraPosition.y, 0. ), t = ( l + 190. * smoothstep( 14., 190., l ) ) * E_FOGD * exp( -.0032 * ( y0 + max( wp.y, 0. ) ) );      // a little more in the middle distance, so that hills, trees and coast lie in layers
+  { float in_ = smoothstep( 70., 330., l ) * smoothstep( 40., 150., wp.z ); if ( in_ > 0. ) t += in_ * ( 60. * E_FOGD + E_GILD * ( 1. - E_NIGHT ) * ( .04 + .24 * exp( -.045 * max( wp.y - 10., 0. ) ) ) ); }      // over the land: slope behind slope a little paler. When the sun is low, haze gathers in the valleys
   if ( E_MIST > 1e-4 ) {
     float n = texture2D( uNoise, vec2( wp.x + wp.y * .6, wp.z * .7 + wp.y * 2.6 ) * .0042 + vec2( E_CLOUDX, E_CLOUDZ ) * .0011 ).r - .5;
     float y1 = max( wp.y - n * 16. * smoothstep( 40., 200., l ), 0. ), k = ( y1 - y0 ) * E_FOGF;
@@ -23,11 +24,14 @@ float envHaze( vec3 wp ) {
 }
 // how much of a thing at wp still reaches the eye (1 near .. 0 far)
 float envThrough( vec3 wp ) { return exp( -envHaze( wp ) ); }
-vec3 envAir( vec3 col, vec3 wp ) {
-  vec3 d = normalize( wp - cameraPosition ), t = exp( -envHaze( wp ) * vec3( .84, 1., 1.24 ) );       // air swallows blue first and gives sky light back
+// the colour everything fades into in direction d
+vec3 envVeil( vec3 d ) {
   vec3 far = envSky( normalize( vec3( d.x, clamp( d.y, .004, .1 ) + .07 * E_RAIN, d.z ) ) );        // through falling rain nothing is as bright as the strip of light on the horizon
-  far *= mix( vec3( .86, .89, .94 ), vec3( 1. ), smoothstep( -.022, .004, d.y ) );                   // over the water the air is a little darker than the sky above it: a soft but clear horizon
-  return mix( far, col, t );
+  return far * mix( vec3( .86, .89, .94 ), vec3( 1. ), smoothstep( -.022, .004, d.y ) );             // over the water the air is a little darker than the sky above it: a soft but clear horizon
+}
+vec3 envAir( vec3 col, vec3 wp ) {
+  vec3 t = exp( -envHaze( wp ) * vec3( .84, 1., 1.24 ) );       // air swallows blue first and gives sky light back
+  return mix( envVeil( normalize( wp - cameraPosition ) ), col, t );
 }
 // shadows of the clouds, drifting over land and sea: multiply sunlight with this
 float envCloud( vec3 wp ) {

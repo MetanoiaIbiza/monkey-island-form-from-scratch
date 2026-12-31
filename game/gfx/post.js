@@ -1,5 +1,5 @@
 // The last step of every picture. The world is drawn with its real brightness (half float) and with its depth. A few small passes then add what gives a picture depth:
-//   soft   half size: ambient shadow in corners and under things (red), light shafts (green), nearness (blue), fine shadows of the sun where things touch (alpha, high quality)
+//   soft   half size: ambient shadow in corners and under things (red), light shafts (green), nearness (blue), fine shadows of the sun where things touch (alpha; at medium quality with half the steps)
 //   lens   half size, only while something is out of focus: the picture as a lens would blur it
 //   join   puts these on the picture and joins it with the pictures before. Every frame is drawn shifted by a part of a point, so after some frames each point is the average of many
 //          places inside it: grass, leaves and edges become smooth and do not sparkle in motion
@@ -269,7 +269,7 @@ export function buildPost({ renderer }) {
     sun.set(dir[0], dir[1], dir[2]).transformDirection(camera.matrixWorldInverse); U.uSunV.value.copy(sun);
     const k = Math.max(-sun.z, .08), ahead = THREE.MathUtils.smoothstep(-sun.z, .05, .55), power = (night ? ENV.moon * .5 : ENV.sunVis) * ahead * (1 + Math.min(1, ENV.mist * 40));      // thicker in mist
     U.uSun.value.set(.5 + .5 * (P[0] * sun.x + P[8] * sun.z) / k, .5 + .5 * (P[5] * sun.y + P[9] * sun.z) / k, power, w / h);
-    if (night) U.uRay.value.set(.10, .13, .2); else U.uRay.value.set(ENV.sunCol[0], ENV.sunCol[1], ENV.sunCol[2]).multiplyScalar(.55);
+    if (night) U.uRay.value.set(.10, .13, .2); else U.uRay.value.set(ENV.sunCol[0], ENV.sunCol[1], ENV.sunCol[2]).multiplyScalar(.55 + .45 * ENV.gild);      // the low sun throws the clearest beams
   }
   /* ---------- can this device draw into half-float pictures and make smaller copies of them? Otherwise the picture goes straight to the screen, as at low quality ---------- */
   const able = () => {
@@ -281,7 +281,7 @@ export function buildPost({ renderer }) {
     t.dispose(); t.depthTexture.dispose(); return ok;
   };
   const state = { half: able(), step: 0, scale: 1, detail: 2, ms: 0, auto: TEST.get('adapt') !== '0' };
-  const samples = () => { const k = [0, 1, 2][state.detail], hi = GFX.level === 2; U.uCorners.value = k ? (hi ? 18 : 8) >> (2 - k) : 0; U.uTouch.value = k > 1 && hi ? 10 : 0; U.uRays.value = k ? (hi ? 18 : 10) >> (2 - k) : 0; U.uAround.value = k > 1 ? 9 : 5; };
+  const samples = () => { const k = [0, 1, 2][state.detail], hi = GFX.level === 2; U.uCorners.value = k ? (hi ? 18 : 8) >> (2 - k) : 0; U.uTouch.value = k > 1 ? hi ? 10 : 5 : 0; U.uRays.value = k ? (hi ? 18 : 10) >> (2 - k) : 0; U.uAround.value = k > 1 ? 9 : 5; };
   const take = step => {
     const s = LADDER[step]; Object.assign(state, { step, scale: s.scale, detail: s.detail }); tileScale.k = s.tiles * (GFX.level ? 1 : .75); samples();
     if (GFX.scale !== s.scale) { GFX.scale = s.scale; renderer.setPixelRatio(GFX.dpr * s.scale); P.size(); }
