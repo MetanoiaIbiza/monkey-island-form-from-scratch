@@ -494,11 +494,12 @@ const WALL_PAINT = `
   // the sea keeps the foot dark and green, above it a pale line of salt
   float tide = y + ( rl.z - .5 ) * 1.2, sea = smoothstep( 2., .2, land.x ), water = 0., film = 0., damp = max( E_WET * .85, sea * smoothstep( 1.15 + 1.5 * E_WAVES, .45 + .6 * E_WAVES, tide ) ); col = mix( col, col * vec3( .72, .80, .52 ), sea * smoothstep( .8, .1, tide ) );
   col = mix( col, vec3( .66, .63, .57 ), sea * smoothstep( .5, .0, abs( tide - 1.9 - 1.4 * E_WAVES ) ) * .35 ); col *= mix( vec3( 1. ), vec3( .46, .43, .42 ), damp );
-  // white water runs up the foot, tears into lace and trickles back. It softens the hard line where wall and sea meet
-  damp *= 1. - .4 * sea * ( 1. - E_WET ); float high = .26 + .88 * E_WAVES; if ( sea > .01 && y < high && land.x < 1. ) {      // drawn from the side, straight, so it is never stretched
+  // white water runs up the foot, tears into lace and trickles back. It softens the hard line where wall and sea meet. Only where the waves get to: the ground in front of the wall must not lie higher than they run
+  damp *= 1. - .4 * sea * ( 1. - E_WET ); float high = .26 + .88 * E_WAVES; if ( sea > .01 && y < high && land.x < 1.6 ) {      // drawn from the side, straight, so it is never stretched
     vec2 on = abs( N0.y ) > .75 ? xz : vec2( abs( N0.x ) > abs( N0.z ) ? xz.y : xz.x, y );
     float lo = max( log2( far_ * .2 ), 0. ), up = .5 + .5 * sin( textureLod( uNoise, xz * .013, 0. ).r * 11. + mod( E_TIME * .62, 6.2831853 ) ), broad = textureLod( uNoise, on * vec2( .21, .17 ), lo - 1. ).g, fine = textureLod( uNoise, on * vec2( .93, .58 ) + broad * .15, lo ).b;
-    float cov = clamp( ( .44 + .36 * up ) * ( 1. - y / high ), 0., 1. ), lace = .5 + ( fine - .5 ) * 1.3 + ( broad - .5 ) * 1.4, white = sea * .78 * smoothstep( 1., .15, land.x ) * smoothstep( 1. - cov - .10, 1. - cov + .22, lace );
+    float run_ = ( .06 + .2 * E_WAVES ) * mix( 3.4, 1.9, E_WAVES ), wet_ = smoothstep( run_, run_ * .35, landAt( xz + normalize( N0.xz + 1e-4 ) * 1.4 ).x );      // the same height as the waves on the beach
+    float cov = clamp( ( .30 + .52 * up ) * ( 1. - y / high ), 0., 1. ), lace = .5 + ( fine - .5 ) * 1.2 + ( broad - .5 ) * 1.4, white = sea * wet_ * mix( .34, .52, up ) * smoothstep( 1. - cov - .20, 1. - cov + .34, lace );
     col = mix( col, vec3( .78, .79, .76 ), white ); gN = normalize( mix( gN, N0, white * .5 ) ); gSun = mix( gSun, max( dot( gN, S ), 0. ), white ); place.z = mix( place.z, .95, white ); damp *= 1. - .6 * white; }
   diffuseColor.rgb = col;
 `;
@@ -517,10 +518,12 @@ function buildCliffs(world, mat) {
       const go = (c - 20) * .5 * .5, m = Math.min(len.length - 1, Math.max(0, Math.round(c) - a)); cols.push({ col, s, d, up: h[a + m] - len[m], w: sstep(1.0, 1.7, top) * sstep(4, 7, distPath(x, z)) * sstep(2.4, 5, Math.hypot(x - QPOS.ochre[0], z - QPOS.ochre[1])) }); const nx = x + d[0] * go + d[1] * step, nz = z + d[1] * go - d[0] * step; s += Math.hypot(nx - x, nz - z); x = nx; z = nz; if (x < AREA.x0 + 1 || x > AREA.x1 - 1) break;
     }
     const P = [], N = [], W = [], A = [], I = [], S = cols[cols.length - 1].s;
+    // The lowest row of points does not go back into the hill, it runs down into the ground: otherwise the first metre is a thin roof over the sand, and where the net of the ground lies lower one looks at its edge
+    const DOWN = 1.4, low = c => c.col[1][6];
     // how much larger the stone is than its place in the painting: 0 up to about a third, 1 from the double on
     const drawn = (i, j) => { const at = (i, j) => { const c = cols[Math.min(cols.length - 1, Math.max(0, i))], v = c.col[Math.min(rows, Math.max(0, j))]; return [v[0] - c.d[0] * c.w, v[1], v[2] - c.d[1] * c.w, c.s, c.up + v[8]]; }, a = at(i - 1, j), b = at(i + 1, j), c = at(i, j - 1), d = at(i, j + 1), u = b.map((q, k) => q - a[k]), v = d.map((q, k) => q - c[k]);
       return sstep(.75, .5, Math.abs(u[3] * v[4] - u[4] * v[3]) / (Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) + 1e-6)); };
-    cols.forEach((c, i) => c.col.forEach((v, j) => { P.push(v[0], v[1], v[2]); N.push(v[3], v[4], v[5]); W.push(c.s, c.up + v[8], c.w * sstep(0, v[7] ? foot : 1.8, v[6]) * sstep(0, 5, Math.min(c.s, S - c.s) + (c.s < 5 && i < 4 && x < 0 && cols[0].s === 0 && v[0] < -340 ? 9 : 0))); A.push(c.d[1], drawn(i, j), -c.d[0]); if (i && j) { const e = i * (rows + 1) + j, f = e - 1, g = e - rows - 1, k = g - 1; I.push(k, g, f, f, g, e); } }));
+    cols.forEach((c, i) => c.col.forEach((v, j) => { P.push(v[0], v[1] - (j ? 0 : DOWN), v[2]); N.push(v[3], v[4], v[5]); W.push(c.s, c.up + v[8] - (j ? 0 : DOWN), c.w * sstep(0, v[7] ? foot : 1.8, j ? v[6] : low(c)) * sstep(0, 5, Math.min(c.s, S - c.s) + (c.s < 5 && i < 4 && x < 0 && cols[0].s === 0 && v[0] < -340 ? 9 : 0))); A.push(c.d[1], drawn(i, j), -c.d[0]); if (i && j) { const e = i * (rows + 1) + j, f = e - 1, g = e - rows - 1, k = g - 1; I.push(k, g, f, f, g, e); } }));
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('wall', new THREE.Float32BufferAttribute(W, 3)); g.setAttribute('along', new THREE.Float32BufferAttribute(A, 3)); g.setIndex(I); addTile(world, new THREE.Mesh(g, mat), 500);
   }
 }
