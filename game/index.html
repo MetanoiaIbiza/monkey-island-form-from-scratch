@@ -190,7 +190,7 @@ body.touch .bottom{width:min(760px,calc(100vw - 420px))}@media (orientation:land
 @media (max-width:760px) and (orientation:portrait),(orientation:landscape) and (max-height:480px){.tl.slim :is(.trk b,.tk-c,.trk2){display:none}
  .rankw{position:absolute;right:0;top:calc(100% + 12px);opacity:0;visibility:hidden;transform:translateY(-6px);transition:opacity .35s,transform .35s,visibility 0s .35s}.rankw.show{opacity:1;visibility:visible;transform:none;transition:opacity .35s,transform .35s}}
 @media (orientation:portrait) and (max-height:600px){.tl:not(.slim) :is(.loc,.tk-c),.trk2{display:none}}      /* very low phones: while there is news the name of the place makes room for it, and the second quest waits in the log */
-@media (orientation:portrait) and (max-height:700px){body:has(#whisper p) .tl:not(.slim) :is(.loc,.tk-c,.trk2,.trk b){display:none}}      /* and up to this height only what is to be done stays while somebody speaks */
+@media (orientation:portrait) and (max-height:700px),(orientation:landscape) and (max-height:400px){body:has(#whisper p) .tl:not(.slim) :is(.loc,.tk-c,.trk2,.trk b){display:none}}      /* and up to this height only what is to be done stays while somebody speaks */
 @media (max-width:384px) and (orientation:portrait){.tl{max-width:calc(100vw - 164px)}.mm{width:148px}.ibtns{gap:7px}.tk-l{width:108px}.rk-l{width:94px}}@media (max-width:345px) and (orientation:portrait){.tk-l{width:90px}}
 /* messages: the thing stands on the line, the words beside it */
 #toasts{position:absolute;left:50%;top:max(20px,env(safe-area-inset-top));transform:translateX(-50%) scale(var(--k,1));transform-origin:50% 0;display:grid;justify-items:center;pointer-events:none;z-index:6;width:max-content;max-width:calc(100vw - 56px)}
