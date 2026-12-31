@@ -800,7 +800,7 @@ function arrive(s, blocked) {
 }
 const _rock = new THREE.Vector3(-30, 90, -485), _gaze = new THREE.Vector3(), personOf = s => ({ tomeu: 'tomeu', ctomeu: 'tomeu', pepa: 'pepa', bruno: 'bruno', keeper: 'keeper' })[s.id] || null;
 const spotName = (s, text = t) => text('L.' + (typeof s.label === 'function' ? s.label() : s.label));
-const cap = s => s.charAt(0).toUpperCase() + s.slice(1), low = s => s.charAt(0).toLowerCase() + s.slice(1);      // only the first letter: the god Bes stays a name in the middle of a sentence
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const spotTitle = (s, text) => s.id === 'happy' ? spotName(s, text) : cap(spotName(s, text));    // a typed name stays as it was typed
 
 /* ================= UI: dialogue, verbs, chest, toasts ================= */
@@ -827,6 +827,7 @@ function custom(html, bind) { talk.custom(html, bind); }
 function sheet(s) { talk.thing(s); }
 function hideSheet() { talk.hide(); }
 function renderInv() { display.shelf(S.inv, sel); }      // an empty bag does not cover the picture
+const low = s => s.charAt(0).toLowerCase() + s.slice(1);      // only the first letter: the god Bes stays a name in the middle of a sentence
 const pickItem = k => { if (!k) return; sel = sel === k ? null : k; renderInv(); say(null, sel ? `<b>${t('items.' + k)[0]}.</b> ${t('items.' + k)[1]}<br><i>${t('tapUse')}</i>` : t('putBack', { i: low(t('items.' + k)[0]) })); };
 inv.addEventListener('click', e => { const el = e.target.closest('[data-k]'); if (el) pickItem(el.dataset.k); });
 inv.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); const el = e.target.closest('[data-k]'); if (el) pickItem(el.dataset.k); } });

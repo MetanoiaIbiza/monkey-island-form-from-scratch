@@ -265,7 +265,8 @@ void main() { vDamp = aDamp; vec4 mvPosition = modelViewMatrix * vec4( position,
 varying float vDamp;
 void main() {
   vec2 q = vWpos.xz; vec4 a = texture2D( uNoise, q * .23 ), b = texture2D( uNoise, q * .91 + .3 ), c = texture2D( uNoise, q * 3.7 ); float k = smoothstep( .18, .62, vDamp + ( a.r - .5 ) * .7 + ( b.g - .5 ) * .45 ) * smoothstep( 0., .12, vDamp ), moss = smoothstep( .40, .60, b.r * .55 + a.g * .3 + c.b * .2 + vDamp * .12 );
-  vec3 m = mix( vec3( .60, .56, .49 ), vec3( .47, .67, .30 ) * ( .78 + .5 * c.b ), moss ); k *= smoothstep( 90., 30., distance( cameraPosition, vWpos ) ); gl_FragColor = vec4( mix( vec3( 1. ), m, k ), 1. );
+  vec3 m = mix( vec3( .60, .56, .49 ), vec3( .47, .67, .30 ) * ( .78 + .5 * c.b ), moss ); m = mix( m, dot( m, vec3( .3, .55, .15 ) ) * vec3( .96, 1., 1.02 ), .8 * E_NIGHT );      // by moonlight moss is grey
+  k *= smoothstep( 90., 30., distance( cameraPosition, vWpos ) ); gl_FragColor = vec4( mix( vec3( 1. ), m, k ), 1. );
 }` })); m.renderOrder = 1; m.raycast = () => {}; parent.add(m); return m;
 }
 

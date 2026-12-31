@@ -56,7 +56,8 @@ void main() {
   vec2 d = vec2( cos( a ), sin( a ) ), foot = place.xz + d * out_ * way_.y * size; vec3 wind = windAt( place.xz, look.w ), mid = place.xyz + vec3( 0., size * .5, 0. );
   vec2 by = foot - E_YOU.xz, dog = foot - E_DOG.xz; float nd = length( by ), ne = length( dog ); vec2 aside_ = by / max( nd, .1 ) * smoothstep( 1., .25, nd ) + dog / max( ne, .1 ) * smoothstep( .8, .2, ne ) * .7;      // who walks through them bends them away
   vec3 way = normalize( vec3( d.x * out_ * way_.z, 1., d.y * out_ * way_.z ) + vec3( wind.x, 0., wind.y ) * way_.w * .55 + vec3( aside_.x, 0., aside_.y ) * .75 );
-  float l = size * ( .66 + .4 * chance ) * ( i < 3. ? 1. + .12 * k : ( 1. - k ) * step( i, way_.x - .5 ) ) * clearView( mid, size * .4 ) * smoothstep( uEnd, uEnd * .8, distance( place.xz, uEye.xz ) ), tall = l * cut.w, wide = l * cut.z; wide *= .5 * mix( 1., 1.25, k * step( .3, way_.y ) ) * ( other > .5 ? 1. : -1. );
+  // right before the camera it ducks, or one fern would fill the picture
+  float l = size * ( .66 + .4 * chance ) * ( i < 3. ? 1. + .12 * k : ( 1. - k ) * step( i, way_.x - .5 ) ) * clearView( mid, size * .4 ) * smoothstep( .5, 1.9, distance( mid, uEye ) - size * .3 ) * smoothstep( uEnd, uEnd * .8, distance( place.xz, uEye.xz ) ), tall = l * cut.w, wide = l * cut.z; wide *= .5 * mix( 1., 1.25, k * step( .3, way_.y ) ) * ( other > .5 ? 1. : -1. );
   vec3 f = toLight( mid ), side = normalize( cross( way, f ) + vec3( 1e-4, 0., 0. ) ); f = cross( side, way ); float h = l, w = wide / cut.w;
   vec3 at = vec3( foot.x, place.y - .02 - .03 * h, foot.y ) + way * h * t + side * position.x * w; at.xz += wind.xy * way_.w * h * t * t * .22; at.y -= .25 * dot( aside_, aside_ ) * h * t;
   vUv = cut.xy + vec2( position.x * .5 + .5, t ) * cut.zw; vec3 n = normalize( way * .6 + vec3( d.x * out_, .45, d.y * out_ ) + side * position.x * .4 * sign( wide ) );

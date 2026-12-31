@@ -79,6 +79,8 @@ const coat = u => change(new THREE.MeshStandardMaterial({ roughness: .93, metaln
     if ( kind < .5 || kind > 4.5 ) {
       vec3 f_ = normalize( vFlow + vec3( 1e-4 ) ); float len = vCoat.a; vec3 h_ = headOf( p_ ); float head_ = smoothstep( .98, 1.05, p_.y ) * step( .55, p_.z ) * step( -.10, h_.z );
       hair = hairOf( p_, vRn, f_, mix( 4.6, 2.9, len ) ); float tuft = hairOf( p_ + vec3( .31 ), vRn, f_, .62 ).x, m = ( hair.x - .5 ) * 2.2 + ( tuft - .5 ) * 2.6;
+      // darker over the back, and when the low sun paints everything the colour of straw her grey stays cool: otherwise she melts into ground and wall
+      c_ *= mix( vec3( 1. ), vec3( .62, .62, .66 ), smoothstep( .72, 1.04, p_.y ) * smoothstep( .74, .34, p_.z ) ) * mix( vec3( 1. ), vec3( .70, .76, .92 ), smoothstep( .55, .2, E_SUNDIR.y ) * ( 1. - E_NIGHT ) );
       // the cross on her back, dark rings round the lower legs, and what is sharp in a face
       float ax = abs( p_.x ), back_ = smoothstep( .022, .012, ax + m * .010 ) * smoothstep( .95, .99, p_.y ) * step( p_.z, .42 ), cross_ = smoothstep( .030, .017, abs( p_.z - .262 - .10 * smoothstep( 1.02, .80, p_.y ) + m * .012 ) ) * smoothstep( .80, .90, p_.y + m * .03 ) * ( 1. - head_ );
       float leg = smoothstep( .60, .50, p_.y ) * step( .05, ax ), rings = smoothstep( .45, .85, .5 + .5 * cos( ( p_.y - .30 + m * .006 + p_.z * .12 ) * 150. ) ) * leg * smoothstep( .36, .42, p_.y ) * smoothstep( .60, .52, p_.y ) * smoothstep( .070, .11, ax );
