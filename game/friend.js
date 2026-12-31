@@ -164,8 +164,11 @@ export function createFriend(host) {
     if (K.still > 5 && (K.hopT -= dt) < 0 && !inCave() && !K.seat.roof && ENV.rain < .25) { K.hopT = rnd(7, 13); const w = chance(.75) && perch(p, 4.6); if (w) { K.seat = { x: w.fx, z: w.fz }; K.play = 'come'; K.playT = 5; K.wall = w; } }
   }
   const TIME = { sit: [4, 9], groom: [5, 10], look: [2.5, 5], lie: [14, 30], stretch: [2.4, 2.8] };
-  // the nearest bird, as long as it is near enough to be worth a look
-  function gull() { if (inCave() || ENV.night > .6 || !ENV.birds) return null; const l = b => hypot(b.px - o.x, b.py - o.y, b.pz - o.z); if (!K.gull || l(K.gull) > 45) { K.gull = null; let n = 38; for (const b of ENV.birds) if (l(b) < n) { n = l(b); K.gull = b; } } return K.gull; }
+  // the nearest bird in front of the cat, as long as it is near enough to be worth a look
+  function gull() {
+    if (inCave() || ENV.night > .6 || !ENV.birds) return null; const l = b => hypot(b.px - o.x, b.py - o.y, b.pz - o.z), side = b => abs(wrap(atan2(b.px - o.x, b.pz - o.z) - root.rotation.y));
+    if (!K.gull || l(K.gull) > 45 || side(K.gull) > 1.5) { K.gull = null; let n = 40; for (const b of ENV.birds) if (l(b) < n && side(b) < 1.1) { n = l(b); K.gull = b; } } return K.gull;
+  }
   function pastime(dt, d, up = false) {
     if (K.wall && K.play === '' && !up) { const w = K.wall; K.wall = null; if (gap(o, { x: w.fx, z: w.fz }) < .5) return void upTo(w); }
     if ((K.playT -= dt) < 0) {

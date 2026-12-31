@@ -162,7 +162,7 @@ A step of less than half a metre is climbed, a higher edge stops the player. Bot
 - **Rock** needs no list. Every slope that is steep enough can be climbed, except in the quarry and the cove.
 - **A soft landing** is a place in the list of `gfx/straw.js`. Who leaps from above in that direction is guided into it. Deep water catches every fall as well. A hard landing never hurts for long: nobody can die in this game.
 - **The dog** stays on the ground. `park.below` is the place under the player where he waits, and `park.safe` is the last good place on foot. That one is saved.
-- **The cat** may go up by itself. `friend.js` looks for tops in reach with `perch()`, jumps, and is on the roof before you are. Where its way is blocked it comes back somewhere outside the picture.
+- **The cat** may go up by itself. `friend.js` looks for tops in reach with `perch()`, jumps, and is on the roof before you are. What is too high for a jump it climbs, but only where `side()` finds a wall that is really drawn from the ground to the edge of the roof. Where its way is blocked it comes back somewhere outside the picture.
 - **The movements** are clips in `assets/hero.gltf.json` with the names used in `parkour.js`. [sources/hero](../sources/hero/README.md) makes them.
 
 ### A sound
