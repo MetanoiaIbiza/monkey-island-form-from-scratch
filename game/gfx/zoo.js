@@ -7,7 +7,7 @@ import { GFX, LITE, pickQ } from './core.js';
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), sst = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const { sin, cos, hypot, max, min } = Math, WIDE = 63, bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 // up to this many different coats: colour, and how much of the painted colour gives way to it
-const TINT = [[1, 1, 1, 0], [.26, .17, .13, .72], [1.02, .93, .78, .78], [.62, .34, .17, .45]];
+const TINT = [[1, 1, 1, 0], [.26, .17, .13, .72], [1.02, .93, .78, .78], [.62, .34, .17, .45], [.085, .060, .046, .90]];
 
 const POSE = `
 uniform highp sampler2D uBones; attribute vec2 aBone; attribute vec4 aMix;      // two bones | weight of the first, gloss, coat, 1: the shade below
@@ -23,7 +23,7 @@ function edit(m, key, edits, u) {
   m.customProgramCacheKey = () => key; return m;
 }
 
-// kinds: name -> { n: how many at most, near: metres with all triangles, cast: has a shadow, blob: [half width, half length, darkness, forward] of the soft shade below }
+// kinds: name -> { n: how many at most, near: metres with all triangles, cast: has a shadow, blob: [half width, half length, darkness, forward, how uneven the ground is 0..1] of the soft shade below }
 export function createZoo(files, map, kinds) {
   const K = {}, slots = []; let nv = 0, nb = 0, ni = 0;
   for (const [name, o] of Object.entries(kinds)) {
@@ -36,9 +36,9 @@ export function createZoo(files, map, kinds) {
   // the bones of a row start at a multiple of three points: 21 to a row, see bone_ in the shader
   let v = 0, b0 = 0; for (const k of Object.values(K)) for (let c = 0; c < k.n; c++) {
     const s = { k, v, b: b0, e: new Float32Array(k.bones * 3), t: new Float32Array(k.bones * 3), pos: new Float32Array(3), R: Float32Array.of(1, 0, 0), U: Float32Array.of(0, 1, 0), F: Float32Array.of(0, 0, 1), size: 1, lift: 0, on: false, near: false, was: '', used: false, coat: c };
-    if (k.blob) { const [w, l, dark, fwd = 0] = k.blob; for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { pos.set([x * w * 1.6, .0015, z * l * 1.6 + fwd], v * 3); nor.set([0, 127, 0, 0], v * 4); uv.set([(x + 1) * 32767, (z + 1) * 32767], v * 2); bon.set([b0 + k.bones, b0 + k.bones], v * 2); mix.set([255, dark * 255, 0, 255], v * 4); v++; } }
+    if (k.blob) { const [w, l, dark, fwd = 0, up = 0] = k.blob; for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { pos.set([x * w * 1.6, .0015, z * l * 1.6 + fwd], v * 3); nor.set([0, 127, 0, 0], v * 4); uv.set([(x + 1) * 32767, (z + 1) * 32767], v * 2); bon.set([b0 + k.bones, b0 + k.bones], v * 2); mix.set([255, dark * 255, up * 255, 255], v * 4); v++; } }
     const n = k.P.length / 3; pos.set(k.P, v * 3); uv.set(k.U, v * 2); const coat = k.coats ? k.coats[c % k.coats.length] : 0;
-    for (let i = 0; i < n; i++) { nor.set(k.N.subarray(i * 3, i * 3 + 3), (v + i) * 4); bon[(v + i) * 2] = b0 + k.J[i * 4]; bon[(v + i) * 2 + 1] = b0 + k.J[i * 4 + 1]; const low = k.blob ? (1 - sst(0, .62, k.P[i * 3 + 1] / k.top)) * clamp(.60 - .55 * k.N[i * 3 + 1] / 127, 0, 1) : 0; mix.set([k.J[i * 4 + 2], k.J[i * 4 + 3], coat * 85, low * 120], (v + i) * 4); }      // low: how much light the ground and the own body take away down there
+    for (let i = 0; i < n; i++) { nor.set(k.N.subarray(i * 3, i * 3 + 3), (v + i) * 4); bon[(v + i) * 2] = b0 + k.J[i * 4]; bon[(v + i) * 2 + 1] = b0 + k.J[i * 4 + 1]; const low = k.blob ? (1 - sst(0, .62, k.P[i * 3 + 1] / k.top)) * clamp(.60 - .55 * k.N[i * 3 + 1] / 127, 0, 1) : 0; mix.set([k.J[i * 4 + 2], k.J[i * 4 + 3], coat * 51, low * 120], (v + i) * 4); }      // low: how much light the ground and the own body take away down there
     v += n; b0 += k.bones + 1; k.free.push(s); slots.push(s);
   }
   const g = new THREE.BufferGeometry(), attr = (n, a, w, norm) => g.setAttribute(n, new THREE.BufferAttribute(a, w, norm)); attr('position', pos, 3); attr('normal', nor, 4, true); attr('uv', uv, 2, true); attr('aBone', bon, 2); attr('aMix', mix, 4, true); g.setIndex(new THREE.BufferAttribute(index, 1)); g.index.setUsage(THREE.DynamicDrawUsage); g.setDrawRange(0, 0);
@@ -46,10 +46,10 @@ export function createZoo(files, map, kinds) {
   const mat = edit(new THREE.MeshStandardMaterial({ map, roughness: .92, metalness: 0, envMapIntensity: .8, transparent: true, shadowSide: THREE.DoubleSide }), 'zoo', [
     ['vertexShader', '#include <common>', '#include <common>' + POSE], ['vertexShader', '#include <beginnormal_vertex>', 'vec3 objectNormal = normal, lifeP = position; lifePose( lifeP, objectNormal ); vMix = aMix.yzw;'], ['vertexShader', '#include <begin_vertex>', 'vec3 transformed = lifeP;'],
     ['vertexShader', '#include <project_vertex>', `#include <project_vertex>
-      if ( aMix.w > .5 ) { mvPosition.xyz *= 1. - .012 / max( length( mvPosition.xyz ), .3 ); gl_Position = projectionMatrix * mvPosition; }      // the shade a little nearer, so that uneven stones do not cut it`],
-    ['fragmentShader', '#include <common>', '#include <common>\nvarying vec3 vMix; uniform vec4 uTint[ 4 ];'],
+      if ( aMix.w > .5 ) { mvPosition.xyz *= 1. - ( .012 + .06 * aMix.z ) / max( length( mvPosition.xyz ), .3 ); gl_Position = projectionMatrix * mvPosition; }      // the shade a little nearer, so that uneven stones do not cut it`],
+    ['fragmentShader', '#include <common>', '#include <common>\nvarying vec3 vMix; uniform vec4 uTint[ 5 ];'],
     ['fragmentShader', '#include <map_fragment>', `
-      vec4 tint_ = uTint[ int( vMix.y * 3. + .5 ) ]; bool shade_ = vMix.z > .5; diffuseColor.rgb = texture2D( map, vMapUv ).rgb;
+      vec4 tint_ = uTint[ int( vMix.y * 5. + .5 ) ]; bool shade_ = vMix.z > .5; diffuseColor.rgb = texture2D( map, vMapUv ).rgb;
       diffuseColor.rgb = mix( diffuseColor.rgb, dot( diffuseColor.rgb, vec3( .35, .55, .10 ) ) * 2.4 * tint_.rgb, tint_.a * ( 1. - smoothstep( .12, .3, diffuseColor.r - max( diffuseColor.g, diffuseColor.b ) * 2.2 ) ) );      // another coat, but the comb stays red
       if ( shade_ ) { float d_ = length( vMapUv * 2. - 1. ); diffuseColor = vec4( 0., 0., 0., vMix.x * ( 1. - smoothstep( .12, 1., d_ ) ) ); if ( diffuseColor.a < .01 ) discard; }
       else diffuseColor.a = vMix.x > .985 ? .42 : 1.;`],
@@ -81,15 +81,16 @@ export function createZoo(files, map, kinds) {
   function flush(camera) {
     let any = false, dirty = false, shadow = false; const c = camera.position, q = pickQ(.6, LITE ? .75 : 1, LITE ? 1 : 1.5); camera.updateMatrixWorld(); view.setFromProjectionMatrix(vm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const s of slots) {
-      const was = s.on2; s.on2 = s.on && s.size > .02; if (s.on2 !== was) dirty = true; if (!s.on2) continue;
-      const d = hypot(c.x - s.pos[0], c.y - s.pos[1], c.z - s.pos[2]), near = d < s.k.near * q * (s.near ? 1.12 : 1), casts = s.k.cast && d < 42; if (near !== s.near || casts !== s.casts) dirty = true; s.near = near; s.casts = casts; shadow = shadow || casts;
-      write(s); ball.center.set(s.pos[0], s.pos[1], s.pos[2]); ball.radius = s.k.r * s.size + (casts ? 3 : .1); any = any || view.intersectsSphere(ball);
+      const was = s.on2; s.on2 = false; if (!s.on || s.size <= .02) { if (was || s.casts) dirty = true; s.casts = false; continue; }
+      const d = hypot(c.x - s.pos[0], c.y - s.pos[1], c.z - s.pos[2]), near = d < s.k.near * q * (s.near ? 1.12 : 1); let casts = s.k.cast && d < 42;
+      ball.center.set(s.pos[0], s.pos[1], s.pos[2]); ball.radius = s.k.r * s.size * 1.2 + (was ? .5 : .1); s.on2 = view.intersectsSphere(ball); if (casts && !s.on2) { ball.radius += 2.5; casts = view.intersectsSphere(ball); }      // what the camera does not see is not drawn, only its shadow may still fall into the picture
+      if (s.on2 !== was || (s.on2 && near !== s.near) || casts !== s.casts) dirty = true; s.near = near; s.casts = casts; shadow = shadow || casts; if (s.on2 || casts) { write(s); any = true; }
     }
     mesh.visible = any; mesh.castShadow = shadow; if (!any && !dirty) return;
     if (dirty) {
       let n = 0; const put = (l, base) => { for (let i = 0; i < l.length; i++) index[n++] = l[i] + base; };
       for (const s of slots) if (s.on2) { const b = s.v; if (s.k.blob) { index[n++] = b; index[n++] = b + 2; index[n++] = b + 1; index[n++] = b; index[n++] = b + 3; index[n++] = b + 2; } put(s.near ? s.k.a : s.k.b, b + (s.k.blob ? 4 : 0)); }
-      seen = n; for (const s of slots) if (s.on2 && s.casts) put(s.k.b, s.v + (s.k.blob ? 4 : 0)); cast = n - seen; g.index.clearUpdateRanges(); g.index.addUpdateRange(0, n); g.index.needsUpdate = true;
+      seen = n; for (const s of slots) if (s.casts) put(s.k.b, s.v + (s.k.blob ? 4 : 0)); cast = n - seen; g.index.clearUpdateRanges(); g.index.addUpdateRange(0, n); g.index.needsUpdate = true;
     }
     tex.needsUpdate = true;
   }

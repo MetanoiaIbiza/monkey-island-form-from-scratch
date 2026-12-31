@@ -51,7 +51,7 @@ export function createLifeSound({ audio, camera, level, trees = [], ponds = [], 
   };
   function make(name, x, y, z, k = 1, ...more) {
     const v = VOICES[name]; if (!v || k <= 0) return; const p = camera.position, d = hypot(x - p.x, y - p.y, z - p.z); if (d > v[2]) return; if (name === 'bees') { humAt = { x, y, z, k, t: now }; return; }
-    if (v[3] && now - (last[name] ?? -99) < v[3]) return; last[name] = now; log.push(name); if (log.length > 40) log.shift(); if (!ready() || level() <= 0) return; SAY[name](from(x, y, z, v[0] * k, v[1]), ctx.currentTime + .01, min(k, 1), ...more);
+    if (v[3] && now - (last[name] ?? -99) < v[3]) return; last[name] = now; log.push(name); if (log.length > 200) log.shift(); if (!ready() || level() <= 0) return; SAY[name](from(x, y, z, v[0] * k, v[1]), ctx.currentTime + .01, min(k, 1), ...more);
   }
   // a swarm: five wings that are never quite in tune
   function humming(dt) {

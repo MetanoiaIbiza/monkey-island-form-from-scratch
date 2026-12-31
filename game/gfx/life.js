@@ -20,12 +20,12 @@ export const NOTICE = { at: new THREE.Vector3(), t: 0 };
 /* ================= who there is ================= */
 // n: how many at the same time, near: metres up to which all triangles are drawn, see: metres up to which one is drawn at all
 const KINDS = {
-  lizard: { n: 4, near: 2.6, see: 13, blob: [.022, .054, .62, .030] }, crab: { n: 3, near: 2.4, see: 13, blob: [.075, .045, .55] },
+  lizard: { n: 4, near: 2.6, see: 13, blob: [.022, .054, .66, .030, .10] }, crab: { n: 3, near: 2.4, see: 13, blob: [.075, .050, .80, 0, .42] },
   hen: { n: 5, near: 7, see: 62, cast: true, blob: [.10, .15, .42], coats: [0, 1, 0, 3, 2] }, cock: { n: 1, near: 8, see: 62, cast: true, blob: [.11, .16, .42] },
   gull: { n: 3, near: 8, see: 85, cast: true, blob: [.11, .22, .40] }, gullF: { n: 3, near: 14, see: 140 },
   hoopoe: { n: 1, near: 5, see: 40, cast: true, blob: [.05, .11, .40] }, hoopoeF: { n: 1, near: 8, see: 60 },
   shag: { n: 2, near: 11, see: 150, blob: [.11, .15, .40] }, shagW: { n: 1, near: 11, see: 150, blob: [.11, .15, .40] },
-  falcon: { n: 3, near: 18, see: 280 }, bat: { n: 5, near: 7, see: 42 }, sheep: { n: 3, near: 12, see: 190, cast: true, blob: [.24, .42, .40] }, fish: { n: 14, near: 3.5, see: 24 }, bee: { n: 10, near: 3, see: 7.5 }
+  falcon: { n: 3, near: 18, see: 280 }, bat: { n: 5, near: 7, see: 42 }, sheep: { n: 3, near: 12, see: 190, cast: true, blob: [.24, .42, .40], coats: [0, 4, 0] }, fish: { n: 14, near: 3.5, see: 24, blob: [.15, .44, .62, 0, .5] }, bee: { n: 10, near: 3, see: 8 }
 };
 
 /* ================= where they live ================= */
@@ -39,14 +39,14 @@ wall(21, 123.86, 26.87, 126.35, 24.34, 10.049, Array(34).fill(0), [3, 7, 12, 16,
 wall([[18, 18, 18, 18, 18, 18, 18, 18, 18, 18, 18, 18, 19, 21, 21, 18, 18, 21, 21, 21, 21, 19, 22, 26, 18, 22, 23, 23], [30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 28, 27, 29, 29, 28, 25, 24, 18, 19, 21, 23, 23, 21, 20, 22, 25, 22, 18]], 51.8, 43.8, 54.2, 43.4, 7.884, [60, 101, 110, 110, 111, 111, 105, 76, 57, 79, 73, 68, 60, 44, 45, 97, 107, 122, 119, 109, 91, 60, 38, 35, 32, 10, 48, 44], [10, 11, 17, 18, 22, 23]);      // the house above the bay, beside its gate
 wall(0, -157.4, -4.6, -155.6, -4.4, 34.675, [130, 149, 167, 185, 202, 205, 208, 200, 185, 177, 172, 192, 216, 226, 229, 232, 202, 166, 136, 110, 89, 68, 43, 0], [4, 5, 6, 7, 10, 13, 14]);      // rocks at the tower
 wall(0, -260.5, -11.6, -257, -11.2, .796, [0, 63, 79, 89, 62, 39, 30, 41, 17, 4, 3, 34, 67, 110, 140, 150, 158, 153, 148, 143, 139, 155, 167, 177, 167, 121, 68, 25, 23, 30], [2, 9, 15, 16, 17, 21, 22, 23]);      // the rim of the pools at the quarry
-// rocks in the sea for the cormorants: x, y, z and where they look
+// rocks in the sea for the cormorants: x, y, z and where they look. The last one is there only while the boat is on its way
 export const PERCH = [
-  [[136.5, 3.70, -17, -2.2], [129.6, 3.07, -17.6, 2.6], [130, .985, -16, 1.2]], [[-276, 1.98, -18.1, .6], [-279.5, 2.205, -15.6, 2.3], [-278.1, 1.115, -17, -.6]], [[58.6, 1.95, -71.4, .5], [57.5, 1.856, -72.1, 2.4], [57, 1.574, -70.5, -.5]]
+  [[136.5, 3.70, -17, -2.2], [129.6, 3.07, -17.6, 2.6], [130, .985, -16, 1.2]], [[-276, 1.98, -18.1, .6], [-279.5, 2.205, -15.6, 2.3], [-278.1, 1.115, -17, -.6]], [[58.6, 1.953, -71.4, .5], [57.4, 1.825, -72, 2.4], [57.3, .865, -70, -.5]]
 ];
 // slopes for the sheep: middle and how far they stray
 export const MEADOWS = [[-287, 104, 6], [33, 40, 5.5]];
 // for the crabs, along the stones by the water: a is the side on which one is gone
-export const ROCKS = [{ a: [-277.66, .50, -9], b: [-278.9, .522, -9.1] }, { a: [-275.30, .555, -9], b: [-274, .576, -8.95] }, { a: [-273.42, .54, -8.9], b: [-272.2, .546, -9.05] }, { a: [-259.4, .80, -11.45], b: [-258.3, .95, -11.55] }].map(r => ({ ...r, by: null }));
+export const ROCKS = [{ a: [-277.66, .50, -9], b: [-278.9, .522, -9.1] }, { a: [-275.30, .555, -9], b: [-274, .576, -8.95] }, { a: [-273.42, .54, -8.9], b: [-272.2, .546, -9.05] }, { a: [-259.2, .80, -11.4], b: [-258.3, .945, -11.4], arch: .26 }].map(r => ({ ...r, by: null }));
 const FINCA = (x, z) => [-28 - .99281 * x + .11971 * z, 47 - .11971 * x - .99281 * z];      // a place in the yard of the farm: x, z as in gfx/houses.js
 
 // where an owl may call from: tall pines, x and z
@@ -114,9 +114,9 @@ export function buildLife({ world, camera, groundY, spot, say, t, audio, still =
         }
         // the head of a hen moves in short jerks. While it pecks: down, tap, up a little, tap
         const k = calm ? 6 : 20; b.hy = near(b.hy, b.do === 'look' ? b.wy : 0, k, dt); b.hp = near(b.hp, b.do === 'look' ? b.wp : 0, k, dt); b.down = near(b.down, b.do === 'peck' ? 1 : 0, 6, dt); b.beat += dt; const tap = b.do === 'peck' ? max(0, sin(b.beat * 9)) ** 3 * (sin(b.beat * 1.7) > -.3 ? 1 : 0) : 0, rake = b.do === 'peck' && sin(b.beat * .9 + b.ph) > .82 ? sin(b.beat * 16) : 0;
-        b.ph = (b.ph + b.v * dt * TAU / .24) % (TAU * 8); const go2 = sst(.03, .3, b.v), run = sst(1, 2.2, b.v), tilt = .82 * b.down + .18 * run, y = groundY(b.x, b.z); flat(s, b, y + .002);
-        shift(s, 'body', 0, -.112 * b.sit - .012 * b.down + abs(sin(b.ph)) * .006 * go2, 0); turn(s, 'body', tilt, rake * .05, sin(b.ph) * .04 * go2); strut(s, b.ph, .40 * go2 + .24 * run, b.sit, tilt); if (rake) turn(s, rake > 0 ? 'legAL' : 'legAR', .5 * abs(rake) - tilt);
-        shift(s, 'neck', 0, -.02 * b.sit, nod(b.ph, .016) * go2 * (1 - run * .5)); turn(s, 'neck', 1.36 * b.down + tap * .14 + run * .25 + b.sit * .25, b.hy * .35); turn(s, 'head', b.hp - .70 * b.down + tap * .10 - run * .3 - tilt * (1 - b.down), b.hy * .75, b.hy * .1); turn(s, 'tail', -.10 * run - .12 * b.down + .03 * sin(now * 1.3 + b.size * 40), 0);
+        b.ph = (b.ph + b.v * dt * TAU / .24) % (TAU * 8); const go2 = sst(.03, .3, b.v), run = sst(1, 2.2, b.v), tilt = .54 * b.down + .18 * run, low = max(b.sit, .46 * b.down), y = groundY(b.x, b.z); flat(s, b, y + .002);
+        shift(s, 'body', 0, -.112 * low + abs(sin(b.ph)) * .006 * go2, 0); turn(s, 'body', tilt, rake * .05, sin(b.ph) * .04 * go2); strut(s, b.ph, .40 * go2 + .24 * run, low, tilt); if (rake) turn(s, rake > 0 ? 'legAL' : 'legAR', .5 * abs(rake) - tilt);
+        shift(s, 'neck', 0, -.02 * b.sit - .008 * b.down, nod(b.ph, .016) * go2 * (1 - run * .5) + .022 * b.down); turn(s, 'neck', 1.78 * b.down + tap * .14 + run * .25 + b.sit * .25, b.hy * .35); turn(s, 'head', b.hp - .70 * b.down + tap * .10 - run * .3 - tilt * (1 - b.down), b.hy * .75, b.hy * .1); turn(s, 'tail', -.10 * run - .12 * b.down + .03 * sin(now * 1.3 + b.size * 40), 0);
         const w = run * (calm ? 0 : .5 + .5 * sin(b.beat * 34)); turn(s, 'wingL', 0, -.35 * w, .75 * w); turn(s, 'wingR', 0, .35 * w, -.75 * w);
       }
     });
@@ -204,7 +204,7 @@ export function buildLife({ world, camera, groundY, spot, say, t, audio, still =
   {
     const own = [zoo.take('shagW'), zoo.take('shag'), zoo.take('shag')].filter(Boolean).map((s, i) => ({ s, hy: 0, wy: 0, hp: 0, wp: 0, size: 1.02 - .05 * i, shake: 0 })); let set = null, look = 0;
     herds.push(dt => {
-      if ((look -= dt) < 0) { look = 1; let best = 1e9; const was = set; for (const P of PERCH) { const d = far(...P[0]); if (d < best) { best = d; set = P; } } if (set && best > 160) set = null; if (set !== was && set) own.forEach((o, i) => { o.p = set[i]; o.yaw = o.p ? o.p[3] : 0; }); }
+      if ((look -= dt) < 0) { look = 1; let best = 1e9; const was = set; for (const P of PERCH) { if (P === PERCH[2] && !atSea()) continue; const d = far(...P[0]); if (d < best) { best = d; set = P; } } if (best > 160) set = null; if (set !== was && set) own.forEach((o, i) => { o.p = set[i]; o.yaw = o.p ? o.p[3] : 0; }); }
       own.forEach((o, i) => { const s = o.s, p = set && o.p; if (!p) return hide(s); const d = far(p[0], p[1], p[2]); if (!show(s, d, o.size)) return; if (Math.random() < dt * .45) { o.wy = rnd(-1.2, 1.2); o.wp = rnd(-.3, .12); } if (dark > .5) { o.wy = 1.5; o.wp = .5; } o.hy = near(o.hy, o.wy, 4, dt); o.hp = near(o.hp, o.wp, 4, dt); if (o.shake > 0) o.shake -= dt; else if (Math.random() < dt * .06 && !calm) o.shake = 1.3;
         stand(s, p[0], p[1] - .004, p[2], o.yaw); const q = o.shake > 0 ? sin(o.shake * 24) * sst(0, .3, o.shake) * sst(1.3, 1, o.shake) : 0; turn(s, 'body', -.04 + .02 * sin(now * 1.1 + i), 0, q * .05); turn(s, 'neck', .10 * sin(now * .5 + i * 2), o.hy * .45); turn(s, 'head', o.hp, o.hy * .55, q * .3); turn(s, 'tail', .03 * sin(now * .8)); if (s.k.ix.wingAL !== undefined) { const wet2 = max(wet, dark > .6 ? 1 : 0), a = .10 * sin(now * 1.6) * (.4 + ENV.wind) + q * .35; turn(s, 'wingAL', 0, .15 + wet2 * .9, a - wet2 * .7); turn(s, 'wingAR', 0, -.15 - wet2 * .9, -a + wet2 * .7); } }); });
   }
@@ -249,7 +249,7 @@ export function buildLife({ world, camera, groundY, spot, say, t, audio, still =
     const own = []; for (let i = 0; i < KINDS.crab.n; i++) { const s = zoo.take('crab'); if (s) own.push(s.me = { s, home: null, x: 0, z: 0, yaw: 0, u: 0, v: 0, ph: i, left: 1, dir: 1, gone: 0, size: .85 + .2 * i, i }); } let look = 0;
     herds.push(dt => {
       if ((look -= dt) < 0) { look = .7; for (const o of own) if (o.home && far(...o.home.a) > KINDS.crab.see + 4) { o.home.by = null; o.home = null; } for (const R of ROCKS) if (!R.by && far(...R.a) < KINDS.crab.see + 2) { const o = own.find(q => !q.home); if (o) { o.home = R; R.by = o; o.u = rnd(.2, .8); o.gone = 0; o.v = 0; } } }
-      for (const o of own) { const s = o.s, R = o.home; if (!R) { hide(s); continue; } const [ax, ay, az] = R.a, [bx, by, bz] = R.b, L = hypot(bx - ax, bz - az), x = ax + (bx - ax) * o.u, y = ay + (by - ay) * o.u, z = az + (bz - az) * o.u, d = far(x, y, z), f = min(hypot(you[0] - x, you[2] - z) / (1 + fast * .4), hypot(dog[0] - x, dog[2] - z) * .75); o.left -= dt;
+      for (const o of own) { const s = o.s, R = o.home; if (!R) { hide(s); continue; } const [ax, ay, az] = R.a, [bx, by, bz] = R.b, L = hypot(bx - ax, bz - az), x = ax + (bx - ax) * o.u, y = ay + (by - ay) * o.u + (R.arch || 0) * o.u * (1 - o.u), z = az + (bz - az) * o.u, d = far(x, y, z), f = min(hypot(you[0] - x, you[2] - z) / (1 + fast * .4), hypot(dog[0] - x, dog[2] - z) * .75); o.left -= dt;
         if (o.gone > 0) { o.gone -= dt; if (o.gone <= 0 && f < 3.5) o.gone = 1; if (o.gone > 0) { hide(s); continue; } o.u = .02; o.to = rnd(.3, .8); o.left = 3; }
         if (f < 1.7 && !o.flee && !calm) { o.flee = true; o.to = 0; notice(s); if (d < 5) snd('crab', s, .7); }      // a is the side of the water
         const gap = ((o.to ?? o.u) - o.u) * L, there = abs(gap) < .01; o.v = near(o.v, there ? 0 : o.flee ? .85 : .13, 10, dt); if (!there) { o.u += sign(gap) * min(abs(gap), o.v * dt) / L; o.dir = sign(gap); } else if (o.flee) { o.flee = false; o.gone = rnd(8, 15); hide(s); continue; } else if (o.left < 0 && !calm) { o.left = rnd(2, 8); if (Math.random() < .55) o.to = clamp(o.u + rnd(-.25, .25), .12, .95); }
@@ -261,13 +261,14 @@ export function buildLife({ world, camera, groundY, spot, say, t, audio, still =
 
   /* ---------- fish in the clear shallows: the shoal parts when somebody wades ---------- */
   {
-    const BAYS = [[49.2, -2.1, 3.2, .7], [28.5, .1, 2.4, .5], [10, -1.0, 3.4, .55], [-8, -1.0, 3, .5], [-267.5, -8.6, 2.6, .5], [128, -14.6, 2.6, .55], [121, -12.3, 2.4, .5], [97, -5.6, 3, .55]], own = []; for (let i = 0; i < KINDS.fish.n; i++) { const s = zoo.take('fish'); if (s) own.push(s.me = { s, x: 0, z: 0, y: 0, yaw: 0, sp: .2, ph: i * 1.7, off: i * 3.7, size: .5 + .5 * ((i * .618) % 1), dart: 0, a: 0, b: 0 }); } let to = null, look = 0; const S = { at: null, k: 0 };
+    // x, the z at which the drawn ground lies 50 cm under the water and the one at which it lies 1.05 m under it, half the length of the strip: outside the foam and still where you can wade. The ground that is drawn differs from H() near the edge of the water
+    const BAYS = [[46.8, -4.15, -6.55, 2], [28.5, -3.95, -5.45, 2.4], [10, -3.15, -4.5, 3.4], [-8, -2.45, -3.65, 3], [-267.5, -8.95, -9.75, 2.2], [124.4, -14.3, -15.9, 1.8], [121, -12.95, -14.5, 2.2], [97, -8.5, -10.5, 3]], own = []; for (let i = 0; i < KINDS.fish.n; i++) { const s = zoo.take('fish'); if (s) own.push(s.me = { s, x: 0, z: 0, y: 0, yaw: 0, sp: .2, ph: i * 1.7, off: i * 3.7, size: .5 + .5 * ((i * .618) % 1), dart: 0, a: 0, b: 0 }); } let to = null, look = 0; const S = { at: null, k: 0 };
     herds.push(dt => {
-      if ((look -= dt) < 0) { look = 1; let best = 30; to = null; for (const b of BAYS) { const d = far(b[0], 0, b[1]) * (b === S.at ? .75 : 1); if (d < best) { best = d; to = b; } } } const B = move(S, to, dt, b => { for (const o of own) { o.x = b[0] + rnd(-1, 1) * b[2] * .6; o.z = b[1] - rnd(0, .8); o.y = 0; } }); if (!B) { for (const o of own) hide(o.s); return; }
-      const cx = B[0] + wave(now, .10, B[0]) * B[2] * .75, cz = B[1] - .45 + wave(now, .13, 2) * B[3] * .7, inYou = you[1] < .12, inDog = dog[1] < .12, many = GFX.level ? own.length : own.length * .6;
+      if ((look -= dt) < 0) { look = 1; let best = 30; to = null; for (const b of BAYS) { const d = far(b[0], 0, b[1]) * (b === S.at ? .75 : 1); if (d < best) { best = d; to = b; } } } const B = move(S, to, dt, b => { for (const o of own) { o.x = b[0] + rnd(-1, 1) * b[3] * .6; o.z = rnd(b[2], b[1]); o.y = 0; } }); if (!B) { for (const o of own) hide(o.s); return; }
+      const cx = B[0] + wave(now, .10, B[0]) * B[3] * .75, wide = B[1] - B[2], cz = B[1] - wide * (.5 + .3 * wave(now, .13, 2)), inYou = you[1] < .12, inDog = dog[1] < .12, many = GFX.level ? own.length : own.length * .6;
       own.forEach((o, i) => { const s = o.s; if (i > many) return hide(s); const gx = cx + sin(o.off * 2.3) * 1.25 + wave(now, .31, o.off) * .4, gz = cz + cos(o.off * 1.9) * .34 + wave(now, .27, o.off * 2) * .16; let ax = (gx - o.x) * .55, az = (gz - o.z) * .8; const flee = (px, pz, R) => { const dx = o.x - px, dz = o.z - pz, l = hypot(dx, dz) || .01; if (l < R) { const k = (1 - l / R) * (calm ? 1.2 : 4.6); ax += dx / l * k * 1.4; az += dz / l * k * .7; o.dart = max(o.dart, 1 - l / R); } }; if (inYou) flee(you[0], you[2], 1.7 + fast * .3); if (inDog) flee(dog[0], dog[2], 1.9);
-        const G = H(o.x, o.z - .12); if (G > -.24) az -= 2.4; else if (G < -.92) az += 1.6; const wantYaw = atan2(ax, az), v = clamp(hypot(ax, az) * .55, .05, calm ? .35 : 1.7), dh = clamp(ang(wantYaw - o.yaw), -(3 + 7 * o.dart) * dt, (3 + 7 * o.dart) * dt); o.yaw += dh; o.sp = near(o.sp, v, 3 + 5 * o.dart, dt); o.dart = max(0, o.dart - dt * .9); o.x += sin(o.yaw) * o.sp * dt; o.z += cos(o.yaw) * o.sp * dt; o.b = near(o.b, dh / max(dt, .001) * .06, 8, dt); const low = H(o.x, o.z), y = clamp(low + .10 + .16 * ((o.off * .37) % 1) + .02 * sin(now * .7 + o.off), low + .05, -.07); o.y = near(o.y || y, y, 3, dt);
-        const d = far(o.x, o.y, o.z); if (low > -.13 || !show(s, d, o.size * S.k)) return hide(s); o.ph = (o.ph + dt * (3.2 + 15 * o.sp)) % (TAU * 8); const k = .10 + .22 * min(1, o.sp * 1.4); soar(s, o.x, o.y, o.z, o.yaw, 0, .06 * sin(now * .9 + o.off)); turn(s, 'body', 0, -.35 * k * sin(o.ph)); turn(s, 'mid', 0, k * sin(o.ph - .7) + o.b * -.6); turn(s, 'tail', 0, 1.5 * k * sin(o.ph - 1.7) + o.b * -.8); }); });
+        const deep = (B[1] - o.z) / wide; if (deep < 0) az -= 2.4; else if (deep > 1) az += 1.6; const wantYaw = atan2(ax, az), v = clamp(hypot(ax, az) * .55, .05, calm ? .35 : 1.7), dh = clamp(ang(wantYaw - o.yaw), -(3 + 7 * o.dart) * dt, (3 + 7 * o.dart) * dt); o.yaw += dh; o.sp = near(o.sp, v, 3 + 5 * o.dart, dt); o.dart = max(0, o.dart - dt * .9); o.x += sin(o.yaw) * o.sp * dt; o.z += cos(o.yaw) * o.sp * dt; o.b = near(o.b, dh / max(dt, .001) * .06, 8, dt); const bed = -.50 - .55 * clamp((B[1] - o.z) / wide, -.4, 1.4), y = bed * (.42 + .30 * ((o.off * .37) % 1)) + .012 * sin(now * .7 + o.off); o.y = near(o.y || y, y, 3, dt); s.lift = (o.y - bed) / (o.size * S.k);
+        const d = far(o.x, o.y, o.z); if (!show(s, d, o.size * S.k)) return hide(s); o.ph = (o.ph + dt * (3.2 + 15 * o.sp)) % (TAU * 8); const k = .10 + .22 * min(1, o.sp * 1.4); soar(s, o.x, o.y, o.z, o.yaw, 0, .06 * sin(now * .9 + o.off)); turn(s, 'body', 0, -.35 * k * sin(o.ph)); turn(s, 'mid', 0, k * sin(o.ph - .7) + o.b * -.6); turn(s, 'tail', 0, 1.5 * k * sin(o.ph - 1.7) + o.b * -.8); }); });
   }
 
   /* ---------- bees: at the hives of the orchard and at the flowers of the houses ---------- */
@@ -280,7 +281,7 @@ export function buildLife({ world, camera, groundY, spot, say, t, audio, still =
       const put = p => [p[0], groundY(p[0], p[2]) + p[1], p[2]], air = o => { const p = put(pick(G.at)); if (!G.hive) return p.map((v, i) => v + rnd(-.16, .16) * (i === 1 ? .7 : 1)); return o.home ? (o.home = false, [p[0] + rnd(2, 5), p[1] + rnd(.4, 2.2), p[2] + rnd(-2.5, 2.5)]) : (o.home = true, p); };
       for (const o of own) { const s = o.s; if (!o.a) { o.a = air(o); o.b = air(o); o.u = Math.random(); } if (o.sit > 0) o.sit -= dt; else o.u += dt / o.T; if (o.u >= 1) { o.a = o.b; o.b = air(o); o.u = 0; o.sit = G.hive ? (o.home ? 0 : rnd(.2, 1)) : rnd(.6, 3); const l = hypot(o.b[0] - o.a[0], o.b[1] - o.a[1], o.b[2] - o.a[2]); o.T = max(.7, l / rnd(.5, 1.0)); }
         const e = o.sit > 0 ? 0 : o.u * o.u * (3 - 2 * o.u), w = o.sit > 0 ? 0 : sin(o.u * PI), t1 = now + o.off, x = o.a[0] + (o.b[0] - o.a[0]) * e + w * (sin(t1 * 5.3) * .06 + sin(t1 * 2.1) * .13), y = o.a[1] + (o.b[1] - o.a[1]) * e + w * (sin(t1 * 6.7) * .04 + .10 + .06 * sin(t1 * 2.9)), z = o.a[2] + (o.b[2] - o.a[2]) * e + w * (cos(t1 * 4.7) * .06 + cos(t1 * 1.9) * .13), vx = x - o.x, vz = z - o.z; if (hypot(vx, vz) > 1e-5) o.yaw += ang(atan2(vx, vz) - o.yaw) * min(1, dt * 9); o.x = x; o.y = y; o.z = z;
-        if (!show(s, far(x, y, z))) continue; soar(s, x, y, z, o.yaw, .12, .15 * sin(t1 * 7)); const b = o.sit > 0 ? 0 : 1; turn(s, 'wingL', 0, .5 * (1 - b), .25 + b * .8 * sin(now * 171 + o.off)); turn(s, 'wingR', 0, -.5 * (1 - b), -.25 - b * .8 * sin(now * 171 + o.off)); }
+        if (!show(s, far(x, y, z), 1.3)) continue; soar(s, x, y, z, o.yaw, .12, .15 * sin(t1 * 7)); const b = o.sit > 0 ? 0 : 1; turn(s, 'wingL', 0, .5 * (1 - b), .25 + b * .8 * sin(now * 171 + o.off)); turn(s, 'wingR', 0, -.5 * (1 - b), -.25 - b * .8 * sin(now * 171 + o.off)); }
       if ((hum -= dt) < 0) { hum = .8; const p = G.at[1], d = hypot(eye.x - p[0], eye.z - p[2]); if (sound && d < 9) sound('bees', p[0], groundY(p[0], p[2]) + 1, p[2], G.hive ? 1 : .45); }
     });
   }
