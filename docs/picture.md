@@ -163,6 +163,21 @@ What a whole picture costs, with shadow, mirror and all passes, on a phone at me
 | Quarry | 80 | 252,000 | 102 | 448,000 |
 | Cove | 95 | 299,000 | 119 | 455,000 |
 
+The places inland, measured one after the other in the same way, as an average over several pictures because the shadow and the mirror take turns. The two known places are there to compare with:
+
+| Place | Phone, low: calls | triangles | Phone, medium: calls | triangles | Computer, medium: calls | triangles | Computer, high: calls | triangles |
+|---|---|---|---|---|---|---|---|---|
+| Village, for comparison | 101 | 275,000 | 119 | 339,000 | 161 | 592,000 | 161 | 656,000 |
+| Pine path, for comparison | 105 | 317,000 | 125 | 440,000 | 150 | 649,000 | 151 | 716,000 |
+| Ses Païsses | 95 | 272,000 | 107 | 343,000 | 126 | 526,000 | 126 | 594,000 |
+| Pine spring | 103 | 282,000 | 109 | 348,000 | 131 | 518,000 | 130 | 582,000 |
+| From the spring to the sea | 127 | 385,000 | 176 | 498,000 | 213 | 775,000 | 213 | 822,000 |
+| In the pine wood | 143 | 341,000 | 176 | 463,000 | 215 | 747,000 | 214 | 809,000 |
+| Meadow below Ses Païsses | 118 | 405,000 | 191 | 564,000 | 238 | 849,000 | 239 | 924,000 |
+| Hidden orchard | 87 | 303,000 | 98 | 363,000 | 116 | 528,000 | 117 | 577,000 |
+
+Two kinds of views are the heaviest: over the meadow, with dense grass and flowers in front and Ses Païsses behind, and out of the wood, where the sea, Es Vedrà and the far hills stand between the trees all at once. What keeps them in bounds: pines and wild plants become simple early (table above), the loose stones lie in heaps of 62 m so that only those in sight are drawn, the spring throws the shadow of a few plain boxes, more than 45 m inland the sea mirrors only in every second picture, and the donkey is not drawn from more than 150 m away.
+
 The photographed surfaces changed these numbers by less than 5 %. What they do cost is download (about 7.7 MB more on a computer, 2.7 MB more on a phone) and memory for textures, and at high quality 5 to 15 % more time per picture.
 
 Whoever adds something can compare with these numbers. In the tests `__g.renderer.info.render` holds them after each picture.
